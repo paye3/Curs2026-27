@@ -101,6 +101,8 @@ main{max-width:1400px;margin:0 auto;padding:16px}
 .k{white-space:nowrap}
 .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px}
 .enunciat p{margin:0 0 10px;font-size:17px}
+.enunciat p.nota{font-size:15px;background:var(--tint);border-left:4px solid var(--sky);border-radius:0 8px 8px 0;padding:8px 12px}
+.enunciat p.nota::before{content:"Nota: ";font-weight:600}
 .enunciat .meta{color:var(--mute);font-size:13px;display:flex;flex-wrap:wrap;gap:6px 14px}
 .tags{display:flex;flex-wrap:wrap;gap:6px;margin-top:4px}
 .pistes{margin-top:12px;border-top:1px solid var(--line);padding-top:10px}
@@ -158,6 +160,7 @@ textarea.raw{width:100%;height:240px;border:0;background:#0a1a2c;color:#e6edf5;f
     <section>
       <article class="card enunciat">
         <p id="exText">Carregant els exercicis…</p>
+        <p class="nota" id="exNota" hidden></p>
         <div class="meta"><span id="exOrigen"></span><span id="exXp"></span></div>
         <div class="tags" id="exTags"></div>
         <div class="pistes" id="exHints" aria-live="polite"></div>
@@ -501,6 +504,7 @@ function renderEx() {
   else if (S.skipped[e.id]) { st.className = 'chip skip'; st.textContent = 'Saltat'; }
   else { st.className = 'chip'; st.textContent = 'Pendent'; }
   $('exText').textContent = e.text;
+  $('exNota').textContent = e.nota || ''; $('exNota').hidden = !e.nota;
   $('exOrigen').textContent = 'Original: ' + e.origen;
   $('exXp').textContent = XP_LVL(e.lvl) + ' XP';
   $('exTags').innerHTML = e.tags.map(t => '<span class="tag">' + esc(t) + '</span>').join('');
