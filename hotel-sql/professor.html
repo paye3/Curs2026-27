@@ -252,7 +252,7 @@ $('addBtn').onclick = async () => {
   const items = [];
   for (const [i, l] of linies.entries()) {
     const [usuari, nom, pw] = l.split(/[;\t]/).map(x => (x || '').trim());
-    if (!/^[A-Za-z0-9][A-Za-z0-9._-]{1,39}$/.test(usuari || '')) { msg.className = 'msg err'; msg.textContent = 'Línia ' + (i + 1) + ': usuari no vàlid («' + (usuari || '') + '»).'; return; }
+    if (!/^[A-Za-z0-9][A-Za-z0-9._@-]{1,79}$/.test(usuari || '')) { msg.className = 'msg err'; msg.textContent = 'Línia ' + (i + 1) + ': usuari no vàlid («' + (usuari || '') + '»).'; return; }
     items.push({ usuari: usuari.toLowerCase(), nom: nom || usuari, contrasenya: pw || genPw() });
   }
   $('addBtn').disabled = true; const fets = [];

@@ -142,7 +142,7 @@ function checkConfig(env) {
 }
 function normUser(u) {
   const s = String(u || '').trim().toLowerCase();
-  if (!/^[a-z0-9][a-z0-9._-]{1,39}$/.test(s)) throw err(400, 'Nom d\'usuari no vàlid: només lletres sense accents, números, punt, guió i guió baix (2-40 caràcters).');
+  if (!/^[a-z0-9][a-z0-9._@-]{1,79}$/.test(s)) throw err(400, 'Nom d\'usuari no vàlid: només lletres sense accents, números, punt, guió, guió baix i @ (2-80 caràcters).');
   return s;
 }
 function checkNewPassword(p) { if (typeof p !== 'string' || p.length < 4 || p.length > 100) throw err(400, 'La contrasenya ha de tenir entre 4 i 100 caràcters.'); }
