@@ -1,0 +1,937 @@
+<!DOCTYPE html>
+<html lang="ca">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hotel SQL</title>
+<meta name="claude:search" content="Playground gamificat per practicar consultes SQL sobre la base de dades d'una cadena hotelera, amb 287 exercicis ordenats per plantes de dificultat. L'alumne escriu consultes en un editor, les executa al navegador i les comprova comparant el resultat amb una consulta de referència. Guarda el progrés, l'historial de consultes, l'experiència, els rangs i les insígnies, i permet exportar-lo amb un codi.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="cm.css">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0b1622);--ink:light-dark(#0a2540,#e6edf5);--mute:light-dark(#53657a,#9db0c4);--line:light-dark(#d9e2ec,#22374d);--card:light-dark(#ffffff,#0f1e2e);--tint:light-dark(#f2f6fb,#122436);--navy:#0a2540;--sky:#8fd3ff;--gold:#ffc94d;--pink:#e0336a;--green:#14845a;--goldink:light-dark(#8a5a00,#ffc94d)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Space Grotesk",Inter,sans-serif;line-height:1.1;margin:0}
+button{font:inherit;color:inherit;cursor:pointer}
+button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid var(--sky);outline-offset:2px}
+pre,.scroll{overflow-x:auto}code,pre,.mono{font-family:"JetBrains Mono",ui-monospace,monospace}
+.btn{min-height:44px;padding:0 16px;border-radius:10px;border:1px solid var(--line);background:var(--card);font-weight:600;display:inline-flex;align-items:center;gap:8px}
+.btn.pri{background:var(--navy);color:#fff;border-color:var(--navy)}.btn.gold{background:var(--gold);color:#0a2540;border-color:var(--gold)}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+[hidden]{display:none!important}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.top{background:var(--navy);color:#fff;padding:10px 16px}
+.top .row{max-width:1400px;margin:0 auto;display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center}
+.brand{display:flex;align-items:center;gap:10px;margin-right:auto}
+.brand h1{font-size:22px}.brand small{display:block;color:var(--sky);font-size:13px}
+#syncState{color:#c7d6e6}#syncState[data-s=ok]{color:#7fe0b0}#syncState[data-s=err]{color:#ffb3c7}#syncState[data-s=busy]{color:var(--gold)}
+.login{position:fixed;inset:0;z-index:70;background:var(--navy);display:none;align-items:center;justify-content:center;padding:16px;color:#fff}
+.login.open{display:flex}
+.login .card{background:var(--bg);color:var(--ink);border-radius:18px;padding:24px;width:min(420px,100%);border:0}
+.login h2{font-size:28px;margin-bottom:6px}.login p{margin:0 0 14px;color:var(--mute)}
+.login label{display:block;font-weight:600;font-size:14px;margin:10px 0 4px}
+.login .msg{color:var(--pink);font-weight:600;min-height:22px;margin-top:10px}
+.login .btn{width:100%;justify-content:center;margin-top:14px}
+.rank{display:flex;align-items:center;gap:12px;min-width:230px}
+.rank b{font-family:"Space Grotesk";font-size:15px;display:block}
+.xpbar{height:8px;border-radius:4px;background:#ffffff26;overflow:hidden;margin-top:4px;width:180px}
+.xpbar i{display:block;height:100%;background:var(--gold);width:0;transition:width .6s}
+.rank small{color:#c7d6e6;font-size:13px}
+.nav{display:flex;flex-wrap:wrap;gap:6px}
+.nav button{background:#ffffff14;border:1px solid #ffffff33;color:#fff;border-radius:10px;min-height:40px;padding:0 12px;font-size:14px;font-weight:500}
+.nav button:hover{background:#ffffff26}
+.floors{background:var(--navy);padding:0 16px 14px}
+.floors .row{max-width:1400px;margin:0 auto;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px}
+.floor{background:#ffffff12;border-radius:10px;padding:8px 10px;color:#fff;border:1px solid #ffffff1f;text-align:left}
+.floor.on{border-color:var(--gold);background:#ffc94d1f}
+.floor span{display:block;font-size:12px;color:var(--sky)}.floor b{font-family:"Space Grotesk";font-size:14px;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.floor .bar{height:5px;border-radius:3px;background:#ffffff26;margin-top:6px;overflow:hidden}.floor .bar i{display:block;height:100%;background:var(--gold)}
+.loadbar{height:3px;background:var(--navy)}.loadbar i{display:block;height:100%;background:var(--sky);width:0;transition:width .3s}
+@media(max-width:700px){.floors .row{grid-template-columns:repeat(5,minmax(96px,1fr));overflow-x:auto}.xpbar{width:120px}.rank{min-width:0}}
+</style>
+<header class="top">
+  <div class="row">
+    <div class="brand">
+      <svg width="34" height="34" viewBox="0 0 34 34" aria-hidden="true"><rect x="7" y="3" width="20" height="28" rx="4" fill="#ffc94d"/><circle cx="17" cy="10" r="3" fill="#0a2540"/><rect x="11" y="17" width="12" height="2.5" rx="1" fill="#0a2540"/><rect x="11" y="22" width="8" height="2.5" rx="1" fill="#0a2540"/></svg>
+      <div><h1>Hotel SQL</h1><small id="hello">Playground de consultes</small><small id="syncState" hidden></small></div>
+    </div>
+    <div class="rank" aria-live="polite">
+      <svg id="rankIcon" width="40" height="40" viewBox="0 0 40 40" aria-hidden="true"></svg>
+      <div><b id="rankName">Becari/ària</b><div class="xpbar"><i id="xpFill"></i></div><small id="xpText">0 XP</small></div>
+    </div>
+    <nav class="nav" aria-label="Panells">
+      <button data-panel="llista">Exercicis</button><button data-panel="esquema">Esquema</button><button data-panel="historial">Historial</button><button data-panel="insignies">Insígnies</button><button data-panel="progres">Progrés</button><button data-panel="ajuda">Ajuda</button>
+    </nav>
+  </div>
+</header>
+<div class="floors"><div class="row" id="floors"></div></div>
+<div class="loadbar" aria-hidden="true"><i id="loadFill"></i></div>
+
+<style>
+main{max-width:1400px;margin:0 auto;padding:16px}
+.exbar{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin-bottom:12px}
+.exbar h2{font-size:28px;margin-right:6px}
+.chip{display:inline-flex;align-items:center;min-height:28px;padding:2px 10px;border-radius:999px;font-size:13px;font-weight:600;background:var(--tint);border:1px solid var(--line)}
+.chip.lvl{background:var(--navy);color:#fff;border-color:var(--navy)}
+.chip.ok{background:var(--green);color:#fff;border-color:var(--green)}.chip.skip{background:var(--gold);color:#0a2540;border-color:var(--gold)}
+.exbar .sp{margin-left:auto;display:flex;gap:8px}
+.grid{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr);gap:16px;align-items:start}
+@media(max-width:1000px){.grid{grid-template-columns:minmax(0,1fr)}}
+.dock{display:none}
+@media(min-width:900px){
+  body.docked .layout{display:grid;grid-template-columns:minmax(260px,330px) minmax(0,1fr);align-items:start}
+  body.docked .dock{display:flex;flex-direction:column;position:sticky;top:0;height:100vh;border-right:1px solid var(--line);background:var(--bg)}
+  body.docked main{max-width:none}
+}
+@media(min-width:900px) and (max-width:1400px){body.docked .grid{grid-template-columns:minmax(0,1fr)}}
+.dock header{display:flex;align-items:center;gap:8px;padding:10px 12px;background:var(--navy);color:#fff}
+.dock header h2{font-size:18px;margin-right:auto}
+.dock header button,.drawer header .pin{background:#ffffff1a;border:1px solid #ffffff40;color:#fff;border-radius:10px;min-height:40px;padding:0 12px;font-size:14px}
+.dock .body{overflow:auto;padding:12px;flex:1}
+.dock .body > p{font-size:13px;color:var(--mute)}
+.dock .col{grid-template-columns:minmax(0,1fr);gap:0;padding:5px 6px}.dock .col code{overflow-wrap:anywhere}
+.k{white-space:nowrap}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px}
+.enunciat p{margin:0 0 10px;font-size:17px}
+.enunciat .meta{color:var(--mute);font-size:13px;display:flex;flex-wrap:wrap;gap:6px 14px}
+.tags{display:flex;flex-wrap:wrap;gap:6px;margin-top:4px}
+.pistes{margin-top:12px;border-top:1px solid var(--line);padding-top:10px}
+.pistes h4{font:600 15px "Space Grotesk",Inter,sans-serif;margin:0 0 8px;display:flex;align-items:center;gap:8px}
+.pistes .dots{display:inline-flex;gap:4px}.pistes .dots i{width:10px;height:10px;border-radius:50%;background:var(--line)}.pistes .dots i.on{background:var(--gold)}
+.pista{background:light-dark(#fff8e1,#2a2410);border:1px solid light-dark(#f0d27a,#5a4a14);border-radius:10px;padding:10px 12px;margin-bottom:8px}
+.pista.nova{animation:pop .5s ease-out;box-shadow:0 0 0 3px var(--gold)}
+.pista summary{cursor:pointer;min-height:28px;display:flex;align-items:center}.pista b{font-family:"Space Grotesk";font-size:13px;color:var(--goldink)}.pista[open] summary{margin-bottom:4px}
+.pista p{margin:0;font-size:15px}.pista pre{margin:8px 0 0;background:#0a1a2c;color:#e6edf5;padding:10px;border-radius:8px;font-size:13px;white-space:pre-wrap}
+.pistes .next{font-size:13px;color:var(--mute);margin:0}
+.pistes h4 small,.pista summary small{font:400 13px Inter,sans-serif;color:var(--mute)}
+.pista summary small{margin-left:auto}
+.sw{display:inline-flex;align-items:center;gap:8px;cursor:pointer;min-height:32px}
+.sw input{position:absolute;opacity:0;width:1px;height:1px}
+.sw span{width:38px;height:22px;border-radius:11px;background:var(--line);position:relative;transition:background .2s}
+.sw span::after{content:"";position:absolute;top:3px;left:3px;width:16px;height:16px;border-radius:50%;background:#fff;transition:left .2s;box-shadow:0 1px 3px #0003}
+.sw input:checked+span{background:var(--green)}.sw input:checked+span::after{left:19px}
+.sw input:focus-visible+span{outline:3px solid var(--sky);outline-offset:2px}
+.tag{font-size:12px;padding:2px 8px;border-radius:6px;background:var(--tint);color:var(--mute);font-family:"JetBrains Mono"}
+.editor{margin-top:12px;border-radius:12px;overflow:hidden;border:1px solid #1c3a5c;background:#0a1a2c}
+.CodeMirror{height:240px;font:15px/1.5 "JetBrains Mono",monospace;background:#0a1a2c;color:#e6edf5}
+.CodeMirror-gutters{background:#0a1a2c;border-right:1px solid #1c3a5c}.CodeMirror-linenumber{color:#5f7a96}
+.CodeMirror-cursor{border-left:2px solid var(--gold)}.CodeMirror-selected{background:#244b74!important}
+.cm-s-default .cm-keyword{color:#8fd3ff;font-weight:600}.cm-s-default .cm-string{color:#ffc94d}.cm-s-default .cm-number{color:#ff9bb8}.cm-s-default .cm-comment{color:#6f8aa6;font-style:italic}.cm-s-default .cm-builtin,.cm-s-default .cm-variable-2,.cm-s-default .cm-type{color:#b8f5d0}.cm-s-default .cm-operator,.cm-s-default .cm-variable{color:#e6edf5}.cm-s-default .cm-bracket{color:#c7d6e6}.cm-s-default .cm-atom{color:#ff9bb8}
+.CodeMirror-matchingbracket{color:#fff!important;background:#2e5a88}
+.CodeMirror-hints{font:13px/1.4 "JetBrains Mono",monospace;border-radius:8px;border:1px solid #1c3a5c;background:#0f2338;box-shadow:0 8px 24px #0a254066;max-height:16em;z-index:60;padding:4px}
+.CodeMirror-hint{color:#e6edf5;display:flex;gap:14px;justify-content:space-between;padding:3px 8px;border-radius:5px;max-width:none}
+li.CodeMirror-hint-active{background:#2e5a88;color:#fff}
+.CodeMirror-hint .ht{color:#8fa8c2;font-size:11px}.CodeMirror-hint .ht.al{color:#ffc94d}.CodeMirror-hint .ht.tb{color:#8fd3ff}
+textarea.raw{width:100%;height:240px;border:0;background:#0a1a2c;color:#e6edf5;font:15px/1.5 "JetBrains Mono",monospace;padding:10px;resize:vertical}
+.actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px;align-items:center}
+.actions .hint{color:var(--mute);font-size:13px;margin-left:auto}
+.fb{margin-top:12px;border-radius:12px;padding:14px 16px;display:none}
+.fb.show{display:block}.fb h3{font-size:18px;margin-bottom:4px}
+.fb.bad{background:light-dark(#fde8ef,#3a1424);border:1px solid var(--pink)}
+.fb.err{background:light-dark(#fff4e0,#3a2a0e);border:1px solid #d08a00}
+.fb.good{background:light-dark(#e3f6ec,#0f3324);border:1px solid var(--green)}
+.fb .xp{font-family:"Space Grotesk";font-size:30px;color:var(--goldink);font-weight:700}
+.fb details{margin-top:10px}.fb summary{cursor:pointer;font-weight:600;min-height:32px}
+.fb pre,.sol pre{background:#0a1a2c;color:#e6edf5;padding:12px;border-radius:10px;font-size:14px;margin:8px 0 0}
+.newbadges{display:flex;flex-wrap:wrap;gap:10px;margin-top:10px}
+.pop{animation:pop .5s ease-out}@keyframes pop{0%{transform:scale(.96);opacity:.4}60%{transform:scale(1.02)}100%{transform:none;opacity:1}}
+</style>
+<div class="layout">
+  <aside class="dock" id="dock" aria-label="Esquema fixat"><header><h2>Esquema</h2><button id="unpin" title="Torna a mostrar l'esquema com a panell lateral">Desfixa</button></header><div class="body" id="dockBody"></div></aside>
+<main id="main">
+  <div class="exbar">
+    <button class="btn" id="prev" aria-label="Exercici anterior">◀</button>
+    <h2 id="exTitle">Exercici</h2>
+    <span class="chip lvl" id="exLvl"></span>
+    <span class="chip" id="exState"></span>
+    <span class="sp"><button class="btn" id="skip">Saltar</button><button class="btn" id="next" aria-label="Exercici següent">▶</button></span>
+  </div>
+  <div class="grid">
+    <section>
+      <article class="card enunciat">
+        <p id="exText">Carregant els exercicis…</p>
+        <div class="meta"><span id="exOrigen"></span><span id="exXp"></span></div>
+        <div class="tags" id="exTags"></div>
+        <div class="pistes" id="exHints" aria-live="polite"></div>
+      </article>
+      <div class="editor" id="editorBox"><textarea id="sqlInput" class="raw" spellcheck="false" aria-label="Editor SQL"></textarea></div>
+      <div class="actions">
+        <button class="btn" id="runBtn" disabled>Executar</button>
+        <button class="btn pri" id="checkBtn" disabled>Comprovar</button>
+        <button class="btn" id="histBtn">Consultes anteriors</button>
+        <span class="hint">Ctrl+Enter executa · Ctrl+Shift+Enter comprova · Ctrl+Espai completa · «àlies.» mostra columnes</span>
+      </div>
+      <div class="fb" id="fb" role="status" aria-live="polite"></div>
+    </section>
+
+<style>
+.res h3{font-size:18px}.res .head{display:flex;flex-wrap:wrap;gap:8px;align-items:baseline;margin-bottom:10px}
+.res .head small{color:var(--mute)}
+.tbl{max-height:560px;overflow:auto;border:1px solid var(--line);border-radius:10px}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th{position:sticky;top:0;background:var(--tint);text-align:left;font-weight:600;white-space:nowrap}
+th,td{padding:6px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+td{font-family:"JetBrains Mono",monospace;font-size:13px}
+td.num{text-align:right;white-space:nowrap}td.null{color:var(--mute);font-style:italic}
+.empty{color:var(--mute);padding:30px 10px;text-align:center}
+.empty b{display:block;color:var(--ink);font-family:"Space Grotesk";font-size:20px;margin-bottom:6px}
+</style>
+    <section class="card res">
+      <div class="head"><h3>Resultat</h3><small id="resInfo"></small></div>
+      <div class="tbl" id="resBox"><div class="empty"><b>Encara no has executat res</b>Escriu una consulta i prem Executar per veure-hi les dades, o Comprovar per saber si resol l'exercici.</div></div>
+    </section>
+  </div>
+</main>
+</div>
+
+<style>
+.drawer{position:fixed;inset:0;display:none;z-index:20}
+.drawer.open{display:block}
+.drawer .shade{position:absolute;inset:0;background:#0a254080}
+.drawer aside{position:absolute;top:0;right:0;bottom:0;width:min(560px,100%);background:var(--bg);border-left:1px solid var(--line);display:flex;flex-direction:column}
+.drawer header{display:flex;align-items:center;gap:10px;padding:14px 16px;border-bottom:1px solid var(--line);background:var(--navy);color:#fff}
+.drawer header h2{font-size:22px;margin-right:auto}
+.drawer header button{background:#ffffff1a;border:1px solid #ffffff40;color:#fff;border-radius:10px;min-height:40px;min-width:44px}
+.drawer .body{overflow:auto;padding:16px;flex:1}
+.drawer h3{font-size:17px;margin:18px 0 8px}.drawer h3:first-child{margin-top:0}
+.drawer p{margin:0 0 10px}
+.filters{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px}
+.filters button,.filters select{min-height:36px;border-radius:999px;border:1px solid var(--line);background:var(--card);padding:0 12px;font-size:14px}
+.filters button[aria-pressed=true]{background:var(--navy);color:#fff;border-color:var(--navy)}
+.exlist{display:grid;gap:6px}
+.exitem{display:grid;grid-template-columns:48px minmax(0,1fr) auto;gap:10px;align-items:center;text-align:left;border:1px solid var(--line);background:var(--card);border-radius:10px;padding:8px 10px;min-height:52px}
+.exitem .n{font-family:"Space Grotesk";font-weight:700;font-size:18px}
+.exitem .t{font-size:13px;color:var(--mute);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.exitem.cur{border-color:var(--navy);box-shadow:0 0 0 2px var(--sky)}
+.exitem:disabled{opacity:.5}
+.dot{width:12px;height:12px;border-radius:50%;background:var(--line)}.dot.ok{background:var(--green)}.dot.skip{background:var(--gold)}.dot.lock{background:transparent;border:2px solid var(--line)}
+.hitem{border:1px solid var(--line);border-radius:10px;padding:10px;margin-bottom:8px;background:var(--card)}
+.hitem .h{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;font-size:13px;color:var(--mute);margin-bottom:6px}
+.hitem pre{margin:0;font-size:13px;max-height:120px;overflow:auto;background:var(--tint);padding:8px;border-radius:8px;white-space:pre-wrap}
+.hitem .row{display:flex;gap:8px;margin-top:8px}
+.pill{font-size:12px;font-weight:600;padding:1px 8px;border-radius:999px}
+.pill.ok{background:var(--green);color:#fff}.pill.ko{background:var(--pink);color:#fff}.pill.run{background:var(--tint);color:var(--ink);border:1px solid var(--line)}.pill.err{background:#d08a00;color:#fff}
+.tabs{display:flex;gap:6px;margin-bottom:12px}
+.badges{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
+.badge{border:1px solid var(--line);border-radius:12px;padding:10px;text-align:center;background:var(--card)}
+.badge.off svg{opacity:.45;filter:grayscale(1)}.badge.off b{color:var(--mute)}
+.badge .prog{height:8px;border-radius:4px;background:var(--tint);border:1px solid var(--line);overflow:hidden;margin:8px 0 4px}.badge .prog i{display:block;height:100%;background:var(--gold)}
+.badge.got .prog i{background:var(--green)}
+.badge .cnt{font:600 13px "Space Grotesk",Inter,sans-serif}.badge.got .cnt{color:var(--green);font-size:12px}
+.badge b{display:block;font-family:"Space Grotesk";font-size:15px;margin-top:4px}.badge small{color:var(--mute);font-size:12px;display:block;line-height:1.35}
+.ranks{display:grid;gap:4px}
+.rk{display:grid;grid-template-columns:minmax(0,1fr) auto;padding:6px 10px;border-radius:8px;font-size:14px}.rk.on{background:var(--gold);color:#0a2540;font-weight:600}
+.tables details{border:1px solid var(--line);border-radius:10px;margin-bottom:6px;background:var(--card)}
+.tables summary{padding:10px 12px;cursor:pointer;font-weight:600;display:flex;gap:8px;align-items:center;min-height:44px}
+.tables summary small{color:var(--mute);font-weight:400;margin-left:auto}
+.cols{display:grid;gap:2px;padding:0 10px 10px}
+.col{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);gap:8px;text-align:left;border:0;background:transparent;padding:4px 6px;border-radius:6px;font-size:13px}
+.col:hover{background:var(--tint)}.col code{font-weight:600}.col span{color:var(--mute);font-family:"JetBrains Mono";font-size:12px;overflow-wrap:anywhere}
+.k{font-size:11px;font-weight:700;padding:0 5px;border-radius:4px;margin-left:4px}.k.pk{background:var(--gold);color:#0a2540}.k.fk{background:var(--sky);color:#0a2540}
+input[type=text],input[type=search],textarea.box,select{font:inherit;font-size:16px;border:1px solid var(--line);border-radius:10px;padding:10px 12px;background:var(--card);color:var(--ink);width:100%}
+textarea.box{min-height:110px;font-family:"JetBrains Mono";font-size:13px}
+.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-bottom:8px}
+.stat{background:var(--tint);border-radius:10px;padding:10px}.stat b{font-family:"Space Grotesk";font-size:26px;display:block}.stat small{color:var(--mute)}
+.help li{margin-bottom:6px}
+.modal{position:fixed;inset:0;background:#0a254099;display:none;align-items:center;justify-content:center;z-index:40;padding:16px}
+.modal.open{display:flex}.modal .box{background:var(--bg);border-radius:16px;padding:20px;max-width:440px;width:100%;border:1px solid var(--line)}
+.modal h2{font-size:22px;margin-bottom:8px}.modal .row{display:flex;gap:8px;justify-content:flex-end;margin-top:14px;flex-wrap:wrap}
+.toasts{position:fixed;left:50%;bottom:16px;transform:translateX(-50%);display:grid;gap:8px;z-index:50;width:min(420px,calc(100% - 32px))}
+.toast{background:var(--navy);color:#fff;border-radius:12px;padding:12px 14px;display:flex;gap:12px;align-items:center;box-shadow:0 8px 30px #0a254055;animation:pop .4s ease-out}
+.toast b{font-family:"Space Grotesk"}
+</style>
+<div class="drawer" id="drawer" aria-hidden="true">
+  <div class="shade" data-close></div>
+  <aside role="dialog" aria-modal="true" aria-labelledby="drawerTitle">
+    <header><h2 id="drawerTitle"></h2><button class="pin" id="pinBtn" hidden>Fixa a l'esquerra</button><button data-close aria-label="Tanca">✕</button></header>
+    <div class="body" id="drawerBody"></div>
+  </aside>
+</div>
+<div class="login" id="login" role="dialog" aria-modal="true" aria-labelledby="loginTitle">
+  <form class="card" id="loginForm">
+    <svg width="40" height="40" viewBox="0 0 34 34" aria-hidden="true"><rect x="7" y="3" width="20" height="28" rx="4" fill="#ffc94d"/><circle cx="17" cy="10" r="3" fill="#0a2540"/><rect x="11" y="17" width="12" height="2.5" rx="1" fill="#0a2540"/><rect x="11" y="22" width="8" height="2.5" rx="1" fill="#0a2540"/></svg>
+    <h2 id="loginTitle">Hotel SQL</h2>
+    <p>Entra amb l'usuari i la contrasenya que t'ha donat el professorat. El teu progrés es desa al teu compte i el recuperes des de qualsevol ordinador.</p>
+    <label for="logUser">Usuari</label><input type="text" id="logUser" autocomplete="username" autocapitalize="none" spellcheck="false" required>
+    <label for="logPass">Contrasenya</label><input type="password" id="logPass" autocomplete="current-password" required>
+    <button class="btn pri" id="logBtn" type="submit">Entra</button>
+    <div class="msg" id="logMsg" role="alert"></div>
+  </form>
+</div>
+<div class="modal" id="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle"><div class="box" id="modalBox"></div></div>
+<div class="toasts" id="toasts" aria-live="polite"></div>
+
+<script src="config.js"></script>
+<script src="cm.min.js"></script>
+<script src="esquema_info.js"></script>
+<script src="exercicis.js"></script>
+<script>
+{
+/* ================= Dades fixes ================= */
+const EXS = window.EXERCICIS || [];
+const BY_ID = new Map(EXS.map(e => [e.id, e]));
+const PLANTES = [
+  { n: 1, nom: 'Recepció', desc: 'Fonaments: SELECT, WHERE, JOIN i agrupacions simples', xp: 10 },
+  { n: 2, nom: 'Habitacions', desc: 'Agrupacions amb GROUP BY i HAVING sobre diverses taules', xp: 15 },
+  { n: 3, nom: 'Restaurant', desc: 'Multitaula, CASE, dates i percentatges', xp: 20 },
+  { n: 4, nom: 'Spa', desc: 'Subconsultes correlacionades i càlculs combinats', xp: 30 },
+  { n: 5, nom: 'Suite presidencial', desc: 'Nivell expert: CTE, funcions de finestra i informes', xp: 50 }
+];
+const XP_LVL = l => PLANTES[l - 1].xp;
+const XP_TOTAL = EXS.reduce((s, e) => s + XP_LVL(e.lvl), 0);
+const RANKS = [
+  [0, 'Becari/ària'], [100, 'Mosso/a d\'equipatges'], [300, 'Recepcionista'], [700, 'Conserge'], [1200, 'Cap de recepció'],
+  [2000, 'Governant/a'], [3000, 'Sotsdirector/a'], [4500, 'Director/a d\'hotel'], [6000, 'Director/a de cadena']
+];
+const countTag = (s, tag) => solvedList(s).filter(e => e.tags.includes(tag)).length;
+const firstTries = s => Object.values(s.solved).filter(v => v.first).length;
+const floorCount = (s, l) => EXS.filter(e => e.lvl === l && s.solved[e.id]).length;
+const floorTotal = l => EXS.filter(e => e.lvl === l).length;
+// p(s) retorna [progrés actual, objectiu]; la insígnia s'aconsegueix quan progrés >= objectiu
+const BADGES = [
+  { id: 'primer', ab: '1', nom: 'Primer check-in', desc: 'Resol el primer exercici', p: s => [nSolved(s), 1] },
+  { id: 'deu', ab: '10', nom: 'Client habitual', desc: '10 exercicis resolts', p: s => [nSolved(s), 10] },
+  { id: 'cinquanta', ab: '50', nom: 'Estada llarga', desc: '50 exercicis resolts', p: s => [nSolved(s), 50] },
+  { id: 'cent', ab: '100', nom: 'Client VIP', desc: '100 exercicis resolts', p: s => [nSolved(s), 100] },
+  { id: 'doscents', ab: '200', nom: 'Soci d\'or', desc: '200 exercicis resolts', p: s => [nSolved(s), 200] },
+  { id: 'tots', ab: '★', nom: 'Hotel complet', desc: 'Tots els exercicis resolts', p: s => [nSolved(s), EXS.length] },
+  { id: 'join', ab: 'JN', nom: 'Mestre dels JOIN', desc: '25 exercicis amb JOIN', p: s => [countTag(s, 'JOIN'), 25] },
+  { id: 'group', ab: 'GB', nom: 'Agrupador', desc: '30 exercicis amb GROUP BY', p: s => [countTag(s, 'GROUP BY'), 30] },
+  { id: 'having', ab: 'HV', nom: 'Filtre fi', desc: '25 exercicis amb HAVING', p: s => [countTag(s, 'HAVING'), 25] },
+  { id: 'sub', ab: 'SQ', nom: 'Consulta dins consulta', desc: '20 exercicis amb subconsultes', p: s => [countTag(s, 'subconsulta'), 20] },
+  { id: 'corr', ab: 'CR', nom: 'Correlacionat', desc: '8 subconsultes correlacionades', p: s => [countTag(s, 'correlacionada'), 8] },
+  { id: 'dates', ab: 'DT', nom: 'Viatger del temps', desc: '15 exercicis amb dates', p: s => [countTag(s, 'dates'), 15] },
+  { id: 'case', ab: 'CS', nom: 'Cas per cas', desc: '12 exercicis amb CASE', p: s => [countTag(s, 'CASE'), 12] },
+  { id: 'pct', ab: '%', nom: 'Percentatgista', desc: '12 exercicis amb percentatges', p: s => [countTag(s, 'percentatges'), 12] },
+  { id: 'fin', ab: 'OV', nom: 'Vista panoràmica', desc: '5 exercicis amb funcions de finestra', p: s => [countTag(s, 'finestra'), 5] },
+  { id: 'cte', ab: 'WT', nom: 'Arquitecte de CTE', desc: '6 exercicis amb WITH', p: s => [countTag(s, 'CTE'), 6] },
+  { id: 'primera', ab: '1x', nom: 'A la primera', desc: '10 exercicis encertats al primer Comprovar', p: s => [firstTries(s), 10] },
+  { id: 'constant', ab: '5d', nom: 'Constància', desc: 'Resol exercicis en 5 dies diferents', p: s => [Object.keys(s.days).length, 5] },
+  ...PLANTES.map(p => ({ id: 'p' + p.n, ab: 'P' + p.n, nom: 'Planta ' + p.n + ' completada', desc: p.nom + ': tots els exercicis', p: s => [floorCount(s, p.n), floorTotal(p.n)] }))
+];
+BADGES.forEach(b => { b.ok = s => { const [c, t] = b.p(s); return c >= t; }; });
+
+/* ================= Estat local ================= */
+/* Mode amb comptes: si config.js defineix HOTEL_API, cada alumne entra amb usuari i contrasenya
+   i el progrés es desa al servidor (Worker → repositori privat). Sense HOTEL_API, tot queda al navegador. */
+const API = String(window.HOTEL_API || '').replace(/\/+$/, '');
+const ONLINE = !!API;
+let SES = null;
+if (ONLINE) { try { SES = JSON.parse(localStorage.getItem('hotelsql.sessio') || 'null'); } catch (e) { SES = null; } }
+const keyFor = u => 'hotelsql.v1:' + u;
+let KEY = ONLINE ? (SES ? keyFor(SES.usuari) : 'hotelsql.sense-sessio') : 'hotelsql.v1';
+const blank = () => ({ v: 1, nom: '', creat: Date.now(), cur: EXS[0] && EXS[0].id, solved: {}, skipped: {}, drafts: {}, hist: {}, checks: {}, fails: {}, days: {}, badges: {} });
+let S = blank(), storageOk = true;
+try { const raw = (!ONLINE || SES) && localStorage.getItem(KEY); if (raw) S = Object.assign(blank(), JSON.parse(raw)); } catch (e) { storageOk = false; }
+let acctReady = !ONLINE; // amb comptes, no es desa res fins que s'ha carregat el progrés de l'alumne
+function save(urgent) { if (!acctReady) return; S.mod = Date.now(); writeLocal(); markDirty(urgent); }
+function writeLocal() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { if (storageOk) toast('No es pot desar al navegador', 'El progrés només es mantindrà mentre la pàgina estigui oberta. Exporta\'l des de Progrés.'); storageOk = false; } }
+const today = () => { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
+function solvedList(s) { return EXS.filter(e => s.solved[e.id]); }
+function nSolved(s) { return EXS.reduce((n, e) => n + (s.solved[e.id] ? 1 : 0), 0); }
+function xpOf(s) { return EXS.reduce((n, e) => n + (s.solved[e.id] ? XP_LVL(e.lvl) : 0), 0); }
+function floorDone(s, l) { const f = EXS.filter(e => e.lvl === l); return f.length > 0 && f.every(e => s.solved[e.id]); }
+function rankOf(xp) { let i = 0; RANKS.forEach((r, k) => { if (xp >= r[0]) i = k; }); return i; }
+function frontier() { let m = 1; for (const e of EXS) if (S.solved[e.id] || S.skipped[e.id]) m = Math.max(m, e.n + 1); return Math.min(m, EXS.length); }
+const unlocked = e => e.n <= frontier();
+function cur() { let e = BY_ID.get(S.cur); if (!e || !unlocked(e)) e = EXS[frontier() - 1]; return e; }
+
+/* ================= Utilitats ================= */
+const $ = id => document.getElementById(id);
+const esc = v => String(v).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const fmtNum = v => Number.isInteger(v) ? String(v) : (Math.round(v * 10000) / 10000).toString();
+const when = t => new Date(t).toLocaleString('ca', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+function toast(title, text, icon) {
+  const d = document.createElement('div'); d.className = 'toast';
+  d.innerHTML = (icon || '') + '<div><b>' + esc(title) + '</b><div>' + esc(text || '') + '</div></div>';
+  $('toasts').appendChild(d); setTimeout(() => d.remove(), 5200);
+}
+function badgeSvg(b, size) {
+  const z = size || 54;
+  return '<svg width="' + z + '" height="' + z + '" viewBox="0 0 54 54" aria-hidden="true"><path d="M14 4h26l10 10v32a4 4 0 0 1-4 4H8a4 4 0 0 1-4-4V14z" fill="#ffc94d"/><circle cx="27" cy="13" r="3.2" fill="#0a2540"/><text x="27" y="37" text-anchor="middle" font-family="Space Grotesk,Inter,sans-serif" font-weight="700" font-size="' + (b.ab.length > 2 ? 13 : 16) + '" fill="#0a2540">' + esc(b.ab) + '</text></svg>';
+}
+
+/* ================= Editor ================= */
+let cm = null;
+const ta = $('sqlInput');
+/* Autocompletat: columnes de la taula d'un àlies (h. → columnes d'Habitacions), taules, àlies i paraules clau */
+const SCHEMA = window.ESQUEMA || {};
+const TABLE_BY_LOWER = Object.fromEntries(Object.keys(SCHEMA).map(t => [t.toLowerCase(), t]));
+const NOT_ALIAS = new Set(['on', 'where', 'join', 'inner', 'left', 'right', 'cross', 'natural', 'full', 'outer', 'group', 'order', 'having', 'limit', 'union', 'using', 'select', 'window', 'set']);
+const SQL_WORDS = ['SELECT', 'FROM', 'WHERE', 'GROUP BY', 'HAVING', 'ORDER BY', 'LIMIT', 'INNER JOIN', 'LEFT JOIN', 'RIGHT JOIN', 'JOIN', 'ON', 'AS', 'AND', 'OR', 'NOT', 'IN', 'EXISTS', 'BETWEEN', 'LIKE', 'IS NULL', 'IS NOT NULL', 'DISTINCT', 'COUNT', 'SUM', 'AVG', 'MIN', 'MAX', 'ROUND', 'CASE', 'WHEN', 'THEN', 'ELSE', 'END', 'UNION', 'WITH', 'DESC', 'ASC', 'YEAR', 'MONTH', 'QUARTER', 'DATEDIFF', 'TIMESTAMPDIFF', 'DATE_FORMAT', 'CONCAT', 'COALESCE', 'IFNULL', 'CURDATE', 'OVER', 'PARTITION BY', 'RANK', 'LAG'];
+function aliasMap(text) {
+  const code = text.replace(/'(?:[^'\\]|\\.|'')*'?|"(?:[^"\\]|\\.)*"?/g, "''").replace(/--[^\n]*|#[^\n]*|\/\*[\s\S]*?(\*\/|$)/g, ' ');
+  const toks = code.match(/`[^`]*`|\w+|[^\s\w]/g) || [];
+  const map = {};
+  for (let i = 0; i < toks.length; i++) {
+    const w = toks[i].toLowerCase();
+    if (w !== 'from' && w !== 'join') continue;
+    let j = i + 1;
+    while (j < toks.length) {
+      const table = TABLE_BY_LOWER[toks[j].replace(/`/g, '').toLowerCase()];
+      if (!table) break;
+      map[table.toLowerCase()] = table; j++;
+      if (toks[j] && toks[j].toLowerCase() === 'as') j++;
+      if (toks[j] && /^`?\w+`?$/.test(toks[j]) && !NOT_ALIAS.has(toks[j].toLowerCase())) { map[toks[j].replace(/`/g, '').toLowerCase()] = table; j++; }
+      if (w === 'from' && toks[j] === ',') { j++; continue; }
+      break;
+    }
+  }
+  return map;
+}
+const hintItem = (text, info, cls) => ({ text, info, render: el => { el.innerHTML = '<span class="hn">' + esc(text) + '</span><span class="ht ' + (cls || '') + '">' + esc(info) + '</span>'; } });
+function sqlHint(ed) {
+  const cur = ed.getCursor(), line = ed.getLine(cur.line).slice(0, cur.ch);
+  const map = aliasMap(ed.getValue());
+  const dot = line.match(/(`?\w+`?)\.(\w*)$/);
+  if (dot) {
+    const q = dot[1].replace(/`/g, '').toLowerCase();
+    const table = map[q] || TABLE_BY_LOWER[q];
+    if (!table) return null;
+    const pref = dot[2].toLowerCase(), info = SCHEMA[table];
+    const cols = info.cols.filter(c => c.c.toLowerCase().startsWith(pref)).concat(pref ? info.cols.filter(c => !c.c.toLowerCase().startsWith(pref) && c.c.toLowerCase().includes(pref)) : []);
+    if (!cols.length) return null;
+    return { list: cols.map(c => hintItem(c.c, c.t.replace(/^ENUM.*/i, 'ENUM') + (c.pk ? ' · PK' : '') + (info.fk[c.c] ? ' · FK' : ''))), from: CodeMirror.Pos(cur.line, cur.ch - dot[2].length), to: cur };
+  }
+  const wm = line.match(/(\w*)$/), pref = wm[1].toLowerCase();
+  const out = [], seen = new Set();
+  const add = (t, info, cls) => { const k = t.toLowerCase(); if (seen.has(k) || !k.startsWith(pref)) return; seen.add(k); out.push(hintItem(t, info, cls)); };
+  for (const [a, t] of Object.entries(map)) if (a !== t.toLowerCase()) add(a, 'àlies de ' + t, 'al');
+  const used = [...new Set(Object.values(map))];
+  if (pref) for (const t of used) for (const c of SCHEMA[t].cols) add(c.c, t, '');
+  for (const t of Object.keys(SCHEMA)) add(t, 'taula', 'tb');
+  if (pref) for (const w of SQL_WORDS) add(w, 'SQL', 'kw');
+  if (!out.length) return null;
+  return { list: out.slice(0, 80), from: CodeMirror.Pos(cur.line, cur.ch - wm[1].length), to: cur };
+}
+if (window.CodeMirror) {
+  cm = CodeMirror.fromTextArea(ta, {
+    mode: 'text/x-mysql', lineNumbers: true, matchBrackets: true, indentUnit: 2, lineWrapping: true,
+    hintOptions: { hint: sqlHint, completeSingle: false },
+    extraKeys: { 'Ctrl-Enter': () => doRun(), 'Cmd-Enter': () => doRun(), 'Shift-Ctrl-Enter': () => doCheck(), 'Shift-Cmd-Enter': () => doCheck(), 'Ctrl-Space': 'autocomplete' }
+  });
+  // en escriure «alias.» s'obre sola la llista de columnes
+  cm.on('inputRead', (ed, ch) => { if (ch.text.length === 1 && ch.text[0] === '.' && !ed.state.completionActive) ed.showHint({ hint: sqlHint, completeSingle: false }); });
+  cm.on('change', () => saveDraft());
+} else {
+  ta.addEventListener('input', saveDraft);
+  ta.addEventListener('keydown', ev => { if ((ev.ctrlKey || ev.metaKey) && ev.key === 'Enter') { ev.preventDefault(); ev.shiftKey ? doCheck() : doRun(); } });
+}
+const getSQL = () => (cm ? cm.getValue() : ta.value);
+function setSQL(v, focus) { if (cm) { cm.setValue(v); cm.setCursor(cm.lineCount(), 0); if (focus) cm.focus(); } else ta.value = v; }
+function insertText(t) { if (cm) { cm.replaceSelection(t); cm.focus(); } else { ta.setRangeText(t, ta.selectionStart, ta.selectionEnd, 'end'); ta.focus(); } }
+let draftTimer = null;
+function saveDraft() { clearTimeout(draftTimer); draftTimer = setTimeout(() => { S.drafts[cur().id] = getSQL(); save(); }, 400); }
+
+/* ================= Motor (worker) ================= */
+let worker = null, ready = false, reqSeq = 0;
+const pending = new Map();
+const LOCAL = location.protocol === 'file:';
+function loadScript(src) {
+  return new Promise((res, rej) => { const sc = document.createElement('script'); sc.src = src; sc.onload = res; sc.onerror = () => rej(new Error('No s\'ha trobat el fitxer ' + src + ' a la carpeta de l\'aplicació.')); document.head.appendChild(sc); });
+}
+async function startWorker() {
+  ready = false; setBusy(true);
+  try {
+    if (LOCAL) {
+      // obert amb doble clic (file://): el navegador no deixa carregar worker.js ni llegir dades.txt,
+      // així que el motor i les dades vénen com a scripts i el worker es crea en memòria
+      if (!window.WORKER_SRC || !window.DADES_SQL) {
+        $('resInfo').textContent = 'Carregant el motor i les dades locals…';
+        await loadScript('motor.js'); await loadScript('dades.js');
+      }
+      worker = new Worker(URL.createObjectURL(new Blob([window.WORKER_SRC], { type: 'text/javascript' })));
+    } else {
+      worker = new Worker('worker.js');
+    }
+  } catch (e) { showFb('err', 'No s\'ha pogut iniciar el motor SQL', '<p>' + esc(e.message) + '</p>'); return; }
+  worker.onmessage = ev => {
+    const m = ev.data;
+    if (m.type === 'progress') { $('loadFill').style.width = m.pct + '%'; $('resInfo').textContent = m.fase + '…'; return; }
+    if (m.type === 'ready') { ready = true; setBusy(false); $('loadFill').style.width = '100%'; setTimeout(() => { $('loadFill').style.width = '0'; }, 800); $('resInfo').textContent = 'Base de dades a punt'; return; }
+    const p = pending.get(m.reqId); if (p) { pending.delete(m.reqId); clearTimeout(p.timer); p.resolve(m); }
+    else if (m.type === 'error' && m.fase === 'init') showFb('err', 'No s\'ha pogut carregar la base de dades', esc(m.error));
+  };
+  worker.onerror = ev => showFb('err', 'Error del motor SQL', esc(ev.message || 'error desconegut'));
+  worker.postMessage(LOCAL ? { type: 'init', esquema: window.ESQUEMA_SQL, dades: window.DADES_SQL } : { type: 'init' });
+}
+function ask(msg) {
+  return new Promise(resolve => {
+    const reqId = ++reqSeq;
+    const timer = setTimeout(() => {
+      pending.delete(reqId); worker.terminate(); startWorker();
+      resolve({ type: 'error', error: 'La consulta ha trigat més de 12 segons i s\'ha aturat. Sol passar quan falta una condició de JOIN i es combinen totes les files de dues taules.' });
+    }, 12000);
+    pending.set(reqId, { resolve, timer });
+    worker.postMessage(Object.assign({ reqId }, msg));
+  });
+}
+function setBusy(b) { $('runBtn').disabled = b; $('checkBtn').disabled = b; }
+
+/* ================= Render ================= */
+function renderTop() {
+  const xp = xpOf(S), ri = rankOf(xp), next = RANKS[ri + 1];
+  $('rankName').textContent = RANKS[ri][1];
+  $('xpText').textContent = next ? xp + ' XP · ' + (next[0] - xp) + ' per a ' + next[1] : xp + ' XP · rang màxim';
+  const lo = RANKS[ri][0], hi = next ? next[0] : XP_TOTAL;
+  $('xpFill').style.width = Math.min(100, 100 * (xp - lo) / Math.max(1, hi - lo)) + '%';
+  $('rankIcon').innerHTML = '<circle cx="20" cy="20" r="18" fill="#ffc94d"/><text x="20" y="26" text-anchor="middle" font-family="Space Grotesk,sans-serif" font-weight="700" font-size="16" fill="#0a2540">' + (ri + 1) + '</text>';
+  $('hello').textContent = S.nom ? 'Hola, ' + S.nom : 'Playground de consultes';
+  const e = cur();
+  $('floors').innerHTML = PLANTES.map(p => {
+    const f = EXS.filter(x => x.lvl === p.n), d = f.filter(x => S.solved[x.id]).length;
+    return '<button class="floor' + (e && e.lvl === p.n ? ' on' : '') + '" data-floor="' + p.n + '" title="' + esc(p.desc) + '"><span>Planta ' + p.n + ' · ' + d + '/' + f.length + '</span><b>' + esc(p.nom) + '</b><div class="bar"><i style="width:' + (100 * d / f.length) + '%"></i></div></button>';
+  }).join('');
+}
+function renderEx() {
+  const e = cur(); if (!e) return;
+  S.cur = e.id;
+  $('exTitle').textContent = 'Exercici ' + e.n + ' de ' + EXS.length;
+  $('exLvl').textContent = 'Planta ' + e.lvl + ' · ' + PLANTES[e.lvl - 1].nom;
+  const st = $('exState');
+  if (S.solved[e.id]) { st.className = 'chip ok'; st.textContent = 'Resolt'; }
+  else if (S.skipped[e.id]) { st.className = 'chip skip'; st.textContent = 'Saltat'; }
+  else { st.className = 'chip'; st.textContent = 'Pendent'; }
+  $('exText').textContent = e.text;
+  $('exOrigen').textContent = 'Original: ' + e.origen;
+  $('exXp').textContent = XP_LVL(e.lvl) + ' XP';
+  $('exTags').innerHTML = e.tags.map(t => '<span class="tag">' + esc(t) + '</span>').join('');
+  renderHints(e);
+  $('prev').disabled = e.n <= 1;
+  $('next').disabled = e.n >= EXS.length || !unlocked(EXS[e.n]);
+  $('skip').hidden = !!(S.solved[e.id] || S.skipped[e.id]) || e.n >= EXS.length;
+  setSQL(S.drafts[e.id] != null ? S.drafts[e.id] : '');
+  if (S.solved[e.id]) showSolved(e); else hideFb();
+  renderTop(); save();
+}
+function hideFb() { $('fb').className = 'fb'; $('fb').innerHTML = ''; }
+function showFb(kind, title, html, scroll) { const f = $('fb'); f.className = 'fb show ' + kind + ' pop'; f.innerHTML = '<h3>' + esc(title) + '</h3>' + (html || ''); if (scroll) f.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }
+const PISTA_CADA = 3, PISTES_MAX = 5;
+const pistesObertes = e => Math.min(PISTES_MAX, (e.hints || []).length, Math.floor((S.fails[e.id] || 0) / PISTA_CADA));
+const NOMS_PISTA = ['Taules', 'Estructura', 'Unions i filtres', 'Agrupació i ordre', 'Columnes'];
+// les pistes estan desactivades per defecte: cada alumne decideix si les vol veure (S.pistesOn)
+const vistesSet = e => { const v = S.pv && S.pv[e.id]; return Array.isArray(v) ? v : []; };
+const pistesVistes = e => vistesSet(e).length;
+function renderHints(e, nova) {
+  const box = $('exHints'), n = pistesObertes(e), f = S.fails[e.id] || 0;
+  const sw = '<label class="sw"><input type="checkbox" id="hintToggle"' + (S.pistesOn ? ' checked' : '') + '><span></span>Pistes</label>';
+  let html;
+  if (!S.pistesOn) {
+    html = '<h4>' + sw + '<small>desactivades</small></h4>';
+  } else if (!n) {
+    html = '<h4>' + sw + '<small>cap disponible encara</small></h4>' +
+      (!S.solved[e.id] ? '<p class="next">Primera pista després de ' + PISTA_CADA + ' comprovacions errades' + (f ? ' (en portes ' + f + ').' : '.') + '</p>' : '');
+  } else {
+    const falten = PISTA_CADA - (f % PISTA_CADA);
+    html = '<h4>' + sw + '<span class="dots" aria-label="' + n + ' de ' + PISTES_MAX + ' pistes disponibles">' + Array.from({ length: PISTES_MAX }, (_, i) => '<i class="' + (i < n ? 'on' : '') + '"></i>').join('') + '</span><small>' + n + ' de ' + PISTES_MAX + ' disponibles · fes clic per obrir-les</small></h4>' +
+      e.hints.slice(0, n).map((h, i) => '<details class="pista' + (nova && i === n - 1 ? ' nova' : '') + '" data-i="' + (i + 1) + '"><summary><b>Pista ' + (i + 1) + ' · ' + NOMS_PISTA[i] + '</b>' + (vistesSet(e).includes(i + 1) ? '<small>vista</small>' : '') + '</summary><p>' + esc(h.t) + '</p>' + (h.sql ? '<pre>' + esc(h.sql) + '</pre>' : '') + '</details>').join('') +
+      (n < PISTES_MAX && !S.solved[e.id] ? '<p class="next">Pròxima pista després de ' + falten + (falten === 1 ? ' comprovació errada més.' : ' comprovacions errades més.') + '</p>' : '');
+  }
+  box.innerHTML = html;
+  $('hintToggle').onchange = ev => { S.pistesOn = ev.target.checked; save(); renderHints(e); };
+  box.querySelectorAll('details.pista').forEach(d => d.addEventListener('toggle', () => {
+    if (!d.open) return;
+    S.pv = S.pv || {};
+    const i = +d.dataset.i;
+    if (!vistesSet(e).includes(i)) { S.pv[e.id] = vistesSet(e).concat(i); save(); const sm = d.querySelector('summary'); if (!sm.querySelector('small')) sm.insertAdjacentHTML('beforeend', '<small>vista</small>'); }
+  }));
+}
+function failCheck(e) {
+  if (S.solved[e.id]) return '';
+  const abans = pistesObertes(e);
+  S.fails[e.id] = (S.fails[e.id] || 0) + 1;
+  const ara = pistesObertes(e);
+  renderHints(e, ara > abans && S.pistesOn);
+  if (ara > abans && S.pistesOn) { toast('Nova pista disponible', 'Pista ' + ara + ' de ' + PISTES_MAX + ': ' + NOMS_PISTA[ara - 1].toLowerCase()); return '<p>Tens una pista nova disponible a sota de l\'enunciat.</p>'; }
+  return '';
+}
+function solHtml(e) { return '<details><summary>Veure la consulta de referència</summary><pre>' + esc(e.sql) + '</pre></details>'; }
+function showSolved(e) {
+  const s = S.solved[e.id];
+  showFb('good', 'Exercici resolt', '<p>El vas resoldre el ' + esc(when(s.t)) + (s.first ? ', a la primera' : ' després de ' + s.tries + ' comprovacions') + (s.pistes ? ', amb ' + s.pistes + (s.pistes === 1 ? ' pista' : ' pistes') : '') + '. Pots tornar a provar-hi altres solucions.</p>' + solHtml(e));
+}
+function renderTable(r, ms) {
+  const box = $('resBox');
+  if (!r || !r.columns.length) { box.innerHTML = '<div class="empty"><b>Sense columnes</b>La consulta no ha retornat cap taula.</div>'; $('resInfo').textContent = ''; return; }
+  $('resInfo').textContent = r.total.toLocaleString('ca') + (r.total === 1 ? ' fila' : ' files') + (r.total > r.values.length ? ' (se\'n mostren ' + r.values.length + ')' : '') + ' · ' + r.columns.length + (r.columns.length === 1 ? ' columna' : ' columnes') + (ms != null ? ' · ' + Math.round(ms) + ' ms' : '');
+  if (!r.values.length) { box.innerHTML = '<table><thead><tr>' + r.columns.map(c => '<th>' + esc(c) + '</th>').join('') + '</tr></thead></table><div class="empty"><b>0 files</b>La consulta funciona però no retorna cap fila.</div>'; return; }
+  box.innerHTML = '<table><thead><tr>' + r.columns.map(c => '<th>' + esc(c) + '</th>').join('') + '</tr></thead><tbody>' +
+    r.values.map(row => '<tr>' + row.map(v => v === null ? '<td class="null">NULL</td>' : typeof v === 'number' ? '<td class="num">' + esc(fmtNum(v)) + '</td>' : '<td>' + esc(v) + '</td>').join('') + '</tr>').join('') + '</tbody></table>';
+}
+
+/* ================= Accions ================= */
+function addHist(id, entry) { (S.hist[id] = S.hist[id] || []).unshift(entry); if (S.hist[id].length > 40) S.hist[id].length = 40; }
+async function doRun() {
+  if (!ready) return; const e = cur(); const sql = getSQL(); if (!sql.trim()) return;
+  setBusy(true); const m = await ask({ type: 'run', sql }); setBusy(false);
+  if (m.type === 'error') { showFb('err', 'Error a la consulta', '<p>' + esc(m.error) + '</p>'); addHist(e.id, { t: Date.now(), sql, k: 'run', ok: null, msg: m.error }); }
+  else { renderTable(m.result, m.ms); if (!S.solved[e.id]) hideFb(); addHist(e.id, { t: Date.now(), sql, k: 'run', ok: null, msg: m.result.total + ' files' }); }
+  save();
+}
+async function doCheck() {
+  if (!ready) return; const e = cur(); const sql = getSQL(); if (!sql.trim()) return;
+  setBusy(true); const m = await ask({ type: 'check', id: e.id, sql }); setBusy(false);
+  S.checks[e.id] = (S.checks[e.id] || 0) + 1;
+  if (m.type === 'error') {
+    const np = failCheck(e);
+    showFb('err', 'Error a la consulta', '<p>' + esc(m.error) + '</p>' + np, true);
+    addHist(e.id, { t: Date.now(), sql, k: 'check', ok: false, msg: m.error }); save(); return;
+  }
+  renderTable(m.result, m.ms);
+  if (m.check.ok) {
+    addHist(e.id, { t: Date.now(), sql, k: 'check', ok: true, msg: 'Correcte' });
+    if (S.solved[e.id]) { showFb('good', 'Correcte!', '<p>Aquesta solució també és vàlida. L\'exercici ja estava resolt.</p>' + solHtml(e)); save(); return; }
+    const xpBefore = xpOf(S), rBefore = rankOf(xpBefore);
+    S.solved[e.id] = { t: Date.now(), tries: S.checks[e.id], first: S.checks[e.id] === 1, pistes: pistesVistes(e) };
+    delete S.skipped[e.id]; S.days[today()] = 1; markDirty(true);
+    const xpAfter = xpOf(S), rAfter = rankOf(xpAfter);
+    const nous = BADGES.filter(b => !S.badges[b.id] && b.ok(S));
+    nous.forEach(b => { S.badges[b.id] = Date.now(); });
+    const nextEx = EXS.find(x => x.n > e.n && !S.solved[x.id]);
+    showFb('good', 'Correcte! Exercici resolt', '<div class="xp">+' + XP_LVL(e.lvl) + ' XP</div>' +
+      (rAfter > rBefore ? '<p><b>Has pujat de rang: ' + esc(RANKS[rAfter][1]) + '</b></p>' : '') +
+      (nous.length ? '<div class="newbadges">' + nous.map(b => badgeSvg(b, 48)).join('') + '</div><p>Insígnies noves: ' + nous.map(b => esc(b.nom)).join(', ') + '</p>' : '') +
+      solHtml(e) + (nextEx ? '<div class="actions"><button class="btn gold" id="goNext">Següent exercici: ' + nextEx.n + '</button></div>' : ''), true);
+    if (nextEx) $('goNext').onclick = () => { S.cur = nextEx.id; renderEx(); window.scrollTo({ top: 0 }); };
+    if (rAfter > rBefore) toast('Nou rang', RANKS[rAfter][1]);
+    nous.forEach(b => toast('Insígnia: ' + b.nom, b.desc, badgeSvg(b, 36)));
+    $('exState').className = 'chip ok'; $('exState').textContent = 'Resolt'; $('skip').hidden = true; renderHints(e);
+    $('next').disabled = e.n >= EXS.length;
+    renderTop();
+  } else {
+    addHist(e.id, { t: Date.now(), sql, k: 'check', ok: false, msg: m.check.msg });
+    const extra = /^(cols|rows)$/.test(m.check.code) ? '' : 'S\'esperen ' + m.expected.cols + (m.expected.cols === 1 ? ' columna' : ' columnes') + ' i ' + m.expected.rows + (m.expected.rows === 1 ? ' fila' : ' files') + '. ';
+    const np = failCheck(e);
+    showFb('bad', 'Encara no', '<p>' + esc(m.check.msg) + '</p><p>' + extra + 'Comprovació número ' + S.checks[e.id] + ' d\'aquest exercici.</p>' + np, true);
+  }
+  save();
+}
+function go(delta) { const e = cur(); const t = EXS[e.n - 1 + delta]; if (t && unlocked(t)) { S.cur = t.id; renderEx(); } }
+$('prev').onclick = () => go(-1);
+$('next').onclick = () => go(1);
+$('skip').onclick = () => {
+  const e = cur();
+  modal('Saltar l\'exercici ' + e.n, '<p>Passaràs al següent sense els ' + XP_LVL(e.lvl) + ' XP. El podràs reprendre quan vulguis des de la llista d\'exercicis.</p>', [
+    ['Cancel·la', null], ['Saltar', () => { S.skipped[e.id] = Date.now(); const t = EXS[e.n]; if (t) S.cur = t.id; renderEx(); save(true); }]]);
+};
+$('runBtn').onclick = doRun; $('checkBtn').onclick = doCheck;
+$('histBtn').onclick = () => openPanel('historial');
+$('floors').onclick = ev => { const b = ev.target.closest('[data-floor]'); if (b) { listFilter.lvl = +b.dataset.floor; openPanel('llista'); } };
+
+/* ================= Modal ================= */
+function modal(title, html, buttons) {
+  const m = $('modal');
+  $('modalBox').innerHTML = '<h2 id="modalTitle">' + esc(title) + '</h2>' + html + '<div class="row">' + buttons.map((b, i) => '<button class="btn' + (i === buttons.length - 1 ? ' pri' : '') + '" data-i="' + i + '">' + esc(b[0]) + '</button>').join('') + '</div>';
+  m.classList.add('open');
+  m.querySelectorAll('[data-i]').forEach(btn => btn.onclick = () => { const f = buttons[+btn.dataset.i][1]; const keep = f && f() === false; if (!keep) m.classList.remove('open'); });
+  const first = m.querySelector('input,button.pri'); if (first) first.focus();
+}
+
+/* ================= Panells ================= */
+const listFilter = { st: 'tots', lvl: 0 };
+let histTab = 'aquest';
+const PANELS = {
+  llista: ['Exercicis', () => {
+    const fr = frontier();
+    const items = EXS.filter(e => (!listFilter.lvl || e.lvl === listFilter.lvl) &&
+      (listFilter.st === 'tots' || (listFilter.st === 'resolts' && S.solved[e.id]) || (listFilter.st === 'saltats' && S.skipped[e.id] && !S.solved[e.id]) || (listFilter.st === 'pendents' && !S.solved[e.id])));
+    const c = cur();
+    return '<p>L\'ordre és el mateix per a tota la classe. Pots obrir qualsevol exercici fins al ' + fr + ', que és el següent per fer; saltar-ne un en desbloqueja el següent.</p>' +
+      '<div class="filters">' + [['tots', 'Tots'], ['pendents', 'Pendents'], ['resolts', 'Resolts'], ['saltats', 'Saltats']].map(([k, l]) => '<button data-st="' + k + '" aria-pressed="' + (listFilter.st === k) + '">' + l + '</button>').join('') +
+      '<select id="lvlSel" aria-label="Planta"><option value="0">Totes les plantes</option>' + PLANTES.map(p => '<option value="' + p.n + '"' + (listFilter.lvl === p.n ? ' selected' : '') + '>Planta ' + p.n + ' · ' + esc(p.nom) + '</option>').join('') + '</select></div>' +
+      '<div class="exlist">' + (items.length ? items.map(e => {
+        const lock = e.n > fr, st = S.solved[e.id] ? 'ok' : S.skipped[e.id] ? 'skip' : lock ? 'lock' : '';
+        return '<button class="exitem' + (e.id === c.id ? ' cur' : '') + '" data-ex="' + esc(e.id) + '"' + (lock ? ' disabled' : '') + '><span class="n">' + e.n + '</span><span><span class="t">' + esc(e.text) + '</span></span><span class="dot ' + st + '" title="' + (st === 'ok' ? 'Resolt' : st === 'skip' ? 'Saltat' : lock ? 'Bloquejat' : 'Pendent') + '"></span></button>';
+      }).join('') : '<p>No hi ha exercicis amb aquest filtre.</p>') + '</div>';
+  }, body => {
+    body.querySelectorAll('[data-st]').forEach(b => b.onclick = () => { listFilter.st = b.dataset.st; refreshPanel(); });
+    body.querySelector('#lvlSel').onchange = ev => { listFilter.lvl = +ev.target.value; refreshPanel(); };
+    body.querySelectorAll('[data-ex]').forEach(b => b.onclick = () => { S.cur = b.dataset.ex; closePanel(); renderEx(); });
+    const c = body.querySelector('.exitem.cur'); if (c) c.scrollIntoView({ block: 'center' });
+  }],
+  esquema: ['Esquema de la base de dades', () => {
+    const E = window.ESQUEMA || {};
+    return '<p>Fes clic al nom d\'una taula o d\'una columna per escriure-la a l\'editor. També pots executar <code>SHOW TABLES</code> o <code>DESCRIBE Hotels</code>.</p><input type="search" class="schemaQ" placeholder="Cerca una taula o columna" aria-label="Cerca a l\'esquema"><div class="tables schemaList" style="margin-top:10px">' +
+      Object.entries(E).map(([t, info]) => '<details data-t="' + esc(t.toLowerCase()) + '" data-c="' + esc(info.cols.map(c => c.c).join(' ').toLowerCase()) + '"><summary><span>' + esc(t) + '</span><small>' + info.n.toLocaleString('ca') + ' files</small></summary><div class="cols">' +
+        '<button class="col" data-ins="' + esc(t) + '"><code>' + esc(t) + '</code><span>inserir el nom de la taula</span></button>' +
+        info.cols.map(c => '<button class="col" data-ins="' + esc(c.c) + '"><code>' + esc(c.c) + (c.pk ? '<span class="k pk">PK</span>' : '') + (info.fk[c.c] ? '<span class="k fk">FK</span>' : '') + '</code><span>' + esc(c.t) + (info.fk[c.c] ? ' → ' + esc(info.fk[c.c]) : '') + (c.gen ? ' · calculada' : '') + '</span></button>').join('') + '</div></details>').join('') + '</div>';
+  }, body => {
+    body.querySelectorAll('[data-ins]').forEach(b => b.onclick = () => { insertText(b.dataset.ins); if (!body.closest('.dock')) toast('Inserit a l\'editor', b.dataset.ins); });
+    body.querySelector('.schemaQ').oninput = ev => {
+      const q = ev.target.value.trim().toLowerCase();
+      body.querySelectorAll('.schemaList details').forEach(d => { const hit = !q || d.dataset.t.includes(q) || d.dataset.c.includes(q); d.hidden = !hit; if (q && hit && !d.dataset.t.includes(q)) d.open = true; });
+    };
+  }],
+  historial: ['Consultes anteriors', () => {
+    const e = cur();
+    let list;
+    if (histTab === 'aquest') list = (S.hist[e.id] || []).map(h => [e, h]);
+    else list = EXS.flatMap(x => (S.hist[x.id] || []).map(h => [x, h])).sort((a, b) => b[1].t - a[1].t).slice(0, 150);
+    return '<div class="tabs filters"><button data-tab="aquest" aria-pressed="' + (histTab === 'aquest') + '">Exercici ' + e.n + '</button><button data-tab="tot" aria-pressed="' + (histTab === 'tot') + '">Totes</button></div>' +
+      (list.length ? list.map(([x, h], i) => '<div class="hitem"><div class="h"><span class="pill ' + (h.k === 'run' ? (h.msg && /files$/.test(h.msg) ? 'run' : 'err') : h.ok ? 'ok' : 'ko') + '">' + (h.k === 'run' ? 'Executada' : h.ok ? 'Correcta' : 'Incorrecta') + '</span><span>Exercici ' + x.n + '</span><span>' + esc(when(h.t)) + '</span><span>' + esc(h.msg || '') + '</span></div><pre>' + esc(h.sql) + '</pre><div class="row"><button class="btn" data-load="' + i + '">Carregar a l\'editor</button></div></div>').join('')
+        : '<p>Encara no hi ha consultes desades' + (histTab === 'aquest' ? ' per a aquest exercici' : '') + '. Cada vegada que executes o comproves una consulta, es guarda aquí.</p>');
+  }, body => {
+    const e = cur();
+    const list = histTab === 'aquest' ? (S.hist[e.id] || []).map(h => [e, h]) : EXS.flatMap(x => (S.hist[x.id] || []).map(h => [x, h])).sort((a, b) => b[1].t - a[1].t).slice(0, 150);
+    body.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => { histTab = b.dataset.tab; refreshPanel(); });
+    body.querySelectorAll('[data-load]').forEach(b => b.onclick = () => { const [x, h] = list[+b.dataset.load]; closePanel(); if (x.id !== cur().id) { S.cur = x.id; renderEx(); } setSQL(h.sql, true); saveDraft(); });
+  }],
+  insignies: ['Insígnies i rangs', () => {
+    const xp = xpOf(S), ri = rankOf(xp);
+    return '<div class="stats"><div class="stat"><b>' + Object.keys(S.badges).length + '/' + BADGES.length + '</b><small>insígnies</small></div><div class="stat"><b>' + xp + '</b><small>XP de ' + XP_TOTAL + '</small></div><div class="stat"><b>' + nSolved(S) + '</b><small>resolts de ' + EXS.length + '</small></div></div>' +
+      '<h3>Insígnies</h3><div class="badges">' + BADGES.map(b => {
+        const got = !!S.badges[b.id], [c0, t] = b.p(S), c = got ? t : Math.min(c0, t);
+        return '<div class="badge' + (got ? ' got' : ' off') + '">' + badgeSvg(b) + '<b>' + esc(b.nom) + '</b><small>' + esc(b.desc) + '</small>' +
+          '<div class="prog" role="progressbar" aria-valuemin="0" aria-valuemax="' + t + '" aria-valuenow="' + c + '" aria-label="' + esc(b.nom) + '"><i style="width:' + (100 * c / t) + '%"></i></div>' +
+          '<div class="cnt">' + (got ? 'Aconseguida · ' + esc(when(S.badges[b.id])) : c + '/' + t) + '</div></div>';
+      }).join('') + '</div>' +
+      '<h3>Rangs de la carrera hotelera</h3><div class="ranks">' + RANKS.map((r, i) => '<div class="rk' + (i === ri ? ' on' : '') + '"><span>' + (i + 1) + '. ' + esc(r[1]) + '</span><span>' + r[0] + ' XP</span></div>').join('') + '</div>' +
+      '<h3>Experiència per planta</h3><p>' + PLANTES.map(p => 'Planta ' + p.n + ' (' + esc(p.nom) + '): ' + p.xp + ' XP per exercici').join('<br>') + '</p>';
+  }, () => {}],
+  progres: ['El teu progrés', () => {
+    return (ONLINE && SES
+      ? '<h3>El teu compte</h3><p><b>' + esc(SES.nom || SES.usuari) + '</b> · usuari <code>' + esc(SES.usuari) + '</code></p><p id="accSync">' + esc($('syncState').textContent || '') + '</p>' +
+        '<div class="actions"><button class="btn pri" id="saveNow">Desa ara</button><button class="btn" id="pwBtn">Canvia la contrasenya</button><button class="btn" id="outBtn">Tanca la sessió</button></div>'
+      : '<h3>Nom</h3><p>Apareix al codi d\'exportació perquè el professorat sàpiga de qui és.</p><div style="display:flex;gap:8px"><input type="text" id="nomIn" value="' + esc(S.nom) + '" placeholder="Nom i cognoms" aria-label="Nom"><button class="btn" id="nomSave">Desa</button></div>') +
+      '<h3>Resum</h3><div class="stats"><div class="stat"><b>' + nSolved(S) + '</b><small>resolts</small></div><div class="stat"><b>' + xpOf(S) + '</b><small>XP</small></div><div class="stat"><b>' + Object.keys(S.skipped).filter(k => !S.solved[k]).length + '</b><small>saltats</small></div></div>' +
+      '<p>' + PLANTES.map(p => { const f = EXS.filter(x => x.lvl === p.n); return 'Planta ' + p.n + ': ' + f.filter(x => S.solved[x.id]).length + ' de ' + f.length; }).join(' · ') + '</p>' +
+      (ONLINE ? '<p>El progrés es desa al teu compte automàticament i el recuperes entrant des de qualsevol ordinador. Si tenies progrés d\'abans en un codi HSQL, importa\'l aquí i passarà al teu compte.</p>'
+        : '<p>El progrés es desa automàticament en aquest navegador' + (storageOk ? '' : ' (ara mateix no es pot desar: exporta\'l abans de tancar)') + '. Per canviar d\'ordinador o entregar-lo, copia el codi i enganxa\'l a l\'altre lloc.</p>') +
+      '<h3>Exportar</h3><textarea class="box" id="expTxt" readonly aria-label="Codi de progrés"></textarea><div class="actions"><button class="btn pri" id="expCopy">Copiar el codi</button></div>' +
+      '<h3>Importar</h3><textarea class="box" id="impTxt" placeholder="Enganxa aquí un codi HSQL…" aria-label="Codi per importar"></textarea><div class="actions"><button class="btn" id="impBtn">Importar el codi</button><label class="btn" for="impFile">Obrir un fitxer…</label><input type="file" id="impFile" accept=".txt,.json,text/plain" class="sr"></div>' +
+      '<h3>Començar de nou</h3><div class="actions"><button class="btn" id="resetBtn">Esborrar tot el progrés</button></div>';
+  }, body => {
+    if (ONLINE && SES) {
+      body.querySelector('#saveNow').onclick = async () => { sync.dirty = true; await push(); const a = body.querySelector('#accSync'); if (a) a.textContent = $('syncState').textContent; };
+      body.querySelector('#outBtn').onclick = () => logout();
+      body.querySelector('#pwBtn').onclick = () => modal('Canviar la contrasenya', '<label class="sr" for="pwOld">Contrasenya actual</label><input type="password" id="pwOld" placeholder="Contrasenya actual" autocomplete="current-password"><div style="height:8px"></div><label class="sr" for="pwNew">Contrasenya nova</label><input type="password" id="pwNew" placeholder="Contrasenya nova (mínim 4 caràcters)" autocomplete="new-password"><p id="pwMsg" style="color:var(--pink);min-height:20px;margin:8px 0 0"></p>', [
+        ['Cancel·la', null], ['Canvia-la', () => {
+          const a = $('pwOld').value, n = $('pwNew').value;
+          api('/api/contrasenya', { method: 'POST', body: JSON.stringify({ actual: a, nova: n }) })
+            .then(() => { $('modal').classList.remove('open'); toast('Contrasenya canviada', 'La propera vegada entra amb la nova.'); })
+            .catch(e => { $('pwMsg').textContent = e.message; });
+          return false;
+        }]]);
+    } else body.querySelector('#nomSave').onclick = () => { S.nom = body.querySelector('#nomIn').value.trim().slice(0, 80); save(); renderTop(); refreshPanel(); toast('Nom desat', S.nom || '(sense nom)'); };
+    let code = '';
+    exportCode().then(c => { code = c; const t = body.querySelector('#expTxt'); if (t) t.value = c; });
+    body.querySelector('#expCopy').onclick = async () => {
+      const t = body.querySelector('#expTxt');
+      try { await navigator.clipboard.writeText(code); toast('Codi copiat', 'Ja el pots enganxar on vulguis.'); }
+      catch (e) { t.focus(); t.select(); toast('Selecciona i copia', 'El codi ja està seleccionat: prem Ctrl+C.'); }
+    };
+    body.querySelector('#impBtn').onclick = () => importCode(body.querySelector('#impTxt').value);
+    body.querySelector('#impFile').onchange = ev => { const f = ev.target.files[0]; if (!f) return; f.text().then(importCode); };
+    body.querySelector('#resetBtn').onclick = () => modal('Esborrar el progrés', '<p>S\'esborraran els exercicis resolts, l\'historial i les insígnies d\'aquest navegador. Si en vols conservar una còpia, copia abans el codi d\'exportació.</p>', [
+      ['Cancel·la', null], ['Esborra-ho tot', () => { const nom = S.nom; S = blank(); S.nom = nom; save(true); closePanel(); renderEx(); toast('Progrés esborrat', 'Tornes a començar des de l\'exercici 1.'); }]]);
+  }],
+  ajuda: ['Com funciona', () => '<div class="help">' +
+    '<h3>La idea</h3><p>Hi ha ' + EXS.length + ' exercicis repartits en cinc plantes de dificultat creixent. Dins de cada planta els conceptes van alternant. Executa per veure dades; Comprova per saber si resols l\'exercici.</p>' +
+    '<h3>Pistes</h3><p>Les pistes estan desactivades fins que les actives amb l\'interruptor de sota l\'enunciat, i les pots tornar a desactivar quan vulguis. Cada 3 comprovacions errades d\'un exercici (resultat incorrecte o error de la consulta) se\'n fa disponible una, fins a 5, i surten plegades: decideixes tu quan n\'obres una. Són: taules, estructura, unions i filtres, agrupació i ordre i, finalment, les columnes del SELECT. Executar no compta, només Comprovar. Les pistes no resten XP, però queda registrat quantes n\'has obert.</p>' +
+    '<h3>Com es corregeix</h3><ul><li>No es compara el text de la consulta, sinó el resultat: qualsevol consulta que tregui les mateixes dades és correcta.</li><li>Ha de tenir exactament les columnes que es demanen (ni una més ni una menys), en qualsevol ordre i amb qualsevol àlies.</li><li>Les files poden sortir en qualsevol ordre, excepte si l\'enunciat diu «ordena»: llavors es comprova l\'ordre.</li><li>Els números s\'accepten amb una diferència de fins a 0,01: pots arrodonir a 2 decimals o no.</li><li>Els textos no distingeixen majúscules i minúscules.</li></ul>' +
+    '<h3>Convencions dels enunciats</h3><ul><li>L\'import d\'una reserva és <code>import_final</code>, si no es diu el contrari.</li><li>Es compten totes les reserves, sigui quin sigui l\'estat, si l\'enunciat no filtra.</li><li>Els percentatges van de 0 a 100.</li><li>«Nom de l\'empleat» és només la columna <code>nom</code>; si cal, l\'enunciat demana també els cognoms.</li><li>«Avui» és el 2 de desembre de 2026: <code>CURDATE()</code> retorna aquesta data, igual que <code>NOW()</code> retorna 2026-12-02 12:00:00.</li><li>Quan es diu «per a cada restaurant/activitat/sala», és cada fila de la taula (n\'hi ha amb el mateix nom a diversos hotels).</li></ul>' +
+    '<h3>MySQL al navegador</h3><p>Les consultes s\'executen al teu navegador amb SQLite, adaptat perquè accepti la sintaxi MySQL de classe: <code>YEAR</code>, <code>MONTH</code>, <code>QUARTER</code>, <code>DATEDIFF</code>, <code>TIMESTAMPDIFF</code>, <code>DATE_ADD</code>/<code>DATE_SUB</code> i <code>INTERVAL</code>, <code>DATE_FORMAT</code>, <code>CONCAT</code>, <code>IF</code>, <code>LEFT</code>/<code>RIGHT</code>, <code>STDDEV</code>, <code>GROUP_CONCAT … SEPARATOR</code>, <code>ALL</code>/<code>ANY</code>, CTE (<code>WITH</code>) i funcions de finestra. La divisió és decimal, com a MySQL.</p><p>És de només lectura: <code>INSERT</code>, <code>UPDATE</code>, <code>DELETE</code> o <code>CREATE</code> no s\'executen. Si una consulta tarda més de 12 segons, s\'atura.</p>' +
+    '<h3>Tecles</h3><ul><li>Ctrl+Enter: executar</li><li>Ctrl+Shift+Enter: comprovar</li><li>Ctrl+Espai: completar taules, àlies, columnes de les taules de la consulta i paraules clau</li><li>En escriure un àlies o una taula seguit de punt (per exemple <code>h.</code>) apareixen les columnes de la seva taula</li></ul>' +
+    '<h3>On es desa</h3><p>Tot (exercicis resolts, esborranys, historial i insígnies) es desa en aquest navegador. Des de Progrés pots copiar un codi per entregar-lo o continuar en un altre ordinador.</p></div>', () => {}]
+};
+let openName = null;
+const canDock = () => window.matchMedia('(min-width: 900px)').matches;
+let docked = false;
+try { docked = localStorage.getItem('hotelsql.dock') === '1'; } catch (e) { /* sense emmagatzematge */ }
+function renderDock() { const b = $('dockBody'); b.innerHTML = PANELS.esquema[1](); PANELS.esquema[2](b); }
+function setDock(on) {
+  docked = on; document.body.classList.toggle('docked', on);
+  try { localStorage.setItem('hotelsql.dock', on ? '1' : '0'); } catch (e) { /* res */ }
+  if (on) renderDock(); else $('dockBody').innerHTML = '';
+  if (cm) setTimeout(() => cm.refresh(), 50);
+}
+$('unpin').onclick = () => setDock(false);
+$('pinBtn').onclick = () => { closePanel(); setDock(true); toast('Esquema fixat a l\'esquerra', 'El pots desfixar amb el botó Desfixa.'); };
+if (docked) setDock(true);
+function openPanel(name) {
+  if (name === 'esquema' && docked && canDock()) { const q = $('dockBody').querySelector('.schemaQ'); if (q) q.focus(); return; }
+  openName = name; $('drawerTitle').textContent = PANELS[name][0];
+  $('pinBtn').hidden = !(name === 'esquema' && canDock());
+  refreshPanel(); $('drawer').classList.add('open'); $('drawer').setAttribute('aria-hidden', 'false');
+  setTimeout(() => $('drawer').querySelector('header button').focus(), 0);
+}
+function refreshPanel() { const b = $('drawerBody'); b.innerHTML = PANELS[openName][1](); PANELS[openName][2](b); }
+function closePanel() { $('drawer').classList.remove('open'); $('drawer').setAttribute('aria-hidden', 'true'); openName = null; }
+document.querySelectorAll('[data-panel]').forEach(b => b.onclick = () => openPanel(b.dataset.panel));
+$('drawer').addEventListener('click', ev => { if (ev.target.closest('[data-close]')) closePanel(); });
+document.addEventListener('keydown', ev => { if (ev.key === 'Escape') { if ($('modal').classList.contains('open')) $('modal').classList.remove('open'); else if (openName) closePanel(); } });
+
+/* ================= Exportar / importar ================= */
+function hash(str) { let h = 2166136261; for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619); } return (h >>> 0).toString(36); }
+const toB64 = bytes => { let s = ''; for (let i = 0; i < bytes.length; i += 32768) s += String.fromCharCode.apply(null, bytes.subarray(i, i + 32768)); return btoa(s); };
+const fromB64 = b64 => Uint8Array.from(atob(b64), c => c.charCodeAt(0));
+async function exportCode() {
+  const data = { app: 'hotel-sql', v: 1, nom: S.nom, exportat: Date.now(), xp: xpOf(S), resolts: nSolved(S), estat: S };
+  const json = JSON.stringify(data);
+  const bytes = new TextEncoder().encode(json);
+  if (window.CompressionStream) {
+    try {
+      const gz = new Uint8Array(await new Response(new Blob([bytes]).stream().pipeThrough(new CompressionStream('gzip'))).arrayBuffer());
+      return 'HSQL2:' + hash(json + 'hotel') + ':' + toB64(gz);
+    } catch (e) { /* sense compressió */ }
+  }
+  return 'HSQL1:' + hash(json + 'hotel') + ':' + toB64(bytes);
+}
+async function importCode(txt) {
+  const t = String(txt || '').trim();
+  const m = t.match(/^HSQL([12]):([0-9a-z]+):([A-Za-z0-9+/=\s]+)$/);
+  let data = null;
+  try {
+    if (m) {
+      let bytes = fromB64(m[3].replace(/\s/g, ''));
+      if (m[1] === '2') bytes = new Uint8Array(await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer());
+      const json = new TextDecoder().decode(bytes);
+      if (hash(json + 'hotel') !== m[2]) throw new Error('signatura');
+      data = JSON.parse(json);
+    }
+  } catch (e) { data = null; }
+  if (!data || data.app !== 'hotel-sql' || !data.estat) { modal('Codi no vàlid', '<p>El codi no és un codi de progrés de Hotel SQL o s\'ha copiat incomplet. Ha de començar per <code>HSQL</code>.</p>', [['D\'acord', null]]); return; }
+  modal('Importar el progrés', '<p>Codi de <b>' + esc(data.nom || 'sense nom') + '</b>, exportat el ' + esc(when(data.exportat)) + ': ' + data.resolts + ' exercicis resolts i ' + data.xp + ' XP.</p><p>Substituirà el progrés actual d\'aquest navegador.</p>', [
+    ['Cancel·la', null], ['Importa', () => { const nomCompte = ONLINE && SES ? SES.nom : null; S = Object.assign(blank(), data.estat); if (nomCompte) S.nom = nomCompte; save(true); closePanel(); renderEx(); toast('Progrés importat', nSolved(S) + ' exercicis resolts'); }]]);
+}
+
+/* ================= Comptes i desat al núvol ================= */
+const sync = { sha: null, timer: null, due: 0, busy: false, dirty: false, lastResum: '' };
+function setSync(st, txt) { const el = $('syncState'); if (!el || !ONLINE) return; el.hidden = false; el.dataset.s = st; el.textContent = txt; }
+function markDirty(urgent) {
+  if (!ONLINE || !SES) return;
+  sync.dirty = true;
+  if (!sync.busy) setSync('pend', 'Canvis pendents de desar');
+  // es manté el termini més proper: un desat normal no endarrereix un desat urgent pendent
+  const due = Date.now() + (urgent ? 1200 : 40000);
+  if (!sync.timer || due < sync.due) { clearTimeout(sync.timer); sync.due = due; sync.timer = setTimeout(push, due - Date.now()); }
+}
+async function api(path, opts) {
+  opts = opts || {};
+  const headers = { 'Content-Type': 'application/json' };
+  if (SES && SES.token) headers.Authorization = 'Bearer ' + SES.token;
+  let r;
+  try { r = await fetch(API + path, Object.assign({}, opts, { headers })); }
+  catch (e) { const x = new Error('No hi ha connexió amb el servidor.'); x.status = 0; throw x; }
+  let j = {}; try { j = await r.json(); } catch (e) { /* res */ }
+  if (!r.ok) { const x = new Error(j.error || ('Error del servidor (' + r.status + ')')); x.status = r.status; throw x; }
+  return j;
+}
+function resumOf(s) {
+  return { nom: s.nom, resolts: nSolved(s), xp: xpOf(s), plantes: PLANTES.map(p => floorCount(s, p.n)), saltats: Object.keys(s.skipped).filter(k => !s.solved[k]).length,
+    pistes: Object.values(s.pv || {}).reduce((a, v) => a + (Array.isArray(v) ? v.length : 0), 0), insignies: Object.keys(s.badges).length,
+    comprovacions: Object.values(s.checks).reduce((a, b) => a + b, 0), actual: (BY_ID.get(s.cur) || {}).n || 1, dia: today() };
+}
+function estatPerDesar(s) {
+  // l'historial es limita a les 1.200 consultes més recents perquè el fitxer no creixi sense fi
+  const c = Object.assign({}, s), all = [];
+  for (const [id, arr] of Object.entries(s.hist || {})) for (const h of arr) all.push([id, h]);
+  if (all.length > 1200) {
+    all.sort((a, b) => b[1].t - a[1].t); c.hist = {};
+    for (const [id, h] of all.slice(0, 1200)) (c.hist[id] = c.hist[id] || []).push(h);
+  }
+  return c;
+}
+async function push(keepalive) {
+  clearTimeout(sync.timer); sync.timer = null;
+  if (!ONLINE || !SES || !sync.dirty) return;
+  if (sync.busy) { sync.timer = setTimeout(push, 3000); return; }
+  sync.busy = true; sync.dirty = false; setSync('busy', 'Desant…');
+  try {
+    const body = { estat: estatPerDesar(S), sha: sync.sha };
+    const resum = resumOf(S), rs = JSON.stringify(resum);
+    if (rs !== sync.lastResum) body.resum = resum;
+    const txt = JSON.stringify(body);
+    const j = await api('/api/progres', { method: 'PUT', body: txt, keepalive: !!keepalive && txt.length < 60000 });
+    sync.sha = j.sha; if (body.resum) sync.lastResum = rs;
+    setSync('ok', 'Progrés desat al teu compte');
+  } catch (e) {
+    sync.dirty = true;
+    if (e.status === 401) { setSync('err', 'Cal tornar a entrar'); showLogin('La sessió ha caducat. Torna a entrar: el progrés d\'aquest ordinador es desarà en entrar.'); }
+    else { setSync('err', 'Sense connexió: es desarà més tard'); sync.timer = setTimeout(push, 30000); }
+  } finally {
+    sync.busy = false;
+    if (sync.dirty && !sync.timer && SES) sync.timer = setTimeout(push, 5000);
+  }
+}
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden' && sync.dirty) push(true); });
+window.addEventListener('pagehide', () => { if (ONLINE && SES && sync.dirty) push(true); });
+function showLogin(msg) {
+  $('login').classList.add('open'); $('logMsg').textContent = msg || '';
+  if (SES && SES.usuari) $('logUser').value = SES.usuari;
+  setTimeout(() => ($('logUser').value ? $('logPass') : $('logUser')).focus(), 50);
+}
+function hideLogin() { $('login').classList.remove('open'); $('logPass').value = ''; }
+$('loginForm').addEventListener('submit', async ev => {
+  ev.preventDefault();
+  const usuari = $('logUser').value.trim(), contrasenya = $('logPass').value;
+  if (!usuari || !contrasenya) return;
+  $('logBtn').disabled = true; $('logMsg').textContent = '';
+  try {
+    const prev = SES && SES.usuari;
+    const j = await api('/api/login', { method: 'POST', body: JSON.stringify({ usuari, contrasenya }) });
+    SES = { token: j.token, usuari: j.usuari, nom: j.nom };
+    try { localStorage.setItem('hotelsql.sessio', JSON.stringify(SES)); } catch (e) { /* res */ }
+    if (prev === j.usuari && sync.dirty) { hideLogin(); push(); }   // només havia caducat la sessió
+    else await openAccount();
+  } catch (e) { $('logMsg').textContent = e.message; }
+  finally { $('logBtn').disabled = false; }
+});
+async function openAccount() {
+  KEY = keyFor(SES.usuari);
+  let local = null;
+  try { const raw = localStorage.getItem(KEY); if (raw) local = JSON.parse(raw); } catch (e) { /* res */ }
+  setSync('busy', 'Carregant el teu progrés…');
+  let remote = null, offline = false;
+  try { const j = await api('/api/progres'); remote = j.estat; sync.sha = j.sha; }
+  catch (e) {
+    if (e.status === 401) {
+      const u = SES.usuari; SES = null; try { localStorage.removeItem('hotelsql.sessio'); } catch (x) { /* res */ }
+      setSync('err', 'Cal tornar a entrar'); showLogin('La sessió ha caducat. Torna a entrar, si us plau.'); $('logUser').value = u; setTimeout(() => $('logPass').focus(), 60); return;
+    }
+    offline = true;
+  }
+  // es queda la versió més recent: la del compte o la que hi hagi en aquest ordinador sense desar
+  const useLocal = local && (!remote || (local.mod || 0) > (remote.mod || 0));
+  S = Object.assign(blank(), useLocal ? local : (remote || {}));
+  S.nom = SES.nom || S.nom;
+  acctReady = true; writeLocal(); hideLogin(); renderEx();
+  sync.lastResum = '';
+  if (useLocal || !remote) markDirty(true); else { sync.dirty = false; setSync('ok', 'Progrés desat al teu compte'); }
+  if (offline) { setSync('err', 'Sense connexió: es desarà més tard'); toast('Sense connexió', 'Treballes amb la còpia d\'aquest ordinador; es desarà al teu compte quan torni la connexió.'); }
+  else toast('Hola, ' + (SES.nom || SES.usuari), nSolved(S) + ' exercicis resolts');
+}
+async function logout() {
+  if (sync.dirty) await push();
+  if (sync.dirty) toast('Canvis sense desar al compte', 'Queden guardats en aquest ordinador i es desaran la propera vegada que hi entris.');
+  acctReady = false; SES = null; try { localStorage.removeItem('hotelsql.sessio'); } catch (e) { /* res */ }
+  sync.sha = null; sync.dirty = false; clearTimeout(sync.timer);
+  KEY = 'hotelsql.sense-sessio'; S = blank(); closePanel(); renderEx(); $('syncState').hidden = true;
+  showLogin('Has tancat la sessió.');
+}
+
+/* ================= Inici ================= */
+if (!EXS.length) { $('exText').textContent = 'No s\'han pogut carregar els exercicis. Recarrega la pàgina.'; }
+else {
+  renderEx();
+  startWorker();
+  if (ONLINE) { if (SES) openAccount(); else showLogin(); }
+  let asked = !!ONLINE;
+  if (!ONLINE) { try { asked = !!localStorage.getItem('hotelsql.nom-demanat'); localStorage.setItem('hotelsql.nom-demanat', '1'); } catch (e) { /* sense emmagatzematge */ } }
+  if (!S.nom && !asked) {
+    modal('Benvingut/da a Hotel SQL', '<p>Resol consultes sobre la base de dades d\'una cadena hotelera i puja de rang. Com et dius? El nom només s\'usa al codi d\'exportació.</p><input type="text" id="firstName" placeholder="Nom i cognoms" aria-label="Nom">', [
+      ['Ara no', null], ['Comença', () => { S.nom = ($('firstName').value || '').trim().slice(0, 80); save(); renderTop(); }]]);
+  }
+}
+}
+</script>
+</body>
+</html>

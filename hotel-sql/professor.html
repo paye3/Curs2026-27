@@ -1,0 +1,281 @@
+<!DOCTYPE html>
+<html lang="ca">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hotel SQL · Professorat</title>
+<meta name="robots" content="noindex">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0b1622);--ink:light-dark(#0a2540,#e6edf5);--mute:light-dark(#53657a,#9db0c4);--line:light-dark(#d9e2ec,#22374d);--card:light-dark(#fff,#0f1e2e);--tint:light-dark(#f2f6fb,#122436);--navy:#0a2540;--sky:#8fd3ff;--gold:#ffc94d;--pink:#e0336a;--green:#14845a}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif}
+h1,h2,h3{font-family:"Space Grotesk",Inter,sans-serif;margin:0;line-height:1.15}
+button,input,textarea,select{font:inherit;color:inherit}
+button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-visible{outline:3px solid var(--sky);outline-offset:2px}
+.btn{min-height:44px;padding:0 16px;border-radius:10px;border:1px solid var(--line);background:var(--card);font-weight:600;cursor:pointer;display:inline-flex;align-items:center;gap:8px}
+.btn.pri{background:var(--navy);color:#fff;border-color:var(--navy)}.btn.sm{min-height:36px;padding:0 10px;font-size:14px}
+.btn:disabled{opacity:.5;cursor:not-allowed}
+input[type=text],input[type=password],input[type=search],textarea,select{font-size:16px;border:1px solid var(--line);border-radius:10px;padding:10px 12px;background:var(--card);width:100%}
+textarea{min-height:150px;font-family:"JetBrains Mono",monospace;font-size:14px}
+code,pre{font-family:"JetBrains Mono",monospace}
+.top{background:var(--navy);color:#fff;padding:14px 16px}
+.top .row{max-width:1400px;margin:0 auto;display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.top h1{font-size:24px;margin-right:auto}.top small{color:var(--sky);display:block;font-size:13px}
+.top .btn{background:#ffffff14;border-color:#ffffff40;color:#fff}
+main{max-width:1400px;margin:0 auto;padding:16px}
+.stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-bottom:16px}
+.stat{background:var(--tint);border-radius:12px;padding:12px}.stat b{font:700 30px "Space Grotesk";display:block}.stat small{color:var(--mute)}
+@media(max-width:700px){.stats{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.tools{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:12px}
+.tools input{max-width:280px}.tools select{max-width:240px}
+.scroll{overflow-x:auto;border:1px solid var(--line);border-radius:12px}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{padding:8px 10px;border-bottom:1px solid var(--line);text-align:left;vertical-align:middle;white-space:nowrap}
+th{background:var(--tint);font-weight:600}
+td.num{text-align:right;font-variant-numeric:tabular-nums}
+tr.off td{opacity:.5}
+.bar{height:8px;background:var(--tint);border-radius:4px;overflow:hidden;min-width:90px;border:1px solid var(--line)}.bar i{display:block;height:100%;background:var(--gold)}
+.fl{display:flex;gap:3px}.fl span{width:22px;height:8px;border-radius:2px;background:var(--tint);border:1px solid var(--line);overflow:hidden;display:block}.fl span i{display:block;height:100%;background:var(--green)}
+.mute{color:var(--mute)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;margin-bottom:16px}
+.card h2{font-size:20px;margin-bottom:8px}
+.msg{min-height:22px;font-weight:600;margin-top:8px}.msg.err{color:var(--pink)}.msg.ok{color:var(--green)}
+.login{min-height:100vh;display:grid;place-items:center;background:var(--navy);padding:16px}
+.login form{background:var(--bg);border-radius:18px;padding:24px;width:min(400px,100%)}
+.login h1{font-size:26px;margin-bottom:6px}.login p{color:var(--mute);margin:0 0 12px}
+.modal{position:fixed;inset:0;background:#0a254099;display:none;align-items:flex-start;justify-content:center;padding:24px 16px;z-index:40;overflow:auto}
+.modal.open{display:flex}.modal .box{background:var(--bg);border-radius:16px;padding:20px;width:min(760px,100%);border:1px solid var(--line)}
+.modal h2{font-size:22px;margin-bottom:10px}
+.modal pre{background:var(--tint);padding:8px;border-radius:8px;font-size:13px;white-space:pre-wrap;max-height:120px;overflow:auto;margin:4px 0 10px}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+<section class="login" id="loginView">
+  <form id="loginForm">
+    <h1>Hotel SQL · Professorat</h1>
+    <p>Accés al panell de la classe: alumnes, contrasenyes i progrés.</p>
+    <label for="pw">Contrasenya de professor</label>
+    <input type="password" id="pw" autocomplete="current-password" required>
+    <div style="height:12px"></div>
+    <button class="btn pri" type="submit" style="width:100%;justify-content:center">Entra</button>
+    <div class="msg err" id="loginMsg" role="alert"></div>
+  </form>
+</section>
+
+<div id="app" hidden>
+<header class="top"><div class="row">
+  <h1>Hotel SQL · Professorat<small id="srvInfo"></small></h1>
+  <button class="btn" id="refresh">Actualitza</button>
+  <button class="btn" id="csvBtn">Descarrega CSV</button>
+  <a class="btn" href="./" style="text-decoration:none">Obre el playground</a>
+  <button class="btn" id="outBtn">Surt</button>
+</div></header>
+<main>
+  <div class="stats" id="stats"></div>
+
+  <div class="tools">
+    <input type="search" id="q" placeholder="Cerca un alumne" aria-label="Cerca un alumne">
+    <select id="sort" aria-label="Ordena per">
+      <option value="nom">Ordena per nom</option><option value="resolts">Més exercicis resolts</option><option value="xp">Més XP</option><option value="activitat">Activitat més recent</option><option value="menys">Menys exercicis resolts</option>
+    </select>
+    <label class="mute"><input type="checkbox" id="showOff"> Mostra els desactivats</label>
+  </div>
+  <div class="scroll"><table>
+    <thead><tr><th>Alumne</th><th>Usuari</th><th>Resolts</th><th>Progrés</th><th>Plantes 1-5</th><th>XP</th><th>Exercici actual</th><th>Saltats</th><th>Pistes</th><th>Comprovacions</th><th>Última activitat</th><th></th></tr></thead>
+    <tbody id="rows"><tr><td colspan="12" class="mute">Carregant…</td></tr></tbody>
+  </table></div>
+
+  <div class="card" style="margin-top:16px">
+    <h2>Donar d'alta alumnes</h2>
+    <p class="mute">Una línia per alumne: <code>usuari; Nom i cognoms; contrasenya</code>. Si deixes la contrasenya en blanc, se'n genera una. L'usuari només pot tenir lletres sense accents, números, punt, guió i guió baix. Si l'usuari ja existeix, se n'actualitzen el nom i la contrasenya.</p>
+    <textarea id="bulk" placeholder="anna.puig; Anna Puig Serra; &#10;biel.mas; Biel Mas Ferrer; Hotel2027"></textarea>
+    <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:10px"><button class="btn pri" id="addBtn">Dona'ls d'alta</button></div>
+    <div class="msg" id="addMsg" role="status"></div>
+    <div id="creds" hidden>
+      <h3 style="margin-top:12px">Credencials per repartir</h3>
+      <p class="mute">Copia-les ara: les contrasenyes es desen xifrades i després no es poden tornar a veure.</p>
+      <textarea id="credsTxt" readonly></textarea>
+      <div style="display:flex;gap:8px;margin-top:8px"><button class="btn sm" id="credsCopy">Copia</button><button class="btn sm" id="credsCsv">Descarrega CSV</button></div>
+    </div>
+  </div>
+</main>
+</div>
+
+<div class="modal" id="modal" role="dialog" aria-modal="true"><div class="box" id="modalBox"></div></div>
+
+<script src="config.js"></script>
+<script src="exercicis.js"></script>
+<script>
+{
+const API = String(self.HOTEL_API || '').replace(/\/+$/, '');
+const EXS = self.EXERCICIS || [];
+const BY_ID = new Map(EXS.map(e => [e.id, e]));
+const FLOOR_TOTALS = [1, 2, 3, 4, 5].map(l => EXS.filter(e => e.lvl === l).length);
+const $ = id => document.getElementById(id);
+const esc = v => String(v == null ? '' : v).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+let TOKEN = sessionStorage.getItem('hotelsql.prof') || null;
+let CLASSE = [];
+
+async function api(path, opts) {
+  opts = opts || {};
+  const headers = { 'Content-Type': 'application/json' };
+  if (TOKEN) headers.Authorization = 'Bearer ' + TOKEN;
+  let r;
+  try { r = await fetch(API + path, Object.assign({}, opts, { headers })); }
+  catch (e) { throw new Error('No hi ha connexió amb el servidor (' + API + ').'); }
+  let j = {}; try { j = await r.json(); } catch (e) { /* res */ }
+  if (r.status === 401 && path !== '/api/admin/login') { logout('La sessió ha caducat.'); }
+  if (!r.ok) throw new Error(j.error || ('Error del servidor (' + r.status + ')'));
+  return j;
+}
+function logout(msg) {
+  TOKEN = null; sessionStorage.removeItem('hotelsql.prof');
+  $('app').hidden = true; $('loginView').hidden = false; $('loginMsg').textContent = msg || '';
+}
+$('loginForm').addEventListener('submit', async ev => {
+  ev.preventDefault(); $('loginMsg').textContent = '';
+  if (!API) { $('loginMsg').textContent = 'Falta l\'adreça del servidor a config.js.'; return; }
+  try {
+    const j = await api('/api/admin/login', { method: 'POST', body: JSON.stringify({ contrasenya: $('pw').value }) });
+    TOKEN = j.token; sessionStorage.setItem('hotelsql.prof', TOKEN); $('pw').value = ''; start();
+  } catch (e) { $('loginMsg').textContent = e.message; }
+});
+$('outBtn').onclick = () => logout('Has sortit del panell.');
+
+const fmtDate = s => { if (!s) return '—'; const d = new Date(s); return d.toLocaleDateString('ca', { day: '2-digit', month: '2-digit' }) + ' ' + d.toLocaleTimeString('ca', { hour: '2-digit', minute: '2-digit' }); };
+async function start() {
+  $('loginView').hidden = true; $('app').hidden = false; $('srvInfo').textContent = 'Servidor: ' + API;
+  await load();
+}
+async function load() {
+  $('rows').innerHTML = '<tr><td colspan="12" class="mute">Carregant…</td></tr>';
+  try { CLASSE = (await api('/api/admin/classe')).usuaris; render(); }
+  catch (e) { $('rows').innerHTML = '<tr><td colspan="12" class="msg err">' + esc(e.message) + '</td></tr>'; }
+}
+$('refresh').onclick = load;
+['q', 'sort', 'showOff'].forEach(id => $(id).addEventListener('input', render));
+
+function rowsSorted() {
+  const q = $('q').value.trim().toLowerCase(), off = $('showOff').checked;
+  const r = CLASSE.filter(u => (off || u.actiu) && (!q || (u.nom + ' ' + u.usuari).toLowerCase().includes(q)));
+  const k = $('sort').value, R = u => u.resum || {};
+  const by = { nom: (a, b) => a.nom.localeCompare(b.nom, 'ca'), resolts: (a, b) => (R(b).resolts || 0) - (R(a).resolts || 0), menys: (a, b) => (R(a).resolts || 0) - (R(b).resolts || 0),
+    xp: (a, b) => (R(b).xp || 0) - (R(a).xp || 0), activitat: (a, b) => String(R(b).actualitzat || '').localeCompare(String(R(a).actualitzat || '')) }[k];
+  return r.sort(by);
+}
+function render() {
+  const act = CLASSE.filter(u => u.actiu), R = u => u.resum || {};
+  const amb = act.filter(u => u.resum);
+  const mitjana = amb.length ? amb.reduce((a, u) => a + (R(u).resolts || 0), 0) / amb.length : 0;
+  const avui = new Date().toISOString().slice(0, 10);
+  $('stats').innerHTML = [
+    [act.length, 'alumnes actius'], [amb.length, 'han començat'],
+    [mitjana.toFixed(1).replace('.', ','), 'exercicis resolts de mitjana (de ' + EXS.length + ')'],
+    [act.filter(u => String(R(u).actualitzat || '').startsWith(avui)).length, 'amb activitat avui']
+  ].map(([v, l]) => '<div class="stat"><b>' + esc(v) + '</b><small>' + esc(l) + '</small></div>').join('');
+  const rows = rowsSorted();
+  $('rows').innerHTML = rows.length ? rows.map(u => {
+    const r = R(u), res = r.resolts || 0;
+    const ex = r.actual ? 'Ex. ' + r.actual : '—';
+    return '<tr class="' + (u.actiu ? '' : 'off') + '"><td><b>' + esc(u.nom) + '</b>' + (u.actiu ? '' : ' <span class="mute">(desactivat)</span>') + '</td><td><code>' + esc(u.usuari) + '</code></td>' +
+      '<td class="num">' + res + '</td><td><div class="bar" title="' + res + ' de ' + EXS.length + '"><i style="width:' + (100 * res / EXS.length) + '%"></i></div></td>' +
+      '<td><div class="fl">' + FLOOR_TOTALS.map((t, i) => '<span title="Planta ' + (i + 1) + ': ' + ((r.plantes || [])[i] || 0) + ' de ' + t + '"><i style="width:' + (100 * ((r.plantes || [])[i] || 0) / t) + '%"></i></span>').join('') + '</div></td>' +
+      '<td class="num">' + (r.xp || 0) + '</td><td>' + ex + '</td><td class="num">' + (r.saltats || 0) + '</td><td class="num">' + (r.pistes || 0) + '</td><td class="num">' + (r.comprovacions || 0) + '</td>' +
+      '<td>' + fmtDate(r.actualitzat) + '</td>' +
+      '<td><button class="btn sm" data-det="' + esc(u.usuari) + '">Detall</button> <button class="btn sm" data-pw="' + esc(u.usuari) + '">Contrasenya</button> <button class="btn sm" data-act="' + esc(u.usuari) + '">' + (u.actiu ? 'Desactiva' : 'Activa') + '</button></td></tr>';
+  }).join('') : '<tr><td colspan="12" class="mute">Encara no hi ha alumnes. Dona\'ls d\'alta a sota.</td></tr>';
+}
+$('rows').addEventListener('click', async ev => {
+  const b = ev.target.closest('button'); if (!b) return;
+  if (b.dataset.det) detall(b.dataset.det);
+  if (b.dataset.pw) canviPw(b.dataset.pw);
+  if (b.dataset.act) {
+    const u = CLASSE.find(x => x.usuari === b.dataset.act); b.disabled = true;
+    try { await api('/api/admin/usuaris', { method: 'POST', body: JSON.stringify({ usuaris: [{ usuari: u.usuari, actiu: !u.actiu }] }) }); u.actiu = !u.actiu; render(); }
+    catch (e) { alertBox(e.message); b.disabled = false; }
+  }
+});
+
+function modal(html) { $('modalBox').innerHTML = html + '<div style="display:flex;justify-content:flex-end;margin-top:14px"><button class="btn" id="mClose">Tanca</button></div>'; $('modal').classList.add('open'); $('mClose').onclick = () => $('modal').classList.remove('open'); }
+function alertBox(t) { modal('<h2>Atenció</h2><p>' + esc(t) + '</p>'); }
+document.addEventListener('keydown', ev => { if (ev.key === 'Escape') $('modal').classList.remove('open'); });
+$('modal').addEventListener('click', ev => { if (ev.target.id === 'modal') $('modal').classList.remove('open'); });
+
+const genPw = () => { const a = 'abcdefghjkmnpqrstuvwxyz23456789'; let s = ''; const r = crypto.getRandomValues(new Uint8Array(8)); for (const x of r) s += a[x % a.length]; return s; };
+function canviPw(usuari) {
+  const u = CLASSE.find(x => x.usuari === usuari), nova = genPw();
+  modal('<h2>Nova contrasenya per a ' + esc(u.nom) + '</h2><p class="mute">Escriu-ne una o fes servir la proposada. L\'alumne la podrà canviar després des del seu panell de Progrés.</p><input type="text" id="newPw" value="' + nova + '" aria-label="Contrasenya nova"><div class="msg" id="pwMsg"></div><button class="btn pri" id="pwSave">Desa la contrasenya</button>');
+  $('pwSave').onclick = async () => {
+    try { await api('/api/admin/usuaris', { method: 'POST', body: JSON.stringify({ usuaris: [{ usuari, contrasenya: $('newPw').value }] }) }); $('pwMsg').className = 'msg ok'; $('pwMsg').textContent = 'Desada. Usuari: ' + usuari + ' · Contrasenya: ' + $('newPw').value; }
+    catch (e) { $('pwMsg').className = 'msg err'; $('pwMsg').textContent = e.message; }
+  };
+}
+async function detall(usuari) {
+  const u = CLASSE.find(x => x.usuari === usuari);
+  modal('<h2>' + esc(u.nom) + '</h2><p class="mute">Carregant el progrés…</p>');
+  try {
+    const { estat } = await api('/api/admin/progres?usuari=' + encodeURIComponent(usuari));
+    if (!estat) { modal('<h2>' + esc(u.nom) + '</h2><p>Encara no ha desat cap progrés.</p>'); return; }
+    const solved = Object.entries(estat.solved || {}).map(([id, v]) => [BY_ID.get(id), v]).filter(x => x[0]).sort((a, b) => a[0].n - b[0].n);
+    const fails = Object.entries(estat.fails || {}).filter(([id, n]) => n >= 3 && !(estat.solved || {})[id]).map(([id, n]) => [BY_ID.get(id), n]).filter(x => x[0]).sort((a, b) => b[1] - a[1]);
+    const hist = [];
+    for (const [id, arr] of Object.entries(estat.hist || {})) for (const h of arr) hist.push([BY_ID.get(id), h]);
+    hist.sort((a, b) => b[1].t - a[1].t);
+    modal('<h2>' + esc(u.nom) + ' · <code>' + esc(usuari) + '</code></h2>' +
+      '<p>' + solved.length + ' exercicis resolts · ' + Object.keys(estat.skipped || {}).filter(k => !(estat.solved || {})[k]).length + ' saltats · ' + Object.keys(estat.badges || {}).length + ' insígnies</p>' +
+      (fails.length ? '<h3>On s\'encalla (3 o més comprovacions errades, sense resoldre)</h3><p>' + fails.slice(0, 15).map(([e, n]) => 'Ex. ' + e.n + ' (' + n + ')').join(' · ') + '</p>' : '') +
+      '<h3>Exercicis resolts</h3><div class="scroll" style="max-height:240px"><table><thead><tr><th>Ex.</th><th>Planta</th><th>Data</th><th>Comprovacions</th><th>Pistes</th></tr></thead><tbody>' +
+      (solved.map(([e, v]) => '<tr><td>' + e.n + '</td><td>' + e.lvl + '</td><td>' + fmtDate(v.t) + '</td><td class="num">' + (v.tries || '') + '</td><td class="num">' + (v.pistes || 0) + '</td></tr>').join('') || '<tr><td colspan="5" class="mute">Cap encara</td></tr>') + '</tbody></table></div>' +
+      '<h3 style="margin-top:12px">Últimes consultes</h3>' + (hist.slice(0, 25).map(([e, h]) => '<div><span class="mute">' + fmtDate(h.t) + ' · Ex. ' + (e ? e.n : '?') + ' · ' + (h.k === 'run' ? 'executada' : h.ok ? 'correcta' : 'incorrecta') + '</span><pre>' + esc(h.sql) + '</pre></div>').join('') || '<p class="mute">Cap consulta desada.</p>'));
+  } catch (e) { modal('<h2>' + esc(u.nom) + '</h2><p class="msg err">' + esc(e.message) + '</p>'); }
+}
+
+function download(name, text) {
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['\ufeff' + text], { type: 'text/csv;charset=utf-8' }));
+  a.download = name; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 500);
+}
+const csvCell = v => '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"';
+$('csvBtn').onclick = () => {
+  const head = ['Usuari', 'Nom', 'Actiu', 'Resolts', 'XP', 'Planta 1', 'Planta 2', 'Planta 3', 'Planta 4', 'Planta 5', 'Exercici actual', 'Saltats', 'Pistes', 'Comprovacions', 'Insígnies', 'Última activitat'];
+  const lines = CLASSE.map(u => { const r = u.resum || {}, p = r.plantes || []; return [u.usuari, u.nom, u.actiu ? 'sí' : 'no', r.resolts || 0, r.xp || 0, p[0] || 0, p[1] || 0, p[2] || 0, p[3] || 0, p[4] || 0, r.actual || '', r.saltats || 0, r.pistes || 0, r.comprovacions || 0, r.insignies || 0, r.actualitzat || ''].map(csvCell).join(';'); });
+  download('hotel-sql-classe.csv', [head.map(csvCell).join(';')].concat(lines).join('\r\n'));
+};
+
+let lastCreds = [];
+$('addBtn').onclick = async () => {
+  const msg = $('addMsg'); msg.className = 'msg'; msg.textContent = '';
+  const linies = $('bulk').value.split('\n').map(l => l.trim()).filter(Boolean);
+  if (!linies.length) { msg.className = 'msg err'; msg.textContent = 'Escriu almenys un alumne.'; return; }
+  const items = [];
+  for (const [i, l] of linies.entries()) {
+    const [usuari, nom, pw] = l.split(/[;\t]/).map(x => (x || '').trim());
+    if (!/^[A-Za-z0-9][A-Za-z0-9._-]{1,39}$/.test(usuari || '')) { msg.className = 'msg err'; msg.textContent = 'Línia ' + (i + 1) + ': usuari no vàlid («' + (usuari || '') + '»).'; return; }
+    items.push({ usuari: usuari.toLowerCase(), nom: nom || usuari, contrasenya: pw || genPw() });
+  }
+  $('addBtn').disabled = true; const fets = [];
+  try {
+    for (let i = 0; i < items.length; i += 5) {
+      msg.textContent = 'Desant ' + Math.min(i + 5, items.length) + ' de ' + items.length + '…';
+      await api('/api/admin/usuaris', { method: 'POST', body: JSON.stringify({ usuaris: items.slice(i, i + 5) }) });
+      fets.push(...items.slice(i, i + 5));
+    }
+    msg.className = 'msg ok'; msg.textContent = fets.length + ' alumnes desats.'; $('bulk').value = '';
+  } catch (e) { msg.className = 'msg err'; msg.textContent = (fets.length ? fets.length + ' desats; ' : '') + 'error: ' + e.message; }
+  $('addBtn').disabled = false;
+  if (fets.length) {
+    lastCreds = fets; $('creds').hidden = false;
+    $('credsTxt').value = fets.map(x => x.nom + ' · usuari: ' + x.usuari + ' · contrasenya: ' + x.contrasenya).join('\n');
+    load();
+  }
+};
+$('credsCopy').onclick = async () => { try { await navigator.clipboard.writeText($('credsTxt').value); $('credsCopy').textContent = 'Copiat'; } catch (e) { $('credsTxt').select(); } };
+$('credsCsv').onclick = () => download('hotel-sql-credencials.csv', ['Nom;Usuari;Contrasenya'].concat(lastCreds.map(x => [x.nom, x.usuari, x.contrasenya].map(csvCell).join(';'))).join('\r\n'));
+
+if (TOKEN) start(); else if (!API) $('loginMsg').textContent = 'Falta l\'adreça del servidor a config.js.';
+}
+</script>
+</body>
+</html>

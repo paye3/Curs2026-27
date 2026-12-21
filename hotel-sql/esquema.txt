@@ -1,0 +1,725 @@
+CREATE TABLE Hotels (
+  codi_hotel INTEGER PRIMARY KEY  ,
+  nom TEXT COLLATE NOCASE NOT NULL,
+  codi TEXT COLLATE NOCASE UNIQUE NOT NULL,
+  cadena_id INTEGER NOT NULL,
+  categoria INTEGER CHECK (categoria BETWEEN 1 AND 5),
+  tipus TEXT COLLATE NOCASE NOT NULL,
+  adreca TEXT COLLATE NOCASE NOT NULL,
+  ciutat TEXT COLLATE NOCASE NOT NULL,
+  provincia TEXT COLLATE NOCASE NOT NULL,
+  pais TEXT COLLATE NOCASE NOT NULL,
+  codi_postal TEXT COLLATE NOCASE,
+  telefon TEXT COLLATE NOCASE,
+  email TEXT COLLATE NOCASE,
+  web TEXT COLLATE NOCASE,
+  latitud REAL,
+  longitud REAL,
+  any_construccio INTEGER,
+  any_renovacio INTEGER,
+  nombre_plantes INTEGER,
+  nombre_habitacions INTEGER NOT NULL,
+  capacitat_maxima INTEGER,
+  check_in_hora TEXT DEFAULT '15:00:00',
+  check_out_hora TEXT DEFAULT '11:00:00',
+  permet_mascotes INTEGER DEFAULT FALSE,
+  wifi_gratis INTEGER DEFAULT TRUE,
+  aparcament INTEGER DEFAULT FALSE,
+  piscina INTEGER DEFAULT FALSE,
+  gimnàs INTEGER DEFAULT FALSE,
+  spa INTEGER DEFAULT FALSE,
+  restaurant INTEGER DEFAULT FALSE,
+  bar INTEGER DEFAULT FALSE,
+  servei_habitacions INTEGER DEFAULT FALSE,
+  aire_condicionat INTEGER DEFAULT TRUE,
+  calefaccio INTEGER DEFAULT TRUE,
+  estat TEXT COLLATE NOCASE DEFAULT 'actiu',
+  data_obertura TEXT,
+  data_tancament TEXT,
+  valoracio_mitjana REAL DEFAULT 0.00,
+  nombre_ressenyes INTEGER DEFAULT 0,
+  descripcio TEXT COLLATE NOCASE,
+  data_creacio TEXT DEFAULT CURRENT_TIMESTAMP,
+  data_modificacio TEXT DEFAULT CURRENT_TIMESTAMP 
+);
+CREATE TABLE Clients (
+  codi_client INTEGER PRIMARY KEY  ,
+  tipus TEXT COLLATE NOCASE NOT NULL,
+  nom TEXT COLLATE NOCASE NOT NULL,
+  cognoms TEXT COLLATE NOCASE,
+  nom_complet TEXT COLLATE NOCASE,
+  dni_nif TEXT COLLATE NOCASE UNIQUE,
+  passaport TEXT COLLATE NOCASE,
+  email TEXT COLLATE NOCASE UNIQUE NOT NULL,
+  telefon TEXT COLLATE NOCASE,
+  telefon_alternatiu TEXT COLLATE NOCASE,
+  data_naixement TEXT,
+  genere TEXT COLLATE NOCASE,
+  nacionalitat TEXT COLLATE NOCASE,
+  idioma_preferit TEXT COLLATE NOCASE DEFAULT 'català',
+  adreca TEXT COLLATE NOCASE,
+  ciutat TEXT COLLATE NOCASE,
+  provincia TEXT COLLATE NOCASE,
+  pais TEXT COLLATE NOCASE DEFAULT 'Espanya',
+  codi_postal TEXT COLLATE NOCASE,
+  professio TEXT COLLATE NOCASE,
+  empresa TEXT COLLATE NOCASE,
+  estat_civil TEXT COLLATE NOCASE,
+  preferencies_alimentaries TEXT COLLATE NOCASE,
+  allergies TEXT COLLATE NOCASE,
+  necessitats_especials TEXT COLLATE NOCASE,
+  vip INTEGER DEFAULT FALSE,
+  programa_fidelitat INTEGER DEFAULT FALSE,
+  punts_fidelitat INTEGER DEFAULT 0,
+  descompte_percentatge REAL DEFAULT 0.00,
+  newsletter INTEGER DEFAULT TRUE,
+  promocions INTEGER DEFAULT TRUE,
+  estat TEXT COLLATE NOCASE DEFAULT 'actiu',
+  data_registre TEXT DEFAULT CURRENT_TIMESTAMP,
+  data_ultima_estada TEXT,
+  nombre_estades INTEGER DEFAULT 0,
+  import_total_gastat REAL DEFAULT 0.00,
+  valoracio_mitjana REAL DEFAULT 0.00,
+  observacions TEXT COLLATE NOCASE,
+  data_creacio TEXT DEFAULT CURRENT_TIMESTAMP,
+  data_modificacio TEXT DEFAULT CURRENT_TIMESTAMP 
+);
+CREATE TABLE Empleats (
+  codi_empleat INTEGER PRIMARY KEY  ,
+  codi_hotel INTEGER NOT NULL,
+  codi_departament INTEGER NOT NULL,
+  codi TEXT COLLATE NOCASE UNIQUE NOT NULL,
+  nom TEXT COLLATE NOCASE NOT NULL,
+  cognoms TEXT COLLATE NOCASE NOT NULL,
+  dni TEXT COLLATE NOCASE UNIQUE NOT NULL,
+  num_seguretat_social TEXT COLLATE NOCASE UNIQUE,
+  email TEXT COLLATE NOCASE UNIQUE,
+  telefon TEXT COLLATE NOCASE,
+  data_naixement TEXT NOT NULL,
+  genere TEXT COLLATE NOCASE,
+  nacionalitat TEXT COLLATE NOCASE,
+  adreca TEXT COLLATE NOCASE,
+  ciutat TEXT COLLATE NOCASE,
+  provincia TEXT COLLATE NOCASE,
+  pais TEXT COLLATE NOCASE,
+  codi_postal TEXT COLLATE NOCASE,
+  carrec TEXT COLLATE NOCASE NOT NULL,
+  nivell TEXT COLLATE NOCASE,
+  tipus_contracte TEXT COLLATE NOCASE,
+  data_contractacio TEXT NOT NULL,
+  data_fi_contracte TEXT,
+  salari_base REAL,
+  salari_brut REAL,
+  hores_setmanals INTEGER DEFAULT 40,
+  dies_vacances INTEGER DEFAULT 22,
+  dies_vacances_utilitzats INTEGER DEFAULT 0,
+  formacio TEXT COLLATE NOCASE,
+  certificacions TEXT COLLATE NOCASE,
+  idiomes TEXT COLLATE NOCASE,
+  experiencia_anys INTEGER DEFAULT 0,
+  supervisor_id INTEGER,
+  horari_torn TEXT COLLATE NOCASE,
+  estat TEXT COLLATE NOCASE DEFAULT 'actiu',
+  valoracio_rendiment REAL,
+  data_ultima_valoracio TEXT,
+  observacions TEXT COLLATE NOCASE,
+  data_creacio TEXT DEFAULT CURRENT_TIMESTAMP,
+  data_modificacio TEXT DEFAULT CURRENT_TIMESTAMP ,
+  FOREIGN KEY (codi_hotel) REFERENCES Hotels(codi_hotel),
+  FOREIGN KEY (supervisor_id) REFERENCES Empleats(codi_empleat)
+);
+CREATE TABLE Habitacions (
+  codi_habitacio INTEGER PRIMARY KEY  ,
+  codi_hotel INTEGER NOT NULL,
+  numero TEXT COLLATE NOCASE NOT NULL,
+  codi_tipus INTEGER NOT NULL,
+  planta INTEGER NOT NULL,
+  superficie REAL,
+  capacitat_adults INTEGER NOT NULL,
+  capacitat_nens INTEGER DEFAULT 0,
+  capacitat_total INTEGER,
+  llits_individuals INTEGER DEFAULT 0,
+  llits_dobles INTEGER DEFAULT 0,
+  llits_supletoris INTEGER DEFAULT 0,
+  bany_privat INTEGER DEFAULT TRUE,
+  dutxa INTEGER DEFAULT TRUE,
+  banyera INTEGER DEFAULT FALSE,
+  aire_condicionat INTEGER DEFAULT TRUE,
+  calefaccio INTEGER DEFAULT TRUE,
+  televisio INTEGER DEFAULT TRUE,
+  wifi INTEGER DEFAULT TRUE,
+  minibar INTEGER DEFAULT FALSE,
+  caixa_forta INTEGER DEFAULT TRUE,
+  terrassa INTEGER DEFAULT FALSE,
+  balco INTEGER DEFAULT FALSE,
+  vistes TEXT COLLATE NOCASE,
+  habitacio_accessible INTEGER DEFAULT FALSE,
+  fumadors INTEGER DEFAULT FALSE,
+  ultima_neteja TEXT,
+  estat TEXT COLLATE NOCASE DEFAULT 'disponible',
+  preu_base REAL NOT NULL,
+  observacions TEXT COLLATE NOCASE,
+  data_creacio TEXT DEFAULT CURRENT_TIMESTAMP,
+  data_modificacio TEXT DEFAULT CURRENT_TIMESTAMP ,
+  FOREIGN KEY (codi_hotel) REFERENCES Hotels(codi_hotel)
+);
+CREATE TABLE Reserves (
+  codi_reserva INTEGER PRIMARY KEY  ,
+  codi_client INTEGER NOT NULL,
+  codi_hotel INTEGER NOT NULL,
+  codi TEXT COLLATE NOCASE UNIQUE NOT NULL,
+  data_entrada TEXT NOT NULL,
+  data_sortida TEXT NOT NULL,
+  nombre_nits INTEGER,
+  nombre_adults INTEGER NOT NULL,
+  nombre_nens INTEGER DEFAULT 0,
+  nombre_total_persones INTEGER,
+  tipus_habitacio TEXT COLLATE NOCASE,
+  nombre_habitacions INTEGER DEFAULT 1,
+  estat TEXT COLLATE NOCASE DEFAULT 'pendent',
+  canal_reserva TEXT COLLATE NOCASE NOT NULL,
+  import_habitacions REAL NOT NULL,
+  import_serveis REAL DEFAULT 0.00,
+  import_taxes REAL DEFAULT 0.00,
+  import_total REAL,
+  descompte_percentatge REAL DEFAULT 0.00,
+  descompte_import REAL DEFAULT 0.00,
+  import_final REAL,
+  forma_pagament TEXT COLLATE NOCASE,
+  estat_pagament TEXT COLLATE NOCASE DEFAULT 'pendent',
+  data_check_in TEXT,
+  data_check_out TEXT,
+  peticions_especials TEXT COLLATE NOCASE,
+  origen_client TEXT COLLATE NOCASE,
+  promocio_aplicada TEXT COLLATE NOCASE,
+  codi_promocio TEXT COLLATE NOCASE,
+  valoracio REAL,
+  comentaris TEXT COLLATE NOCASE,
+  empleat_check_in INTEGER,
+  empleat_check_out INTEGER,
+  data_creacio TEXT DEFAULT CURRENT_TIMESTAMP,
+  data_modificacio TEXT DEFAULT CURRENT_TIMESTAMP ,
+  FOREIGN KEY (codi_client) REFERENCES Clients(codi_client),
+  FOREIGN KEY (codi_hotel) REFERENCES Hotels(codi_hotel)
+);
+CREATE TABLE Cadenes_Hoteleres (
+  codi_cadena INTEGER PRIMARY KEY  ,
+  nom TEXT COLLATE NOCASE NOT NULL,
+  codi TEXT COLLATE NOCASE UNIQUE NOT NULL,
+  pais_origen TEXT COLLATE NOCASE,
+  any_fundacio INTEGER,
+  nombre_hotels INTEGER DEFAULT 0,
+  web_oficial TEXT COLLATE NOCASE,
+  email_contacte TEXT COLLATE NOCASE,
+  telefon_central TEXT COLLATE NOCASE,
+  descripcio TEXT COLLATE NOCASE,
+  data_creacio TEXT DEFAULT CURRENT_TIMESTAMP,
+  data_modificacio TEXT DEFAULT CURRENT_TIMESTAMP 
+);
+CREATE TABLE Departaments (
+  codi_departament INTEGER PRIMARY KEY  ,
+  nom TEXT COLLATE NOCASE NOT NULL,
+  descripcio TEXT COLLATE NOCASE,
+  responsable_id INTEGER,
+  pressupost_anual REAL,
+  nombre_empleats INTEGER DEFAULT 0,
+  actiu INTEGER DEFAULT TRUE,
+  data_creacio TEXT DEFAULT CURRENT_TIMESTAMP,
+  data_modificacio TEXT DEFAULT CURRENT_TIMESTAMP 
+);
+CREATE TABLE Tipus_Habitacio (
+  codi_tipus INTEGER PRIMARY KEY  ,
+  nom TEXT COLLATE NOCASE NOT NULL,
+  descripcio TEXT COLLATE NOCASE,
+  capacitat_maxima INTEGER,
+  preu_base REAL,
+  superficie_minima REAL,
+  categoria TEXT COLLATE NOCASE,
+  actiu INTEGER DEFAULT TRUE,
+  data_creacio TEXT DEFAULT CURRENT_TIMESTAMP,
+  data_modificacio TEXT DEFAULT CURRENT_TIMESTAMP 
+);
+CREATE TABLE Serveis (
+  codi_servei INTEGER PRIMARY KEY  ,
+  nom TEXT COLLATE NOCASE NOT NULL,
+  descripcio TEXT COLLATE NOCASE,
+  preu REAL,
+  tipus TEXT COLLATE NOCASE,
+  categoria TEXT COLLATE NOCASE,
+  actiu INTEGER DEFAULT TRUE,
+  disponible_24h INTEGER DEFAULT FALSE,
+  data_creacio TEXT DEFAULT CURRENT_TIMESTAMP,
+  data_modificacio TEXT DEFAULT CURRENT_TIMESTAMP 
+);
+CREATE TABLE Factures (
+  codi_factura INTEGER PRIMARY KEY  ,
+  codi_reserva INTEGER NOT NULL,
+  numero_factura TEXT COLLATE NOCASE UNIQUE NOT NULL,
+  data_emissio TEXT NOT NULL,
+  data_venciment TEXT,
+  import_base REAL NOT NULL,
+  iva_percentatge REAL DEFAULT 21.00,
+  import_iva REAL,
+  import_total REAL,
+  estat TEXT COLLATE NOCASE DEFAULT 'emesa',
+  data_creacio TEXT DEFAULT CURRENT_TIMESTAMP,
+  data_modificacio TEXT DEFAULT CURRENT_TIMESTAMP ,
+  FOREIGN KEY (codi_reserva) REFERENCES Reserves(codi_reserva)
+);
+CREATE TABLE Pagaments (
+  codi_pagament INTEGER PRIMARY KEY  ,
+  codi_factura INTEGER NOT NULL,
+  import REAL NOT NULL,
+  data_pagament TEXT DEFAULT CURRENT_TIMESTAMP,
+  metode TEXT COLLATE NOCASE,
+  referencia TEXT COLLATE NOCASE,
+  estat TEXT COLLATE NOCASE DEFAULT 'pendent',
+  observacions TEXT COLLATE NOCASE,
+  data_creacio TEXT DEFAULT CURRENT_TIMESTAMP,
+  data_modificacio TEXT DEFAULT CURRENT_TIMESTAMP ,
+  FOREIGN KEY (codi_factura) REFERENCES Factures(codi_factura)
+);
+CREATE TABLE Promocions (
+  codi_promocio INTEGER PRIMARY KEY  ,
+  nom TEXT COLLATE NOCASE NOT NULL,
+  codi TEXT COLLATE NOCASE UNIQUE NOT NULL,
+  tipus TEXT COLLATE NOCASE,
+  valor REAL,
+  data_inici TEXT NOT NULL,
+  data_fi TEXT NOT NULL,
+  activa INTEGER DEFAULT TRUE,
+  usos_maxims INTEGER,
+  usos_actuals INTEGER DEFAULT 0,
+  data_creacio TEXT DEFAULT CURRENT_TIMESTAMP,
+  data_modificacio TEXT DEFAULT CURRENT_TIMESTAMP 
+);
+CREATE TABLE Neteja (
+  codi_neteja INTEGER PRIMARY KEY  ,
+  codi_habitacio INTEGER NOT NULL,
+  codi_empleat INTEGER NOT NULL,
+  data_neteja TEXT DEFAULT CURRENT_TIMESTAMP,
+  tipus TEXT COLLATE NOCASE,
+  estat TEXT COLLATE NOCASE DEFAULT 'pendent',
+  temps_estimat INTEGER,
+  temps_real INTEGER,
+  observacions TEXT COLLATE NOCASE,
+  data_creacio TEXT DEFAULT CURRENT_TIMESTAMP,
+  data_modificacio TEXT DEFAULT CURRENT_TIMESTAMP ,
+  FOREIGN KEY (codi_habitacio) REFERENCES Habitacions(codi_habitacio),
+  FOREIGN KEY (codi_empleat) REFERENCES Empleats(codi_empleat)
+);
+CREATE TABLE Manteniment (
+  codi_manteniment INTEGER PRIMARY KEY  ,
+  codi_habitacio INTEGER,
+  codi_hotel INTEGER,
+  tipus TEXT COLLATE NOCASE,
+  descripcio TEXT COLLATE NOCASE NOT NULL,
+  prioritat TEXT COLLATE NOCASE,
+  estat TEXT COLLATE NOCASE DEFAULT 'pendent',
+  cost_estimat REAL,
+  cost_real REAL,
+  data_programada TEXT,
+  data_inici TEXT,
+  data_fi TEXT,
+  data_creacio TEXT DEFAULT CURRENT_TIMESTAMP,
+  data_modificacio TEXT DEFAULT CURRENT_TIMESTAMP ,
+  FOREIGN KEY (codi_habitacio) REFERENCES Habitacions(codi_habitacio),
+  FOREIGN KEY (codi_hotel) REFERENCES Hotels(codi_hotel)
+);
+CREATE TABLE Inventari (
+  codi_inventari INTEGER PRIMARY KEY  ,
+  codi_hotel INTEGER NOT NULL,
+  nom_article TEXT COLLATE NOCASE NOT NULL,
+  categoria TEXT COLLATE NOCASE,
+  stock_actual INTEGER NOT NULL,
+  stock_minim INTEGER DEFAULT 0,
+  preu_unitari REAL,
+  proveidor TEXT COLLATE NOCASE,
+  data_ultima_comanda TEXT,
+  estat TEXT COLLATE NOCASE DEFAULT 'disponible',
+  data_creacio TEXT DEFAULT CURRENT_TIMESTAMP,
+  data_modificacio TEXT DEFAULT CURRENT_TIMESTAMP ,
+  FOREIGN KEY (codi_hotel) REFERENCES Hotels(codi_hotel)
+);
+CREATE TABLE Proveidors (
+  codi_proveidor INTEGER PRIMARY KEY  ,
+  nom TEXT COLLATE NOCASE NOT NULL,
+  nif TEXT COLLATE NOCASE UNIQUE,
+  contacte TEXT COLLATE NOCASE,
+  telefon TEXT COLLATE NOCASE,
+  email TEXT COLLATE NOCASE,
+  adreca TEXT COLLATE NOCASE,
+  tipus_servei TEXT COLLATE NOCASE,
+  condicions_pagament TEXT COLLATE NOCASE,
+  actiu INTEGER DEFAULT TRUE,
+  data_creacio TEXT DEFAULT CURRENT_TIMESTAMP,
+  data_modificacio TEXT DEFAULT CURRENT_TIMESTAMP 
+);
+CREATE TABLE Incidencies (
+  codi_incidencia INTEGER PRIMARY KEY  ,
+  codi_hotel INTEGER NOT NULL,
+  codi_habitacio INTEGER,
+  codi_client INTEGER,
+  tipus TEXT COLLATE NOCASE,
+  descripcio TEXT COLLATE NOCASE NOT NULL,
+  prioritat TEXT COLLATE NOCASE,
+  estat TEXT COLLATE NOCASE DEFAULT 'oberta',
+  empleat_assignat INTEGER,
+  data_resolucio TEXT,
+  data_creacio TEXT DEFAULT CURRENT_TIMESTAMP,
+  data_modificacio TEXT DEFAULT CURRENT_TIMESTAMP ,
+  FOREIGN KEY (codi_hotel) REFERENCES Hotels(codi_hotel),
+  FOREIGN KEY (codi_habitacio) REFERENCES Habitacions(codi_habitacio),
+  FOREIGN KEY (codi_client) REFERENCES Clients(codi_client)
+);
+CREATE TABLE Horaris (
+  codi_horari INTEGER PRIMARY KEY  ,
+  codi_empleat INTEGER NOT NULL,
+  data_treball TEXT NOT NULL,
+  hora_entrada TEXT NOT NULL,
+  hora_sortida TEXT NOT NULL,
+  hores_treballades REAL,
+  torn TEXT COLLATE NOCASE,
+  tipus TEXT COLLATE NOCASE,
+  confirmat INTEGER DEFAULT FALSE,
+  data_creacio TEXT DEFAULT CURRENT_TIMESTAMP,
+  data_modificacio TEXT DEFAULT CURRENT_TIMESTAMP ,
+  FOREIGN KEY (codi_empleat) REFERENCES Empleats(codi_empleat)
+);
+CREATE TABLE Formacio (
+  codi_formacio INTEGER PRIMARY KEY  ,
+  nom TEXT COLLATE NOCASE NOT NULL,
+  descripcio TEXT COLLATE NOCASE,
+  durada_hores INTEGER,
+  tipus TEXT COLLATE NOCASE,
+  certificacio INTEGER DEFAULT FALSE,
+  cost REAL,
+  proveidor_formacio TEXT COLLATE NOCASE,
+  activa INTEGER DEFAULT TRUE,
+  data_creacio TEXT DEFAULT CURRENT_TIMESTAMP,
+  data_modificacio TEXT DEFAULT CURRENT_TIMESTAMP 
+);
+CREATE TABLE Restaurant (
+  codi_restaurant INTEGER PRIMARY KEY  ,
+  codi_hotel INTEGER NOT NULL,
+  nom TEXT COLLATE NOCASE NOT NULL,
+  tipus_cuina TEXT COLLATE NOCASE,
+  capacitat INTEGER,
+  horari_obertura TEXT,
+  horari_tancament TEXT,
+  preu_mitjà REAL,
+  valoracio REAL,
+  actiu INTEGER DEFAULT TRUE,
+  data_creacio TEXT DEFAULT CURRENT_TIMESTAMP,
+  data_modificacio TEXT DEFAULT CURRENT_TIMESTAMP ,
+  FOREIGN KEY (codi_hotel) REFERENCES Hotels(codi_hotel)
+);
+CREATE TABLE Plats (
+  codi_plat INTEGER PRIMARY KEY  ,
+  codi_restaurant INTEGER NOT NULL,
+  nom TEXT COLLATE NOCASE NOT NULL,
+  descripcio TEXT COLLATE NOCASE,
+  preu REAL NOT NULL,
+  categoria TEXT COLLATE NOCASE,
+  al·lergens TEXT COLLATE NOCASE,
+  vegetaria INTEGER DEFAULT FALSE,
+  vegana INTEGER DEFAULT FALSE,
+  disponible INTEGER DEFAULT TRUE,
+  data_creacio TEXT DEFAULT CURRENT_TIMESTAMP,
+  data_modificacio TEXT DEFAULT CURRENT_TIMESTAMP ,
+  FOREIGN KEY (codi_restaurant) REFERENCES Restaurant(codi_restaurant)
+);
+CREATE TABLE Comandes_Restaurant (
+  codi_comanda INTEGER PRIMARY KEY  ,
+  codi_restaurant INTEGER NOT NULL,
+  codi_reserva INTEGER,
+  codi_habitacio INTEGER,
+  data_comanda TEXT DEFAULT CURRENT_TIMESTAMP,
+  estat TEXT COLLATE NOCASE DEFAULT 'pendent',
+  import_total REAL,
+  observacions TEXT COLLATE NOCASE,
+  servei_habitacio INTEGER DEFAULT FALSE,
+  data_creacio TEXT DEFAULT CURRENT_TIMESTAMP,
+  data_modificacio TEXT DEFAULT CURRENT_TIMESTAMP ,
+  FOREIGN KEY (codi_restaurant) REFERENCES Restaurant(codi_restaurant),
+  FOREIGN KEY (codi_reserva) REFERENCES Reserves(codi_reserva)
+);
+CREATE TABLE Esdeveniments (
+  codi_esdeveniment INTEGER PRIMARY KEY  ,
+  codi_hotel INTEGER NOT NULL,
+  nom TEXT COLLATE NOCASE NOT NULL,
+  tipus TEXT COLLATE NOCASE,
+  data_inici TEXT NOT NULL,
+  data_fi TEXT NOT NULL,
+  nombre_assistents INTEGER,
+  sala TEXT COLLATE NOCASE,
+  preu REAL,
+  estat TEXT COLLATE NOCASE DEFAULT 'planificat',
+  data_creacio TEXT DEFAULT CURRENT_TIMESTAMP,
+  data_modificacio TEXT DEFAULT CURRENT_TIMESTAMP ,
+  FOREIGN KEY (codi_hotel) REFERENCES Hotels(codi_hotel)
+);
+CREATE TABLE Sales (
+  codi_sala INTEGER PRIMARY KEY  ,
+  codi_hotel INTEGER NOT NULL,
+  nom TEXT COLLATE NOCASE NOT NULL,
+  capacitat INTEGER NOT NULL,
+  superficie REAL,
+  tipus TEXT COLLATE NOCASE,
+  preu_hora REAL,
+  equipament TEXT COLLATE NOCASE,
+  disponible INTEGER DEFAULT TRUE,
+  data_creacio TEXT DEFAULT CURRENT_TIMESTAMP,
+  data_modificacio TEXT DEFAULT CURRENT_TIMESTAMP ,
+  FOREIGN KEY (codi_hotel) REFERENCES Hotels(codi_hotel)
+);
+CREATE TABLE Ressenyes (
+  codi_ressenya INTEGER PRIMARY KEY  ,
+  codi_client INTEGER NOT NULL,
+  codi_hotel INTEGER NOT NULL,
+  codi_reserva INTEGER,
+  valoracio INTEGER CHECK (valoracio BETWEEN 1 AND 5),
+  titol TEXT COLLATE NOCASE,
+  comentari TEXT COLLATE NOCASE,
+  data_ressenya TEXT DEFAULT CURRENT_TIMESTAMP,
+  verificada INTEGER DEFAULT FALSE,
+  recomanaria INTEGER,
+  data_creacio TEXT DEFAULT CURRENT_TIMESTAMP,
+  data_modificacio TEXT DEFAULT CURRENT_TIMESTAMP ,
+  FOREIGN KEY (codi_client) REFERENCES Clients(codi_client),
+  FOREIGN KEY (codi_hotel) REFERENCES Hotels(codi_hotel),
+  FOREIGN KEY (codi_reserva) REFERENCES Reserves(codi_reserva)
+);
+CREATE TABLE Transport (
+  codi_transport INTEGER PRIMARY KEY  ,
+  codi_hotel INTEGER NOT NULL,
+  tipus TEXT COLLATE NOCASE,
+  nom TEXT COLLATE NOCASE,
+  distancia_km REAL,
+  temps_estimat_minuts INTEGER,
+  cost_aproximat REAL,
+  disponible_24h INTEGER DEFAULT FALSE,
+  observacions TEXT COLLATE NOCASE,
+  data_creacio TEXT DEFAULT CURRENT_TIMESTAMP,
+  data_modificacio TEXT DEFAULT CURRENT_TIMESTAMP ,
+  FOREIGN KEY (codi_hotel) REFERENCES Hotels(codi_hotel)
+);
+CREATE TABLE Tarifes (
+  codi_tarifa INTEGER PRIMARY KEY  ,
+  codi_tipus_habitacio INTEGER NOT NULL,
+  codi_hotel INTEGER NOT NULL,
+  nom TEXT COLLATE NOCASE NOT NULL,
+  preu REAL NOT NULL,
+  data_inici TEXT NOT NULL,
+  data_fi TEXT NOT NULL,
+  dies_setmana TEXT COLLATE NOCASE,
+  temporada TEXT COLLATE NOCASE,
+  activa INTEGER DEFAULT TRUE,
+  data_creacio TEXT DEFAULT CURRENT_TIMESTAMP,
+  data_modificacio TEXT DEFAULT CURRENT_TIMESTAMP ,
+  FOREIGN KEY (codi_tipus_habitacio) REFERENCES Tipus_Habitacio(codi_tipus),
+  FOREIGN KEY (codi_hotel) REFERENCES Hotels(codi_hotel)
+);
+CREATE TABLE Activitats (
+  codi_activitat INTEGER PRIMARY KEY  ,
+  codi_hotel INTEGER NOT NULL,
+  nom TEXT COLLATE NOCASE NOT NULL,
+  descripcio TEXT COLLATE NOCASE,
+  tipus TEXT COLLATE NOCASE,
+  durada_minuts INTEGER,
+  preu REAL,
+  capacitat_maxima INTEGER,
+  edat_minima INTEGER DEFAULT 0,
+  disponible INTEGER DEFAULT TRUE,
+  data_creacio TEXT DEFAULT CURRENT_TIMESTAMP,
+  data_modificacio TEXT DEFAULT CURRENT_TIMESTAMP ,
+  FOREIGN KEY (codi_hotel) REFERENCES Hotels(codi_hotel)
+);
+CREATE TABLE Comunicacions (
+  codi_comunicacio INTEGER PRIMARY KEY  ,
+  codi_client INTEGER NOT NULL,
+  tipus TEXT COLLATE NOCASE,
+  assumpte TEXT COLLATE NOCASE,
+  missatge TEXT COLLATE NOCASE,
+  data_enviament TEXT DEFAULT CURRENT_TIMESTAMP,
+  estat TEXT COLLATE NOCASE DEFAULT 'pendent',
+  empleat_responsable INTEGER,
+  data_creacio TEXT DEFAULT CURRENT_TIMESTAMP,
+  data_modificacio TEXT DEFAULT CURRENT_TIMESTAMP ,
+  FOREIGN KEY (codi_client) REFERENCES Clients(codi_client)
+);
+CREATE TABLE Fidelitat (
+  codi_fidelitat INTEGER PRIMARY KEY  ,
+  codi_client INTEGER NOT NULL,
+  nivell TEXT COLLATE NOCASE DEFAULT 'bronze',
+  punts_actuals INTEGER DEFAULT 0,
+  punts_totals INTEGER DEFAULT 0,
+  data_ultima_activitat TEXT,
+  beneficis TEXT COLLATE NOCASE,
+  data_expiracio TEXT,
+  actiu INTEGER DEFAULT TRUE,
+  data_creacio TEXT DEFAULT CURRENT_TIMESTAMP,
+  data_modificacio TEXT DEFAULT CURRENT_TIMESTAMP ,
+  FOREIGN KEY (codi_client) REFERENCES Clients(codi_client)
+);
+CREATE TABLE Meteorologia (
+  codi_meteorologia INTEGER PRIMARY KEY  ,
+  codi_hotel INTEGER NOT NULL,
+  data_prediccio TEXT NOT NULL,
+  temperatura_maxima REAL,
+  temperatura_minima REAL,
+  humitat REAL,
+  precipitacio REAL,
+  vent_velocitat REAL,
+  condicions TEXT COLLATE NOCASE,
+  data_creacio TEXT DEFAULT CURRENT_TIMESTAMP,
+  data_modificacio TEXT DEFAULT CURRENT_TIMESTAMP ,
+  FOREIGN KEY (codi_hotel) REFERENCES Hotels(codi_hotel)
+);
+CREATE TABLE Estadistiques (
+  codi_estadistica INTEGER PRIMARY KEY  ,
+  codi_hotel INTEGER NOT NULL,
+  any INTEGER NOT NULL,
+  mes INTEGER NOT NULL,
+  ocupacio_percentatge REAL,
+  ingressos_totals REAL,
+  nombre_reserves INTEGER DEFAULT 0,
+  valoracio_mitjana REAL,
+  tasa_cancelacio REAL,
+  data_creacio TEXT DEFAULT CURRENT_TIMESTAMP,
+  data_modificacio TEXT DEFAULT CURRENT_TIMESTAMP ,
+  FOREIGN KEY (codi_hotel) REFERENCES Hotels(codi_hotel)
+);
+CREATE TABLE Auditoria (
+  codi_auditoria INTEGER PRIMARY KEY  ,
+  taula TEXT COLLATE NOCASE NOT NULL,
+  operacio TEXT COLLATE NOCASE NOT NULL,
+  codi_registre INTEGER NOT NULL,
+  valors_anteriors TEXT COLLATE NOCASE,
+  valors_nous TEXT COLLATE NOCASE,
+  usuari TEXT COLLATE NOCASE,
+  ip_address TEXT COLLATE NOCASE,
+  data_operacio TEXT DEFAULT CURRENT_TIMESTAMP,
+  data_creacio TEXT DEFAULT CURRENT_TIMESTAMP,
+  data_modificacio TEXT DEFAULT CURRENT_TIMESTAMP 
+);
+CREATE TABLE Hotels_Serveis (
+  codi_hotel INTEGER NOT NULL,
+  codi_servei INTEGER NOT NULL,
+  actiu INTEGER DEFAULT TRUE,
+  preu_especial REAL,
+  observacions TEXT COLLATE NOCASE,
+  data_creacio TEXT DEFAULT CURRENT_TIMESTAMP,
+  data_modificacio TEXT DEFAULT CURRENT_TIMESTAMP ,
+  PRIMARY KEY (codi_hotel, codi_servei),
+  FOREIGN KEY (codi_hotel) REFERENCES Hotels(codi_hotel),
+  FOREIGN KEY (codi_servei) REFERENCES Serveis(codi_servei)
+);
+CREATE TABLE Reserves_Habitacions (
+  codi_reserva INTEGER NOT NULL,
+  codi_habitacio INTEGER NOT NULL,
+  data_entrada TEXT NOT NULL,
+  data_sortida TEXT NOT NULL,
+  preu_nit REAL,
+  data_creacio TEXT DEFAULT CURRENT_TIMESTAMP,
+  data_modificacio TEXT DEFAULT CURRENT_TIMESTAMP ,
+  PRIMARY KEY (codi_reserva, codi_habitacio),
+  FOREIGN KEY (codi_reserva) REFERENCES Reserves(codi_reserva),
+  FOREIGN KEY (codi_habitacio) REFERENCES Habitacions(codi_habitacio)
+);
+CREATE TABLE Reserves_Serveis (
+  codi_reserva INTEGER NOT NULL,
+  codi_servei INTEGER NOT NULL,
+  quantitat INTEGER DEFAULT 1,
+  preu_unitari REAL,
+  import_total REAL,
+  data_creacio TEXT DEFAULT CURRENT_TIMESTAMP,
+  data_modificacio TEXT DEFAULT CURRENT_TIMESTAMP ,
+  PRIMARY KEY (codi_reserva, codi_servei),
+  FOREIGN KEY (codi_reserva) REFERENCES Reserves(codi_reserva),
+  FOREIGN KEY (codi_servei) REFERENCES Serveis(codi_servei)
+);
+CREATE TABLE Empleats_Formacio (
+  codi_empleat INTEGER NOT NULL,
+  codi_formacio INTEGER NOT NULL,
+  data_inici TEXT NOT NULL,
+  data_fi TEXT,
+  estat TEXT COLLATE NOCASE DEFAULT 'inscrit',
+  nota REAL,
+  certificat_obtingut INTEGER DEFAULT FALSE,
+  data_creacio TEXT DEFAULT CURRENT_TIMESTAMP,
+  data_modificacio TEXT DEFAULT CURRENT_TIMESTAMP ,
+  PRIMARY KEY (codi_empleat, codi_formacio),
+  FOREIGN KEY (codi_empleat) REFERENCES Empleats(codi_empleat),
+  FOREIGN KEY (codi_formacio) REFERENCES Formacio(codi_formacio)
+);
+CREATE TABLE Comandes_Plats (
+  codi_comanda INTEGER NOT NULL,
+  codi_plat INTEGER NOT NULL,
+  quantitat INTEGER DEFAULT 1,
+  preu_unitari REAL,
+  observacions TEXT COLLATE NOCASE,
+  data_creacio TEXT DEFAULT CURRENT_TIMESTAMP,
+  data_modificacio TEXT DEFAULT CURRENT_TIMESTAMP ,
+  PRIMARY KEY (codi_comanda, codi_plat),
+  FOREIGN KEY (codi_comanda) REFERENCES Comandes_Restaurant(codi_comanda),
+  FOREIGN KEY (codi_plat) REFERENCES Plats(codi_plat)
+);
+CREATE TABLE Clients_Activitats (
+  codi_client INTEGER NOT NULL,
+  codi_activitat INTEGER NOT NULL,
+  data_activitat TEXT NOT NULL,
+  estat TEXT COLLATE NOCASE DEFAULT 'reservat',
+  preu_pagat REAL,
+  valoracio REAL,
+  data_creacio TEXT DEFAULT CURRENT_TIMESTAMP,
+  data_modificacio TEXT DEFAULT CURRENT_TIMESTAMP ,
+  PRIMARY KEY (codi_client, codi_activitat, data_activitat),
+  FOREIGN KEY (codi_client) REFERENCES Clients(codi_client),
+  FOREIGN KEY (codi_activitat) REFERENCES Activitats(codi_activitat)
+);
+CREATE INDEX ix_res_hotel ON Reserves(codi_hotel);
+CREATE INDEX ix_res_client ON Reserves(codi_client);
+CREATE INDEX ix_res_promo ON Reserves(codi_promocio);
+CREATE INDEX ix_res_ein ON Reserves(empleat_check_in);
+CREATE INDEX ix_res_eout ON Reserves(empleat_check_out);
+CREATE INDEX ix_rh_hab ON Reserves_Habitacions(codi_habitacio);
+CREATE INDEX ix_rs_serv ON Reserves_Serveis(codi_servei);
+CREATE INDEX ix_cp_plat ON Comandes_Plats(codi_plat);
+CREATE INDEX ix_cr_rest ON Comandes_Restaurant(codi_restaurant);
+CREATE INDEX ix_cr_res ON Comandes_Restaurant(codi_reserva);
+CREATE INDEX ix_plats_rest ON Plats(codi_restaurant);
+CREATE INDEX ix_rest_hotel ON Restaurant(codi_hotel);
+CREATE INDEX ix_emp_hotel ON Empleats(codi_hotel);
+CREATE INDEX ix_emp_dep ON Empleats(codi_departament);
+CREATE INDEX ix_emp_sup ON Empleats(supervisor_id);
+CREATE INDEX ix_net_emp ON Neteja(codi_empleat);
+CREATE INDEX ix_net_hab ON Neteja(codi_habitacio);
+CREATE INDEX ix_inc_hotel ON Incidencies(codi_hotel);
+CREATE INDEX ix_inc_hab ON Incidencies(codi_habitacio);
+CREATE INDEX ix_inc_emp ON Incidencies(empleat_assignat);
+CREATE INDEX ix_inc_client ON Incidencies(codi_client);
+CREATE INDEX ix_man_hotel ON Manteniment(codi_hotel);
+CREATE INDEX ix_hab_hotel ON Habitacions(codi_hotel);
+CREATE INDEX ix_hab_tipus ON Habitacions(codi_tipus);
+CREATE INDEX ix_ress_hotel ON Ressenyes(codi_hotel);
+CREATE INDEX ix_ress_client ON Ressenyes(codi_client);
+CREATE INDEX ix_ress_res ON Ressenyes(codi_reserva);
+CREATE INDEX ix_fac_res ON Factures(codi_reserva);
+CREATE INDEX ix_pag_fac ON Pagaments(codi_factura);
+CREATE INDEX ix_ca_act ON Clients_Activitats(codi_activitat);
+CREATE INDEX ix_act_hotel ON Activitats(codi_hotel);
+CREATE INDEX ix_hs_serv ON Hotels_Serveis(codi_servei);
+CREATE INDEX ix_inv_hotel ON Inventari(codi_hotel);
+CREATE INDEX ix_inv_prov ON Inventari(proveidor);
+CREATE INDEX ix_esd_sala ON Esdeveniments(codi_hotel, sala);
+CREATE INDEX ix_ef_form ON Empleats_Formacio(codi_formacio);
+CREATE INDEX ix_est_hotel ON Estadistiques(codi_hotel);
+CREATE INDEX ix_hor_emp ON Horaris(codi_empleat);
+CREATE INDEX ix_hot_cad ON Hotels(cadena_id);
+CREATE INDEX ix_tar_hotel ON Tarifes(codi_hotel);
+CREATE INDEX ix_fid_client ON Fidelitat(codi_client);
+CREATE INDEX ix_com_client ON Comunicacions(codi_client);
+CREATE INDEX ix_met_hotel ON Meteorologia(codi_hotel);
+CREATE INDEX ix_sales_hotel ON Sales(codi_hotel);
+CREATE INDEX ix_trans_hotel ON Transport(codi_hotel);
