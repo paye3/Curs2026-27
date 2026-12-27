@@ -8,6 +8,7 @@
  *   { id: 'nom-curt', titol: '...', desc: '...', url: 'carpeta/' }
  *   id: minúscules, números i guions; únic dins del seu subapartat. No el canviïs un cop obert.
  *   url: relativa a l'arrel del lloc (per exemple 'hotel-sql/' o 'teoria/u1/index.html').
+ *   analisi: (opcional) pàgina del professorat amb el progrés dels alumnes en aquella activitat.
  */
 self.CURS = {
   titol: 'Bases de dades',
@@ -20,7 +21,7 @@ self.CURS = {
     {
       id: 'u5', titol: 'Llenguatge SQL, consultes i manipulació amb consultes', teoria: [],
       activitats: [
-        { id: 'hotel-sql', titol: 'Hotel SQL', desc: '287 consultes SELECT sobre la base de dades d\'una cadena hotelera, amb pistes, rangs i insígnies.', url: 'hotel-sql/' }
+        { id: 'hotel-sql', titol: 'Hotel SQL', desc: '287 consultes SELECT sobre la base de dades d\'una cadena hotelera, amb pistes, rangs i insígnies.', url: 'hotel-sql/', analisi: 'hotel-sql/professor.html' }
       ]
     },
     {

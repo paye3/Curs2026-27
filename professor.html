@@ -25,6 +25,12 @@ input[type=password]{font-size:16px;border:1px solid var(--line);border-radius:1
 .top h1{font-size:24px;margin-right:auto}.top small{color:var(--sky);display:block;font-size:13px}
 .top .btn{background:#ffffff14;border-color:#ffffff40;color:#fff}
 main{max-width:1100px;margin:0 auto;padding:16px 16px 120px}
+.analisi{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px 16px;margin-bottom:16px}
+.analisi h2{font-size:20px;margin-bottom:2px}.analisi p{margin:0 0 10px}
+.acts{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:10px}
+.acts a{display:block;border:1px solid var(--line);border-radius:10px;padding:10px 12px;text-decoration:none;color:inherit;background:var(--tint)}
+.acts a:hover{border-color:var(--gold);box-shadow:0 0 0 2px var(--gold)}
+.acts b{display:block}.acts small{color:var(--mute)}
 .intro{background:var(--tint);border-radius:12px;padding:12px 14px;margin-bottom:16px}
 .intro p{margin:0}
 .unit{background:var(--card);border:1px solid var(--line);border-radius:14px;margin-bottom:12px;overflow:hidden}
@@ -79,10 +85,15 @@ main{max-width:1100px;margin:0 auto;padding:16px 16px 120px}
 <header class="top"><div class="row">
   <h1>Panell del curs<small id="sub">Què poden obrir els alumnes</small></h1>
   <a class="btn" href="index.html">Vista prèvia de l'alumne</a>
-  <a class="btn" href="hotel-sql/professor.html">Alumnes i progrés</a>
+  <a class="btn" href="hotel-sql/professor.html">Alumnes i contrasenyes</a>
   <button class="btn" id="outBtn">Surt</button>
 </div></header>
 <main>
+  <section class="analisi" id="analisi" hidden>
+    <h2>Anàlisi de les activitats</h2>
+    <p class="mute">Progrés de cada alumne, exercicis resolts, on s'encallen i les consultes que han escrit.</p>
+    <div class="acts" id="acts"></div>
+  </section>
   <div class="intro"><p>Un element és accessible per als alumnes només si estan oberts <b>ell, el seu subapartat i el seu apartat</b>. El que està tancat ho veuen grisat amb un cadenat i «Properament». Els canvis no s'apliquen fins que prems <b>Desa els canvis</b>.</p></div>
   <div id="units"></div>
 </main>
@@ -131,7 +142,7 @@ function subHtml(a, sub, nom) {
   let h = '<section class="sub' + (parentOff ? ' dim' : '') + '">' + sw(k, esc(nom));
   if (!els.length) h += '<p class="empty">Encara no hi ha contingut' + (sub === 'teoria' ? ' de teoria' : ' d\'activitats') + '. Si l\'obres, els alumnes veuran «Encara no hi ha contingut».</p>';
   else {
-    h += '<div class="els' + (OBERT[k] ? '' : ' dim') + '">' + els.map(el => sw(k + '/' + el.id, esc(el.titol)) + '<small>' + (el.desc ? esc(el.desc) + ' · ' : '') + '<a href="' + esc(el.url) + '">Veure-ho</a></small>').join('') + '</div>';
+    h += '<div class="els' + (OBERT[k] ? '' : ' dim') + '">' + els.map(el => sw(k + '/' + el.id, esc(el.titol)) + '<small>' + (el.desc ? esc(el.desc) + ' · ' : '') + '<a href="' + esc(el.url) + '">Veure-ho</a>' + (el.analisi ? ' · <a href="' + esc(el.analisi) + '">Anàlisi dels alumnes</a>' : '') + '</small>').join('') + '</div>';
   }
   return h + '</section>';
 }
@@ -143,6 +154,14 @@ function render() {
       (on ? '' : '<p class="note" style="padding:0 14px 12px">Apartat tancat: els alumnes el veuen amb «Properament», encara que hi hagi subapartats oberts a dins.</p>') + '</article>';
   }).join('');
   updateBar();
+  renderAnalisi();
+}
+function renderAnalisi() {
+  const acts = [];
+  C.apartats.forEach((a, i) => (a.activitats || []).forEach(el => { if (el.analisi) acts.push({ a, i, el }); }));
+  $('analisi').hidden = !acts.length;
+  $('acts').innerHTML = acts.map(x => '<a href="' + esc(x.el.analisi) + '"><b>' + esc(x.el.titol) + ' →</b><small>Apartat ' + (x.i + 1) + ' · Activitats · ' +
+    (OBERT_FN(OBERT, x.a.id, 'activitats', x.el.id) ? 'oberta als alumnes' : 'tancada als alumnes') + '</small></a>').join('');
 }
 function accessibles() {
   const out = [];
