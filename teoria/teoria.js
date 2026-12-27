@@ -43,23 +43,26 @@
     });
     const W = at.map(a => Math.max(64, a.length * 8.2 + 22)), GAP = 12, H = 34, Y0 = 8;
     const X = []; let x = 8; W.forEach((w, i) => { X.push(x); x += w + GAP; });
-    const cx = a => { const i = at.indexOf(a); return X[i] + W[i] / 2; };
+    // cada dependència té el seu propi punt de sortida (i d'arribada) dins de la caixa, perquè les línies no se superposin
+    const outs = at.map(() => []), ins = at.map(() => []);
+    deps.forEach((d, j) => { d.l.forEach(a => outs[at.indexOf(a)].push(j)); d.r.forEach(a => ins[at.indexOf(a)].push(j)); });
+    const slot = (list, a, j) => { const i = at.indexOf(a), k = list[i].indexOf(j), n = list[i].length; return X[i] + W[i] * (k + 1) / (n + 1); };
     const width = x - GAP + 8, base = Y0 + H;
     let svg = '';
     at.forEach((a, i) => { svg += '<rect class="at' + (key.has(a) ? ' k' : '') + '" x="' + X[i] + '" y="' + Y0 + '" width="' + W[i] + '" height="' + H + '" rx="6"/>' +
       '<text x="' + (X[i] + W[i] / 2) + '" y="' + (Y0 + 22) + '" text-anchor="middle"' + (key.has(a) ? ' text-decoration="underline"' : '') + '>' + esc(a) + '</text>'; });
     deps.forEach((d, j) => {
-      const y = base + 18 + j * 22, ls = d.l.map(cx), lmin = Math.min(...ls), lmax = Math.max(...ls);
+      const y = base + 18 + j * 22, ls = d.l.map(a => slot(outs, a, j)), lmin = Math.min(...ls), lmax = Math.max(...ls);
       const from = d.l.length > 1 ? (lmin + lmax) / 2 : ls[0];
-      let p = '';
+      let p = '', dots = '';
       ls.forEach(lx => { p += 'M' + lx + ' ' + base + 'V' + y; });
-      if (d.l.length > 1) p += 'M' + lmin + ' ' + y + 'H' + lmax;
+      if (d.l.length > 1) { p += 'M' + lmin + ' ' + y + 'H' + lmax; ls.forEach(lx => { dots += '<circle class="h' + d.t + '" cx="' + lx + '" cy="' + y + '" r="2.6"/>'; }); }
       d.r.forEach(r => {
-        const rx = cx(r);
+        const rx = slot(ins, r, j);
         p += 'M' + from + ' ' + y + 'H' + rx + 'V' + (base + 7);
-        svg += '<path class="h' + d.t + '" d="M' + (rx - 5) + ' ' + (base + 9) + 'L' + rx + ' ' + (base + 1) + 'L' + (rx + 5) + ' ' + (base + 9) + 'Z" style="stroke:none"/>';
+        dots += '<path class="h' + d.t + '" d="M' + (rx - 5) + ' ' + (base + 9) + 'L' + rx + ' ' + (base + 1) + 'L' + (rx + 5) + ' ' + (base + 9) + 'Z" style="stroke:none"/>';
       });
-      svg = '<path class="' + d.t + '" d="' + p + '"/>' + svg;
+      svg = '<path class="' + d.t + '" d="' + p + '"/>' + svg + dots;
     });
     const types = [...new Set(deps.map(d => d.t))].filter(t => t !== 'a');
     let h = base + 18 + deps.length * 22;
