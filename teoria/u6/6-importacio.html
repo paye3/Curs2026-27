@@ -1,0 +1,617 @@
+<!DOCTYPE html>
+<html lang="ca">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>6. Importació de dades · Tema 6 · Bases de dades</title>
+<meta name="robots" content="noindex">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../teoria.css">
+</head>
+<body data-apartat="u6" data-sub="teoria" data-element="importacio">
+<header class="top"><div class="in">
+  <div class="crumbs"><a href="../../">← Curs</a><span>Tema 6 · Normalització i importació / exportació</span><span>Apartat 6 de 8</span></div>
+  <h1>6. Importació de dades</h1>
+  <p class="lead">Carregar dades en una base de dades sembla fàcil fins que el fitxer té dates en format local, decimals amb coma, accents trencats o salts de línia de Windows. En aquest apartat aprendràs a restaurar scripts SQL, a importar CSV amb Workbench i amb <code>LOAD DATA</code>, a transformar les dades mentre es carreguen i a diagnosticar els problemes més habituals.</p>
+</div></header>
+
+<div class="wrap">
+<nav class="toc" id="toc" aria-label="Índex de l'apartat"></nav>
+<article>
+
+<section class="obj">
+  <h2>Objectius de l'apartat</h2>
+  <ul>
+    <li>Restaurar còpies lògiques amb el client <code>mysql</code>, amb <code>SOURCE</code> i amb Workbench, i verificar-ne el resultat.</li>
+    <li>Importar fitxers CSV amb l'assistent de Workbench i conèixer-ne les limitacions.</li>
+    <li>Fer servir <code>LOAD DATA INFILE</code> i <code>LOAD DATA LOCAL INFILE</code>, entendre'n les diferències i configurar-ne els permisos.</li>
+    <li>Transformar les dades durant la càrrega: ordre de columnes, dates, decimals, <code>NULL</code>, textos i booleans.</li>
+    <li>Diagnosticar i resoldre problemes de codificació, separadors, fins de línia, permisos, ordre de càrrega i claus foranes.</li>
+  </ul>
+</section>
+
+<p>Aquest apartat és la contrapartida del 5. Allà decidíem com escriure un fitxer; aquí rebrem fitxers escrits per altres (o per nosaltres mateixos) i els haurem de carregar. Tota la feina es basa en una idea: <strong>el fitxer no explica com s'ha de llegir</strong>. Abans d'importar res, cal conèixer (o descobrir) el format exacte del fitxer.</p>
+
+<div class="box nota"><b>Fitxers d'exemple</b>
+<p>Per seguir els exemples, descarrega aquests fitxers:</p>
+<ul>
+<li><a href="fitxers/serveis_nous.csv" download><code>serveis_nous.csv</code></a>: serveis nous per a l'hotel. Fitxer «net»: UTF-8, punt i coma, textos entre cometes, punt decimal, salts de línia Unix.</li>
+<li><a href="fitxers/clients_crm.csv" download><code>clients_crm.csv</code></a>: clients exportats d'un programa de gestió comercial. Fitxer «real»: dates <code>dd/mm/aaaa</code>, imports amb coma decimal i punt de milers, cel·les buides i «NULL», «Sí»/«No», salts de línia de Windows.</li>
+<li><a href="fitxers/clients_crm_latin1.csv" download><code>clients_crm_latin1.csv</code></a>: el mateix fitxer, codificat en ISO-8859-1 (Latin-1).</li>
+</ul>
+</div>
+
+<h2 id="s6-1">6.1. Executar scripts SQL: SOURCE i client mysql</h2>
+
+<p>Un fitxer <code>.sql</code> (una còpia de <code>mysqldump</code>, l'script de creació d'una base de dades, un conjunt d'insercions) és una seqüència de sentències. Importar-lo vol dir, simplement, <strong>executar-lo</strong>. Hi ha tres maneres de fer-ho.</p>
+
+<h3 id="s6-1-redireccio">Redirigint el fitxer al client mysql</h3>
+
+<pre class="sh" data-t="Terminal">mysql -u root -p nom_bd &lt; fitxer.sql</pre>
+
+<p>El client llegeix les sentències del fitxer i les envia una per una al servidor. El nom de la base de dades és opcional: si el fitxer conté <code>CREATE DATABASE</code> i <code>USE</code> (perquè es va fer amb <code>mysqldump --databases</code>), no cal; si no en conté (perquè es va fer amb <code>mysqldump nom_bd</code>), cal indicar-lo, i això permet restaurar-lo amb un altre nom:</p>
+
+<pre class="sh" data-t="Terminal · restaurar en una base de dades nova">mysql -u root -p -e "CREATE DATABASE cadena_copia CHARACTER SET utf8mb4"
+mysql -u root -p --default-character-set=utf8mb4 cadena_copia &lt; cadena.sql</pre>
+
+<p>Si oblideu indicar la base de dades i el fitxer no conté cap <code>USE</code>, el resultat és un error a la primera sentència que en necessita una:</p>
+
+<pre class="err">ERROR 1046 (3D000) at line 22: No database selected</pre>
+
+<p>El número de línia és molt útil: quan un script falla, el client indica en quina línia del fitxer és la sentència que ha fallat, i s'atura. Si es vol que continuï malgrat els errors (per exemple, per veure'ls tots d'un cop), hi ha l'opció <code>--force</code>, que cal fer servir amb molt de compte: un script que es restaura a mitges pot deixar la base de dades en un estat incoherent.</p>
+
+<p>Per a fitxers comprimits no cal descomprimir-los al disc; es poden descomprimir sobre la marxa:</p>
+
+<pre class="sh" data-t="Terminal · Linux / macOS">gunzip &lt; cadena_2026-12-27.sql.gz | mysql -u root -p cadena_copia</pre>
+
+<div class="box compte"><b>Compte a Windows amb PowerShell</b>
+<p>PowerShell no admet la redirecció d'entrada <code>&lt;</code>. Feu servir <code>cmd</code> (<code>cmd /c "mysql -u root -p cadena &lt; cadena.sql"</code>), o bé el client interactiu amb <code>SOURCE</code>, o l'opció <code>-e "SOURCE fitxer.sql"</code>.</p>
+</div>
+
+<h3 id="s6-1-source">Amb SOURCE, dins del client</h3>
+
+<p>Si ja som dins del client interactiu <code>mysql</code>, l'ordre <code>SOURCE</code> (o la seva abreviatura <code>\.</code>) executa un fitxer:</p>
+
+<pre class="sql" data-t="Client mysql">mysql&gt; CREATE DATABASE cadena_copia CHARACTER SET utf8mb4;
+mysql&gt; USE cadena_copia;
+mysql&gt; SOURCE /home/usuari/copies/cadena.sql
+mysql&gt; SHOW TABLES;</pre>
+
+<p><code>SOURCE</code> no és una sentència SQL sinó una ordre del client: el fitxer es llegeix a l'ordinador on s'executa el client, no al servidor. Per això funciona igual amb servidors remots, i no necessita cap privilegi especial ni <code>secure_file_priv</code>. A diferència de la redirecció, quan una sentència falla, <code>SOURCE</code> mostra l'error i <em>continua</em> amb la següent.</p>
+
+<h3 id="s6-1-workbench">Amb MySQL Workbench</h3>
+
+<p>Workbench ofereix dues opcions:</p>
+
+<ul>
+<li><strong>File → Open SQL Script</strong> obre el fitxer a l'editor, i el botó del llamp l'executa. És adequat per a scripts petits o mitjans que vulguem revisar abans d'executar.</li>
+<li><strong>File → Run SQL Script</strong> executa un fitxer sense obrir-lo a l'editor; permet triar l'esquema per defecte i la codificació. És més adequat per a fitxers grans.</li>
+<li><strong>Server → Data Import</strong> és l'assistent simètric de <em>Data Export</em> (apartat 5.2). Permet importar d'una <em>Dump Project Folder</em> (triant quines taules) o d'un <em>Self-Contained File</em>, i indicar l'esquema de destinació (<em>Default Target Schema</em>), amb el botó <em>New…</em> per crear-ne un de nou.</li>
+</ul>
+
+<h3 id="s6-1-verificar">Verificar una restauració</h3>
+
+<p>Una restauració sense errors no garanteix que les dades siguin completes. Les comprovacions mínimes són comparar el nombre de taules, el nombre de files de cada taula i, si és possible, una suma de verificació del contingut:</p>
+
+<pre class="sql" data-t="SQL · comparar original i còpia">-- Files de cada taula a les dues bases de dades
+SELECT table_name, table_rows
+FROM information_schema.tables
+WHERE table_schema = 'cadena_copia';     -- table_rows és aproximat a InnoDB: per a valors exactes, COUNT(*)
+
+SELECT (SELECT COUNT(*) FROM cadena.Reserves)       AS original,
+       (SELECT COUNT(*) FROM cadena_copia.Reserves) AS copia;
+
+-- Suma de verificació del contingut de la taula
+CHECKSUM TABLE cadena.Hotels, cadena_copia.Hotels;</pre>
+<pre class="out">+---------------------+------------+
+| Table               | Checksum   |
++---------------------+------------+
+| cadena.Hotels       | 1539198641 |
+| cadena_copia.Hotels | 1539198641 |
++---------------------+------------+</pre>
+
+<p>Si les sumes de verificació coincideixen, el contingut de les dues taules és idèntic. També cal comprovar que s'han restaurat els objectes programats: <code>SHOW PROCEDURE STATUS WHERE Db = 'cadena_copia';</code>, <code>SHOW TRIGGERS FROM cadena_copia;</code> i <code>SHOW EVENTS FROM cadena_copia;</code>.</p>
+
+<h3 id="s6-1-grans">Fitxers grans</h3>
+
+<ul>
+<li>Si una sentència <code>INSERT</code> estesa és més gran que la variable <code>max_allowed_packet</code> del servidor o del client, es produeix l'error <code>Got a packet bigger than 'max_allowed_packet' bytes</code>. Es resol augmentant-la (per exemple, <code>mysql --max_allowed_packet=256M</code> i <code>SET GLOBAL max_allowed_packet = 268435456;</code>).</li>
+<li>La restauració és molt més ràpida si el fitxer conté les capçaleres que genera <code>mysqldump</code> (<code>FOREIGN_KEY_CHECKS=0</code>, <code>UNIQUE_CHECKS=0</code>, inserció estesa). Un script amb milers d'<code>INSERT</code> individuals pot ser desenes de vegades més lent; en aquest cas ajuda executar-lo dins d'una sola transacció (<code>SET autocommit = 0;</code> al principi i <code>COMMIT;</code> al final).</li>
+<li>Workbench no és la millor eina per a fitxers de centenars de MB: el client de línia d'ordres és més ràpid i fiable.</li>
+</ul>
+
+<h2 id="s6-2">6.2. Importar CSV amb l'assistent de Workbench</h2>
+
+<p>Per carregar un CSV sense escriure SQL, Workbench té el <em>Table Data Import Wizard</em>. Importarem <code>serveis_nous.csv</code> a la taula <code>Serveis</code> de la cadena hotelera.</p>
+
+<ol class="passos">
+<li><strong>Obre l'assistent.</strong> Al navegador d'esquemes, fes clic amb el botó dret sobre la taula <code>Serveis</code> (o sobre l'esquema, si vols crear una taula nova) i tria <em>Table Data Import Wizard</em>.</li>
+<li><strong>Tria el fitxer</strong> amb <em>Browse</em>. L'assistent accepta CSV i JSON.</li>
+<li><strong>Destí.</strong> <em>Use existing table</em> carrega les dades a la taula triada; <em>Create new table</em> en crea una de nova a partir del fitxer (amb els tipus que l'assistent dedueix); la casella <em>Truncate table before import</em> buida la taula abans de carregar (útil per repetir una importació, perillós en producció).</li>
+<li><strong>Configura el format.</strong> A la pantalla <em>Configure Import Settings</em>, revisa la codificació (<em>Encoding</em>: <code>utf-8</code>) i obre les opcions avançades (icona de l'engranatge) per triar el separador de camps (<code>;</code>), el delimitador de text (<code>"</code>) i el fi de línia.</li>
+<li><strong>Relaciona les columnes.</strong> A la mateixa pantalla, la taula <em>Source Column → Dest Column</em> mostra cada columna del fitxer i a quina columna de la taula anirà. Comprova-ho bé: per defecte les relaciona pel nom de la capçalera. Les columnes de la taula que no rebin dades (com <code>codi_servei</code>, que és <code>AUTO_INCREMENT</code>) prendran el seu valor per defecte.</li>
+<li><strong>Importa i revisa.</strong> Prem <em>Next</em> per executar la importació. L'última pantalla mostra quantes files s'han importat; si n'hi ha menys de les esperades, el registre explica per què.</li>
+</ol>
+
+<figure>
+<div class="fbox">
+<svg viewBox="0 0 760 230" width="760" role="img" aria-label="Correspondència entre les columnes del fitxer serveis_nous.csv (nom, descripcio, preu, tipus, categoria) i les columnes de la taula Serveis; codi_servei, actiu, disponible_24h i les dates prenen el valor per defecte.">
+  <defs><marker id="ar7" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10Z" style="fill:var(--ink)"/></marker></defs>
+  <g class="svgtxt" font-size="12" font-family="JetBrains Mono, monospace">
+    <text x="20" y="20" font-family="Inter" font-weight="700" font-size="13">Columnes del CSV</text>
+    <text x="470" y="20" font-family="Inter" font-weight="700" font-size="13">Columnes de la taula Serveis</text>
+    <g>
+      <rect x="20" y="58" width="170" height="26" rx="6" style="fill:var(--goldbg);stroke:var(--ink)"/><text x="30" y="76">nom</text>
+      <rect x="20" y="88" width="170" height="26" rx="6" style="fill:var(--goldbg);stroke:var(--ink)"/><text x="30" y="106">descripcio</text>
+      <rect x="20" y="118" width="170" height="26" rx="6" style="fill:var(--goldbg);stroke:var(--ink)"/><text x="30" y="136">preu</text>
+      <rect x="20" y="148" width="170" height="26" rx="6" style="fill:var(--goldbg);stroke:var(--ink)"/><text x="30" y="166">tipus</text>
+      <rect x="20" y="178" width="170" height="26" rx="6" style="fill:var(--goldbg);stroke:var(--ink)"/><text x="30" y="196">categoria</text>
+    </g>
+    <g>
+      <rect x="470" y="28" width="270" height="26" rx="6" style="fill:var(--tint);stroke:var(--mute);stroke-dasharray:3 3"/><text x="480" y="46">codi_servei   ← AUTO_INCREMENT</text>
+      <rect x="470" y="58" width="270" height="26" rx="6" style="fill:var(--card);stroke:var(--ink)"/><text x="480" y="76">nom</text>
+      <rect x="470" y="88" width="270" height="26" rx="6" style="fill:var(--card);stroke:var(--ink)"/><text x="480" y="106">descripcio</text>
+      <rect x="470" y="118" width="270" height="26" rx="6" style="fill:var(--card);stroke:var(--ink)"/><text x="480" y="136">preu</text>
+      <rect x="470" y="148" width="270" height="26" rx="6" style="fill:var(--card);stroke:var(--ink)"/><text x="480" y="166">tipus</text>
+      <rect x="470" y="178" width="270" height="26" rx="6" style="fill:var(--card);stroke:var(--ink)"/><text x="480" y="196">categoria</text>
+      <rect x="470" y="208" width="270" height="20" rx="6" style="fill:var(--tint);stroke:var(--mute);stroke-dasharray:3 3"/><text x="480" y="222" font-size="11">actiu, disponible_24h, dates ← DEFAULT</text>
+    </g>
+    <path d="M190 71H470" style="stroke:var(--ink)" stroke-width="1.3" marker-end="url(#ar7)"/>
+    <path d="M190 101H470" style="stroke:var(--ink)" stroke-width="1.3" marker-end="url(#ar7)"/>
+    <path d="M190 131H470" style="stroke:var(--ink)" stroke-width="1.3" marker-end="url(#ar7)"/>
+    <path d="M190 161H470" style="stroke:var(--ink)" stroke-width="1.3" marker-end="url(#ar7)"/>
+    <path d="M190 191H470" style="stroke:var(--ink)" stroke-width="1.3" marker-end="url(#ar7)"/>
+  </g>
+</svg>
+</div>
+<figcaption>Correspondència de columnes en importar <code>serveis_nous.csv</code>. Les columnes de la taula que no apareixen al fitxer prenen el valor per defecte.</figcaption>
+</figure>
+
+<h3 id="s6-2-limitacions">Limitacions de l'assistent</h3>
+
+<p>L'assistent és còmode per a fitxers petits i nets, però té limitacions importants que convé conèixer:</p>
+
+<ul>
+<li><strong>És lent.</strong> Insereix les files una a una. Per a fitxers de desenes de milers de files, pot trigar minuts on <code>LOAD DATA</code> triga segons.</li>
+<li><strong>No transforma.</strong> No sap convertir <code>18/11/2026</code> a una data ni <code>1.234,50</code> a un decimal. Les files amb valors que no encaixen amb el tipus de la columna es descarten (o es carreguen malament) i el registre no sempre ho deixa clar.</li>
+<li><strong>Dedueix els tipus</strong> quan crea una taula nova, a partir de les primeres files: pot triar <code>INT</code> per a un codi postal (i perdre el zero inicial de <code>07001</code>) o <code>TEXT</code> per a tot.</li>
+<li><strong>Depèn de la versió</strong> de Workbench i del sistema operatiu: alguns problemes coneguts amb fitxers amb BOM o amb salts de línia de Windows varien d'una versió a l'altra.</li>
+</ul>
+
+<div class="box idea"><b>Estratègia segura amb l'assistent</b>
+<p>Quan el fitxer no és perfecte, importa'l a una <strong>taula provisional</strong> on totes les columnes siguin <code>VARCHAR</code> (o <code>TEXT</code>). Així no es perd cap fila per incompatibilitat de tipus. Després, amb SQL, transforma i copia les dades a la taula definitiva amb <code>INSERT ... SELECT</code> (ho veurem a l'apartat 6.4 i ho aplicarem a l'apartat 7).</p>
+</div>
+
+<h2 id="s6-3">6.3. LOAD DATA INFILE i LOAD DATA LOCAL INFILE</h2>
+
+<p><code>LOAD DATA</code> és la sentència SQL per carregar fitxers de text delimitat. És la inversa exacta de <code>SELECT ... INTO OUTFILE</code> (comparteixen les clàusules <code>FIELDS</code> i <code>LINES</code>) i és, amb diferència, la manera més ràpida de carregar dades a MySQL: pot ser 20 vegades més ràpida que executar les <code>INSERT</code> equivalents.</p>
+
+<pre class="sql" data-t="SQL · sintaxi">LOAD DATA [LOCAL] INFILE 'fitxer.csv'
+  [REPLACE | IGNORE]
+  INTO TABLE taula
+  [CHARACTER SET utf8mb4]
+  [FIELDS [TERMINATED BY ','] [[OPTIONALLY] ENCLOSED BY '"'] [ESCAPED BY '\\']]
+  [LINES  [STARTING BY ''] [TERMINATED BY '\n']]
+  [IGNORE n LINES]
+  [(columna_o_@variable, ...)]
+  [SET columna = expressió, ...];</pre>
+
+<h3 id="s6-3-exemple">Un primer exemple</h3>
+
+<pre class="sql" data-t="SQL · carregar serveis_nous.csv">LOAD DATA LOCAL INFILE 'C:/Users/alumne/Baixades/serveis_nous.csv'
+INTO TABLE Serveis
+CHARACTER SET utf8mb4
+FIELDS TERMINATED BY ';' OPTIONALLY ENCLOSED BY '"'
+LINES TERMINATED BY '\n'
+IGNORE 1 LINES                                   -- salta la capçalera
+(nom, descripcio, preu, tipus, categoria);       -- columnes del fitxer, en ordre</pre>
+<pre class="out">Query OK, 6 rows affected
+Records: 6  Deleted: 0  Skipped: 0  Warnings: 0</pre>
+
+<p>Tres detalls importants: (1) a Windows, les rutes s'escriuen amb barres normals (<code>/</code>) o amb la barra invertida doblada (<code>C:\\Users\\...</code>), perquè dins d'una cadena SQL <code>\</code> és un caràcter d'escapament; (2) la llista final de columnes indica a quina columna de la taula va cada camp del fitxer, <strong>en l'ordre en què apareixen al fitxer</strong>; les columnes que no s'hi esmenten prenen el valor per defecte; (3) la línia <code>Records / Deleted / Skipped / Warnings</code> és el primer que cal mirar: si <code>Warnings</code> no és 0, cal executar <code>SHOW WARNINGS</code> abans de donar res per bo.</p>
+
+<h3 id="s6-3-local">INFILE o LOCAL INFILE?</h3>
+
+<p>La paraula <code>LOCAL</code> canvia qui llegeix el fitxer, i amb això canvien els permisos i el comportament davant d'errors:</p>
+
+<div class="tw"><table>
+<thead><tr><th></th><th><code>LOAD DATA INFILE</code></th><th><code>LOAD DATA LOCAL INFILE</code></th></tr></thead>
+<tbody>
+<tr><td>Qui llegeix el fitxer</td><td>El servidor, del seu disc</td><td>El client, del disc de l'usuari, i l'envia al servidor</td></tr>
+<tr><td>On ha de ser el fitxer</td><td>A la màquina del servidor, dins de <code>secure_file_priv</code></td><td>A l'ordinador on s'executa el client (Workbench, <code>mysql</code>)</td></tr>
+<tr><td>Permisos</td><td>Privilegi <code>FILE</code></td><td>Variable <code>local_infile</code> activada al servidor <em>i</em> al client</td></tr>
+<tr><td>Errors de dades i duplicats</td><td>Segons el mode SQL: en mode estricte, un valor incorrecte atura la càrrega</td><td>Es converteixen en <strong>avisos</strong> (com si s'hagués posat <code>IGNORE</code>): la càrrega continua</td></tr>
+<tr><td>Ús típic</td><td>Processos al servidor, càrregues automàtiques</td><td>Desenvolupament, fitxers de l'usuari, servidors remots</td></tr>
+</tbody></table></div>
+
+<p>La quarta fila és poc coneguda i molt important. Amb <code>LOCAL</code>, el servidor no pot aturar la transferència a mitges, i per això tracta tots els errors de dades com a avisos: les files amb problemes es carreguen igualment, amb el valor que l'SGBD hagi pogut convertir. Vegem-ho carregant <code>clients_crm.csv</code> sense cap transformació en aquesta taula:</p>
+
+<pre class="sql" data-t="SQL · taula de destí">CREATE TABLE Client_CRM (
+  codi      CHAR(4)       PRIMARY KEY,
+  nom       VARCHAR(60)   NOT NULL,
+  cognoms   VARCHAR(100)  NOT NULL,
+  email     VARCHAR(120)  NOT NULL,
+  data_alta DATE          NULL,
+  saldo     DECIMAL(10,2) NOT NULL,
+  telefon   VARCHAR(15)   NULL,
+  vip       BOOLEAN       NOT NULL
+);</pre>
+
+<pre class="sql" data-t="SQL · càrrega ingènua amb LOCAL">LOAD DATA LOCAL INFILE 'clients_crm.csv'
+INTO TABLE Client_CRM
+CHARACTER SET utf8mb4
+FIELDS TERMINATED BY ';' OPTIONALLY ENCLOSED BY '"'
+LINES TERMINATED BY '\r\n'
+IGNORE 1 LINES;
+
+SHOW WARNINGS LIMIT 4;</pre>
+<pre class="out">+---------+------+-----------------------------------------------------------------+
+| Level   | Code | Message                                                         |
++---------+------+-----------------------------------------------------------------+
+| Warning | 1265 | Data truncated for column 'data_alta' at row 1                  |
+| Warning | 1265 | Data truncated for column 'saldo' at row 1                      |
+| Warning | 1366 | Incorrect integer value: 'Sí' for column 'vip' at row 1         |
+| Warning | 1265 | Data truncated for column 'data_alta' at row 2                  |
++---------+------+-----------------------------------------------------------------+</pre>
+
+<div class="tw"><table class="d">
+<thead><tr><th>codi</th><th>nom</th><th>email</th><th>data_alta</th><th class="num">saldo</th><th>telefon</th><th class="num">vip</th></tr></thead>
+<tbody>
+<tr><td>C001</td><td>Marta</td><td>marta.ferrer@exemple.cat</td><td class="r">0000-00-00</td><td class="num r">1.23</td><td>600111222</td><td class="num r">0</td></tr>
+<tr><td>C002</td><td>Jordi</td><td>jordi.bosch@exemple.cat</td><td class="r">0000-00-00</td><td class="num r">89.00</td><td class="r"></td><td class="num">0</td></tr>
+<tr><td>C004</td><td>Lluís</td><td>lluis.pujol@exemple.cat</td><td class="r">0000-00-00</td><td class="num r">12.50</td><td>655998877</td><td class="num r">0</td></tr>
+<tr><td>C005</td><td>Núria</td><td>nuria.gomez@exemple.cat</td><td class="r">0000-00-00</td><td class="num r">45.00</td><td class="r">NULL</td><td class="num">0</td></tr>
+<tr><td>C008</td><td>Joan</td><td class="r">&nbsp;&nbsp;joan.vila@exemple.cat&nbsp;</td><td class="r">0000-00-00</td><td class="num r">15.00</td><td class="r"></td><td class="num">0</td></tr>
+</tbody></table></div>
+
+<p>El resultat és desastrós, i sense cap error: totes les dates s'han perdut, el saldo de 1.234,50 € de la Marta s'ha convertit en 1,23 € i el d'en Lluís, de 12.500 € a 12,50 €; cap client no és VIP; els telèfons buits són textos buits i el de la Núria és el text «NULL»; i el correu d'en Joan té espais. Sense <code>LOCAL</code> i en mode estricte, en canvi, la càrrega s'atura a la primera fila:</p>
+
+<pre class="err">ERROR 1292 (22007): Incorrect date value: '03/02/2025' for column 'data_alta' at row 1</pre>
+
+<div class="box compte"><b>Lliçó</b>
+<p>Després de qualsevol <code>LOAD DATA</code>, mira el comptador d'avisos i executa <code>SHOW WARNINGS</code>. Un avís de truncament en una càrrega no és un detall: normalment vol dir que s'han carregat dades errònies. A l'apartat següent veurem com carregar aquest mateix fitxer correctament.</p>
+</div>
+
+<h3 id="s6-3-activar">Activar LOCAL INFILE</h3>
+
+<p>Per seguretat, MySQL 8 té <code>LOCAL INFILE</code> desactivat per defecte (un servidor maliciós podria demanar al client que li enviés qualsevol fitxer de l'usuari). Per fer-lo servir cal activar-lo als dos costats:</p>
+
+<pre class="sql" data-t="SQL · al servidor (cal privilegi d'administrador)">SHOW GLOBAL VARIABLES LIKE 'local_infile';
+SET GLOBAL local_infile = 1;       -- fins que es reiniciï el servidor; per fer-ho permanent, al my.cnf / my.ini</pre>
+
+<pre class="sh" data-t="Terminal · al client mysql">mysql --local-infile=1 -u usuari -p cadena</pre>
+
+<p>A MySQL Workbench, cal editar la connexió (<em>Database → Manage Connections</em>), anar a la pestanya <em>Advanced</em> i afegir a <em>Others</em> la línia <code>OPT_LOCAL_INFILE=1</code>. Després cal tornar a obrir la connexió. Si falta alguna de les dues bandes, apareixen aquests errors (MySQL 8):</p>
+
+<pre class="err">ERROR 3948 (42000): Loading local data is disabled; this must be enabled on both the client and server sides
+ERROR 2068 (HY000): LOAD DATA LOCAL INFILE file request rejected due to restrictions on access.</pre>
+
+<h3 id="s6-3-duplicats">Files duplicades: REPLACE i IGNORE</h3>
+
+<p>Si una fila del fitxer té la mateixa clau primària (o <code>UNIQUE</code>) que una fila existent, el comportament depèn de la paraula clau que es posi abans de <code>INTO TABLE</code>:</p>
+
+<ul>
+<li>Sense res (i sense <code>LOCAL</code>): error i la càrrega s'atura.</li>
+<li><code>IGNORE</code>: la fila del fitxer es descarta i es manté l'existent (és el comportament per defecte amb <code>LOCAL</code>).</li>
+<li><code>REPLACE</code>: s'esborra la fila existent i s'insereix la del fitxer. Compte: és un <code>DELETE</code> + <code>INSERT</code>, i dispara les accions <code>ON DELETE</code> de les claus foranes.</li>
+</ul>
+
+<p>Per fer actualitzacions més fines («si existeix, actualitza només el preu»), la tècnica és carregar a una taula provisional i després fer <code>INSERT ... SELECT ... ON DUPLICATE KEY UPDATE</code>.</p>
+
+<h2 id="s6-4">6.4. Transformar les dades en carregar-les: columnes, dates, decimals i NULL</h2>
+
+<p>La potència real de <code>LOAD DATA</code> és que pot transformar cada valor abans de guardar-lo. El mecanisme és senzill: a la llista de columnes, en lloc d'una columna de la taula, s'hi posa una <dfn>variable d'usuari</dfn> (<code>@nom</code>), que rep el text del camp; i a la clàusula <code>SET</code> es calcula el valor de cada columna a partir de les variables, amb qualsevol funció d'SQL.</p>
+
+<pre class="sql" data-t="SQL · carregar clients_crm.csv correctament">TRUNCATE Client_CRM;
+
+LOAD DATA LOCAL INFILE 'clients_crm.csv'
+INTO TABLE Client_CRM
+CHARACTER SET utf8mb4
+FIELDS TERMINATED BY ';' OPTIONALLY ENCLOSED BY '"'
+LINES TERMINATED BY '\r\n'
+IGNORE 1 LINES
+(codi, nom, cognoms, @email, @data_alta, @saldo, @telefon, @vip)
+SET email     = LOWER(TRIM(@email)),
+    data_alta = STR_TO_DATE(NULLIF(@data_alta, ''), '%d/%m/%Y'),
+    saldo     = REPLACE(REPLACE(@saldo, '.', ''), ',', '.'),
+    telefon   = NULLIF(NULLIF(@telefon, ''), 'NULL'),
+    vip       = (@vip = 'Sí');</pre>
+<pre class="out">Query OK, 8 rows affected
+Records: 8  Deleted: 0  Skipped: 0  Warnings: 0</pre>
+
+<div class="tw"><table class="d">
+<thead><tr><th>codi</th><th>nom</th><th>cognoms</th><th>email</th><th>data_alta</th><th class="num">saldo</th><th>telefon</th><th class="num">vip</th></tr></thead>
+<tbody>
+<tr><td>C001</td><td>Marta</td><td>Ferrer Pons</td><td>marta.ferrer@exemple.cat</td><td class="v">2025-02-03</td><td class="num v">1234.50</td><td>600111222</td><td class="num v">1</td></tr>
+<tr><td>C002</td><td>Jordi</td><td>Bosch Mir</td><td>jordi.bosch@exemple.cat</td><td>2024-11-15</td><td class="num">89.90</td><td class="nul v">NULL</td><td class="num">0</td></tr>
+<tr><td>C003</td><td>Àngela</td><td>Riera Coll</td><td>angela.riera@exemple.cat</td><td>2026-06-28</td><td class="num">0.00</td><td>971223344</td><td class="num">0</td></tr>
+<tr><td>C004</td><td>Lluís</td><td>Pujol Serra</td><td>lluis.pujol@exemple.cat</td><td>2025-12-01</td><td class="num v">12500.00</td><td>655998877</td><td class="num">1</td></tr>
+<tr><td>C005</td><td>Núria</td><td>Gómez Vidal</td><td>nuria.gomez@exemple.cat</td><td class="nul v">NULL</td><td class="num">45.30</td><td class="nul v">NULL</td><td class="num">0</td></tr>
+<tr><td>C006</td><td>Pere</td><td>Martínez "Peret" Sans</td><td>pere.martinez@exemple.cat</td><td>2025-09-19</td><td class="num">310.75</td><td>622334455</td><td class="num">0</td></tr>
+<tr><td>C007</td><td>Aina</td><td>Ramis Oliver</td><td>aina.ramis@exemple.cat</td><td>2026-03-07</td><td class="num">2000.00</td><td>699887766</td><td class="num">1</td></tr>
+<tr><td>C008</td><td>Joan</td><td>Vila Bauçà</td><td class="v">joan.vila@exemple.cat</td><td>2024-10-22</td><td class="num">15.00</td><td class="nul">NULL</td><td class="num">0</td></tr>
+</tbody></table></div>
+
+<p>Ara sí: zero avisos i totes les dades correctes. Analitzem cada transformació, perquè són les que necessitareu una vegada i una altra.</p>
+
+<h3 id="s6-4-columnes">Ordre de columnes i columnes que se salten</h3>
+
+<p>La llista <code>(codi, nom, cognoms, @email, ...)</code> té tants elements com camps té cada línia del fitxer, en el mateix ordre. Els camps que van directament a una columna s'hi escriuen pel nom; els que s'han de transformar, a una variable. Si el fitxer té un camp que no volem guardar, s'assigna a una variable que no es fa servir enlloc (per convenció, <code>@descartat</code>). Si la taula té columnes que el fitxer no té, simplement no s'esmenten i prenen el valor per defecte (o el que se'ls assigni al <code>SET</code>, per exemple <code>origen = 'CRM'</code> o <code>data_carrega = NOW()</code>).</p>
+
+<h3 id="s6-4-dates">Dates</h3>
+
+<p>MySQL només entén les dates en format ISO (<code>AAAA-MM-DD</code>). Per convertir qualsevol altre format es fa servir <code>STR_TO_DATE(text, format)</code>, que és la funció inversa de <code>DATE_FORMAT</code>:</p>
+
+<div class="tw"><table>
+<thead><tr><th>Text al fitxer</th><th>Expressió</th><th>Resultat</th></tr></thead>
+<tbody>
+<tr><td><code>03/02/2025</code></td><td><code>STR_TO_DATE(@d, '%d/%m/%Y')</code></td><td><code>2025-02-03</code></td></tr>
+<tr><td><code>3-2-25</code></td><td><code>STR_TO_DATE(@d, '%e-%c-%y')</code></td><td><code>2025-02-03</code></td></tr>
+<tr><td><code>02/03/2025</code> (format americà)</td><td><code>STR_TO_DATE(@d, '%m/%d/%Y')</code></td><td><code>2025-02-03</code></td></tr>
+<tr><td><code>18/11/2026 09:30</code></td><td><code>STR_TO_DATE(@d, '%d/%m/%Y %H:%i')</code></td><td><code>2026-11-18 09:30:00</code></td></tr>
+<tr><td><code>20261118</code></td><td><code>STR_TO_DATE(@d, '%Y%m%d')</code></td><td><code>2026-11-18</code></td></tr>
+<tr><td>(buit)</td><td><code>STR_TO_DATE(NULLIF(@d, ''), '%d/%m/%Y')</code></td><td><code>NULL</code></td></tr>
+</tbody></table></div>
+
+<p>Compte amb la tercera fila: <code>02/03/2025</code> és el 2 de març en format europeu i el 3 de febrer en format americà. El fitxer no ho diu; cal saber-ho per l'origen o deduir-ho mirant si hi ha algun dia superior a 12 en la primera posició.</p>
+
+<h3 id="s6-4-decimals">Decimals</h3>
+
+<p>MySQL fa servir sempre el punt com a separador decimal. Un import en format català o castellà (<code>1.234,50</code>) s'ha de transformar en dos passos: <strong>primer</strong> treure el punt de milers i <strong>després</strong> canviar la coma per un punt. Si es fa en l'ordre invers, <code>1.234,50</code> es converteix en <code>1.234.50</code> i després en <code>123450</code>.</p>
+
+<pre class="sql" data-t="SQL">SELECT REPLACE(REPLACE('1.234,50', '.', ''), ',', '.') AS correcte,       -- 1234.50
+       REPLACE(REPLACE('1.234,50', ',', '.'), '.', '') AS ordre_invers;  -- 123450</pre>
+
+<p>Si el fitxer té símbols de moneda o espais (<code>1.234,50 €</code>), cal treure'ls també amb <code>REPLACE</code> o <code>TRIM</code>.</p>
+
+<h3 id="s6-4-null">NULL, textos buits i valors especials</h3>
+
+<p>En un CSV, un camp buit (<code>;;</code>) arriba a la variable com a text buit (<code>''</code>), no com a <code>NULL</code>. Per a columnes de text, MySQL el guardarà tal qual (text buit); per a columnes numèriques o de data, intentarà convertir-lo i donarà un avís. La funció <code>NULLIF(valor, '')</code> retorna <code>NULL</code> si el valor és buit i el valor en cas contrari. Es poden encadenar per tractar diverses representacions:</p>
+
+<pre class="sql" data-t="SQL">telefon = NULLIF(NULLIF(NULLIF(TRIM(@telefon), ''), 'NULL'), '-')</pre>
+
+<p>L'única representació que <code>LOAD DATA</code> converteix a <code>NULL</code> automàticament és <code>\N</code> (la que genera <code>INTO OUTFILE</code>), i, si s'ha fet servir <code>ENCLOSED BY</code>, la paraula <code>NULL</code> sense cometes.</p>
+
+<h3 id="s6-4-text">Textos, booleans i codis</h3>
+
+<div class="tw"><table>
+<thead><tr><th>Problema</th><th>Transformació</th></tr></thead>
+<tbody>
+<tr><td>Espais sobrants</td><td><code>TRIM(@x)</code></td></tr>
+<tr><td>Majúscules/minúscules inconsistents</td><td><code>LOWER(@x)</code>, <code>UPPER(@x)</code></td></tr>
+<tr><td>Booleans com a text («Sí», «S», «true», «X»)</td><td><code>(@x IN ('Sí', 'S', 'true', 'X'))</code> o un <code>CASE</code></td></tr>
+<tr><td>Codis amb zeros a l'esquerra perduts (<code>7001</code> en lloc de <code>07001</code>)</td><td><code>LPAD(@cp, 5, '0')</code></td></tr>
+<tr><td>Valors codificats diferent</td><td><code>CASE @t WHEN 'P' THEN 'premium' WHEN 'O' THEN 'opcional' ELSE 'inclòs' END</code></td></tr>
+<tr><td>Separar un camp en dos</td><td><code>SUBSTRING_INDEX(@nom_complet, ' ', 1)</code> i la resta</td></tr>
+</tbody></table></div>
+
+<h3 id="s6-4-provisional">Alternativa: carregar primer i transformar després</h3>
+
+<p>Quan les transformacions són complexes, o quan no se sap del cert com és el fitxer, la tècnica més robusta és en dos passos. Primer, carregar el fitxer tal qual a una <dfn>taula provisional</dfn> (<em>staging table</em>) amb totes les columnes de text; després, inspeccionar-la amb SQL i copiar les dades netes a la taula definitiva:</p>
+
+<pre class="sql" data-t="SQL · càrrega en dos passos">-- 1. Taula provisional: tot text, res pot fallar
+CREATE TABLE stg_clients (
+  codi VARCHAR(50), nom VARCHAR(200), cognoms VARCHAR(200), email VARCHAR(200),
+  data_alta VARCHAR(50), saldo VARCHAR(50), telefon VARCHAR(50), vip VARCHAR(20)
+);
+LOAD DATA LOCAL INFILE 'clients_crm.csv' INTO TABLE stg_clients
+CHARACTER SET utf8mb4 FIELDS TERMINATED BY ';' OPTIONALLY ENCLOSED BY '"'
+LINES TERMINATED BY '\r\n' IGNORE 1 LINES;
+
+-- 2. Inspeccionar: quins formats hi ha realment?
+SELECT DISTINCT vip FROM stg_clients;
+SELECT data_alta FROM stg_clients WHERE STR_TO_DATE(data_alta, '%d/%m/%Y') IS NULL;
+
+-- 3. Copiar transformant
+INSERT INTO Client_CRM (codi, nom, cognoms, email, data_alta, saldo, telefon, vip)
+SELECT TRIM(codi), TRIM(nom), TRIM(cognoms), LOWER(TRIM(email)),
+       STR_TO_DATE(NULLIF(data_alta, ''), '%d/%m/%Y'),
+       REPLACE(REPLACE(saldo, '.', ''), ',', '.'),
+       NULLIF(NULLIF(telefon, ''), 'NULL'),
+       vip = 'Sí'
+FROM stg_clients;</pre>
+
+<p>Aquesta tècnica té avantatges clars: la càrrega del fitxer no pot fallar, es poden fer totes les consultes de diagnòstic que calguin (incloses les de dependències de l'apartat 2.4), es pot repetir la transformació tantes vegades com calgui sense tornar a llegir el fitxer, i el pas final és un <code>INSERT ... SELECT</code> normal, que respecta el mode estricte i les restriccions. És la que farem servir al cas pràctic de l'apartat 7.</p>
+
+<h2 id="s6-5">6.5. Problemes típics</h2>
+
+<h3 id="s6-5-codificacio">Codificació (utf8mb4)</h3>
+
+<p>Un fitxer de text és una seqüència de bytes, i la <dfn>codificació</dfn> diu quin caràcter representa cada byte o grup de bytes. Els caràcters ASCII (lletres sense accents, números) es codifiquen igual en totes les codificacions habituals, però els accents i símbols no: la <code>À</code> és el byte <code>C0</code> en ISO-8859-1 (Latin-1) i els bytes <code>C3 80</code> en UTF-8. Si el fitxer es llegeix amb una codificació que no és la seva, els caràcters no ASCII es corrompen. Vegem què passa amb els dos fitxers d'exemple:</p>
+
+<div class="tw"><table>
+<thead><tr><th>Fitxer</th><th><code>CHARACTER SET</code> indicat</th><th>«Àngela»</th><th>«Lluís»</th><th>Diagnòstic</th></tr></thead>
+<tbody>
+<tr><td>UTF-8</td><td><code>utf8mb4</code></td><td class="v">Àngela</td><td class="v">Lluís</td><td>Correcte</td></tr>
+<tr><td>UTF-8</td><td><code>latin1</code></td><td class="r">Ã€ngela</td><td class="r">LluÃ­s</td><td>Cada caràcter UTF-8 de dos bytes es llegeix com dos caràcters Latin-1 (<em>mojibake</em>)</td></tr>
+<tr><td>Latin-1</td><td><code>utf8mb4</code></td><td class="r">?ngela</td><td class="r">Llu?s</td><td>Bytes invàlids en UTF-8: avís <code>1366 Incorrect string value: '\xC0ngela'</code></td></tr>
+<tr><td>Latin-1</td><td><code>latin1</code></td><td class="v">Àngela</td><td class="v">Lluís</td><td>Correcte (MySQL converteix a <code>utf8mb4</code> en guardar)</td></tr>
+</tbody></table></div>
+
+<p>Els patrons <code>Ã©</code>, <code>Ã </code>, <code>Ã§</code> són la firma inconfusible d'un fitxer UTF-8 llegit com a Latin-1; els <code>?</code> o <code>�</code>, d'un fitxer Latin-1 llegit com a UTF-8. Per saber la codificació d'un fitxer: a Linux i macOS, l'ordre <code>file -i fitxer.csv</code>; en qualsevol sistema, obrir-lo amb un editor com Visual Studio Code o Notepad++, que la mostren a la barra d'estat.</p>
+
+<div class="box compte"><b>utf8 no és utf8mb4</b>
+<p>A MySQL, el joc de caràcters <code>utf8</code> (àlies de <code>utf8mb3</code>) només admet caràcters de fins a 3 bytes: no pot guardar emojis ni alguns caràcters asiàtics. El joc correcte per a UTF-8 complet és <code>utf8mb4</code>, que és el valor per defecte des de MySQL 8. Feu-lo servir sempre a les taules, a les connexions (<code>--default-character-set=utf8mb4</code>) i a <code>LOAD DATA ... CHARACTER SET utf8mb4</code>.</p>
+</div>
+
+<h3 id="s6-5-bom">El BOM</h3>
+
+<p>Alguns programes (Excel, el Bloc de notes de Windows) afegeixen al principi dels fitxers UTF-8 tres bytes invisibles, <code>EF BB BF</code>, anomenats <dfn>BOM</dfn> (<em>byte order mark</em>). Si el fitxer té capçalera i s'ignora amb <code>IGNORE 1 LINES</code>, no passa res. Però si no té capçalera, el primer valor de la primera fila comença amb aquests bytes, i un codi com <code>X1</code> es guarda com a <code>\xEF\xBB\xBFX1</code>: es veu igual però no és igual, i els <code>JOIN</code> i els <code>WHERE</code> fallen sense motiu aparent.</p>
+
+<pre class="sql" data-t="SQL · detectar-ho">SELECT codi, HEX(codi) FROM taula LIMIT 1;</pre>
+<pre class="out">+--------+----------------+
+| codi   | HEX(codi)      |
++--------+----------------+
+| ?X1    | EFBBBF5831     |
++--------+----------------+</pre>
+
+<p>La solució és desar el fitxer sense BOM (opció «UTF-8» en lloc de «UTF-8 with BOM» a l'editor) o netejar-lo a la càrrega: <code>SET codi = TRIM(LEADING 0xEFBBBF FROM @codi)</code>.</p>
+
+<h3 id="s6-5-separadors">Separadors i delimitadors</h3>
+
+<ul>
+<li><strong>El separador dins d'un text.</strong> Si el separador és la coma i un text conté una coma («Esmorzar, dinar i sopar»), el text ha d'anar entre cometes i cal indicar <code>ENCLOSED BY '"'</code>. Si no hi va, la línia tindrà un camp de més i tot es desplaçarà.</li>
+<li><strong>Les cometes dins d'un text.</strong> RFC 4180 les dobla (<code>"Martínez ""Peret"" Sans"</code>), i <code>LOAD DATA</code> ho entén. Si s'han escapat amb barra invertida (<code>\"</code>), cal que <code>ESCAPED BY</code> sigui <code>'\\'</code> (el valor per defecte).</li>
+<li><strong>Camps de més o de menys.</strong> Els avisos <code>Row 3 doesn't contain data for all columns</code> o <code>Row 3 was truncated; it contained more data than there were input columns</code> indiquen que el separador o els delimitadors no són els correctes, o que la llista de columnes no coincideix amb el fitxer.</li>
+<li><strong>Coma decimal amb separador coma.</strong> Un fitxer amb <code>,</code> com a separador i <code>16,50</code> com a decimal sense cometes és ambigu i no es pot llegir correctament. S'ha de demanar un altre fitxer.</li>
+</ul>
+
+<h3 id="s6-5-linies">Fins de línia</h3>
+
+<p>Els fitxers creats a Windows acaben cada línia amb <code>\r\n</code> (CR LF); els de Linux i macOS, només amb <code>\n</code>. Si un fitxer de Windows es carrega amb <code>LINES TERMINATED BY '\n'</code>, el <code>\r</code> queda enganxat al final de l'<strong>última columna</strong> de cada fila. És invisible a la pantalla, però fa que els valors no siguin iguals:</p>
+
+<pre class="sql" data-t="SQL · el \r invisible">SELECT codi, vip, LENGTH(vip), HEX(vip) FROM t LIMIT 2;</pre>
+<pre class="out">+------+------+-------------+----------+
+| codi | vip  | LENGTH(vip) | HEX(vip) |
++------+------+-------------+----------+
+| C001 | Sí   |           4 | 53C3AD0D |
+| C002 | No   |           3 | 4E6F0D   |
++------+------+-------------+----------+</pre>
+
+<p>«No» ocupa 3 bytes en lloc de 2, i l'hexadecimal acaba en <code>0D</code>, que és el <code>\r</code>. Una condició <code>WHERE vip = 'No'</code> no trobaria cap fila. La solució és indicar <code>LINES TERMINATED BY '\r\n'</code> o, si un mateix fitxer barreja tots dos tipus, netejar l'última columna amb <code>TRIM(TRAILING '\r' FROM @x)</code>.</p>
+
+<h3 id="s6-5-permisos">Permisos</h3>
+
+<div class="tw"><table>
+<thead><tr><th>Error</th><th>Causa</th><th>Solució</th></tr></thead>
+<tbody>
+<tr><td><code>ERROR 1290: The MySQL server is running with the --secure-file-priv option…</code></td><td><code>LOAD DATA INFILE</code> (sense <code>LOCAL</code>) d'un fitxer fora de la carpeta de <code>secure_file_priv</code></td><td>Copiar el fitxer a aquella carpeta o fer servir <code>LOCAL</code></td></tr>
+<tr><td><code>ERROR 1045: Access denied…</code> en un <code>LOAD DATA INFILE</code></td><td>L'usuari no té el privilegi <code>FILE</code></td><td><code>GRANT FILE ON *.* TO usuari;</code> (només a usuaris de confiança) o fer servir <code>LOCAL</code></td></tr>
+<tr><td><code>ERROR 3948: Loading local data is disabled…</code></td><td><code>local_infile</code> desactivat al servidor</td><td><code>SET GLOBAL local_infile = 1;</code></td></tr>
+<tr><td><code>ERROR 2068: LOAD DATA LOCAL INFILE file request rejected…</code></td><td>Desactivat al client</td><td><code>mysql --local-infile=1</code>; a Workbench, <code>OPT_LOCAL_INFILE=1</code></td></tr>
+<tr><td><code>ERROR 29 (HY000): File '…' not found (Errcode: 13 "Permission denied")</code></td><td>El servei de MySQL no té permís per llegir el fitxer al disc del servidor</td><td>Canviar els permisos del fitxer o copiar-lo a la carpeta de <code>secure_file_priv</code></td></tr>
+</tbody></table></div>
+
+<h3 id="s6-5-ordre">Ordre de càrrega i claus foranes</h3>
+
+<p>Quan es carreguen dades en diverses taules relacionades, l'ordre importa. Una fila que té una clau forana només es pot inserir si la fila referenciada ja existeix:</p>
+
+<pre class="err">ERROR 1452 (23000): Cannot add or update a child row: a foreign key constraint fails
+(`cadena_copia`.`Reserves`, CONSTRAINT `Reserves_ibfk_1` FOREIGN KEY (`codi_client`) REFERENCES `Clients` (`codi_client`))</pre>
+
+<p>Hi ha dues estratègies:</p>
+
+<ol class="passos">
+<li><strong>Carregar en ordre topològic</strong>: primer les taules que no depenen de cap altra (pares), després les que en depenen (fills). A la cadena hotelera, per exemple: <code>Cadenes_Hoteleres</code> → <code>Hotels</code> → <code>Tipus_Habitacio</code> → <code>Habitacions</code> → <code>Clients</code> → <code>Reserves</code> → <code>Reserves_Habitacions</code>. Si hi ha referències circulars (dues taules que es referencien mútuament), cal inserir primer amb <code>NULL</code> i actualitzar després.</li>
+<li><strong>Desactivar temporalment les comprovacions</strong> amb <code>SET FOREIGN_KEY_CHECKS = 0;</code>, carregar en qualsevol ordre i tornar-les a activar amb <code>SET FOREIGN_KEY_CHECKS = 1;</code>. És el que fa <code>mysqldump</code>. Però <strong>compte</strong>: en tornar-les a activar, MySQL no comprova les files que s'han inserit mentre estaven desactivades. Si les dades tenien referències trencades, hi quedaran. Cal verificar-ho després amb una consulta:</li>
+</ol>
+
+<pre class="sql" data-t="SQL · buscar referències trencades després d'una càrrega">SELECT r.codi_reserva, r.codi_client
+FROM Reserves r
+LEFT JOIN Clients c ON c.codi_client = r.codi_client
+WHERE c.codi_client IS NULL;      -- reserves que apunten a clients inexistents</pre>
+
+<h3 id="s6-5-mode">Mode SQL estricte</h3>
+
+<p>El comportament davant de valors que no encaixen amb el tipus de la columna depèn de la variable <code>sql_mode</code>. Amb <code>STRICT_TRANS_TABLES</code> (per defecte a MySQL 8), un valor invàlid en un <code>INSERT</code> o en un <code>LOAD DATA</code> sense <code>LOCAL</code> provoca un error; sense mode estricte, l'SGBD el «corregeix» (una data invàlida esdevé <code>0000-00-00</code>, un text massa llarg es talla) i dona només un avís. El mode estricte és la vostra protecció: no el desactiveu per «fer que la càrrega funcioni». Si una càrrega falla per culpa del mode estricte, és que les dades necessiten una transformació.</p>
+
+<h3 id="s6-5-checklist">Llista de comprovació abans d'importar</h3>
+
+<div class="tw"><table>
+<thead><tr><th>Pregunta</th><th>Com saber-ho</th><th>Clàusula afectada</th></tr></thead>
+<tbody>
+<tr><td>Quina codificació té?</td><td><code>file -i</code>, editor de text</td><td><code>CHARACTER SET</code></td></tr>
+<tr><td>Té BOM?</td><td>Editor; <code>HEX()</code> del primer valor</td><td><code>IGNORE 1 LINES</code> o <code>TRIM</code></td></tr>
+<tr><td>Quin és el separador? I el delimitador?</td><td>Obrir el fitxer amb un editor (no amb Excel)</td><td><code>FIELDS TERMINATED BY</code>, <code>ENCLOSED BY</code></td></tr>
+<tr><td>Quins fins de línia?</td><td><code>file</code>; editor (CRLF/LF a la barra d'estat)</td><td><code>LINES TERMINATED BY</code></td></tr>
+<tr><td>Té capçalera?</td><td>Primera línia</td><td><code>IGNORE 1 LINES</code></td></tr>
+<tr><td>Format de dates i decimals?</td><td>Mirar unes quantes files, buscar dies &gt; 12</td><td><code>SET ... STR_TO_DATE</code>, <code>REPLACE</code></td></tr>
+<tr><td>Com són els <code>NULL</code>?</td><td>Buits, «NULL», <code>\N</code>…</td><td><code>SET ... NULLIF</code></td></tr>
+<tr><td>On és el fitxer i quins permisos tinc?</td><td><code>@@secure_file_priv</code>, <code>@@local_infile</code></td><td><code>LOCAL</code> o no</td></tr>
+<tr><td>Hi ha claus foranes?</td><td>Esquema de la base de dades</td><td>Ordre de càrrega</td></tr>
+</tbody></table></div>
+
+<h2 id="s6-resum">Resum de l'apartat</h2>
+
+<div class="box ok"><b>Recorda</b>
+<ul>
+<li>Un fitxer <code>.sql</code> s'importa executant-lo: <code>mysql bd &lt; fitxer.sql</code>, <code>SOURCE</code> o Workbench. Després, verifica files, sumes de verificació i objectes programats.</li>
+<li>L'assistent de Workbench és còmode per a fitxers petits i nets; per a la resta, <code>LOAD DATA</code>.</li>
+<li><code>LOAD DATA INFILE</code> llegeix al servidor (privilegi <code>FILE</code>, <code>secure_file_priv</code>); <code>LOCAL</code> llegeix al client (<code>local_infile</code> als dos costats) i converteix els errors de dades en avisos.</li>
+<li>Mira sempre els avisos: <code>SHOW WARNINGS</code>.</li>
+<li>Variables <code>@x</code> + <code>SET</code> per transformar: <code>STR_TO_DATE</code>, <code>REPLACE</code> (primer el punt, després la coma), <code>NULLIF</code>, <code>TRIM</code>, <code>LOWER</code>.</li>
+<li>Per a dades brutes: taula provisional tota de text, inspecció i <code>INSERT ... SELECT</code>.</li>
+<li>Problemes clàssics: codificació (utf8mb4), BOM, <code>\r</code> de Windows, separadors dins de textos, permisos i ordre de les claus foranes.</li>
+</ul>
+</div>
+
+<h2 id="s6-exercicis">Exercicis</h2>
+
+<div class="ex">
+<h4><span>Exercici 6.1</span><span class="lv">Restaurar</span></h4>
+<p>Tens el fitxer <code>cadena_2026-12-27.sql.gz</code>, generat amb <code>mysqldump --single-transaction --routines --triggers --events cadena</code> (sense <code>--databases</code>). Escriu les ordres per restaurar-lo en una base de dades nova anomenada <code>cadena_proves</code> i la consulta per comprovar que la taula <code>Reserves</code> té les mateixes files que l'original.</p>
+<details class="sol"><summary>Mostra la solució</summary>
+<pre class="sh">mysql -u root -p -e "CREATE DATABASE cadena_proves CHARACTER SET utf8mb4"
+gunzip &lt; cadena_2026-12-27.sql.gz | mysql -u root -p --default-character-set=utf8mb4 cadena_proves</pre>
+<pre class="sql">SELECT (SELECT COUNT(*) FROM cadena.Reserves) AS original,
+       (SELECT COUNT(*) FROM cadena_proves.Reserves) AS copia;
+CHECKSUM TABLE cadena.Reserves, cadena_proves.Reserves;</pre>
+<p>Com que el fitxer no conté <code>CREATE DATABASE</code> ni <code>USE</code>, es pot restaurar amb qualsevol nom indicant-lo al client.</p>
+</details>
+</div>
+
+<div class="ex">
+<h4><span>Exercici 6.2</span><span class="lv">Diagnòstic de codificació i línies</span></h4>
+<p>Després d'importar un fitxer, veus que els noms surten com «Ãngel Fàbregas» i que <code>SELECT * FROM t WHERE actiu = 'S'</code> no retorna cap fila, tot i que a la pantalla es veu «S» a la columna <code>actiu</code> (que és l'última). Explica les dues causes i corregeix la sentència <code>LOAD DATA</code>.</p>
+<details class="sol"><summary>Mostra la solució</summary>
+<p>«Ã» seguit d'un altre caràcter és la firma d'un fitxer UTF-8 llegit com a Latin-1: cal <code>CHARACTER SET utf8mb4</code>. La segona és el <code>\r</code> de Windows enganxat a l'última columna: cal <code>LINES TERMINATED BY '\r\n'</code>. Es pot confirmar amb <code>SELECT HEX(actiu) FROM t LIMIT 1;</code> (sortirà <code>530D</code>).</p>
+<pre class="sql">LOAD DATA LOCAL INFILE 'fitxer.csv' INTO TABLE t
+CHARACTER SET utf8mb4
+FIELDS TERMINATED BY ';' OPTIONALLY ENCLOSED BY '"'
+LINES TERMINATED BY '\r\n'
+IGNORE 1 LINES;</pre>
+</details>
+</div>
+
+<div class="ex">
+<h4><span>Exercici 6.3</span><span class="lv">Transformacions</span></h4>
+<p>Un proveïdor envia el fitxer <code>tarifes.csv</code> amb les columnes <code>hotel;tipus;inici;fi;preu;temporada</code>, on <code>inici</code> i <code>fi</code> són dates <code>dd-mm-aaaa</code>, <code>preu</code> té el format <code>"95,50 €"</code>, i <code>temporada</code> és <code>B</code>, <code>M</code> o <code>A</code> (baixa, mitjana, alta). Escriu el <code>LOAD DATA</code> per carregar-lo a una taula <code>Tarifes_Prov(codi_hotel, codi_tipus, data_inici, data_fi, preu, temporada)</code>.</p>
+<details class="sol"><summary>Mostra la solució</summary>
+<pre class="sql">LOAD DATA LOCAL INFILE 'tarifes.csv'
+INTO TABLE Tarifes_Prov
+CHARACTER SET utf8mb4
+FIELDS TERMINATED BY ';' OPTIONALLY ENCLOSED BY '"'
+LINES TERMINATED BY '\n'
+IGNORE 1 LINES
+(codi_hotel, codi_tipus, @inici, @fi, @preu, @temp)
+SET data_inici = STR_TO_DATE(@inici, '%d-%m-%Y'),
+    data_fi    = STR_TO_DATE(@fi, '%d-%m-%Y'),
+    preu       = REPLACE(REPLACE(TRIM(REPLACE(@preu, '€', '')), '.', ''), ',', '.'),
+    temporada  = CASE @temp WHEN 'B' THEN 'baixa' WHEN 'M' THEN 'mitjana' WHEN 'A' THEN 'alta' END;</pre>
+</details>
+</div>
+
+<div class="ex">
+<h4><span>Exercici 6.4</span><span class="lv">Ordre de càrrega</span></h4>
+<p>Has de carregar cinc CSV a la cadena hotelera: <code>reserves.csv</code>, <code>clients.csv</code>, <code>hotels.csv</code>, <code>reserves_serveis.csv</code> i <code>serveis.csv</code>. Indica un ordre de càrrega que no violi cap clau forana i explica què passaria si els carreguessis amb <code>FOREIGN_KEY_CHECKS = 0</code> i <code>reserves.csv</code> tingués un client que no és a <code>clients.csv</code>.</p>
+<details class="sol"><summary>Mostra la solució</summary>
+<p>Un ordre vàlid: <code>hotels.csv</code>, <code>clients.csv</code>, <code>serveis.csv</code> (aquestes tres no depenen entre elles), després <code>reserves.csv</code> (depèn d'hotels i clients) i finalment <code>reserves_serveis.csv</code> (depèn de reserves i serveis). Amb les comprovacions desactivades, la reserva del client inexistent es carregaria igualment i, en reactivar-les, MySQL no ho detectaria: quedaria una referència trencada. Caldria buscar-la amb un <code>LEFT JOIN ... WHERE c.codi_client IS NULL</code> i decidir si s'esborra la reserva o es dona d'alta el client.</p>
+</details>
+</div>
+
+<div class="ex">
+<h4><span>Exercici 6.5</span><span class="lv">Taula provisional</span></h4>
+<p>Carrega <code>clients_crm.csv</code> en una taula provisional tota de text i escriu les consultes que et permetrien descobrir, abans de transformar res: (a) quins valors diferents té la columna <code>vip</code>; (b) quines files tenen una data que no segueix el format <code>dd/mm/aaaa</code>; (c) quines files tenen el correu amb espais o majúscules.</p>
+<details class="sol"><summary>Mostra la solució</summary>
+<pre class="sql">SELECT vip, COUNT(*) FROM stg_clients GROUP BY vip;
+
+SELECT codi, data_alta FROM stg_clients
+WHERE data_alta &lt;&gt; '' AND STR_TO_DATE(data_alta, '%d/%m/%Y') IS NULL;
+
+SELECT codi, CONCAT('[', email, ']') AS email_marcat FROM stg_clients
+WHERE email &lt;&gt; TRIM(email) OR BINARY email &lt;&gt; LOWER(email);</pre>
+<p>A (c), <code>CONCAT('[', ..., ']')</code> fa visibles els espais, i <code>BINARY</code> força una comparació que distingeix majúscules i minúscules (amb la col·lació per defecte, <code>'A' = 'a'</code> és cert).</p>
+</details>
+</div>
+
+<p>Ja tenim totes les peces: sabem normalitzar (apartats 1 a 4), exportar (apartat 5) i importar (apartat 6). A l'apartat 7 les farem servir juntes en un cas pràctic complet: rebrem un CSV desnormalitzat, el carregarem, n'analitzarem les dependències, el portarem a la 3FN i exportarem el resultat.</p>
+
+<nav class="pager" id="pager" aria-label="Apartats del tema"></nav>
+</article>
+</div>
+
+<script src="../../hotel-sql/config.js"></script>
+<script src="../../curs.js"></script>
+<script src="../teoria.js"></script>
+</body>
+</html>

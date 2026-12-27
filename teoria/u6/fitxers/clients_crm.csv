@@ -1,0 +1,9 @@
+codi;"nom";"cognoms";"email";data_alta;saldo;telefon;vip
+C001;"Marta";"Ferrer Pons";"marta.ferrer@exemple.cat";03/02/2025;1.234,50;600111222;Sí
+C002;"Jordi";"Bosch Mir";"jordi.bosch@exemple.cat";15/11/2024;89,90;;No
+C003;"Àngela";"Riera Coll";"angela.riera@exemple.cat";28/06/2026;0,00;971223344;No
+C004;"Lluís";"Pujol Serra";"lluis.pujol@exemple.cat";01/12/2025;12.500,00;655998877;Sí
+C005;"Núria";"Gómez Vidal";"nuria.gomez@exemple.cat";;45,30;NULL;No
+C006;"Pere";"Martínez ""Peret"" Sans";"pere.martinez@exemple.cat";19/09/2025;310,75;622334455;No
+C007;"Aina";"Ramis Oliver";"aina.ramis@exemple.cat";07/03/2026;2.000,00;699887766;Sí
+C008;"Joan";"Vila Bauçà";"  joan.vila@exemple.cat ";22/10/2024;15,00;;No
