@@ -23,6 +23,7 @@ Les consultes SQL s'executen al navegador de cada alumne (SQLite amb compatibili
 | `professor.html` | Panell del curs: obrir i tancar apartats, subapartats i activitats. |
 | `curs.js` | Catàleg del curs: títols dels apartats i llista de teoria i activitats de cadascun. |
 | `hotel-sql/` | L'activitat Hotel SQL (pàgina, motor SQL, exercicis i dades). |
+| `teoria/` | Pàgines de teoria. `teoria/teoria.css` i `teoria/teoria.js` són comuns (estil, índex lateral, diagrames de dependències i control d'accés); `teoria/u6/` conté el tema 6 i, a `fitxers/`, els CSV d'exemple. |
 | `hotel-sql/config.js` | L'adreça del Worker. És l'únic fitxer que s'ha de tocar en posar-ho en marxa. |
 | `hotel-sql/professor.html` | Alumnes (altes, contrasenyes) i progrés de Hotel SQL. |
 | `servidor/worker.js` | Codi del Cloudflare Worker. |
