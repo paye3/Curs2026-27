@@ -1,5 +1,5 @@
 /* Motor SQL del playground: sql.js + capa MySQL, en un Web Worker. */
-if (!self.BUNDLED) importScripts('compat.js', 'exercicis.js', 'esquema_info.js');
+if (!self.BUNDLED) importScripts('compat.js', 'exercicis.js', 'esquema_info.js', 'dml.js');
 const C = self.MySQLCompat;
 const DB_KEY = 'cadena-v1';
 const DADES_BYTES = 16328672;
@@ -10,7 +10,7 @@ UPDATE Habitacions SET capacitat_total = capacitat_adults + capacitat_nens;
 UPDATE Reserves SET nombre_nits = CAST(julianday(data_sortida) - julianday(data_entrada) AS INTEGER),
   nombre_total_persones = nombre_adults + nombre_nens,
   import_total = ROUND(import_habitacions + import_serveis + import_taxes, 2);`;
-let SQL = null, db = null;
+let SQL = null, db = null, D = null;
 const refCache = new Map();
 const EX = new Map(self.EXERCICIS.map(e => [e.id, e]));
 
@@ -91,6 +91,8 @@ async function init(opts) {
     cachePut(db.export());
   }
   C.install(db);
+  db.exec('PRAGMA foreign_keys = ON');
+  if (self.DML) D = self.DML.create(db, C, self.ESQUEMA);
   progress('Llest', 100);
 }
 
@@ -160,6 +162,19 @@ self.onmessage = async (ev) => {
     if (m.type === 'run') {
       const r = run(m.sql, MAX_ROWS);
       post({ type: 'result', reqId: m.reqId, result: trim(r), ms: performance.now() - t0 });
+    } else if (m.type === 'run-dml') {
+      // exercici de modificació: les consultes SELECT s'executen com sempre; les modificacions es proven i es desfan
+      if (special(m.sql) || D.prepare(m.sql).op === 'SELECT') {
+        const r = run(m.sql, MAX_ROWS);
+        post({ type: 'result', reqId: m.reqId, result: trim(r), ms: performance.now() - t0 });
+      } else {
+        const pv = D.preview(m.sql);
+        post({ type: 'result', reqId: m.reqId, dml: pv, ms: performance.now() - t0 });
+      }
+    } else if (m.type === 'check' && EX.get(m.id).tipus === 'dml') {
+      const ex = EX.get(m.id);
+      const r = D.check(m.sql, ex);
+      post({ type: 'result', reqId: m.reqId, dml: { preview: r.preview, warn: r.warn }, checkDml: r, check: { ok: r.ok, msg: (r.tests.find(t => t.ok === false) || {}).msg || '' }, ms: performance.now() - t0 });
     } else if (m.type === 'check') {
       const ex = EX.get(m.id);
       if (!refCache.has(m.id)) refCache.set(m.id, run(ex.sql, MAX_ROWS));
@@ -169,6 +184,8 @@ self.onmessage = async (ev) => {
       post({ type: 'result', reqId: m.reqId, result: trim(got), check: cmp, expected: { cols: expected.columns.length, rows: expected.values.length }, ms: performance.now() - t0 });
     }
   } catch (e) {
-    post({ type: 'error', reqId: m.reqId, error: traduirError(e), fase: m.type });
+    let msg = String(e && e.message || e);
+    if (D) msg = D.traduir(msg);
+    post({ type: 'error', reqId: m.reqId, error: traduirError(msg), fase: m.type });
   }
 };

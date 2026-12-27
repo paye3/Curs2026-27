@@ -21,7 +21,7 @@ self.CURS = {
     {
       id: 'u5', titol: 'Llenguatge SQL, consultes i manipulació amb consultes', teoria: [],
       activitats: [
-        { id: 'hotel-sql', titol: 'Hotel SQL', desc: '287 consultes SELECT sobre la base de dades d\'una cadena hotelera, amb pistes, rangs i insígnies.', url: 'hotel-sql/', analisi: 'hotel-sql/professor.html' }
+        { id: 'hotel-sql', titol: 'Hotel SQL', desc: '287 consultes SELECT i 62 exercicis de modificació de dades (UPDATE, DELETE, INSERT … SELECT) sobre la base de dades d\'una cadena hotelera, amb pistes, rangs i insígnies.', url: 'hotel-sql/', analisi: 'hotel-sql/professor.html' }
       ]
     },
     {

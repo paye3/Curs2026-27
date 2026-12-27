@@ -91,6 +91,14 @@ A `professor.html` hi ha un interruptor per a cada apartat, per a la seva Teoria
 
 «Vista prèvia de l'alumne» mostra el portal tal com el veuen els alumnes. Si tanques Hotel SQL, un alumne que hi entri per l'adreça directa veu «Activitat tancada».
 
+## Hotel SQL: consultes i modificacions
+
+Hi ha 349 exercicis: 287 consultes `SELECT` i, a partir de l'exercici 150 i mesclats amb les consultes segons la planta, 62 exercicis de modificació de dades (`UPDATE`, `DELETE` i `INSERT … SELECT`, amb subconsultes i amb `JOIN` en sintaxi MySQL). Els números dels exercicis 1-149 no han canviat; els alumnes que ja anaven més enllà no perden res, perquè el progrés es desa per exercici.
+
+Una modificació no es desa mai: el navegador l'executa dins una transacció, mira quines files canvien i la desfà (`hotel-sql/dml.js`). «Comprovar» passa cinc proves: tipus de sentència i taula, files afectades, valors finals, que la resta de la base de dades quedi igual i una prova amagada amb dades lleugerament alterades, que fa fallar les solucions amb codis escrits a mà. Es comproven claus foranes, valors d'`ENUM`, mida dels textos, columnes JSON i columnes generades, i s'avisa quan MySQL donaria l'error 1093. Tenen pistes i insígnies pròpies.
+
+`hotel-sql/professor.html` té dues vistes: **Per alumne** (el detall inclou, per a cada exercici, l'estat, les comprovacions, el temps actiu i les pistes) i **Per exercici** (estadístiques de la classe: quants hi han treballat, % resolt, mitjanes de comprovacions, temps i pistes, a la primera, encallats i saltats; filtrable per tipus i planta, i amb el detall de cada alumne en fer-hi clic). El temps només compta mentre l'alumne té la pestanya visible i hi ha activitat. Les estadístiques per exercici apareixen quan cada alumne torna a entrar al playground.
+
 ## Afegir teoria i activitats
 
 El contingut es declara a `curs.js`: cada element de `teoria` o `activitats` és `{ id, titol, desc, url }`, amb `url` relativa a l'arrel (per exemple `teoria/u1/`). Un element nou surt **tancat** fins que l'obris al panell. No canviïs l'`id` d'un element un cop obert, perquè el panell el reconeix per l'`id`.
@@ -111,4 +119,4 @@ Quan canviï `servidor/worker.js`, a Cloudflare: Worker → *Edit code*, enganxa
 - Les contrasenyes es guarden amb PBKDF2-SHA256, sal per usuari i un secret que només té el Worker. Les sessions caduquen als 30 dies.
 - Límits gratuïts: Cloudflare, 100.000 peticions al dia; GitHub, 5.000 peticions per hora amb el token. L'aplicació desa com a molt cada 40 segons (i de seguida en resoldre o saltar un exercici), així que una classe de 30 alumnes en fa servir una petita part.
 - Quan caduqui el token, en crees un de nou (pas 2) i el canvies a `GITHUB_TOKEN`; no es perd res.
-- Les consultes de referència són dins `hotel-sql/exercicis.js`, que és públic: un alumne amb coneixements les podria trobar.
+- Les consultes i sentències de referència són dins `hotel-sql/exercicis.js`, que és públic: un alumne amb coneixements les podria trobar.

@@ -48,6 +48,16 @@ tr.off td{opacity:.5}
 .modal.open{display:flex}.modal .box{background:var(--bg);border-radius:16px;padding:20px;width:min(760px,100%);border:1px solid var(--line)}
 .modal h2{font-size:22px;margin-bottom:10px}
 .modal pre{background:var(--tint);padding:8px;border-radius:8px;font-size:13px;white-space:pre-wrap;max-height:120px;overflow:auto;margin:4px 0 10px}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:10px;overflow:hidden;margin-bottom:12px}
+.seg button{min-height:44px;padding:0 16px;border:0;background:var(--card);font-weight:600;cursor:pointer}
+.seg button[aria-pressed=true]{background:var(--navy);color:#fff}
+tr.clic{cursor:pointer}tr.clic:hover td{background:var(--tint)}
+td.txt{white-space:normal;min-width:260px;max-width:460px}
+.tp{font:12px "JetBrains Mono",monospace;padding:2px 6px;border-radius:6px;background:var(--tint);border:1px solid var(--line)}.tp.m{background:var(--gold);color:#0a2540;border-color:var(--gold)}
+.pct{display:flex;align-items:center;gap:6px}.pct .bar{min-width:60px;flex:1}
+.warn{color:var(--pink);font-weight:600}
+.modal .box.wide{width:min(1100px,100%)}
+.modal pre.sql{max-height:220px}
 [hidden]{display:none!important}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 </style>
@@ -77,6 +87,26 @@ tr.off td{opacity:.5}
 <main>
   <div class="stats" id="stats"></div>
 
+  <div class="seg" role="group" aria-label="Vista"><button id="vAlum" aria-pressed="true">Per alumne</button><button id="vEx" aria-pressed="false">Per exercici</button></div>
+
+  <div id="viewEx" hidden>
+    <div class="tools">
+      <input type="search" id="qe" placeholder="Cerca a l'enunciat o el número" aria-label="Cerca un exercici">
+      <select id="ftipus" aria-label="Tipus d'exercici"><option value="">Tots els tipus</option><option value="sel">Consultes (SELECT)</option><option value="dml">Modificacions (totes)</option><option value="UPDATE">UPDATE</option><option value="DELETE">DELETE</option><option value="INSERT">INSERT … SELECT</option></select>
+      <select id="fplanta" aria-label="Planta"><option value="">Totes les plantes</option><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option></select>
+      <select id="sorte" aria-label="Ordena per">
+        <option value="n">Ordre dels exercicis</option><option value="pct">% resolt (de menys a més)</option><option value="encallats">Més alumnes encallats</option><option value="checks">Més comprovacions de mitjana</option><option value="temps">Més temps de mitjana</option><option value="pistes">Més pistes de mitjana</option><option value="saltats">Més saltats</option>
+      </select>
+      <label class="mute"><input type="checkbox" id="nomesTreb" checked> Només els que algú ha treballat</label>
+    </div>
+    <p class="mute" id="exInfo"></p>
+    <div class="scroll"><table>
+      <thead><tr><th>Ex.</th><th>Tipus</th><th>Planta</th><th>Enunciat</th><th>Han treballat</th><th>Resolts</th><th>% resolt</th><th>Comprovacions</th><th>Temps</th><th>Pistes</th><th>A la primera</th><th>Encallats</th><th>Saltats</th></tr></thead>
+      <tbody id="exRows"></tbody>
+    </table></div>
+  </div>
+
+  <div id="viewAlum">
   <div class="tools">
     <input type="search" id="q" placeholder="Cerca un alumne" aria-label="Cerca un alumne">
     <select id="sort" aria-label="Ordena per">
@@ -88,6 +118,7 @@ tr.off td{opacity:.5}
     <thead><tr><th>Alumne</th><th>Usuari</th><th>Resolts</th><th>Progrés</th><th>Plantes 1-5</th><th>XP</th><th>Exercici actual</th><th>Saltats</th><th>Pistes</th><th>Comprovacions</th><th>Última activitat</th><th></th></tr></thead>
     <tbody id="rows"><tr><td colspan="12" class="mute">Carregant…</td></tr></tbody>
   </table></div>
+  </div>
 
   <div class="card" style="margin-top:16px">
     <h2>Donar d'alta alumnes</h2>
@@ -153,11 +184,83 @@ async function start() {
 }
 async function load() {
   $('rows').innerHTML = '<tr><td colspan="12" class="mute">Carregant…</td></tr>';
-  try { CLASSE = (await api('/api/admin/classe')).usuaris; render(); }
+  try { CLASSE = (await api('/api/admin/classe')).usuaris; render(); renderEx(); }
   catch (e) { $('rows').innerHTML = '<tr><td colspan="12" class="msg err">' + esc(e.message) + '</td></tr>'; }
 }
 $('refresh').onclick = load;
 ['q', 'sort', 'showOff'].forEach(id => $(id).addEventListener('input', render));
+
+/* ---------- vista per exercici ---------- */
+// resum.ex[id] = [comprovacions, segons actius, pistes vistes, resolt, saltat, a la primera]
+let vista = 'alum';
+function setVista(v) {
+  vista = v; $('vAlum').setAttribute('aria-pressed', v === 'alum'); $('vEx').setAttribute('aria-pressed', v === 'ex');
+  $('viewAlum').hidden = v !== 'alum'; $('viewEx').hidden = v !== 'ex'; if (v === 'ex') renderEx();
+}
+$('vAlum').onclick = () => setVista('alum'); $('vEx').onclick = () => setVista('ex');
+['qe', 'ftipus', 'fplanta', 'sorte', 'nomesTreb'].forEach(id => $(id).addEventListener('input', renderEx));
+const tipusEx = e => e.tipus === 'dml' ? (e.op === 'INSERT' ? 'INSERT … SELECT' : e.op) : 'SELECT';
+const tipusHtml = e => '<span class="tp' + (e.tipus === 'dml' ? ' m' : '') + '">' + esc(tipusEx(e)) + '</span>';
+const fmtSecs = s => { if (s == null || isNaN(s)) return '—'; s = Math.round(s); if (s < 60) return s ? s + ' s' : '0'; const m = Math.round(s / 60); return m < 60 ? m + ' min' : Math.floor(m / 60) + ' h ' + (m % 60) + ' min'; };
+const fmt1 = v => v == null || isNaN(v) ? '—' : (Math.round(v * 10) / 10).toLocaleString('ca');
+const ENCALLAT = 3;
+function statsEx() {
+  const act = CLASSE.filter(u => u.actiu && u.resum && u.resum.ex);
+  const st = new Map(EXS.map(e => [e.id, { e, treb: 0, res: 0, chk: 0, chkRes: 0, secs: 0, pistes: 0, prim: 0, enc: 0, salt: 0, alumnes: [] }]));
+  for (const u of act) for (const [id, v] of Object.entries(u.resum.ex)) {
+    const x = st.get(id); if (!x) continue;
+    const [c, secs, p, res, salt, prim] = v;
+    if (!c && !secs && !res) { x.salt += salt; continue; }   // saltat sense haver-hi treballat
+    x.treb++; x.chk += c; x.secs += secs; x.pistes += p; x.res += res; x.salt += salt; x.prim += prim;
+    if (res) x.chkRes += c;
+    if (!res && !salt && c >= ENCALLAT) x.enc++;
+    x.alumnes.push({ u, c, secs, p, res, salt, prim });
+  }
+  return { st, n: act.length, sense: CLASSE.filter(u => u.actiu && !(u.resum && u.resum.ex)).length };
+}
+function renderEx() {
+  if (vista !== 'ex') return;
+  const { st, n, sense } = statsEx();
+  const q = $('qe').value.trim().toLowerCase(), ft = $('ftipus').value, fp = $('fplanta').value, nomes = $('nomesTreb').checked;
+  let rows = [...st.values()].filter(x => {
+    const e = x.e;
+    if (nomes && !x.treb && !x.salt) return false;
+    if (fp && String(e.lvl) !== fp) return false;
+    if (ft === 'sel' && e.tipus === 'dml') return false;
+    if (ft === 'dml' && e.tipus !== 'dml') return false;
+    if (/^(UPDATE|DELETE|INSERT)$/.test(ft) && e.op !== ft) return false;
+    if (q && !(String(e.n) === q || e.text.toLowerCase().includes(q) || e.id.toLowerCase() === q)) return false;
+    return true;
+  });
+  const avg = (x, k) => x.treb ? x[k] / x.treb : null;
+  const pct = x => x.treb ? 100 * x.res / x.treb : -1;
+  const sorts = { n: (a, b) => a.e.n - b.e.n, pct: (a, b) => pct(a) - pct(b), encallats: (a, b) => b.enc - a.enc, checks: (a, b) => (avg(b, 'chk') || 0) - (avg(a, 'chk') || 0),
+    temps: (a, b) => (avg(b, 'secs') || 0) - (avg(a, 'secs') || 0), pistes: (a, b) => (avg(b, 'pistes') || 0) - (avg(a, 'pistes') || 0), saltats: (a, b) => b.salt - a.salt };
+  rows.sort((a, b) => sorts[$('sorte').value](a, b) || a.e.n - b.e.n);
+  $('exInfo').textContent = 'Dades de ' + n + (n === 1 ? ' alumne actiu' : ' alumnes actius') + (sense ? ' (' + sense + ' encara no han enviat estadístiques per exercici: s\'actualitzen la propera vegada que entren al playground)' : '') +
+    '. Comprovacions i temps són mitjanes entre els que hi han treballat; el temps compta només quan l\'alumne és actiu a la pestanya. «Encallats»: ' + ENCALLAT + ' o més comprovacions sense resoldre\'l. ' + rows.length + ' exercicis a la llista.';
+  $('exRows').innerHTML = rows.length ? rows.map(x => {
+    const e = x.e, p = pct(x);
+    return '<tr class="clic" data-ex="' + esc(e.id) + '"><td class="num"><b>' + e.n + '</b></td><td>' + tipusHtml(e) + '</td><td class="num">' + e.lvl + '</td><td class="txt" title="' + esc(e.text) + '">' + esc(e.text.length > 110 ? e.text.slice(0, 107) + '…' : e.text) + '</td>' +
+      '<td class="num">' + x.treb + '</td><td class="num">' + x.res + '</td><td>' + (p < 0 ? '—' : '<div class="pct"><div class="bar"><i style="width:' + p + '%"></i></div>' + Math.round(p) + '%</div>') + '</td>' +
+      '<td class="num">' + fmt1(avg(x, 'chk')) + '</td><td class="num">' + fmtSecs(avg(x, 'secs')) + '</td><td class="num">' + fmt1(avg(x, 'pistes')) + '</td><td class="num">' + x.prim + '</td>' +
+      '<td class="num' + (x.enc ? ' warn' : '') + '">' + x.enc + '</td><td class="num">' + x.salt + '</td></tr>';
+  }).join('') : '<tr><td colspan="13" class="mute">Cap exercici amb aquests filtres.</td></tr>';
+}
+$('exRows').addEventListener('click', ev => { const tr = ev.target.closest('tr[data-ex]'); if (tr) detallEx(tr.dataset.ex); });
+function detallEx(id) {
+  const { st } = statsEx(), x = st.get(id), e = x.e;
+  const estat = a => a.res ? (a.prim ? 'Resolt a la primera' : 'Resolt') : a.salt ? 'Saltat' : a.c >= ENCALLAT ? 'Encallat' : 'En curs';
+  const al = x.alumnes.slice().sort((a, b) => a.res - b.res || b.c - a.c);
+  const noTreb = CLASSE.filter(u => u.actiu && !x.alumnes.some(a => a.u === u)).map(u => u.nom).sort((a, b) => a.localeCompare(b, 'ca'));
+  modal('<h2>Exercici ' + e.n + ' · ' + tipusHtml(e) + ' · planta ' + e.lvl + '</h2><p>' + esc(e.text) + '</p>' + (e.nota ? '<p class="mute">Nota: ' + esc(e.nota) + '</p>' : '') +
+    '<details><summary>' + (e.tipus === 'dml' ? 'Sentència' : 'Consulta') + ' de referència</summary><pre class="sql">' + esc(e.sql) + '</pre></details>' +
+    '<p>' + x.treb + ' alumnes hi han treballat · ' + x.res + ' l\'han resolt' + (x.treb ? ' (' + Math.round(100 * x.res / x.treb) + '%)' : '') + ' · ' + x.enc + ' encallats · ' + x.salt + ' saltats</p>' +
+    '<div class="scroll" style="max-height:420px"><table><thead><tr><th>Alumne</th><th>Estat</th><th>Comprovacions</th><th>Temps actiu</th><th>Pistes vistes</th><th></th></tr></thead><tbody>' +
+    (al.map(a => '<tr><td><b>' + esc(a.u.nom) + '</b></td><td' + (estat(a) === 'Encallat' ? ' class="warn"' : '') + '>' + estat(a) + '</td><td class="num">' + a.c + '</td><td class="num">' + fmtSecs(a.secs) + '</td><td class="num">' + a.p + '</td><td><button class="btn sm" data-det2="' + esc(a.u.usuari) + '">Detall de l\'alumne</button></td></tr>').join('') || '<tr><td colspan="6" class="mute">Ningú encara.</td></tr>') +
+    '</tbody></table></div>' + (noTreb.length ? '<p class="mute" style="margin-top:10px">Sense activitat en aquest exercici: ' + noTreb.map(esc).join(', ') + '.</p>' : ''), true);
+  $('modalBox').querySelectorAll('[data-det2]').forEach(b => b.onclick = () => detall(b.dataset.det2));
+}
 
 function rowsSorted() {
   const q = $('q').value.trim().toLowerCase(), off = $('showOff').checked;
@@ -200,7 +303,7 @@ $('rows').addEventListener('click', async ev => {
   }
 });
 
-function modal(html) { $('modalBox').innerHTML = html + '<div style="display:flex;justify-content:flex-end;margin-top:14px"><button class="btn" id="mClose">Tanca</button></div>'; $('modal').classList.add('open'); $('mClose').onclick = () => $('modal').classList.remove('open'); }
+function modal(html, wide) { $('modalBox').className = 'box' + (wide ? ' wide' : ''); $('modalBox').innerHTML = html + '<div style="display:flex;justify-content:flex-end;margin-top:14px"><button class="btn" id="mClose">Tanca</button></div>'; $('modal').classList.add('open'); $('mClose').onclick = () => $('modal').classList.remove('open'); }
 function alertBox(t) { modal('<h2>Atenció</h2><p>' + esc(t) + '</p>'); }
 document.addEventListener('keydown', ev => { if (ev.key === 'Escape') $('modal').classList.remove('open'); });
 $('modal').addEventListener('click', ev => { if (ev.target.id === 'modal') $('modal').classList.remove('open'); });
@@ -221,6 +324,11 @@ async function detall(usuari) {
     const { estat } = await api('/api/admin/progres?usuari=' + encodeURIComponent(usuari));
     if (!estat) { modal('<h2>' + esc(u.nom) + '</h2><p>Encara no ha desat cap progrés.</p>'); return; }
     const solved = Object.entries(estat.solved || {}).map(([id, v]) => [BY_ID.get(id), v]).filter(x => x[0]).sort((a, b) => a[0].n - b[0].n);
+    const chk = estat.checks || {}, tmp = estat.temps || {}, pv = estat.pv || {}, sk = estat.skipped || {}, sv = estat.solved || {};
+    const treb = EXS.filter(e => chk[e.id] || tmp[e.id] || sv[e.id] || sk[e.id]);
+    const pvN = id => Array.isArray(pv[id]) ? pv[id].length : 0;
+    const est = e => sv[e.id] ? (sv[e.id].first ? 'Resolt a la primera' : 'Resolt') : sk[e.id] ? 'Saltat' : (chk[e.id] || 0) >= 3 ? 'Encallat' : 'En curs';
+    const totT = Object.values(tmp).reduce((a, b) => a + b, 0);
     const fails = Object.entries(estat.fails || {}).filter(([id, n]) => n >= 3 && !(estat.solved || {})[id]).map(([id, n]) => [BY_ID.get(id), n]).filter(x => x[0]).sort((a, b) => b[1] - a[1]);
     const hist = [];
     for (const [id, arr] of Object.entries(estat.hist || {})) for (const h of arr) hist.push([BY_ID.get(id), h]);
@@ -228,9 +336,10 @@ async function detall(usuari) {
     modal('<h2>' + esc(u.nom) + ' · <code>' + esc(usuari) + '</code></h2>' +
       '<p>' + solved.length + ' exercicis resolts · ' + Object.keys(estat.skipped || {}).filter(k => !(estat.solved || {})[k]).length + ' saltats · ' + Object.keys(estat.badges || {}).length + ' insígnies</p>' +
       (fails.length ? '<h3>On s\'encalla (3 o més comprovacions errades, sense resoldre)</h3><p>' + fails.slice(0, 15).map(([e, n]) => 'Ex. ' + e.n + ' (' + n + ')').join(' · ') + '</p>' : '') +
-      '<h3>Exercicis resolts</h3><div class="scroll" style="max-height:240px"><table><thead><tr><th>Ex.</th><th>Planta</th><th>Data</th><th>Comprovacions</th><th>Pistes</th></tr></thead><tbody>' +
-      (solved.map(([e, v]) => '<tr><td>' + e.n + '</td><td>' + e.lvl + '</td><td>' + fmtDate(v.t) + '</td><td class="num">' + (v.tries || '') + '</td><td class="num">' + (v.pistes || 0) + '</td></tr>').join('') || '<tr><td colspan="5" class="mute">Cap encara</td></tr>') + '</tbody></table></div>' +
-      '<h3 style="margin-top:12px">Últimes consultes</h3>' + (hist.slice(0, 25).map(([e, h]) => '<div><span class="mute">' + fmtDate(h.t) + ' · Ex. ' + (e ? e.n : '?') + ' · ' + (h.k === 'run' ? 'executada' : h.ok ? 'correcta' : 'incorrecta') + '</span><pre>' + esc(h.sql) + '</pre></div>').join('') || '<p class="mute">Cap consulta desada.</p>'));
+      '<p class="mute">Temps actiu total: ' + fmtSecs(totT) + ' · modificacions resoltes: ' + solved.filter(([e]) => e.tipus === 'dml').length + ' de ' + EXS.filter(e => e.tipus === 'dml').length + '</p>' +
+      '<h3>Intents, temps i pistes per exercici</h3><div class="scroll" style="max-height:340px"><table><thead><tr><th>Ex.</th><th>Tipus</th><th>Planta</th><th>Estat</th><th>Comprovacions</th><th>Temps actiu</th><th>Pistes</th><th>Resolt el</th></tr></thead><tbody>' +
+      (treb.map(e => '<tr><td class="num">' + e.n + '</td><td>' + tipusHtml(e) + '</td><td class="num">' + e.lvl + '</td><td' + (est(e) === 'Encallat' ? ' class="warn"' : '') + '>' + est(e) + '</td><td class="num">' + (chk[e.id] || 0) + '</td><td class="num">' + (tmp[e.id] != null ? fmtSecs(tmp[e.id]) : '—') + '</td><td class="num">' + pvN(e.id) + '</td><td>' + (sv[e.id] ? fmtDate(sv[e.id].t) : '') + '</td></tr>').join('') || '<tr><td colspan="8" class="mute">Cap encara</td></tr>') + '</tbody></table></div>' +
+      '<h3 style="margin-top:12px">Últimes consultes</h3>' + (hist.slice(0, 25).map(([e, h]) => '<div><span class="mute">' + fmtDate(h.t) + ' · Ex. ' + (e ? e.n : '?') + ' · ' + (h.k === 'run' ? 'executada' : h.ok ? 'correcta' : 'incorrecta') + (h.msg && h.k !== 'run' && !h.ok ? ' · ' + esc(String(h.msg).slice(0, 140)) : '') + '</span><pre>' + esc(h.sql) + '</pre></div>').join('') || '<p class="mute">Cap consulta desada.</p>'), true);
   } catch (e) { modal('<h2>' + esc(u.nom) + '</h2><p class="msg err">' + esc(e.message) + '</p>'); }
 }
 
@@ -240,6 +349,12 @@ function download(name, text) {
 }
 const csvCell = v => '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"';
 $('csvBtn').onclick = () => {
+  if (vista === 'ex') {
+    const { st } = statsEx();
+    const head = ['Exercici', 'Codi', 'Tipus', 'Planta', 'Enunciat', 'Han treballat', 'Resolts', '% resolt', 'Comprovacions (mitjana)', 'Temps actiu (min, mitjana)', 'Pistes (mitjana)', 'A la primera', 'Encallats', 'Saltats'];
+    const lines = [...st.values()].map(x => { const t = x.treb || 0, a = k => t ? (x[k] / t) : ''; return [x.e.n, x.e.id, tipusEx(x.e), x.e.lvl, x.e.text, t, x.res, t ? Math.round(100 * x.res / t) : '', t ? a('chk').toFixed(1).replace('.', ',') : '', t ? (a('secs') / 60).toFixed(1).replace('.', ',') : '', t ? a('pistes').toFixed(1).replace('.', ',') : '', x.prim, x.enc, x.salt].map(csvCell).join(';'); });
+    download('hotel-sql-exercicis.csv', [head.map(csvCell).join(';')].concat(lines).join('\r\n')); return;
+  }
   const head = ['Usuari', 'Nom', 'Actiu', 'Resolts', 'XP', 'Planta 1', 'Planta 2', 'Planta 3', 'Planta 4', 'Planta 5', 'Exercici actual', 'Saltats', 'Pistes', 'Comprovacions', 'Insígnies', 'Última activitat'];
   const lines = CLASSE.map(u => { const r = u.resum || {}, p = r.plantes || []; return [u.usuari, u.nom, u.actiu ? 'sí' : 'no', r.resolts || 0, r.xp || 0, p[0] || 0, p[1] || 0, p[2] || 0, p[3] || 0, p[4] || 0, r.actual || '', r.saltats || 0, r.pistes || 0, r.comprovacions || 0, r.insignies || 0, r.actualitzat || ''].map(csvCell).join(';'); });
   download('hotel-sql-classe.csv', [head.map(csvCell).join(';')].concat(lines).join('\r\n'));

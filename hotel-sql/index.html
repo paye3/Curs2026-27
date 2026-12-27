@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Hotel SQL</title>
-<meta name="claude:search" content="Playground gamificat per practicar consultes SQL sobre la base de dades d'una cadena hotelera, amb 287 exercicis ordenats per plantes de dificultat. L'alumne escriu consultes en un editor, les executa al navegador i les comprova comparant el resultat amb una consulta de referència. Guarda el progrés, l'historial de consultes, l'experiència, els rangs i les insígnies, i permet exportar-lo amb un codi.">
+<meta name="claude:search" content="Playground gamificat per practicar consultes SQL sobre la base de dades d'una cadena hotelera, amb 349 exercicis (consultes i modificacions de dades) ordenats per plantes de dificultat. L'alumne escriu consultes en un editor, les executa al navegador i les comprova comparant el resultat amb una consulta de referència. Guarda el progrés, l'historial de consultes, l'experiència, els rangs i les insígnies, i permet exportar-lo amb un codi.">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="cm.css">
@@ -163,6 +163,7 @@ textarea.raw{width:100%;height:240px;border:0;background:#0a1a2c;color:#e6edf5;f
       <article class="card enunciat">
         <p id="exText">Carregant els exercicis…</p>
         <p class="nota" id="exNota" hidden></p>
+        <div class="dmlbar" id="exDml" hidden></div>
         <div class="meta"><span id="exOrigen"></span><span id="exXp"></span></div>
         <div class="tags" id="exTags"></div>
         <div class="pistes" id="exHints" aria-live="polite"></div>
@@ -178,6 +179,16 @@ textarea.raw{width:100%;height:240px;border:0;background:#0a1a2c;color:#e6edf5;f
     </section>
 
 <style>
+.dmlbar{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;margin:10px 0 0;padding:8px 12px;border-radius:10px;background:light-dark(#fff7e0,#2c2410);border:1px solid light-dark(#f0d48a,#5a4a1a);font-size:14px}
+.chip.mod{background:var(--gold);color:#0a2540;border-color:var(--gold);font-family:"JetBrains Mono",monospace;font-size:12px}
+tr.upd td:first-child,tr.del td:first-child,tr.ins td:first-child{font-weight:700;text-align:center;width:26px}
+tr.upd td:first-child{color:#b07800}tr.del{background:light-dark(#fdecf1,#2e1520)}tr.del td{text-decoration:line-through;text-decoration-color:var(--pink)}tr.del td:first-child{color:var(--pink);text-decoration:none}
+tr.ins{background:light-dark(#e6f6ee,#10291f)}tr.ins td:first-child{color:var(--green)}
+td.ch{background:light-dark(#fff3c8,#3a3010)}td.ch s{color:var(--mute)}td.ch b{font-weight:700}
+.dmlwarn{margin:0 0 10px;padding:8px 12px;border-radius:8px;background:light-dark(#fff4e0,#3a2a0e);border:1px solid #d08a00;font-size:14px}
+.tests{list-style:none;padding:0;margin:8px 0}.tests li{display:flex;gap:8px;padding:5px 0;border-bottom:1px dashed var(--line);font-size:15px}
+.tests li:last-child{border-bottom:0}.tests li>b{flex:0 0 22px;text-align:center}.tests li.ok>b{color:var(--green)}.tests li.ko>b{color:var(--pink)}.tests li.na{color:var(--mute)}
+.tests li small{display:block;color:var(--ink);margin-top:2px}
 .res h3{font-size:18px}.res .head{display:flex;flex-wrap:wrap;gap:8px;align-items:baseline;margin-bottom:10px}
 .res .head small{color:var(--mute)}
 .tbl{max-height:560px;overflow:auto;border:1px solid var(--line);border-radius:10px}
@@ -306,6 +317,9 @@ const RANKS = [
   [2000, 'Governant/a'], [3000, 'Sotsdirector/a'], [4500, 'Director/a d\'hotel'], [6000, 'Director/a de cadena']
 ];
 const countTag = (s, tag) => solvedList(s).filter(e => e.tags.includes(tag)).length;
+const countDml = s => solvedList(s).filter(e => e.tipus === 'dml').length;
+const countOp = (s, op) => solvedList(s).filter(e => e.op === op).length;
+const DML_TOTAL = EXS.filter(e => e.tipus === 'dml').length;
 const firstTries = s => Object.values(s.solved).filter(v => v.first).length;
 const floorCount = (s, l) => EXS.filter(e => e.lvl === l && s.solved[e.id]).length;
 const floorTotal = l => EXS.filter(e => e.lvl === l).length;
@@ -327,6 +341,15 @@ const BADGES = [
   { id: 'pct', ab: '%', nom: 'Percentatgista', desc: '12 exercicis amb percentatges', p: s => [countTag(s, 'percentatges'), 12] },
   { id: 'fin', ab: 'OV', nom: 'Vista panoràmica', desc: '5 exercicis amb funcions de finestra', p: s => [countTag(s, 'finestra'), 5] },
   { id: 'cte', ab: 'WT', nom: 'Arquitecte de CTE', desc: '6 exercicis amb WITH', p: s => [countTag(s, 'CTE'), 6] },
+  { id: 'dml1', ab: 'M1', nom: 'Primer manteniment', desc: 'Resol el primer exercici de modificació de dades', p: s => [countDml(s), 1] },
+  { id: 'dml10', ab: 'M10', nom: 'Equip de manteniment', desc: '10 exercicis de modificació resolts', p: s => [countDml(s), 10] },
+  { id: 'dml30', ab: 'M30', nom: 'Cap de manteniment', desc: '30 exercicis de modificació resolts', p: s => [countDml(s), 30] },
+  { id: 'dmltots', ab: 'M★', nom: 'Reforma integral', desc: 'Tots els exercicis de modificació resolts', p: s => [countDml(s), DML_TOTAL] },
+  { id: 'upd', ab: 'UP', nom: 'Retoc fi', desc: '10 exercicis amb UPDATE', p: s => [countOp(s, 'UPDATE'), 10] },
+  { id: 'del', ab: 'DL', nom: 'Neteja a fons', desc: '6 exercicis amb DELETE', p: s => [countOp(s, 'DELETE'), 6] },
+  { id: 'ins', ab: 'IS', nom: 'Còpia exacta', desc: '6 exercicis amb INSERT … SELECT', p: s => [countOp(s, 'INSERT'), 6] },
+  { id: 'dmljoin', ab: 'MJ', nom: 'Modificació combinada', desc: '6 modificacions amb JOIN', p: s => [solvedList(s).filter(e => e.tipus === 'dml' && e.tags.includes('JOIN')).length, 6] },
+  { id: 'dmlprim', ab: 'M1x', nom: 'Pols ferm', desc: '8 modificacions encertades al primer Comprovar', p: s => [EXS.filter(e => e.tipus === 'dml' && s.solved[e.id] && s.solved[e.id].first).length, 8] },
   { id: 'primera', ab: '1x', nom: 'A la primera', desc: '10 exercicis encertats al primer Comprovar', p: s => [firstTries(s), 10] },
   { id: 'constant', ab: '5d', nom: 'Constància', desc: 'Resol exercicis en 5 dies diferents', p: s => [Object.keys(s.days).length, 5] },
   ...PLANTES.map(p => ({ id: 'p' + p.n, ab: 'P' + p.n, nom: 'Planta ' + p.n + ' completada', desc: p.nom + ': tots els exercicis', p: s => [floorCount(s, p.n), floorTotal(p.n)] }))
@@ -342,7 +365,7 @@ let SES = null;
 if (ONLINE) { try { SES = JSON.parse(localStorage.getItem('hotelsql.sessio') || 'null'); } catch (e) { SES = null; } }
 const keyFor = u => 'hotelsql.v1:' + u;
 let KEY = ONLINE ? (SES ? keyFor(SES.usuari) : 'hotelsql.sense-sessio') : 'hotelsql.v1';
-const blank = () => ({ v: 1, nom: '', creat: Date.now(), cur: EXS[0] && EXS[0].id, solved: {}, skipped: {}, drafts: {}, hist: {}, checks: {}, fails: {}, days: {}, badges: {} });
+const blank = () => ({ v: 1, nom: '', creat: Date.now(), cur: EXS[0] && EXS[0].id, solved: {}, skipped: {}, drafts: {}, hist: {}, checks: {}, fails: {}, days: {}, badges: {}, temps: {} });
 let S = blank(), storageOk = true;
 try { const raw = (!ONLINE || SES) && localStorage.getItem(KEY); if (raw) S = Object.assign(blank(), JSON.parse(raw)); } catch (e) { storageOk = false; }
 let acctReady = !ONLINE; // amb comptes, no es desa res fins que s'ha carregat el progrés de l'alumne
@@ -380,7 +403,7 @@ const ta = $('sqlInput');
 const SCHEMA = window.ESQUEMA || {};
 const TABLE_BY_LOWER = Object.fromEntries(Object.keys(SCHEMA).map(t => [t.toLowerCase(), t]));
 const NOT_ALIAS = new Set(['on', 'where', 'join', 'inner', 'left', 'right', 'cross', 'natural', 'full', 'outer', 'group', 'order', 'having', 'limit', 'union', 'using', 'select', 'window', 'set']);
-const SQL_WORDS = ['SELECT', 'FROM', 'WHERE', 'GROUP BY', 'HAVING', 'ORDER BY', 'LIMIT', 'INNER JOIN', 'LEFT JOIN', 'RIGHT JOIN', 'JOIN', 'ON', 'AS', 'AND', 'OR', 'NOT', 'IN', 'EXISTS', 'BETWEEN', 'LIKE', 'IS NULL', 'IS NOT NULL', 'DISTINCT', 'COUNT', 'SUM', 'AVG', 'MIN', 'MAX', 'ROUND', 'CASE', 'WHEN', 'THEN', 'ELSE', 'END', 'UNION', 'WITH', 'DESC', 'ASC', 'YEAR', 'MONTH', 'QUARTER', 'DATEDIFF', 'TIMESTAMPDIFF', 'DATE_FORMAT', 'CONCAT', 'COALESCE', 'IFNULL', 'CURDATE', 'OVER', 'PARTITION BY', 'RANK', 'LAG'];
+const SQL_WORDS = ['SELECT', 'FROM', 'WHERE', 'GROUP BY', 'HAVING', 'ORDER BY', 'LIMIT', 'INNER JOIN', 'LEFT JOIN', 'RIGHT JOIN', 'JOIN', 'ON', 'AS', 'AND', 'OR', 'NOT', 'IN', 'EXISTS', 'BETWEEN', 'LIKE', 'IS NULL', 'IS NOT NULL', 'DISTINCT', 'COUNT', 'SUM', 'AVG', 'MIN', 'MAX', 'ROUND', 'CASE', 'WHEN', 'THEN', 'ELSE', 'END', 'UNION', 'WITH', 'DESC', 'ASC', 'YEAR', 'MONTH', 'QUARTER', 'DATEDIFF', 'TIMESTAMPDIFF', 'DATE_FORMAT', 'CONCAT', 'COALESCE', 'IFNULL', 'CURDATE', 'OVER', 'PARTITION BY', 'RANK', 'LAG', 'UPDATE', 'SET', 'DELETE', 'INSERT INTO', 'DATE_ADD', 'DATE_SUB', 'INTERVAL', 'IS NOT NULL'];
 function aliasMap(text) {
   const code = text.replace(/'(?:[^'\\]|\\.|'')*'?|"(?:[^"\\]|\\.)*"?/g, "''").replace(/--[^\n]*|#[^\n]*|\/\*[\s\S]*?(\*\/|$)/g, ' ');
   const toks = code.match(/`[^`]*`|\w+|[^\s\w]/g) || [];
@@ -516,6 +539,8 @@ function renderEx() {
   else { st.className = 'chip'; st.textContent = 'Pendent'; }
   $('exText').textContent = e.text;
   $('exNota').textContent = e.nota || ''; $('exNota').hidden = !e.nota;
+  const dmlBox = $('exDml'); dmlBox.hidden = e.tipus !== 'dml';
+  if (e.tipus === 'dml') dmlBox.innerHTML = '<span class="chip mod">Modificació · ' + esc(e.op === 'INSERT' ? 'INSERT … SELECT' : e.op) + '</span><span>Escriu la sentència ' + esc(e.op) + '. No es desa res: el programa l\'executa, en comprova l\'efecte i la desfà. Amb «Executar» veuràs quines files canviaria, i també hi pots fer consultes SELECT per investigar.</span>';
   $('exOrigen').textContent = 'Original: ' + e.origen;
   $('exXp').textContent = XP_LVL(e.lvl) + ' XP';
   $('exTags').innerHTML = e.tags.map(t => '<span class="tag">' + esc(t) + '</span>').join('');
@@ -532,6 +557,7 @@ function showFb(kind, title, html, scroll) { const f = $('fb'); f.className = 'f
 const PISTA_CADA = 3, PISTES_MAX = 5;
 const pistesObertes = e => Math.min(PISTES_MAX, (e.hints || []).length, Math.floor((S.fails[e.id] || 0) / PISTA_CADA));
 const NOMS_PISTA = ['Taules', 'Estructura', 'Unions i filtres', 'Agrupació i ordre', 'Columnes'];
+const nomsPista = e => e.tipus !== 'dml' ? NOMS_PISTA : ['Taules', 'Estructura', e.op === 'INSERT' ? 'Origen de les files' : 'Files afectades', e.op === 'INSERT' ? 'Subconsulta i grups' : 'Subconsultes', e.op === 'UPDATE' ? 'Valors nous' : e.op === 'DELETE' ? 'Inici de la sentència' : 'Columnes del SELECT'];
 // les pistes estan desactivades per defecte: cada alumne decideix si les vol veure (S.pistesOn)
 const vistesSet = e => { const v = S.pv && S.pv[e.id]; return Array.isArray(v) ? v : []; };
 const pistesVistes = e => vistesSet(e).length;
@@ -547,7 +573,7 @@ function renderHints(e, nova) {
   } else {
     const falten = PISTA_CADA - (f % PISTA_CADA);
     html = '<h4>' + sw + '<span class="dots" aria-label="' + n + ' de ' + PISTES_MAX + ' pistes disponibles">' + Array.from({ length: PISTES_MAX }, (_, i) => '<i class="' + (i < n ? 'on' : '') + '"></i>').join('') + '</span><small>' + n + ' de ' + PISTES_MAX + ' disponibles · fes clic per obrir-les</small></h4>' +
-      e.hints.slice(0, n).map((h, i) => '<details class="pista' + (nova && i === n - 1 ? ' nova' : '') + '" data-i="' + (i + 1) + '"><summary><b>Pista ' + (i + 1) + ' · ' + NOMS_PISTA[i] + '</b>' + (vistesSet(e).includes(i + 1) ? '<small>vista</small>' : '') + '</summary><p>' + esc(h.t) + '</p>' + (h.sql ? '<pre>' + esc(h.sql) + '</pre>' : '') + '</details>').join('') +
+      e.hints.slice(0, n).map((h, i) => '<details class="pista' + (nova && i === n - 1 ? ' nova' : '') + '" data-i="' + (i + 1) + '"><summary><b>Pista ' + (i + 1) + ' · ' + nomsPista(e)[i] + '</b>' + (vistesSet(e).includes(i + 1) ? '<small>vista</small>' : '') + '</summary><p>' + esc(h.t) + '</p>' + (h.sql ? '<pre>' + esc(h.sql) + '</pre>' : '') + '</details>').join('') +
       (n < PISTES_MAX && !S.solved[e.id] ? '<p class="next">Pròxima pista després de ' + falten + (falten === 1 ? ' comprovació errada més.' : ' comprovacions errades més.') + '</p>' : '');
   }
   box.innerHTML = html;
@@ -565,10 +591,36 @@ function failCheck(e) {
   S.fails[e.id] = (S.fails[e.id] || 0) + 1;
   const ara = pistesObertes(e);
   renderHints(e, ara > abans && S.pistesOn);
-  if (ara > abans && S.pistesOn) { toast('Nova pista disponible', 'Pista ' + ara + ' de ' + PISTES_MAX + ': ' + NOMS_PISTA[ara - 1].toLowerCase()); return '<p>Tens una pista nova disponible a sota de l\'enunciat.</p>'; }
+  if (ara > abans && S.pistesOn) { toast('Nova pista disponible', 'Pista ' + ara + ' de ' + PISTES_MAX + ': ' + nomsPista(e)[ara - 1].toLowerCase()); return '<p>Tens una pista nova disponible a sota de l\'enunciat.</p>'; }
   return '';
 }
-function solHtml(e) { return '<details><summary>Veure la consulta de referència</summary><pre>' + esc(e.sql) + '</pre></details>'; }
+function solHtml(e) { return '<details><summary>Veure ' + (e.tipus === 'dml' ? 'la sentència' : 'la consulta') + ' de referència</summary><pre>' + esc(e.sql) + '</pre></details>'; }
+const DML_VERB = { upd: 'modificades', del: 'esborrades', ins: 'inserides' };
+function renderDml(r, ms, warn) {
+  const box = $('resBox'), pv = r.preview || r;
+  const parts = [];
+  if (pv.upd) parts.push(pv.upd + (pv.upd === 1 ? ' fila modificada' : ' files ' + DML_VERB.upd));
+  if (pv.del) parts.push(pv.del + (pv.del === 1 ? ' fila esborrada' : ' files ' + DML_VERB.del));
+  if (pv.ins) parts.push(pv.ins + (pv.ins === 1 ? ' fila inserida' : ' files ' + DML_VERB.ins));
+  $('resInfo').textContent = 'Taula ' + pv.taula + ': ' + (parts.join(', ') || '0 files afectades') + (pv.mes ? ' (se\'n mostren ' + (pv.n - pv.mes) + ')' : '') + ' · no s\'ha desat res' + (ms != null ? ' · ' + Math.round(ms) + ' ms' : '');
+  const w = (warn || []).concat(r.altres && r.altres.length ? ['També canviaria la taula ' + r.altres.join(', ') + '.'] : []);
+  const wh = w.length ? '<div class="dmlwarn">' + w.map(esc).join('<br>') + '</div>' : '';
+  if (!pv.rows.length) { box.innerHTML = wh + '<div class="empty"><b>0 files afectades</b>La sentència és vàlida però no canvia cap fila.</div>'; return; }
+  const cell = v => v === null || v === undefined ? '<span class="null">NULL</span>' : esc(typeof v === 'number' ? fmtNum(v) : v);
+  const sign = { upd: '~', del: '−', ins: '+' };
+  box.innerHTML = wh + '<table><thead><tr><th title="~ modificada · − esborrada · + inserida"></th>' + pv.cols.map(c => '<th>' + esc(c) + '</th>').join('') + '</tr></thead><tbody>' +
+    pv.rows.map(row => {
+      const vals = row.k === 'ins' ? row.a : row.b;
+      return '<tr class="' + row.k + '"><td>' + sign[row.k] + '</td>' + vals.map((v, i) => {
+        if (row.k === 'upd' && row.ch.includes(i)) return '<td class="ch"><s>' + cell(v) + '</s> → <b>' + cell(row.a[i]) + '</b></td>';
+        return '<td' + (typeof v === 'number' ? ' class="num"' : '') + '>' + cell(v) + '</td>';
+      }).join('') + '</tr>';
+    }).join('') + '</tbody></table>';
+}
+function testsHtml(r) {
+  return '<ul class="tests">' + r.tests.map(t => '<li class="' + (t.ok === true ? 'ok' : t.ok === false ? 'ko' : 'na') + '"><b>' + (t.ok === true ? '✓' : t.ok === false ? '✗' : '·') + '</b><span>' + esc(t.nom) + (t.ok === false && t.msg ? '<small>' + esc(t.msg) + '</small>' : t.ok == null ? '<small>No s\'ha pogut comprovar perquè falla una prova anterior.</small>' : '') + '</span></li>').join('') + '</ul>' +
+    (r.warn && r.warn.length ? '<div class="dmlwarn">' + r.warn.map(esc).join('<br>') + '</div>' : '');
+}
 function showSolved(e) {
   const s = S.solved[e.id];
   showFb('good', 'Exercici resolt', '<p>El vas resoldre el ' + esc(when(s.t)) + (s.first ? ', a la primera' : ' després de ' + s.tries + ' comprovacions') + (s.pistes ? ', amb ' + s.pistes + (s.pistes === 1 ? ' pista' : ' pistes') : '') + '. Pots tornar a provar-hi altres solucions.</p>' + solHtml(e));
@@ -586,8 +638,9 @@ function renderTable(r, ms) {
 function addHist(id, entry) { (S.hist[id] = S.hist[id] || []).unshift(entry); if (S.hist[id].length > 40) S.hist[id].length = 40; }
 async function doRun() {
   if (!ready) return; const e = cur(); const sql = getSQL(); if (!sql.trim()) return;
-  setBusy(true); const m = await ask({ type: 'run', sql }); setBusy(false);
-  if (m.type === 'error') { showFb('err', 'Error a la consulta', '<p>' + esc(m.error) + '</p>'); addHist(e.id, { t: Date.now(), sql, k: 'run', ok: null, msg: m.error }); }
+  setBusy(true); const m = await ask({ type: e.tipus === 'dml' ? 'run-dml' : 'run', sql }); setBusy(false);
+  if (m.type === 'error') { showFb('err', e.tipus === 'dml' ? 'Error a la sentència' : 'Error a la consulta', '<p>' + esc(m.error) + '</p>'); addHist(e.id, { t: Date.now(), sql, k: 'run', ok: null, msg: m.error }); }
+  else if (m.dml) { renderDml(m.dml, m.ms, m.dml.warn); if (!S.solved[e.id]) hideFb(); addHist(e.id, { t: Date.now(), sql, k: 'run', ok: null, msg: m.dml.preview.n + ' files afectades' }); }
   else { renderTable(m.result, m.ms); if (!S.solved[e.id]) hideFb(); addHist(e.id, { t: Date.now(), sql, k: 'run', ok: null, msg: m.result.total + ' files' }); }
   save();
 }
@@ -597,15 +650,15 @@ async function doCheck() {
   S.checks[e.id] = (S.checks[e.id] || 0) + 1;
   if (m.type === 'error') {
     const np = failCheck(e);
-    showFb('err', 'Error a la consulta', '<p>' + esc(m.error) + '</p>' + np, true);
+    showFb('err', e.tipus === 'dml' ? 'Error a la sentència' : 'Error a la consulta', '<p>' + esc(m.error) + '</p>' + np, true);
     addHist(e.id, { t: Date.now(), sql, k: 'check', ok: false, msg: m.error }); save(); return;
   }
-  renderTable(m.result, m.ms);
+  if (m.checkDml) renderDml(m.dml.preview, m.ms); else renderTable(m.result, m.ms);
   if (m.check.ok) {
     addHist(e.id, { t: Date.now(), sql, k: 'check', ok: true, msg: 'Correcte' });
     if (S.solved[e.id]) { showFb('good', 'Correcte!', '<p>Aquesta solució també és vàlida. L\'exercici ja estava resolt.</p>' + solHtml(e)); save(); return; }
     const xpBefore = xpOf(S), rBefore = rankOf(xpBefore);
-    S.solved[e.id] = { t: Date.now(), tries: S.checks[e.id], first: S.checks[e.id] === 1, pistes: pistesVistes(e) };
+    S.solved[e.id] = { t: Date.now(), tries: S.checks[e.id], first: S.checks[e.id] === 1, pistes: pistesVistes(e), secs: (S.temps || {})[e.id] || 0 };
     delete S.skipped[e.id]; S.days[today()] = 1; markDirty(true);
     const xpAfter = xpOf(S), rAfter = rankOf(xpAfter);
     const nous = BADGES.filter(b => !S.badges[b.id] && b.ok(S));
@@ -614,6 +667,7 @@ async function doCheck() {
     showFb('good', 'Correcte! Exercici resolt', '<div class="xp">+' + XP_LVL(e.lvl) + ' XP</div>' +
       (rAfter > rBefore ? '<p><b>Has pujat de rang: ' + esc(RANKS[rAfter][1]) + '</b></p>' : '') +
       (nous.length ? '<div class="newbadges">' + nous.map(b => badgeSvg(b, 48)).join('') + '</div><p>Insígnies noves: ' + nous.map(b => esc(b.nom)).join(', ') + '</p>' : '') +
+      (m.checkDml ? testsHtml(m.checkDml) : '') +
       solHtml(e) + (nextEx ? '<div class="actions"><button class="btn gold" id="goNext">Següent exercici: ' + nextEx.n + '</button></div>' : ''), true);
     if (nextEx) $('goNext').onclick = () => { S.cur = nextEx.id; renderEx(); window.scrollTo({ top: 0 }); };
     if (rAfter > rBefore) toast('Nou rang', RANKS[rAfter][1]);
@@ -623,12 +677,26 @@ async function doCheck() {
     renderTop();
   } else {
     addHist(e.id, { t: Date.now(), sql, k: 'check', ok: false, msg: m.check.msg });
+    if (m.checkDml) {
+      const np = failCheck(e);
+      showFb('bad', 'Encara no', '<p>La sentència no passa totes les proves:</p>' + testsHtml(m.checkDml) + '<p>Comprovació número ' + S.checks[e.id] + ' d\'aquest exercici.</p>' + np, true);
+      save(); return;
+    }
     const extra = /^(cols|rows)$/.test(m.check.code) ? '' : 'S\'esperen ' + m.expected.cols + (m.expected.cols === 1 ? ' columna' : ' columnes') + ' i ' + m.expected.rows + (m.expected.rows === 1 ? ' fila' : ' files') + '. ';
     const np = failCheck(e);
     showFb('bad', 'Encara no', '<p>' + esc(m.check.msg) + '</p><p>' + extra + 'Comprovació número ' + S.checks[e.id] + ' d\'aquest exercici.</p>' + np, true);
   }
   save();
 }
+/* temps actiu per exercici: compta de 5 en 5 segons mentre la pestanya és visible i hi ha activitat recent */
+let lastAct = Date.now(), ticks = 0;
+['keydown', 'mousedown', 'touchstart', 'wheel', 'input'].forEach(t => document.addEventListener(t, () => { lastAct = Date.now(); }, { passive: true, capture: true }));
+setInterval(() => {
+  if (!acctReady || !ready || document.hidden || Date.now() - lastAct > 90000) return;
+  const e = cur(); if (!e || S.solved[e.id]) return;
+  S.temps = S.temps || {}; S.temps[e.id] = (S.temps[e.id] || 0) + 5;
+  if (++ticks % 12 === 0) save(); else writeLocal();
+}, 5000);
 function go(delta) { const e = cur(); const t = EXS[e.n - 1 + delta]; if (t && unlocked(t)) { S.cur = t.id; renderEx(); } }
 $('prev').onclick = () => go(-1);
 $('next').onclick = () => go(1);
@@ -750,10 +818,11 @@ const PANELS = {
   }],
   ajuda: ['Com funciona', () => '<div class="help">' +
     '<h3>La idea</h3><p>Hi ha ' + EXS.length + ' exercicis repartits en cinc plantes de dificultat creixent. Dins de cada planta els conceptes van alternant. Executa per veure dades; Comprova per saber si resols l\'exercici.</p>' +
-    '<h3>Pistes</h3><p>Les pistes estan desactivades fins que les actives amb l\'interruptor de sota l\'enunciat, i les pots tornar a desactivar quan vulguis. Cada 3 comprovacions errades d\'un exercici (resultat incorrecte o error de la consulta) se\'n fa disponible una, fins a 5, i surten plegades: decideixes tu quan n\'obres una. Són: taules, estructura, unions i filtres, agrupació i ordre i, finalment, les columnes del SELECT. Executar no compta, només Comprovar. Les pistes no resten XP, però queda registrat quantes n\'has obert.</p>' +
+    '<h3>Pistes</h3><p>Les pistes estan desactivades fins que les actives amb l\'interruptor de sota l\'enunciat, i les pots tornar a desactivar quan vulguis. Cada 3 comprovacions errades d\'un exercici (resultat incorrecte o error de la consulta) se\'n fa disponible una, fins a 5, i surten plegades: decideixes tu quan n\'obres una. Són: taules, estructura, unions i filtres, agrupació i ordre i, finalment, les columnes del SELECT (als exercicis de modificació: taules, estructura, files afectades, subconsultes i, finalment, els valors nous o l\'inici de la sentència). Executar no compta, només Comprovar. Les pistes no resten XP, però queda registrat quantes n\'has obert.</p>' +
     '<h3>Com es corregeix</h3><ul><li>No es compara el text de la consulta, sinó el resultat: qualsevol consulta que tregui les mateixes dades és correcta.</li><li>Ha de tenir exactament les columnes que es demanen (ni una més ni una menys), en qualsevol ordre i amb qualsevol àlies.</li><li>Les files poden sortir en qualsevol ordre, excepte si l\'enunciat diu «ordena»: llavors es comprova l\'ordre.</li><li>Els números s\'accepten amb una diferència de fins a 0,01: pots arrodonir a 2 decimals o no.</li><li>Els textos no distingeixen majúscules i minúscules.</li></ul>' +
+    '<h3>Exercicis de modificació</h3><p>A partir de l\'exercici 150 hi ha, mesclats amb les consultes, exercicis que demanen modificar dades amb <code>UPDATE</code>, <code>DELETE</code> o <code>INSERT … SELECT</code>, sovint amb subconsultes o amb <code>JOIN</code> (sintaxi de MySQL: <code>UPDATE t1 JOIN t2 ON … SET …</code> i <code>DELETE t1 FROM t1 JOIN t2 ON …</code>). Les dades mai no es modifiquen de debò: el programa executa la teva sentència dins una transacció, mira què ha canviat i la desfà.</p><ul><li><b>Executar</b> mostra les files que canviaria (~ modificada, − esborrada, + inserida). També pots executar consultes SELECT per investigar.</li><li><b>Comprovar</b> passa cinc proves: el tipus de sentència i la taula; el nombre de files afectades; els valors finals; que la resta de la base de dades queda igual; i una prova amagada que repeteix la comprovació amb dades lleugerament diferents, per detectar codis o valors escrits a mà.</li><li>Es comproven les restriccions com ho faria MySQL: claus foranes, valors d\'<code>ENUM</code>, mida dels textos i columnes generades.</li><li>Si la sentència llegeix en una subconsulta la mateixa taula que modifica, se t\'avisa: MySQL ho rebutja (error 1093) i cal una taula derivada.</li><li>Les dates de creació i modificació automàtiques no es comparen.</li></ul>' +
     '<h3>Convencions dels enunciats</h3><ul><li>L\'import d\'una reserva és <code>import_final</code>, si no es diu el contrari.</li><li>Es compten totes les reserves, sigui quin sigui l\'estat, si l\'enunciat no filtra.</li><li>Els percentatges van de 0 a 100.</li><li>«Nom de l\'empleat» és només la columna <code>nom</code>; si cal, l\'enunciat demana també els cognoms.</li><li>«Avui» és el 2 de desembre de 2026: <code>CURDATE()</code> retorna aquesta data, igual que <code>NOW()</code> retorna 2026-12-02 12:00:00.</li><li>Quan es diu «per a cada restaurant/activitat/sala», és cada fila de la taula (n\'hi ha amb el mateix nom a diversos hotels).</li></ul>' +
-    '<h3>MySQL al navegador</h3><p>Les consultes s\'executen al teu navegador amb SQLite, adaptat perquè accepti la sintaxi MySQL de classe: <code>YEAR</code>, <code>MONTH</code>, <code>QUARTER</code>, <code>DATEDIFF</code>, <code>TIMESTAMPDIFF</code>, <code>DATE_ADD</code>/<code>DATE_SUB</code> i <code>INTERVAL</code>, <code>DATE_FORMAT</code>, <code>CONCAT</code>, <code>IF</code>, <code>LEFT</code>/<code>RIGHT</code>, <code>STDDEV</code>, <code>GROUP_CONCAT … SEPARATOR</code>, <code>ALL</code>/<code>ANY</code>, CTE (<code>WITH</code>) i funcions de finestra. La divisió és decimal, com a MySQL.</p><p>És de només lectura: <code>INSERT</code>, <code>UPDATE</code>, <code>DELETE</code> o <code>CREATE</code> no s\'executen. Si una consulta tarda més de 12 segons, s\'atura.</p>' +
+    '<h3>MySQL al navegador</h3><p>Les consultes s\'executen al teu navegador amb SQLite, adaptat perquè accepti la sintaxi MySQL de classe: <code>YEAR</code>, <code>MONTH</code>, <code>QUARTER</code>, <code>DATEDIFF</code>, <code>TIMESTAMPDIFF</code>, <code>DATE_ADD</code>/<code>DATE_SUB</code> i <code>INTERVAL</code>, <code>DATE_FORMAT</code>, <code>CONCAT</code>, <code>IF</code>, <code>LEFT</code>/<code>RIGHT</code>, <code>STDDEV</code>, <code>GROUP_CONCAT … SEPARATOR</code>, <code>ALL</code>/<code>ANY</code>, CTE (<code>WITH</code>) i funcions de finestra. La divisió és decimal, com a MySQL.</p><p>La base de dades no es modifica mai: fora dels exercicis de modificació, <code>INSERT</code>, <code>UPDATE</code>, <code>DELETE</code> o <code>CREATE</code> no s\'executen. Si una consulta tarda més de 12 segons, s\'atura.</p>' +
     '<h3>Tecles</h3><ul><li>Ctrl+Enter: executar</li><li>Ctrl+Shift+Enter: comprovar</li><li>Ctrl+Espai: completar taules, àlies, columnes de les taules de la consulta i paraules clau</li><li>En escriure un àlies o una taula seguit de punt (per exemple <code>h.</code>) apareixen les columnes de la seva taula</li></ul>' +
     '<h3>On es desa</h3><p>Tot (exercicis resolts, esborranys, historial i insígnies) es desa en aquest navegador. Des de Progrés pots copiar un codi per entregar-lo o continuar en un altre ordinador.</p></div>', () => {}]
 };
@@ -843,7 +912,19 @@ async function api(path, opts) {
 function resumOf(s) {
   return { nom: s.nom, resolts: nSolved(s), xp: xpOf(s), plantes: PLANTES.map(p => floorCount(s, p.n)), saltats: Object.keys(s.skipped).filter(k => !s.solved[k]).length,
     pistes: Object.values(s.pv || {}).reduce((a, v) => a + (Array.isArray(v) ? v.length : 0), 0), insignies: Object.keys(s.badges).length,
-    comprovacions: Object.values(s.checks).reduce((a, b) => a + b, 0), actual: (BY_ID.get(s.cur) || {}).n || 1, dia: today() };
+    comprovacions: Object.values(s.checks).reduce((a, b) => a + b, 0), actual: (BY_ID.get(s.cur) || {}).n || 1, dia: today(),
+    modificacions: EXS.filter(e => e.tipus === 'dml' && s.solved[e.id]).length, temps: Object.values(s.temps || {}).reduce((a, b) => a + b, 0), ex: resumExercicis(s) };
+}
+// per exercici: [comprovacions, segons actius, pistes vistes, resolt, saltat, a la primera]
+function resumExercicis(s) {
+  const out = {}, t = s.temps || {}, pv = s.pv || {};
+  for (const e of EXS) {
+    const id = e.id, sv = s.solved[id];
+    const c = s.checks[id] || 0, secs = t[id] || 0, p = Array.isArray(pv[id]) ? pv[id].length : 0;
+    if (!c && !secs && !sv && !s.skipped[id]) continue;
+    out[id] = [c, secs, p, sv ? 1 : 0, s.skipped[id] && !sv ? 1 : 0, sv && sv.first ? 1 : 0];
+  }
+  return out;
 }
 function estatPerDesar(s) {
   // l'historial es limita a les 1.200 consultes més recents perquè el fitxer no creixi sense fi
