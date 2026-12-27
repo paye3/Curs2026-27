@@ -1,0 +1,122 @@
+/* Comportament comú de les pàgines de teoria:
+ *  - ressaltat de SQL als blocs <pre class="sql">
+ *  - diagrames de dependències funcionals (<div class="dfd" data-at=".." data-k=".." data-df="..">)
+ *  - índex lateral i enllaços a l'apartat anterior i següent
+ *  - accés: cal haver entrat al curs i que el professor hagi obert l'apartat
+ */
+(function () {
+  const B = document.body.dataset;
+  const ROOT = B.root || '../../';
+  const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+
+  /* ---------- ressaltat SQL ---------- */
+  const KW = new Set(('select from where group by having order asc desc limit offset join inner left right outer full cross natural on using as and or not in is null like between exists all any distinct ' +
+    'insert into values update set delete create table view index unique primary key foreign references constraint check default auto_increment drop alter add modify change column rename to ' +
+    'database schema use show describe explain if case when then else end union intersect except with recursive cascade restrict no action ' +
+    'begin commit rollback start transaction lock unlock tables grant revoke load data local infile outfile dumpfile fields terminated enclosed optionally escaped lines starting ignore rows character ' +
+    'source truncate replace engine charset collate int integer varchar char text date datetime timestamp decimal numeric float double boolean tinyint smallint bigint enum year time json ' +
+    'true false over partition row_number rank').split(' '));
+  const FN = new Set('count sum avg min max concat concat_ws coalesce ifnull nullif round floor ceil trim upper lower substring substring_index left right length char_length str_to_date date_format year month day now curdate datediff cast convert replace group_concat if lpad rpad md5 sha2 uuid last_insert_id'.split(' '));
+  function hl(code) {
+    const re = /(--[^\n]*|#[^\n]*|\/\*[\s\S]*?\*\/)|('(?:[^'\\]|\\.)*'|"(?:[^"\\]|\\.)*")|(\b\d+(?:\.\d+)?\b)|([A-Za-z_][A-Za-z0-9_]*)|([\s\S])/g;
+    let out = '', m;
+    while ((m = re.exec(code))) {
+      if (m[1]) out += '<span class="c">' + esc(m[1]) + '</span>';
+      else if (m[2]) out += '<span class="s">' + esc(m[2]) + '</span>';
+      else if (m[3]) out += '<span class="n">' + m[3] + '</span>';
+      else if (m[4]) { const w = m[4].toLowerCase(); out += KW.has(w) ? '<span class="k">' + m[4] + '</span>' : FN.has(w) ? '<span class="f">' + m[4] + '</span>' : esc(m[4]); }
+      else out += esc(m[5]);
+    }
+    return out;
+  }
+  document.querySelectorAll('pre.sql').forEach(p => { p.innerHTML = hl(p.textContent); });
+
+  /* ---------- diagrames de dependències ---------- */
+  const NOM = { c: 'completa', p: 'parcial', t: 'transitiva', a: 'dependència' };
+  function dfd(el) {
+    const at = el.dataset.at.split(',').map(s => s.trim());
+    const key = new Set((el.dataset.k || '').split(',').map(s => s.trim()).filter(Boolean));
+    const deps = el.dataset.df.split(';').map(s => s.trim()).filter(Boolean).map(s => {
+      const [lr, ty] = s.split(':');
+      const [l, r] = lr.split('>');
+      return { l: l.split(',').map(x => x.trim()), r: r.split(',').map(x => x.trim()), t: (ty || 'a').trim() };
+    });
+    const W = at.map(a => Math.max(64, a.length * 8.2 + 22)), GAP = 12, H = 34, Y0 = 8;
+    const X = []; let x = 8; W.forEach((w, i) => { X.push(x); x += w + GAP; });
+    const cx = a => { const i = at.indexOf(a); return X[i] + W[i] / 2; };
+    const width = x - GAP + 8, base = Y0 + H;
+    let svg = '';
+    at.forEach((a, i) => { svg += '<rect class="at' + (key.has(a) ? ' k' : '') + '" x="' + X[i] + '" y="' + Y0 + '" width="' + W[i] + '" height="' + H + '" rx="6"/>' +
+      '<text x="' + (X[i] + W[i] / 2) + '" y="' + (Y0 + 22) + '" text-anchor="middle"' + (key.has(a) ? ' text-decoration="underline"' : '') + '>' + esc(a) + '</text>'; });
+    deps.forEach((d, j) => {
+      const y = base + 18 + j * 22, ls = d.l.map(cx), lmin = Math.min(...ls), lmax = Math.max(...ls);
+      const from = d.l.length > 1 ? (lmin + lmax) / 2 : ls[0];
+      let p = '';
+      ls.forEach(lx => { p += 'M' + lx + ' ' + base + 'V' + y; });
+      if (d.l.length > 1) p += 'M' + lmin + ' ' + y + 'H' + lmax;
+      d.r.forEach(r => {
+        const rx = cx(r);
+        p += 'M' + from + ' ' + y + 'H' + rx + 'V' + (base + 7);
+        svg += '<path class="h' + d.t + '" d="M' + (rx - 5) + ' ' + (base + 9) + 'L' + rx + ' ' + (base + 1) + 'L' + (rx + 5) + ' ' + (base + 9) + 'Z" style="stroke:none"/>';
+      });
+      svg = '<path class="' + d.t + '" d="' + p + '"/>' + svg;
+    });
+    const types = [...new Set(deps.map(d => d.t))].filter(t => t !== 'a');
+    let h = base + 18 + deps.length * 22;
+    if (types.length) {
+      let lx = 8; svg += '<g class="lg">';
+      types.forEach(t => { svg += '<path class="' + t + '" d="M' + lx + ' ' + (h + 6) + 'H' + (lx + 22) + '"/><text x="' + (lx + 28) + '" y="' + (h + 10) + '">' + NOM[t] + '</text>'; lx += 120; });
+      svg += '</g>'; h += 18;
+    }
+    const label = deps.map(d => d.l.join(', ') + ' → ' + d.r.join(', ') + (d.t !== 'a' ? ' (' + NOM[d.t] + ')' : '')).join('; ');
+    el.innerHTML = '<svg viewBox="0 0 ' + Math.max(width, 260) + ' ' + h + '" width="' + Math.max(width, 260) + '" role="img" aria-label="Dependències: ' + esc(label) + '">' + svg + '</svg>';
+  }
+  document.querySelectorAll('.dfd').forEach(dfd);
+
+  /* ---------- índex lateral ---------- */
+  const art = document.querySelector('article'), toc = document.getElementById('toc');
+  if (art && toc) {
+    const hs = [...art.querySelectorAll('h2, h3')].filter(h => !h.closest('.obj,.ex,.box'));
+    const slug = t => t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 60);
+    toc.innerHTML = '<h2>En aquest apartat</h2><ol>' + hs.map(h => { if (!h.id) h.id = slug(h.textContent); return '<li class="' + h.tagName.toLowerCase() + '"><a href="#' + h.id + '">' + esc(h.textContent) + '</a></li>'; }).join('') + '</ol>';
+    const links = new Map([...toc.querySelectorAll('a')].map(a => [a.getAttribute('href').slice(1), a]));
+    if ('IntersectionObserver' in window) {
+      const io = new IntersectionObserver(es => {
+        es.forEach(e => { if (e.isIntersecting) { links.forEach(a => a.classList.remove('on')); const a = links.get(e.target.id); if (a) a.classList.add('on'); } });
+      }, { rootMargin: '0px 0px -75% 0px' });
+      hs.forEach(h => io.observe(h));
+    }
+  }
+
+  /* ---------- anterior / següent ---------- */
+  const C = self.CURS, ap = C && C.apartats.find(a => a.id === B.apartat);
+  const list = ap ? (ap[B.sub] || []) : [];
+  const i = list.findIndex(e => e.id === B.element);
+  const pg = document.getElementById('pager');
+  if (pg && i >= 0) {
+    const a = list[i - 1], b = list[i + 1];
+    pg.innerHTML = (a ? '<a href="' + ROOT + esc(a.url) + '"><small>← Anterior</small>' + esc(a.titol) + '</a>' : '<span></span>') +
+      (b ? '<a class="nx" href="' + ROOT + esc(b.url) + '"><small>Següent →</small>' + esc(b.titol) + '</a>' : '');
+  }
+
+  /* ---------- accés ---------- */
+  const API = String(self.HOTEL_API || '').replace(/\/+$/, '');
+  if (!API) return;
+  let tok = null;
+  try { const s = JSON.parse(localStorage.getItem('hotelsql.sessio') || 'null'); tok = s && s.token; } catch (e) { /* res */ }
+  if (!tok) { try { tok = sessionStorage.getItem('hotelsql.prof'); } catch (e) { /* res */ } }
+  const gate = (t, p) => {
+    const g = document.createElement('div'); g.className = 'gate'; g.setAttribute('role', 'dialog'); g.setAttribute('aria-modal', 'true');
+    g.innerHTML = '<div><h2>' + t + '</h2><p>' + p + '</p><a href="' + ROOT + '">Ves al curs</a></div>';
+    document.body.appendChild(g); document.querySelectorAll('.wrap,.top').forEach(e => e.setAttribute('inert', ''));
+  };
+  if (!tok) { gate('Cal entrar al curs', 'Entra al portal del curs amb el teu usuari i després obre aquest apartat des de la Teoria.'); return; }
+  fetch(API + '/api/curs', { headers: { Authorization: 'Bearer ' + tok } })
+    .then(r => r.status === 401 ? { caducat: true } : r.ok ? r.json() : null)
+    .then(j => {
+      if (!j) return;
+      if (j.caducat) { gate('Cal tornar a entrar', 'La sessió ha caducat. Entra de nou al portal del curs.'); return; }
+      if (self.CURS_OBERT && !self.CURS_OBERT(j.obert, B.apartat, B.sub, B.element)) gate('Encara no està obert', 'El professorat encara no ha obert aquest apartat. Quan l\'obri, el trobaràs a la Teoria del curs.');
+    })
+    .catch(() => { /* sense connexió: no es bloqueja */ });
+})();

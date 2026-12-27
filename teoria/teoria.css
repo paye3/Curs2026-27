@@ -1,0 +1,162 @@
+/* Estil comú de les pàgines de teoria */
+:root{color-scheme:light dark;
+  --bg:light-dark(#fff,#0b1622);--ink:light-dark(#0a2540,#e6edf5);--mute:light-dark(#53657a,#9db0c4);--line:light-dark(#d9e2ec,#22374d);
+  --card:light-dark(#fff,#0f1e2e);--tint:light-dark(#f2f6fb,#122436);--navy:#0a2540;--sky:#8fd3ff;--gold:#ffc94d;--pink:#e0336a;--green:#14845a;
+  --goldink:light-dark(#8a5a00,#ffc94d);--pinkbg:light-dark(#fde8ef,#3a1422);--goldbg:light-dark(#fff6dc,#2c2410);--greenbg:light-dark(#e3f5ec,#0f2e22);--skybg:light-dark(#e6f4fd,#10283a);
+  --code:#0a1a2c;--codeink:#e6edf5}
+*{box-sizing:border-box;min-width:0}
+html{scroll-behavior:smooth;scroll-padding-top:16px}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.65 Inter,system-ui,sans-serif}
+h1,h2,h3,h4{font-family:"Space Grotesk",Inter,sans-serif;line-height:1.2;margin:0}
+a{color:inherit}
+:focus-visible{outline:3px solid var(--sky);outline-offset:2px}
+[hidden]{display:none!important}
+
+/* capçalera */
+.top{background:var(--navy);color:#fff;padding:22px 16px 30px}
+.top .in{max-width:1180px;margin:0 auto}
+.top .crumbs{font-size:14px;color:var(--sky);display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center}
+.top .crumbs a{color:var(--sky);text-decoration:none;font-weight:600}.top .crumbs a:hover{text-decoration:underline}
+.top h1{font-size:clamp(30px,4.6vw,44px);margin-top:10px}
+.top .lead{color:#cfe0f0;max-width:780px;margin:10px 0 0;font-size:18px}
+
+/* disposició */
+.wrap{max-width:1180px;margin:0 auto;padding:0 16px;display:grid;grid-template-columns:250px minmax(0,1fr);gap:40px}
+@media(max-width:960px){.wrap{grid-template-columns:minmax(0,1fr);gap:0}}
+.toc{position:sticky;top:0;align-self:start;max-height:100vh;overflow:auto;padding:22px 0 40px;font-size:14px}
+.toc h2{font-size:13px;text-transform:uppercase;letter-spacing:.08em;color:var(--mute);margin-bottom:8px}
+.toc ol{list-style:none;margin:0;padding:0}
+.toc li a{display:block;padding:5px 10px;border-left:3px solid transparent;text-decoration:none;color:var(--mute);line-height:1.35}
+.toc li a:hover{color:var(--ink)}
+.toc li a.on{border-left-color:var(--gold);color:var(--ink);font-weight:600;background:var(--tint)}
+.toc li.h3 a{padding-left:24px;font-size:13px}
+@media(max-width:960px){.toc{position:static;max-height:none;border-bottom:1px solid var(--line);padding:16px 0}.toc li.h3{display:none}}
+article{padding:26px 0 60px;max-width:800px}
+
+/* text */
+article h2{font-size:30px;margin:56px 0 14px;padding-top:6px;border-top:3px solid var(--gold)}
+article h2:first-child{margin-top:8px}
+article h3{font-size:22px;margin:36px 0 10px}
+article h4{font-size:18px;margin:24px 0 6px}
+article p{margin:0 0 14px}
+article ul,article ol{margin:0 0 14px;padding-left:24px}
+article li{margin-bottom:6px}
+code{font-family:"JetBrains Mono",ui-monospace,Consolas,monospace;font-size:.88em;background:var(--tint);padding:1px 5px;border-radius:4px}
+.kbd{font-family:"JetBrains Mono",monospace;font-size:.85em;border:1px solid var(--line);border-bottom-width:2px;border-radius:5px;padding:0 5px}
+dfn{font-style:normal;font-weight:700}
+.obj{background:var(--tint);border-radius:14px;padding:16px 18px;margin:0 0 24px}
+.obj h2{font-size:18px;margin:0 0 8px;border:0;padding:0}
+.obj ul{margin:0}
+
+/* blocs destacats */
+.box{border-radius:12px;padding:14px 16px 2px;margin:18px 0 20px;border-left:5px solid}
+.box>b:first-child,.box>strong:first-child{display:block;font-family:"Space Grotesk";font-size:15px;text-transform:uppercase;letter-spacing:.05em;margin-bottom:4px}
+.def{background:var(--skybg);border-color:#2b8fd0}
+.nota{background:var(--tint);border-color:var(--mute)}
+.idea{background:var(--goldbg);border-color:var(--gold)}
+.compte{background:var(--pinkbg);border-color:var(--pink)}
+.ok{background:var(--greenbg);border-color:var(--green)}
+
+/* codi */
+pre{font-family:"JetBrains Mono",ui-monospace,Consolas,monospace;font-size:14px;line-height:1.55;background:var(--code);color:var(--codeink);padding:14px 16px;border-radius:10px;overflow:auto;margin:0 0 16px;white-space:pre}
+pre[data-t]{position:relative;padding-top:30px}
+pre[data-t]::before{content:attr(data-t);position:absolute;top:6px;left:16px;font:600 11px Inter,sans-serif;text-transform:uppercase;letter-spacing:.08em;color:#8fa6bd}
+pre .k{color:#8fd3ff;font-weight:600}pre .s{color:#ffc94d}pre .n{color:#ff9ec0}pre .c{color:#7d93a8;font-style:italic}pre .f{color:#9ee6c0}
+pre.out{background:var(--tint);color:var(--ink);border:1px solid var(--line)}
+pre.err{background:var(--pinkbg);color:var(--ink);border:1px solid var(--pink)}
+
+/* taules de dades */
+.tw{overflow-x:auto;margin:0 0 18px;border:1px solid var(--line);border-radius:10px}
+table{border-collapse:collapse;width:100%;font-size:14.5px;line-height:1.4}
+th,td{padding:7px 10px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{background:var(--tint);font-weight:600;white-space:nowrap}
+tr:last-child td{border-bottom:0}
+table.d td{font-family:"JetBrains Mono",ui-monospace,monospace;font-size:13px;white-space:nowrap}
+td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
+.tcap{font-family:"Space Grotesk";font-weight:700;font-size:15px;margin:0 0 6px;display:flex;gap:8px;align-items:baseline;flex-wrap:wrap}
+.tcap small{font-family:Inter;font-weight:400;color:var(--mute);font-size:13px}
+td.r,span.r{background:var(--pinkbg);color:light-dark(#9c1640,#ff9ec0)}   /* valor repetit o problemàtic */
+td.g,span.g{background:var(--goldbg)}                                    /* valor destacat */
+td.v,span.v{background:var(--greenbg)}                                   /* valor correcte / nou */
+td.x{text-decoration:line-through;opacity:.6}
+td.nul{color:var(--mute);font-style:italic}
+th.pk,td.pk{text-decoration:underline;text-underline-offset:3px;text-decoration-thickness:2px}
+th.fk{font-style:italic}
+th.fk::after{content:" ↗";color:var(--mute);font-style:normal}
+
+/* esquema relacional en línia: R(<u>a</u>, b, <i>c</i>) */
+.esq{font-family:"JetBrains Mono",ui-monospace,monospace;font-size:14.5px;background:var(--tint);border-radius:10px;padding:12px 16px;margin:0 0 16px;line-height:1.9;overflow-x:auto}
+.esq div{white-space:nowrap}
+.esq b{font-family:"Space Grotesk";font-size:15.5px}
+.esq u{text-decoration-thickness:2px;text-underline-offset:3px}
+.esq i{font-style:normal;border-bottom:2px dashed var(--goldink)}
+.esq .ref{color:var(--mute);font-size:13px}
+
+/* figures */
+figure{margin:22px 0 24px;counter-increment:fig}
+figure .fbox{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px;overflow-x:auto}
+figure svg{display:block;max-width:100%;height:auto;margin:0 auto}
+figcaption{font-size:14px;color:var(--mute);margin-top:8px}
+figcaption::before{content:"Figura " counter(fig) ". ";font-weight:700;color:var(--ink)}
+body{counter-reset:fig}
+.svgtxt{font-family:Inter,system-ui,sans-serif;fill:var(--ink)}
+
+/* diagrames de dependències (teoria.js) */
+.dfd{margin:4px 0}
+.dfd .at{fill:var(--card);stroke:var(--ink);stroke-width:1.4}
+.dfd .at.k{fill:var(--goldbg)}
+.dfd text{font-family:"JetBrains Mono",ui-monospace,monospace;font-size:13px;fill:var(--ink)}
+.dfd .lg text{font-family:Inter,sans-serif;font-size:12px}
+.dfd path{fill:none;stroke-width:2}
+.dfd .c{stroke:var(--green)}.dfd .p{stroke:#d18b00}.dfd .t{stroke:var(--pink)}.dfd .a{stroke:var(--ink)}
+.dfd .hc{fill:var(--green)}.dfd .hp{fill:#d18b00}.dfd .ht{fill:var(--pink)}.dfd .ha{fill:var(--ink)}
+
+/* comparació en dues columnes */
+.cols{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin:0 0 18px}
+.cols>div{background:var(--tint);border-radius:12px;padding:12px 14px}
+.cols h4{margin:0 0 6px}
+@media(max-width:700px){.cols{grid-template-columns:minmax(0,1fr)}}
+
+/* passos numerats */
+.passos{counter-reset:pas;list-style:none;padding:0!important}
+.passos>li{counter-increment:pas;position:relative;padding-left:46px;margin-bottom:14px}
+.passos>li::before{content:counter(pas);position:absolute;left:0;top:0;width:32px;height:32px;border-radius:10px;background:var(--gold);color:var(--navy);display:grid;place-items:center;font:700 16px "Space Grotesk"}
+
+/* exercicis */
+.ex{border:1px solid var(--line);border-radius:12px;padding:14px 16px 4px;margin:0 0 16px;background:var(--card)}
+.ex>h4:first-child{margin-top:0;display:flex;gap:10px;align-items:baseline}
+.ex>h4 .lv{font:600 12px Inter;color:var(--mute);text-transform:uppercase;letter-spacing:.06em}
+details.sol{margin:6px 0 12px;border-top:1px dashed var(--line);padding-top:8px}
+details.sol summary{cursor:pointer;font-weight:600;color:var(--goldink);min-height:32px;display:flex;align-items:center}
+details.sol[open] summary{margin-bottom:8px}
+.avaluable{border:2px solid var(--gold);background:var(--goldbg)}
+
+/* peu */
+.pager{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:48px}
+.pager a{display:block;border:1px solid var(--line);border-radius:12px;padding:12px 14px;text-decoration:none}
+.pager a:hover{border-color:var(--gold);box-shadow:0 0 0 2px var(--gold)}
+.pager small{display:block;color:var(--mute);font-size:13px}
+.pager .nx{text-align:right;grid-column:2}
+
+/* accés */
+.gate{position:fixed;inset:0;z-index:50;background:var(--navy);display:grid;place-items:center;padding:16px}
+.gate>div{background:var(--bg);border-radius:18px;padding:24px;width:min(420px,100%)}
+.gate h2{font-size:26px;margin-bottom:8px}.gate p{color:var(--mute)}
+.gate a{display:flex;min-height:44px;align-items:center;justify-content:center;border-radius:10px;background:var(--navy);color:#fff;font-weight:600;text-decoration:none;margin-top:12px}
+
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+
+/* impressió i PDF: A4 com un document de Word */
+@page{size:A4;margin:2.5cm 2.5cm}
+@media print{
+  body{font-size:11pt;line-height:1.45;background:#fff;color:#000}
+  .top{background:none;color:#000;padding:0 0 12pt;border-bottom:2pt solid #000}
+  .top .crumbs,.toc,.pager,.gate,details.sol{display:none!important}
+  .top h1{font-size:24pt}.top .lead{color:#333;font-size:12pt}
+  .wrap{display:block;padding:0}article{max-width:none;padding:0}
+  article h2{font-size:17pt;margin-top:20pt;break-after:avoid}article h3{font-size:13.5pt;break-after:avoid}article h4{break-after:avoid}
+  pre{font-size:8.5pt;white-space:pre-wrap;break-inside:avoid;background:#f3f5f8;color:#000;border:1px solid #ccc}
+  pre .k,pre .s,pre .n,pre .c,pre .f{color:#000}
+  figure,.box,.tw,.esq{break-inside:avoid}
+  table{font-size:9pt}table.d td{font-size:8.5pt}
+}

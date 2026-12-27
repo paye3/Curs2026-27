@@ -23,7 +23,20 @@ self.CURS = {
         { id: 'hotel-sql', titol: 'Hotel SQL', desc: '287 consultes SELECT sobre la base de dades d\'una cadena hotelera, amb pistes, rangs i insígnies.', url: 'hotel-sql/' }
       ]
     },
-    { id: 'u6', titol: 'Normalització i importació / exportació', teoria: [], activitats: [] },
+    {
+      id: 'u6', titol: 'Normalització i importació / exportació',
+      teoria: [
+        { id: 'normalitzar', titol: '1. Per què normalitzar', desc: 'Taules mal dissenyades, redundància i anomalies; relació amb el model E-R.', url: 'teoria/u6/1-per-que-normalitzar.html' },
+        { id: 'dependencies', titol: '2. Dependències funcionals', desc: 'Notació, dependències completes, parcials i transitives, claus i com detectar-les amb GROUP BY i HAVING.', url: 'teoria/u6/2-dependencies-funcionals.html' },
+        { id: 'formes-normals', titol: '3. Formes normals', desc: '1FN, 2FN, 3FN i FNBC; idea de la 4FN i la 5FN.', url: 'teoria/u6/3-formes-normals.html' },
+        { id: 'pas-a-pas', titol: '4. Normalització pas a pas', desc: 'Mètode de treball, una factura normalitzada, descomposició sense pèrdua i desnormalització.', url: 'teoria/u6/4-normalitzacio-pas-a-pas.html' },
+        { id: 'exportacio', titol: '5. Exportació de dades', desc: 'Còpia lògica o CSV, MySQL Workbench, mysqldump i SELECT ... INTO OUTFILE.', url: 'teoria/u6/5-exportacio.html' },
+        { id: 'importacio', titol: '6. Importació de dades', desc: 'SOURCE, assistent de Workbench, LOAD DATA i problemes típics.', url: 'teoria/u6/6-importacio.html' },
+        { id: 'cas-practic', titol: '7. Cas pràctic integrador: del CSV a la 3FN', desc: 'Importar, analitzar, normalitzar, repartir les dades i exportar el resultat.', url: 'teoria/u6/7-cas-practic.html' },
+        { id: 'repas', titol: '8. Repàs i avaluació', desc: 'Resum de les formes normals, exercicis de consolidació i pràctica avaluable.', url: 'teoria/u6/8-repas-i-avaluacio.html' }
+      ],
+      activitats: []
+    },
     { id: 'u7', titol: 'Programació de bases de dades relacionals', teoria: [], activitats: [] },
     { id: 'u8', titol: 'Bases de dades no relacionals', teoria: [], activitats: [] }
   ]

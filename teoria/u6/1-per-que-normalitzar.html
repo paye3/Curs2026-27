@@ -1,0 +1,723 @@
+<!DOCTYPE html>
+<html lang="ca">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>1. Per què normalitzar · Tema 6 · Bases de dades</title>
+<meta name="robots" content="noindex">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../teoria.css">
+</head>
+<body data-apartat="u6" data-sub="teoria" data-element="normalitzar">
+<header class="top"><div class="in">
+  <div class="crumbs"><a href="../../">← Curs</a><span>Tema 6 · Normalització i importació / exportació</span><span>Apartat 1 de 8</span></div>
+  <h1>1. Per què normalitzar</h1>
+  <p class="lead">Abans d'aprendre les regles, cal entendre el problema que resolen: què passa quan una taula guarda massa coses alhora, per què acaba produint dades contradictòries i com encaixa la normalització amb el disseny entitat-relació que ja coneixes.</p>
+</div></header>
+
+<div class="wrap">
+<nav class="toc" id="toc" aria-label="Índex de l'apartat"></nav>
+<article>
+
+<section class="obj">
+  <h2>Objectius de l'apartat</h2>
+  <ul>
+    <li>Reconèixer una taula mal dissenyada a partir dels seus símptomes: valors repetits, cel·les amb diversos valors, columnes numerades i molts <code>NULL</code>.</li>
+    <li>Definir amb precisió la <strong>redundància</strong> i distingir la redundància incontrolada de la repetició legítima (claus foranes, dades històriques, còpies).</li>
+    <li>Explicar i reproduir amb SQL les tres <strong>anomalies</strong>: d'inserció, de modificació i d'eliminació.</li>
+    <li>Situar la normalització dins del procés de disseny: com es relaciona amb el model E-R, amb el pas a taules i amb el disseny a partir de dades existents.</li>
+  </ul>
+</section>
+
+<p>Una base de dades relacional no és un conjunt de fulls de càlcul. Aquesta frase sembla òbvia, però bona part dels errors de disseny que trobareu a la vida professional neixen exactament d'aquí: algú necessitava guardar informació, va obrir un full, hi va posar una columna per a cada dada que li va passar pel cap i, quan el full va créixer, el va convertir en una taula. El resultat funciona durant un temps, fins que un dia una consulta retorna dos noms diferents per al mateix client, un informe compta malament els productes o no hi ha manera d'esborrar una comanda sense perdre el catàleg.</p>
+
+<p>La <dfn>normalització</dfn> és el procés formal que permet detectar aquests problemes abans que apareguin i corregir-los. La va proposar Edgar F. Codd, el creador del model relacional, als primers anys setanta, i la van completar altres autors (Raymond Boyce, Ronald Fagin, entre d'altres). Es basa en una idea molt senzilla d'enunciar: <strong>cada fet s'ha de guardar una sola vegada, a la taula que li correspon</strong>. Tota la teoria que veurem en aquest tema (dependències funcionals, formes normals, descomposició sense pèrdua) és la manera rigorosa de convertir aquesta idea en un mètode que es pot aplicar i verificar.</p>
+
+<div class="box def"><b>Definició</b>
+<p>La <dfn>normalització</dfn> és el procés d'analitzar un esquema relacional a partir de les dependències entre els seus atributs i de descompondre'l en relacions més petites que compleixin unes condicions anomenades <dfn>formes normals</dfn>. L'objectiu és eliminar la redundància incontrolada i les anomalies que provoca, sense perdre informació.</p>
+</div>
+
+<p>En aquest primer apartat no farem servir encara cap regla formal. L'objectiu és que vegeu el problema amb els vostres ulls, que el pugueu reproduir amb SQL i que entengueu per què val la pena dedicar-hi un tema sencer. Treballarem sobretot amb un exemple petit i fàcil de seguir (les matrícules d'un institut) i, quan convingui, el contrastarem amb la base de dades de la cadena hotelera que ja coneixeu de Hotel SQL.</p>
+
+<h2 id="s1-1">1.1. Una taula mal dissenyada: tot en un sol full</h2>
+
+<p>Imaginem la secretaria d'un institut de formació professional. Durant anys, les matrícules dels cicles de DAW i DAM s'han portat en un únic full de càlcul. Cada fila representa que un alumne està matriculat d'un mòdul, i al costat s'hi han anat afegint totes les dades que algú ha necessitat alguna vegada: el telèfon de l'alumne per avisar-lo, el nom del mòdul per als certificats, les hores per calcular la càrrega lectiva, el professor que l'imparteix i el despatx on el poden trobar, i la nota final. El full s'ha importat tal com és a una taula de MySQL anomenada <code>MATRICULES</code>.</p>
+
+<p class="tcap">Taula MATRICULES <small>Dades d'exemple. Les cel·les acolorides indiquen informació que ja apareix en una fila anterior.</small></p>
+<div class="tw"><table class="d">
+<thead><tr><th>dni</th><th>alumne</th><th>telefon</th><th>cicle</th><th>codi_modul</th><th>modul</th><th class="num">hores</th><th>professor</th><th>despatx</th><th class="num">nota</th></tr></thead>
+<tbody>
+<tr><td>43111222A</td><td>Pau Serra Mas</td><td>600111222</td><td>DAW</td><td>0484</td><td>Bases de dades</td><td class="num">198</td><td>Marta Vidal</td><td>D-04</td><td class="num">7.50</td></tr>
+<tr><td>43111222A</td><td class="r">Pau Serra Mas</td><td class="r">600111222</td><td class="r">DAW</td><td>0485</td><td>Programació</td><td class="num">264</td><td>Joan Ferrer</td><td>D-09</td><td class="num">6.00</td></tr>
+<tr><td>43111222A</td><td class="r">Pau Serra Mas</td><td class="r">600111222</td><td class="r">DAW</td><td>0373</td><td>Llenguatges de marques</td><td class="num">132</td><td class="r">Marta Vidal</td><td class="r">D-04</td><td class="num">8.00</td></tr>
+<tr><td>43999888K</td><td>Laia Coll Pons</td><td>611333444</td><td>DAW</td><td>0484</td><td class="r">Bases de dades</td><td class="num r">198</td><td class="r">Marta Vidal</td><td class="r">D-04</td><td class="num">9.00</td></tr>
+<tr><td>43999888K</td><td class="r">Laia Coll Pons</td><td class="r">611333444</td><td class="r">DAW</td><td>0485</td><td class="r">Programació</td><td class="num r">264</td><td class="r">Joan Ferrer</td><td class="r">D-09</td><td class="num">8.50</td></tr>
+<tr><td>43999888K</td><td class="r">Laia Coll Pons</td><td class="r">611333444</td><td class="r">DAW</td><td>0487</td><td>Entorns de desenvolupament</td><td class="num">99</td><td>Aina Roig</td><td>D-02</td><td class="num">7.00</td></tr>
+<tr><td>41555666P</td><td>Marc Torres Bauzà</td><td>622555666</td><td>DAM</td><td>0484</td><td class="r">Bases de dades</td><td class="num r">198</td><td class="r">Marta Vidal</td><td class="r">D-04</td><td class="num">5.00</td></tr>
+<tr><td>41555666P</td><td class="r">Marc Torres Bauzà</td><td class="r">622555666</td><td class="r">DAM</td><td>0485</td><td class="r">Programació</td><td class="num r">264</td><td class="r">Joan Ferrer</td><td class="r">D-09</td><td class="num">6.50</td></tr>
+<tr><td>41555666P</td><td class="r">Marc Torres Bauzà</td><td class="r">622555666</td><td class="r">DAM</td><td>0483</td><td>Sistemes informàtics</td><td class="num">198</td><td>Biel Mas</td><td>D-07</td><td class="num">7.00</td></tr>
+<tr><td>45222333M</td><td>Núria Pujol Riera</td><td>633777888</td><td>DAM</td><td>0484</td><td class="r">Bases de dades</td><td class="num r">198</td><td class="r">Marta Vidal</td><td class="r">D-04</td><td class="num">6.00</td></tr>
+<tr><td>45222333M</td><td class="r">Núria Pujol Riera</td><td class="r">633777888</td><td class="r">DAM</td><td>0483</td><td class="r">Sistemes informàtics</td><td class="num r">198</td><td class="r">Biel Mas</td><td class="r">D-07</td><td class="num">8.00</td></tr>
+<tr><td>45222333M</td><td class="r">Núria Pujol Riera</td><td class="r">633777888</td><td class="r">DAM</td><td>0373</td><td class="r">Llenguatges de marques</td><td class="num r">132</td><td class="r">Marta Vidal</td><td class="r">D-04</td><td class="num">9.50</td></tr>
+</tbody></table></div>
+
+<p>A primera vista, la taula és pràctica. Per saber quina nota ha tret la Laia a Programació, només cal filtrar una fila. Per fer un llistat de l'alumnat de Bases de dades amb el telèfon i el professor, n'hi ha prou amb un <code>WHERE codi_modul = '0484'</code>. Tot està a mà i no cal escriure cap <code>JOIN</code>. Precisament per això aquest tipus de disseny és tan freqüent: és el que sorgeix de manera natural quan es pensa en <em>la informació que es vol veure</em> en lloc de pensar en <em>la informació que es vol guardar</em>.</p>
+
+<p>Ara bé, si mirem les cel·les acolorides, veurem que més de la meitat del contingut de la taula és una repetició d'alguna cosa que ja s'havia escrit abans. El nom de l'alumne, el seu telèfon i el seu cicle es repeteixen a cada mòdul que cursa. El nom del mòdul i les hores es repeteixen per a cada alumne matriculat. El professor i el seu despatx es repeteixen per a cada alumne i per a cada mòdul que imparteix.</p>
+
+<h3 id="s1-1-fets">Pensar en fets, no en files</h3>
+
+<p>Per analitzar una taula com aquesta, és molt útil deixar de mirar-la fila a fila i preguntar-se quins <dfn>fets</dfn> del món real hi estan representats. Un fet és una afirmació elemental que és certa o falsa independentment de les altres: «l'alumne 43111222A es diu Pau Serra Mas», «el mòdul 0484 té 198 hores», «la Marta Vidal té el despatx D-04». Si comptem quantes vegades apareix cada fet en la taula anterior, el problema es fa evident:</p>
+
+<div class="tw"><table>
+<thead><tr><th>Fet</th><th>Sobre què parla</th><th class="num">Vegades que apareix</th><th class="num">Vegades necessàries</th></tr></thead>
+<tbody>
+<tr><td>«43111222A es diu Pau Serra Mas i el seu telèfon és 600111222»</td><td>Un alumne</td><td class="num">3</td><td class="num">1</td></tr>
+<tr><td>«El mòdul 0484 es diu Bases de dades i té 198 hores»</td><td>Un mòdul</td><td class="num">4</td><td class="num">1</td></tr>
+<tr><td>«El mòdul 0484 l'imparteix la Marta Vidal»</td><td>Un mòdul i un professor</td><td class="num">4</td><td class="num">1</td></tr>
+<tr><td>«La Marta Vidal té el despatx D-04»</td><td>Un professor</td><td class="num">6</td><td class="num">1</td></tr>
+<tr><td>«En Pau ha tret un 7,50 a Bases de dades»</td><td>Una matrícula</td><td class="num">1</td><td class="num">1</td></tr>
+</tbody></table></div>
+
+<p>Observeu la darrera fila: la nota és l'únic fet que apareix exactament una vegada. No és casualitat. La nota depèn <em>alhora</em> de l'alumne i del mòdul, que és precisament el que identifica cada fila. La resta de fets depenen només d'una part de la fila (l'alumne, o el mòdul) o d'alguna cosa que no és cap identificador (el professor), i per això es copien tantes vegades com files hi ha amb aquella part. Aquesta observació, que aquí fem a ull, és el nucli de tota la teoria: a l'apartat 2 la formalitzarem amb el concepte de <strong>dependència funcional</strong>.</p>
+
+<h3 id="s1-1-escala">Què passa quan la taula creix</h3>
+
+<p>Amb dotze files el problema sembla menor. Però els sistemes reals no tenen dotze files. Suposem un institut amb 600 alumnes que cursen una mitjana de 7 mòduls cadascun: la taula tindria unes 4.200 files. Si hi ha 40 mòduls i 25 professors, cada mòdul apareixeria de mitjana 105 vegades, i cada professor (que imparteix una mitjana d'1,6 mòduls) unes 168 vegades. El despatx de cada professor estaria escrit 168 vegades, i qualsevol canvi de despatx obligaria a modificar 168 files.</p>
+
+<div class="tw"><table>
+<thead><tr><th>Dada</th><th class="num">Valors diferents</th><th class="num">Vegades escrita a MATRICULES</th><th class="num">Factor de repetició</th></tr></thead>
+<tbody>
+<tr><td>Nom i telèfon de l'alumne</td><td class="num">600</td><td class="num">4.200</td><td class="num">× 7</td></tr>
+<tr><td>Nom i hores del mòdul</td><td class="num">40</td><td class="num">4.200</td><td class="num">× 105</td></tr>
+<tr><td>Despatx del professor</td><td class="num">25</td><td class="num">4.200</td><td class="num">× 168</td></tr>
+<tr><td>Nota</td><td class="num">4.200</td><td class="num">4.200</td><td class="num">× 1</td></tr>
+</tbody></table></div>
+
+<p>El <dfn>factor de repetició</dfn> (files de la taula dividit pel nombre de valors diferents d'una dada) és una manera ràpida d'estimar la redundància. Un factor igual a 1 vol dir que cada valor apareix una sola vegada; un factor alt vol dir que la dada s'està copiant i que probablement hauria de viure en una altra taula.</p>
+
+<p>Ho podem comprovar en una base de dades real. A la cadena hotelera, cada reserva pertany a un client, i les dades del client (nom, cognoms, DNI, correu, telèfon, adreça, preferències, i fins a una quarantena de columnes) estan a la taula <code>Clients</code>, separades de les reserves. Què passaria si aquestes dades s'haguessin copiat a cada reserva? La consulta següent calcula el factor de repetició:</p>
+
+<pre class="sql" data-t="SQL · cadena hotelera">SELECT COUNT(*)                                          AS reserves,
+       COUNT(DISTINCT codi_client)                       AS clients,
+       ROUND(COUNT(*) / COUNT(DISTINCT codi_client), 2)  AS reserves_per_client
+FROM Reserves;</pre>
+<pre class="out">+----------+---------+---------------------+
+| reserves | clients | reserves_per_client |
++----------+---------+---------------------+
+|     5879 |    2600 |                2.26 |
++----------+---------+---------------------+</pre>
+
+<p>Cada client té de mitjana 2,26 reserves. Si les 40 columnes del client es guardessin dins de cada reserva, tindríem 5.879 còpies de dades que només necessiten existir 2.600 vegades: més del doble de l'espai i, sobretot, més del doble de llocs on una dada pot quedar desactualitzada. El dissenyador de la base de dades de l'hotel ho va evitar guardant a <code>Reserves</code> només el <code>codi_client</code>, que és una referència (una clau forana), no una còpia de les dades.</p>
+
+<div class="box idea"><b>Idea clau</b>
+<p>Una taula «plana» amb totes les dades juntes és el resultat d'una consulta, no un disseny. La taula <code>MATRICULES</code> és exactament el que obtindríeu fent un <code>JOIN</code> entre alumnes, matrícules, mòduls i professors. Té tot el sentit com a <em>vista</em> per consultar, exportar o fer un informe, però no com a lloc on <em>emmagatzemar</em> les dades.</p>
+</div>
+
+<h3 id="s1-1-simptomes">Altres símptomes d'una taula mal dissenyada</h3>
+
+<p>La repetició de valors no és l'únic senyal d'alarma. Quan les dades provenen de fulls de càlcul o de formularis antics, és habitual trobar també aquests altres patrons, que estudiarem formalment a la primera forma normal (apartat 3.1):</p>
+
+<p><strong>Cel·les amb diversos valors.</strong> Una columna <code>telefons</code> on s'escriu «600111222 / 971222333», o una columna <code>moduls</code> amb el text «0484, 0485, 0373». Per a l'SGBD això és un sol valor de text; per tant, no podem filtrar per un telèfon concret sense recórrer a <code>LIKE '%...%'</code>, no podem definir cap clau forana cap als mòduls i no podem garantir que el format sigui coherent.</p>
+
+<p class="tcap">Variant amb cel·les multivalor</p>
+<div class="tw"><table class="d">
+<thead><tr><th>dni</th><th>alumne</th><th>telefons</th><th>moduls</th></tr></thead>
+<tbody>
+<tr><td>43111222A</td><td>Pau Serra Mas</td><td class="r">600111222 / 971222333</td><td class="r">0484, 0485, 0373</td></tr>
+<tr><td>43999888K</td><td>Laia Coll Pons</td><td>611333444</td><td class="r">0484,0485,0487</td></tr>
+<tr><td>41555666P</td><td>Marc Torres Bauzà</td><td class="r">622555666; 971000111</td><td class="r">484 - 485 - 483</td></tr>
+</tbody></table></div>
+
+<p>Fixeu-vos en la tercera fila: el separador dels telèfons ha canviat, i els codis de mòdul s'han escrit sense el zero inicial i amb guions. Quan una cel·la conté una llista, ningú no controla el format d'aquesta llista. Comptar quants alumnes fan Bases de dades requeriria tractar com a iguals «0484» i «484», una tasca que no hauria d'existir.</p>
+
+<p><strong>Columnes numerades o grups repetitius.</strong> Una altra solució «de full de càlcul» per guardar diversos valors és crear columnes <code>modul1</code>, <code>nota1</code>, <code>modul2</code>, <code>nota2</code>, <code>modul3</code>, <code>nota3</code>… Aquest disseny té un límit arbitrari (què passa quan un alumne es matricula de quatre mòduls?), omple la taula de <code>NULL</code> i fa que consultes molt simples siguin incòmodes: per trobar els alumnes de Bases de dades cal escriure <code>WHERE modul1 = '0484' OR modul2 = '0484' OR modul3 = '0484'</code>, i per calcular la nota mitjana d'un mòdul cal combinar tres columnes.</p>
+
+<p class="tcap">Variant amb grups repetitius</p>
+<div class="tw"><table class="d">
+<thead><tr><th>dni</th><th>alumne</th><th>modul1</th><th class="num">nota1</th><th>modul2</th><th class="num">nota2</th><th>modul3</th><th class="num">nota3</th><th>modul4</th><th class="num">nota4</th></tr></thead>
+<tbody>
+<tr><td>43111222A</td><td>Pau Serra Mas</td><td>0484</td><td class="num">7.50</td><td>0485</td><td class="num">6.00</td><td>0373</td><td class="num">8.00</td><td class="nul">NULL</td><td class="num nul">NULL</td></tr>
+<tr><td>43999888K</td><td>Laia Coll Pons</td><td>0484</td><td class="num">9.00</td><td>0485</td><td class="num">8.50</td><td>0487</td><td class="num">7.00</td><td class="nul">NULL</td><td class="num nul">NULL</td></tr>
+<tr><td>48000111Z</td><td>Joel Vich Amer</td><td>0484</td><td class="num">6.50</td><td class="nul">NULL</td><td class="num nul">NULL</td><td class="nul">NULL</td><td class="num nul">NULL</td><td class="nul">NULL</td><td class="num nul">NULL</td></tr>
+</tbody></table></div>
+
+<pre class="sql" data-t="SQL · nota mitjana de Bases de dades amb grups repetitius">SELECT AVG(nota)
+FROM (SELECT nota1 AS nota FROM ALUMNES_FULL WHERE modul1 = '0484'
+      UNION ALL
+      SELECT nota2 FROM ALUMNES_FULL WHERE modul2 = '0484'
+      UNION ALL
+      SELECT nota3 FROM ALUMNES_FULL WHERE modul3 = '0484'
+      UNION ALL
+      SELECT nota4 FROM ALUMNES_FULL WHERE modul4 = '0484') AS t;</pre>
+
+<p>Compareu-ho amb la consulta equivalent sobre un disseny ben fet, on cada matrícula és una fila: <code>SELECT AVG(nota) FROM Matricula WHERE codi_modul = '0484';</code>. Quan una consulta trivial necessita <code>UNION</code>, <code>OR</code> encadenats o funcions de text per partir cadenes, el problema gairebé sempre és el disseny, no la consulta.</p>
+
+<p><strong>Moltes columnes que només tenen valor per a una part de les files.</strong> Si a una taula <code>PERSONES</code> hi trobem <code>sou</code> i <code>departament</code> (que només tenen els empleats) i també <code>nota_mitjana</code> i <code>tutor</code> (que només tenen els alumnes), probablement s'han barrejat dues entitats diferents a la mateixa taula. Els <code>NULL</code> massius són un indicador que una taula parla de més d'una cosa.</p>
+
+<p>La taula següent resumeix els senyals que heu d'aprendre a detectar quan us arribi una taula feta per algú altre, o quan reviseu les vostres:</p>
+
+<div class="tw"><table>
+<thead><tr><th>Senyal</th><th>Exemple</th><th>Què sol indicar</th><th>On ho estudiarem</th></tr></thead>
+<tbody>
+<tr><td>Els mateixos valors es repeteixen en moltes files</td><td><code>modul</code>, <code>hores</code>, <code>despatx</code> a MATRICULES</td><td>Dades d'una altra entitat copiades a cada fila</td><td>2FN i 3FN (3.2, 3.3)</td></tr>
+<tr><td>Una cel·la conté una llista</td><td>«600111222 / 971222333»</td><td>Atribut multivalor o relació N:M amagada</td><td>1FN (3.1)</td></tr>
+<tr><td>Columnes numerades</td><td><code>modul1</code>, <code>modul2</code>…</td><td>Grup repetitiu: falta una taula de detall</td><td>1FN (3.1)</td></tr>
+<tr><td>Molts <code>NULL</code> en algunes columnes</td><td><code>sou</code> buit per als alumnes</td><td>Diverses entitats barrejades</td><td>Disseny E-R (1.3)</td></tr>
+<tr><td>Columnes calculables a partir d'altres</td><td><code>nom_complet</code> = nom + cognoms</td><td>Dada derivada: possible incoherència</td><td>Desnormalització (4.4)</td></tr>
+<tr><td>Consultes senzilles necessiten <code>DISTINCT</code>, <code>LIKE '%…%'</code> o <code>UNION</code></td><td>Llistar mòduls sense repetits</td><td>L'estructura no s'ajusta al que es vol guardar</td><td>Tot el tema</td></tr>
+</tbody></table></div>
+
+<h2 id="s1-2">1.2. Redundància i anomalies d'inserció, modificació i eliminació</h2>
+
+<p>Fins ara hem parlat de repetició. Cal precisar el vocabulari, perquè no tota repetició és dolenta i, en canvi, la que ho és té conseqüències que van molt més enllà de l'espai que ocupa.</p>
+
+<div class="box def"><b>Definició</b>
+<p>Hi ha <dfn>redundància</dfn> quan un mateix fet està representat més d'una vegada a la base de dades, de manera que el valor d'una dada es pot deduir d'una altra dada ja emmagatzemada. La redundància és <dfn>incontrolada</dfn> quan l'SGBD no garanteix que totes les còpies coincideixin; en aquest cas, les còpies poden divergir i la base de dades pot acabar contenint informació contradictòria.</p>
+</div>
+
+<p>És important no confondre la redundància amb la simple repetició d'un valor. A la taula <code>Reserves</code> de l'hotel, el valor <code>codi_client = 1027</code> pot aparèixer en cinc reserves diferents, i això no és redundància: cada aparició representa un fet diferent («la reserva 88 és del client 1027», «la reserva 412 és del client 1027»…). El que seria redundant és guardar també el nom del client a cada reserva, perquè el fet «el client 1027 es diu Anna Riera» quedaria escrit cinc vegades.</p>
+
+<div class="cols">
+<div><h4>Repetició legítima</h4>
+<ul>
+<li>Valors de claus foranes (referències).</li>
+<li>Valors que coincideixen per casualitat: dos alumnes amb nota 7.</li>
+<li>Dades històriques: el preu que es va cobrar en una venda concreta.</li>
+<li>Índexs, rèpliques i còpies de seguretat, que l'SGBD manté sincronitzats.</li>
+</ul></div>
+<div><h4>Redundància incontrolada</h4>
+<ul>
+<li>El nom d'un mòdul copiat a cada matrícula.</li>
+<li>El despatx d'un professor escrit a cada fila on apareix.</li>
+<li>Un total calculable guardat sense cap mecanisme que l'actualitzi.</li>
+<li>La mateixa adreça en dues taules sense cap restricció que les lligui.</li>
+</ul></div>
+</div>
+
+<p>El problema de la redundància incontrolada no és l'espai, que avui és barat. El problema és que provoca <dfn>anomalies</dfn>: situacions en què una operació d'actualització perfectament raonable (inserir, modificar o esborrar) deixa la base de dades en un estat incoherent, o directament no es pot fer. N'hi ha tres tipus, i els reproduirem amb SQL sobre la taula <code>MATRICULES</code>, creada així:</p>
+
+<pre class="sql" data-t="SQL · taula MATRICULES">CREATE TABLE MATRICULES (
+  dni         CHAR(9)       NOT NULL,
+  alumne      VARCHAR(80)   NOT NULL,
+  telefon     VARCHAR(15),
+  cicle       CHAR(3)       NOT NULL,
+  codi_modul  CHAR(4)       NOT NULL,
+  modul       VARCHAR(80)   NOT NULL,
+  hores       SMALLINT      NOT NULL,
+  professor   VARCHAR(80)   NOT NULL,
+  despatx     VARCHAR(10),
+  nota        DECIMAL(4,2),
+  PRIMARY KEY (dni, codi_modul)   -- una fila per alumne i mòdul
+);</pre>
+
+<p>La clau primària és la combinació <code>(dni, codi_modul)</code>: un alumne no pot estar matriculat dues vegades del mateix mòdul, i cada fila queda identificada per aquests dos valors. Tingueu-ho present, perquè la clau és la que explica cadascuna de les anomalies.</p>
+
+<h3 id="s1-2-insercio">Anomalia d'inserció</h3>
+
+<div class="box def"><b>Definició</b>
+<p>Hi ha una <dfn>anomalia d'inserció</dfn> quan no es pot registrar un fet sense registrar-ne, alhora, un altre que encara no existeix o que no té res a veure.</p>
+</div>
+
+<p>Aquest curs l'institut ofereix per primera vegada el mòdul optatiu <em>0612 Desenvolupament web en entorn client</em>, de 165 hores, que impartirà en Joan Ferrer. Encara no s'hi ha matriculat ningú. Volem deixar constància del mòdul perquè surti a la web de l'institut. Com ho fem?</p>
+
+<pre class="sql" data-t="SQL">INSERT INTO MATRICULES (dni, alumne, cicle, codi_modul, modul, hores, professor, despatx)
+VALUES (NULL, NULL, 'DAW', '0612', 'Desenvolupament web en entorn client', 165, 'Joan Ferrer', 'D-09');</pre>
+<pre class="err">ERROR 1048 (23000): Column 'dni' cannot be null</pre>
+
+<p>L'SGBD té raó: <code>dni</code> forma part de la clau primària i, per definició, una clau primària no pot contenir <code>NULL</code> (és la <em>regla d'integritat d'entitat</em>). La taula només té lloc per a matrícules; un mòdul sense matrícules no hi cap. El mateix passa si volem registrar un professor nou que encara no té cap mòdul assignat, o un alumne que ha fet la preinscripció però encara no ha triat mòduls.</p>
+
+<p>Davant d'aquest error, la temptació habitual és inventar-se un alumne fictici:</p>
+
+<pre class="sql" data-t="SQL · solució incorrecta">INSERT INTO MATRICULES VALUES
+('00000000X', '(cap alumne)', NULL, 'DAW', '0612', 'Desenvolupament web en entorn client', 165, 'Joan Ferrer', 'D-09', NULL);</pre>
+
+<p>Ara el mòdul existeix, però la base de dades diu una cosa falsa: que hi ha un alumne amb DNI 00000000X matriculat. A partir d'aquí, totes les consultes que compten alumnes o matrícules donaran resultats erronis si no s'hi afegeix un filtre especial, i el primer programador que no conegui el «truc» escriurà un informe incorrecte:</p>
+
+<pre class="sql" data-t="SQL">SELECT COUNT(DISTINCT dni) AS alumnes FROM MATRICULES;   -- compta també l'alumne fictici</pre>
+
+<h3 id="s1-2-modificacio">Anomalia de modificació</h3>
+
+<div class="box def"><b>Definició</b>
+<p>Hi ha una <dfn>anomalia de modificació</dfn> (o d'actualització) quan, per canviar un sol fet, cal modificar diverses files, i si no es modifiquen totes la base de dades queda amb valors contradictoris.</p>
+</div>
+
+<p>La Marta Vidal canvia de despatx: del D-04 passa al D-12. La persona de secretaria recorda que la Marta fa Bases de dades i executa:</p>
+
+<pre class="sql" data-t="SQL">UPDATE MATRICULES
+SET despatx = 'D-12'
+WHERE codi_modul = '0484';</pre>
+<pre class="out">Query OK, 4 rows affected</pre>
+
+<p>La sentència és sintàcticament correcta i ha funcionat. Però la Marta també imparteix Llenguatges de marques (0373), i aquelles files no s'han tocat. El resultat és aquest:</p>
+
+<div class="tw"><table class="d">
+<thead><tr><th>dni</th><th>codi_modul</th><th>modul</th><th>professor</th><th>despatx</th></tr></thead>
+<tbody>
+<tr><td>43111222A</td><td>0484</td><td>Bases de dades</td><td>Marta Vidal</td><td class="v">D-12</td></tr>
+<tr><td>43111222A</td><td>0373</td><td>Llenguatges de marques</td><td>Marta Vidal</td><td class="r">D-04</td></tr>
+<tr><td>43999888K</td><td>0484</td><td>Bases de dades</td><td>Marta Vidal</td><td class="v">D-12</td></tr>
+<tr><td>41555666P</td><td>0484</td><td>Bases de dades</td><td>Marta Vidal</td><td class="v">D-12</td></tr>
+<tr><td>45222333M</td><td>0484</td><td>Bases de dades</td><td>Marta Vidal</td><td class="v">D-12</td></tr>
+<tr><td>45222333M</td><td>0373</td><td>Llenguatges de marques</td><td>Marta Vidal</td><td class="r">D-04</td></tr>
+</tbody></table></div>
+
+<p>Quin és el despatx de la Marta Vidal? Depèn de la fila que es consulti. La base de dades conté ara dues afirmacions contradictòries, i cap mecanisme de l'SGBD no ho ha impedit, perquè per a MySQL són simplement valors diferents en files diferents. Aquesta incoherència es pot detectar amb una consulta d'agrupació, una tècnica que farem servir molt a l'apartat 2.4:</p>
+
+<pre class="sql" data-t="SQL · detectar professors amb més d'un despatx">SELECT professor,
+       COUNT(DISTINCT despatx)                     AS despatxos,
+       GROUP_CONCAT(DISTINCT despatx ORDER BY despatx) AS valors
+FROM MATRICULES
+GROUP BY professor
+HAVING COUNT(DISTINCT despatx) &gt; 1;</pre>
+<pre class="out">+-------------+-----------+-----------+
+| professor   | despatxos | valors    |
++-------------+-----------+-----------+
+| Marta Vidal |         2 | D-04,D-12 |
++-------------+-----------+-----------+</pre>
+
+<p>La sentència correcta hauria estat <code>UPDATE MATRICULES SET despatx = 'D-12' WHERE professor = 'Marta Vidal';</code>. Però això no resol el problema de fons: obliga cada persona que modifica dades a conèixer totes les files on apareix un fet, i fa que una cosa conceptualment atòmica (un professor canvia de despatx) sigui una operació sobre un nombre variable de files. A més, en un sistema amb diversos usuaris concurrents, mentre s'executa aquesta actualització massiva altres transaccions poden estar inserint files noves amb el despatx antic.</p>
+
+<div class="box compte"><b>Compte</b>
+<p>L'anomalia de modificació és la més perillosa de les tres, perquè no produeix cap error. La base de dades accepta l'operació, l'aplicació continua funcionant i la incoherència pot passar desapercebuda durant mesos, fins que algú compara dos informes i troba que no quadren.</p>
+</div>
+
+<h3 id="s1-2-eliminacio">Anomalia d'eliminació</h3>
+
+<div class="box def"><b>Definició</b>
+<p>Hi ha una <dfn>anomalia d'eliminació</dfn> quan, en esborrar un fet, es perd involuntàriament informació sobre un altre fet que s'hauria de conservar.</p>
+</div>
+
+<p>La Laia Coll es dona de baixa del mòdul Entorns de desenvolupament. Esborrem la seva matrícula:</p>
+
+<pre class="sql" data-t="SQL">DELETE FROM MATRICULES
+WHERE dni = '43999888K' AND codi_modul = '0487';</pre>
+<pre class="out">Query OK, 1 row affected</pre>
+
+<p>Com que la Laia era l'única alumna matriculada al mòdul 0487, aquella fila era l'únic lloc de tota la base de dades on constava que el mòdul existeix, que té 99 hores, que l'imparteix l'Aina Roig i que l'Aina té el despatx D-02. Tot això ha desaparegut amb la matrícula:</p>
+
+<pre class="sql" data-t="SQL">SELECT DISTINCT modul, hores, professor FROM MATRICULES WHERE codi_modul = '0487';
+SELECT DISTINCT despatx FROM MATRICULES WHERE professor = 'Aina Roig';</pre>
+<pre class="out">Empty set (0.00 sec)
+Empty set (0.00 sec)</pre>
+
+<p>És l'anomalia simètrica de la d'inserció: allà no podíem crear un mòdul sense un alumne; aquí no podem eliminar l'últim alumne sense eliminar el mòdul. En tots dos casos, la causa és la mateixa: dos fets independents (l'existència d'un mòdul i la matrícula d'un alumne) estan lligats en una sola fila.</p>
+
+<h3 id="s1-2-resum">Resum de les tres anomalies</h3>
+
+<div class="tw"><table>
+<thead><tr><th>Anomalia</th><th>Operació</th><th>Símptoma</th><th>Exemple a MATRICULES</th><th>Conseqüència</th></tr></thead>
+<tbody>
+<tr><td><strong>Inserció</strong></td><td><code>INSERT</code></td><td>No es pot guardar un fet sense un altre</td><td>Mòdul nou sense alumnes: la clau no admet <code>NULL</code></td><td>Dades que no es poden registrar o registres ficticis</td></tr>
+<tr><td><strong>Modificació</strong></td><td><code>UPDATE</code></td><td>Un canvi lògic afecta moltes files</td><td>Canvi de despatx de la Marta Vidal</td><td>Valors contradictoris, sense cap error</td></tr>
+<tr><td><strong>Eliminació</strong></td><td><code>DELETE</code></td><td>En esborrar un fet se'n perd un altre</td><td>Baixa de l'única alumna del mòdul 0487</td><td>Pèrdua d'informació no desitjada</td></tr>
+</tbody></table></div>
+
+<figure>
+<div class="fbox">
+<svg viewBox="0 0 760 250" width="760" role="img" aria-label="Una sola fila de MATRICULES barreja tres temes: l'alumne, el mòdul i el professor, a més de la nota. Cada tema hauria d'anar a la seva taula.">
+  <g class="svgtxt" font-size="13">
+    <text x="20" y="24" font-weight="700" font-size="14">Una fila de MATRICULES</text>
+    <rect x="20" y="36" width="720" height="44" rx="8" fill="none" stroke="currentColor" style="stroke:var(--ink)"/>
+    <rect x="22" y="38" width="222" height="40" rx="6" style="fill:var(--skybg)"/>
+    <rect x="248" y="38" width="250" height="40" rx="6" style="fill:var(--goldbg)"/>
+    <rect x="502" y="38" width="160" height="40" rx="6" style="fill:var(--pinkbg)"/>
+    <rect x="666" y="38" width="72" height="40" rx="6" style="fill:var(--greenbg)"/>
+    <text x="133" y="63" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="12">dni · alumne · telefon · cicle</text>
+    <text x="373" y="63" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="12">codi_modul · modul · hores</text>
+    <text x="582" y="63" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="12">professor · despatx</text>
+    <text x="702" y="63" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="12">nota</text>
+    <path d="M133 84 V150" style="stroke:#2b8fd0" stroke-width="2" fill="none"/>
+    <path d="M373 84 V150" style="stroke:#d18b00" stroke-width="2" fill="none"/>
+    <path d="M582 84 V150" style="stroke:var(--pink)" stroke-width="2" fill="none"/>
+    <path d="M702 84 V150" style="stroke:var(--green)" stroke-width="2" fill="none"/>
+    <rect x="58" y="150" width="150" height="70" rx="10" style="fill:var(--skybg);stroke:#2b8fd0" stroke-width="1.5"/>
+    <rect x="298" y="150" width="150" height="70" rx="10" style="fill:var(--goldbg);stroke:#d18b00" stroke-width="1.5"/>
+    <rect x="507" y="150" width="150" height="70" rx="10" style="fill:var(--pinkbg);stroke:var(--pink)" stroke-width="1.5"/>
+    <rect x="666" y="150" width="74" height="70" rx="10" style="fill:var(--greenbg);stroke:var(--green)" stroke-width="1.5"/>
+    <text x="133" y="178" text-anchor="middle" font-weight="700">Tema: alumne</text>
+    <text x="133" y="198" text-anchor="middle" font-size="12">depèn de dni</text>
+    <text x="373" y="178" text-anchor="middle" font-weight="700">Tema: mòdul</text>
+    <text x="373" y="198" text-anchor="middle" font-size="12">depèn de codi_modul</text>
+    <text x="582" y="178" text-anchor="middle" font-weight="700">Tema: professor</text>
+    <text x="582" y="198" text-anchor="middle" font-size="12">depèn de professor</text>
+    <text x="703" y="178" text-anchor="middle" font-weight="700">Matrícula</text>
+    <text x="703" y="198" text-anchor="middle" font-size="11">dni + mòdul</text>
+  </g>
+</svg>
+</div>
+<figcaption>Les tres anomalies tenen una causa comuna: una sola fila barreja informació de quatre temes diferents, cadascun identificat per una cosa diferent. Només la nota depèn de tota la clau.</figcaption>
+</figure>
+
+<p>La figura anterior resumeix el diagnòstic: cada anomalia apareix perquè hi ha dades que no depenen de la clau de la taula sinó d'una altra cosa. Les dades de l'alumne depenen només del <code>dni</code>; les del mòdul, només del <code>codi_modul</code>; el despatx depèn del professor, que ni tan sols forma part de la clau. William Kent ho va resumir en una frase que es fa servir des de fa dècades per recordar les tres primeres formes normals: <em>cada atribut no clau ha de dependre de la clau, de tota la clau i de res més que de la clau</em>. Tornarem a aquesta frase quan estudiem la 2FN i la 3FN.</p>
+
+<h3 id="s1-2-altres">Altres costos de la redundància</h3>
+
+<p>Més enllà de les anomalies, un disseny redundant té altres efectes negatius que convé conèixer:</p>
+
+<ul>
+<li><strong>Integritat que no es pot declarar.</strong> En un disseny normalitzat, la regla «un mòdul té un sol nom» es garanteix per construcció: el mòdul és una fila d'una taula <code>Modul</code> amb clau primària <code>codi_modul</code>. A <code>MATRICULES</code> no hi ha cap manera de declarar aquesta regla amb <code>PRIMARY KEY</code>, <code>UNIQUE</code> o <code>FOREIGN KEY</code>; caldria programar disparadors (<em>triggers</em>) o confiar en l'aplicació.</li>
+<li><strong>Consultes més complexes i més lentes.</strong> Per obtenir la llista de mòduls cal <code>SELECT DISTINCT codi_modul, modul, hores FROM MATRICULES</code>, que recorre totes les files i n'elimina els duplicats. En un disseny normalitzat, és <code>SELECT * FROM Modul</code> sobre una taula de 40 files.</li>
+<li><strong>Escriptures més costoses.</strong> Cada actualització d'un fet repetit modifica N files, genera N entrades al registre de transaccions (<em>redo log</em>) i bloqueja N files mentre dura la transacció.</li>
+<li><strong>Més espai i més memòria cau.</strong> Les files són més amples; per tant, en cada pàgina de disc (16 KB a InnoDB) n'hi caben menys i l'SGBD ha de llegir més pàgines per resoldre qualsevol consulta.</li>
+<li><strong>Ambigüitat dels <code>NULL</code>.</strong> Si una fila té <code>despatx = NULL</code>, vol dir que el professor no té despatx, que no se sap, o que aquella fila es va crear abans que el professor en tingués? Quan una taula barreja temes, un <code>NULL</code> pot tenir significats diferents segons la fila.</li>
+</ul>
+
+<h3 id="s1-2-hotel">Un cas real: el preu dels serveis a l'hotel</h3>
+
+<p>Saber reconèixer la redundància requereix entendre el significat de les dades, no només mirar si un valor es repeteix. A la base de dades de la cadena hotelera, la taula <code>Serveis</code> guarda el preu de cada servei (<code>preu</code>), i la taula <code>Reserves_Serveis</code>, que registra els serveis contractats en cada reserva, guarda un altre preu (<code>preu_unitari</code>). És això redundant? Comprovem-ho:</p>
+
+<pre class="sql" data-t="SQL · cadena hotelera">SELECT COUNT(*)                         AS linies,
+       SUM(rs.preu_unitari = s.preu)    AS preu_igual,
+       SUM(rs.preu_unitari &lt;&gt; s.preu)   AS preu_diferent
+FROM Reserves_Serveis rs
+JOIN Serveis s ON s.codi_servei = rs.codi_servei;</pre>
+<pre class="out">+--------+------------+---------------+
+| linies | preu_igual | preu_diferent |
++--------+------------+---------------+
+|   8165 |       5608 |          2557 |
++--------+------------+---------------+</pre>
+
+<p>Gairebé un terç de les línies tenen un preu diferent del preu actual del servei. No és un error: <code>Serveis.preu</code> representa el fet «el servei 19 <em>costa ara</em> 18,20 €», mentre que <code>Reserves_Serveis.preu_unitari</code> representa el fet «a la reserva 1 el servei 19 <em>es va cobrar</em> a tant». Són dos fets diferents. Si el preu del servei puja demà, les reserves antigues no han de canviar el que es va cobrar. Per tant, <code>preu_unitari</code> no és redundant: és una <dfn>dada històrica</dfn>, i guardar-la a la línia de la reserva és el disseny correcte.</p>
+
+<div class="box idea"><b>Idea clau</b>
+<p>Per decidir si una columna és redundant cal preguntar-se: <em>si canvia aquest valor en un lloc, ha de canviar també a l'altre?</em> Si la resposta és sí, és el mateix fet escrit dues vegades i hi ha redundància. Si la resposta és no, són dos fets diferents encara que avui tinguin el mateix valor.</p>
+</div>
+
+<h2 id="s1-3">1.3. Relació amb el model E-R i el pas a taules</h2>
+
+<p>Si heu fet bé els temes 1 i 2, potser us preguntareu per què cal normalitzar. Al cap i a la fi, si es dissenya primer un model entitat-relació i es transforma a taules seguint les regles, no hauria de sortir mai una taula com <code>MATRICULES</code>. És cert en bona part, i val la pena entendre per què, i també on falla aquest raonament.</p>
+
+<h3 id="s1-3-etapes">Les etapes del disseny</h3>
+
+<p>El disseny d'una base de dades es fa habitualment en tres etapes, de més abstracta a més concreta:</p>
+
+<ol class="passos">
+<li><strong>Disseny conceptual.</strong> Es modelitza la realitat amb entitats, atributs i relacions (model E-R o E-R estès), sense pensar en cap SGBD. El resultat és un diagrama que pot entendre un usuari no tècnic.</li>
+<li><strong>Disseny lògic.</strong> El model conceptual es transforma en un esquema relacional: relacions (taules) amb atributs, claus primàries i claus foranes. És en aquesta etapa on s'aplica la <strong>normalització</strong>, per verificar i, si cal, corregir l'esquema obtingut.</li>
+<li><strong>Disseny físic.</strong> L'esquema lògic s'implementa en un SGBD concret: tipus de dades, índexs, motors d'emmagatzematge, particions. Aquí és on, de vegades i de manera controlada, es <strong>desnormalitza</strong> per rendiment (ho veurem a l'apartat 4.4).</li>
+</ol>
+
+<p>La normalització, per tant, pertany al disseny lògic. Treballa sobre relacions i atributs, no sobre entitats i diagrames, i és independent de l'SGBD que es faci servir.</p>
+
+<h3 id="s1-3-er">El model E-R de les matrícules</h3>
+
+<p>Si hagués existit un disseny conceptual per a la gestió de matrícules, hauria identificat quatre entitats i quatre relacions. La figura següent el mostra en notació de Chen simplificada, amb els atributs dins de cada entitat i la clau subratllada:</p>
+
+<figure>
+<div class="fbox">
+<svg viewBox="0 0 920 400" width="920" role="img" aria-label="Diagrama E-R: ALUMNE es relaciona N a M amb MÒDUL a través de MATRÍCULA (amb nota i curs); PROFESSOR imparteix 1 a N MÒDULS; MÒDUL pertany N a 1 a CICLE; ALUMNE cursa N a 1 un CICLE.">
+  <defs><style>.e{fill:var(--card);stroke:var(--ink);stroke-width:1.5}.eh{fill:var(--navy)}.r{fill:var(--goldbg);stroke:var(--ink);stroke-width:1.5}.l{stroke:var(--ink);stroke-width:1.5;fill:none}</style></defs>
+  <g class="svgtxt" font-size="13">
+    <!-- ALUMNE -->
+    <rect class="e" x="20" y="40" width="170" height="110" rx="8"/><rect class="eh" x="20" y="40" width="170" height="28" rx="8"/><rect class="eh" x="20" y="56" width="170" height="12"/>
+    <text x="105" y="59" text-anchor="middle" font-weight="700" style="fill:#fff">ALUMNE</text>
+    <text x="34" y="88" text-decoration="underline">dni</text><text x="34" y="106">nom</text><text x="34" y="124">telefons (multivalor)</text><text x="34" y="142" style="fill:var(--mute)">…</text>
+    <!-- MATRICULA -->
+    <path class="r" d="M300 50 L360 95 L300 140 L240 95 Z"/><text x="300" y="99" text-anchor="middle" font-weight="700" font-size="12">MATRÍCULA</text>
+    <text x="300" y="164" text-anchor="middle" font-size="12" style="fill:var(--mute)">nota, curs</text>
+    <!-- MODUL -->
+    <rect class="e" x="410" y="40" width="170" height="110" rx="8"/><rect class="eh" x="410" y="40" width="170" height="28" rx="8"/><rect class="eh" x="410" y="56" width="170" height="12"/>
+    <text x="495" y="59" text-anchor="middle" font-weight="700" style="fill:#fff">MÒDUL</text>
+    <text x="424" y="88" text-decoration="underline">codi_modul</text><text x="424" y="106">nom</text><text x="424" y="124">hores</text>
+    <!-- IMPARTEIX -->
+    <path class="r" d="M665 50 L725 95 L665 140 L605 95 Z"/><text x="665" y="99" text-anchor="middle" font-weight="700" font-size="12">IMPARTEIX</text>
+    <!-- PROFESSOR -->
+    <rect class="e" x="750" y="40" width="150" height="110" rx="8"/><rect class="eh" x="750" y="40" width="150" height="28" rx="8"/><rect class="eh" x="750" y="56" width="150" height="12"/>
+    <text x="825" y="59" text-anchor="middle" font-weight="700" style="fill:#fff">PROFESSOR</text>
+    <text x="764" y="88" text-decoration="underline">codi_prof</text><text x="764" y="106">nom</text><text x="764" y="124">despatx</text>
+    <!-- PERTANY -->
+    <path class="r" d="M495 190 L550 225 L495 260 L440 225 Z"/><text x="495" y="229" text-anchor="middle" font-weight="700" font-size="12">PERTANY</text>
+    <!-- CICLE -->
+    <rect class="e" x="410" y="295" width="170" height="80" rx="8"/><rect class="eh" x="410" y="295" width="170" height="28" rx="8"/><rect class="eh" x="410" y="311" width="170" height="12"/>
+    <text x="495" y="314" text-anchor="middle" font-weight="700" style="fill:#fff">CICLE</text>
+    <text x="424" y="343" text-decoration="underline">codi_cicle</text><text x="424" y="361">nom</text>
+    <!-- CURSA -->
+    <path class="r" d="M230 300 L285 335 L230 370 L175 335 Z"/><text x="230" y="339" text-anchor="middle" font-weight="700" font-size="12">CURSA</text>
+    <!-- línies -->
+    <path class="l" d="M190 95 H240"/><path class="l" d="M360 95 H410"/>
+    <path class="l" d="M580 95 H605"/><path class="l" d="M725 95 H750"/>
+    <path class="l" d="M495 150 V190"/><path class="l" d="M495 260 V295"/>
+    <path class="l" d="M105 150 V335 H175"/><path class="l" d="M285 335 H410"/>
+    <!-- cardinalitats -->
+    <text x="205" y="88" font-weight="700">N</text><text x="390" y="88" font-weight="700">M</text>
+    <text x="586" y="88" font-weight="700">N</text><text x="733" y="88" font-weight="700">1</text>
+    <text x="503" y="180" font-weight="700">N</text><text x="503" y="287" font-weight="700">1</text>
+    <text x="112" y="240" font-weight="700">N</text><text x="395" y="328" font-weight="700">1</text>
+  </g>
+</svg>
+</div>
+<figcaption>Model E-R de la gestió de matrícules. Cada entitat agrupa els atributs que descriuen un sol tema; la nota és un atribut de la relació MATRÍCULA perquè depèn alhora de l'alumne i del mòdul.</figcaption>
+</figure>
+
+<p>Fixeu-vos en tres decisions que el model E-R ja pren correctament i que la taula <code>MATRICULES</code> no respectava. Primera: el despatx és un atribut de PROFESSOR, no de MÒDUL ni de MATRÍCULA. Segona: la nota és un atribut de la relació MATRÍCULA, perquè no descriu ni l'alumne ni el mòdul per separat, sinó la combinació de tots dos. Tercera: el telèfon és un atribut multivalor d'ALUMNE, cosa que en el pas a taules obligarà a crear una taula pròpia.</p>
+
+<h3 id="s1-3-pas">Del model E-R a les taules</h3>
+
+<p>Recordem les regles de transformació del tema 2 i apliquem-les:</p>
+
+<div class="tw"><table>
+<thead><tr><th>Element del model E-R</th><th>Regla</th><th>Resultat</th></tr></thead>
+<tbody>
+<tr><td>Entitat</td><td>Es converteix en una taula; l'identificador és la clau primària</td><td><code>Alumne</code>, <code>Modul</code>, <code>Professor</code>, <code>Cicle</code></td></tr>
+<tr><td>Relació 1:N</td><td>La clau de la banda 1 passa com a clau forana a la banda N</td><td><code>Modul.codi_prof</code>, <code>Modul.codi_cicle</code>, <code>Alumne.codi_cicle</code></td></tr>
+<tr><td>Relació N:M</td><td>Taula nova amb les dues claus com a clau primària composta, més els atributs de la relació</td><td><code>Matricula(dni, codi_modul, nota, curs)</code></td></tr>
+<tr><td>Atribut multivalor</td><td>Taula nova amb la clau de l'entitat i el valor</td><td><code>Telefon_Alumne(dni, telefon)</code></td></tr>
+</tbody></table></div>
+
+<p>L'esquema relacional resultant és aquest (clau primària subratllada, claus foranes amb línia discontínua):</p>
+
+<div class="esq">
+<div><b>Cicle</b>(<u>codi_cicle</u>, nom)</div>
+<div><b>Professor</b>(<u>codi_prof</u>, nom, despatx)</div>
+<div><b>Modul</b>(<u>codi_modul</u>, nom, hores, <i>codi_prof</i>, <i>codi_cicle</i>) <span class="ref">codi_prof → Professor · codi_cicle → Cicle</span></div>
+<div><b>Alumne</b>(<u>dni</u>, nom, <i>codi_cicle</i>) <span class="ref">codi_cicle → Cicle</span></div>
+<div><b>Telefon_Alumne</b>(<u><i>dni</i>, telefon</u>) <span class="ref">dni → Alumne</span></div>
+<div><b>Matricula</b>(<u><i>dni</i>, <i>codi_modul</i></u>, curs, nota) <span class="ref">dni → Alumne · codi_modul → Modul</span></div>
+</div>
+
+<p>I aquesta és la seva implementació en MySQL. Observeu que cada regla del negoci que abans no es podia declarar ara és una restricció de l'SGBD:</p>
+
+<pre class="sql" data-t="SQL · esquema normalitzat">CREATE TABLE Cicle (
+  codi_cicle CHAR(3)     PRIMARY KEY,
+  nom        VARCHAR(80) NOT NULL
+);
+CREATE TABLE Professor (
+  codi_prof  INT AUTO_INCREMENT PRIMARY KEY,
+  nom        VARCHAR(80) NOT NULL,
+  despatx    VARCHAR(10)
+);
+CREATE TABLE Modul (
+  codi_modul CHAR(4)     PRIMARY KEY,
+  nom        VARCHAR(80) NOT NULL,
+  hores      SMALLINT    NOT NULL CHECK (hores &gt; 0),
+  codi_prof  INT,
+  codi_cicle CHAR(3)     NOT NULL,
+  FOREIGN KEY (codi_prof)  REFERENCES Professor(codi_prof),
+  FOREIGN KEY (codi_cicle) REFERENCES Cicle(codi_cicle)
+);
+CREATE TABLE Alumne (
+  dni        CHAR(9)     PRIMARY KEY,
+  nom        VARCHAR(80) NOT NULL,
+  codi_cicle CHAR(3)     NOT NULL,
+  FOREIGN KEY (codi_cicle) REFERENCES Cicle(codi_cicle)
+);
+CREATE TABLE Telefon_Alumne (
+  dni        CHAR(9),
+  telefon    VARCHAR(15),
+  PRIMARY KEY (dni, telefon),
+  FOREIGN KEY (dni) REFERENCES Alumne(dni) ON DELETE CASCADE
+);
+CREATE TABLE Matricula (
+  dni        CHAR(9),
+  codi_modul CHAR(4),
+  curs       CHAR(7)      NOT NULL,          -- per exemple '2026-27'
+  nota       DECIMAL(4,2) CHECK (nota BETWEEN 0 AND 10),
+  PRIMARY KEY (dni, codi_modul),
+  FOREIGN KEY (dni)        REFERENCES Alumne(dni),
+  FOREIGN KEY (codi_modul) REFERENCES Modul(codi_modul)
+);</pre>
+
+<p>Repassem ara les tres anomalies amb aquest esquema:</p>
+
+<ul>
+<li><strong>Inserció:</strong> el mòdul 0612 s'insereix a <code>Modul</code> sense necessitat de cap alumne: <code>INSERT INTO Modul VALUES ('0612', 'Desenvolupament web en entorn client', 165, 2, 'DAW');</code>.</li>
+<li><strong>Modificació:</strong> el canvi de despatx és una sola fila: <code>UPDATE Professor SET despatx = 'D-12' WHERE codi_prof = 1;</code>. No hi ha cap altre lloc on el despatx estigui escrit, i per tant no pot quedar cap còpia antiga.</li>
+<li><strong>Eliminació:</strong> esborrar la matrícula de la Laia (<code>DELETE FROM Matricula WHERE dni = '43999888K' AND codi_modul = '0487';</code>) no toca la taula <code>Modul</code>; el mòdul 0487 i el seu professor continuen existint.</li>
+</ul>
+
+<h3 id="s1-3-join">La taula original continua existint… com a consulta</h3>
+
+<p>No hem perdut res. Si secretaria necessita el full de sempre per exportar-lo o imprimir-lo, es pot obtenir amb una consulta, i fins i tot es pot desar com a vista perquè els usuaris el continuïn veient igual:</p>
+
+<pre class="sql" data-t="SQL · reconstruir el full com a vista">CREATE VIEW v_matricules AS
+SELECT a.dni, a.nom AS alumne,
+       (SELECT MIN(t.telefon) FROM Telefon_Alumne t WHERE t.dni = a.dni) AS telefon,
+       a.codi_cicle AS cicle,
+       m.codi_modul, mo.nom AS modul, mo.hores,
+       p.nom AS professor, p.despatx,
+       m.nota
+FROM Matricula m
+JOIN Alumne    a  ON a.dni = m.dni
+JOIN Modul     mo ON mo.codi_modul = m.codi_modul
+LEFT JOIN Professor p ON p.codi_prof = mo.codi_prof;</pre>
+
+<figure>
+<div class="fbox">
+<svg viewBox="0 0 760 230" width="760" role="img" aria-label="Les taules Alumne, Matricula, Modul i Professor es combinen amb JOIN per obtenir la vista v_matricules, equivalent al full original.">
+  <defs><marker id="ar1" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0 0L10 5L0 10Z" style="fill:var(--ink)"/></marker></defs>
+  <g class="svgtxt" font-size="13">
+    <g font-family="JetBrains Mono, monospace" font-size="12">
+      <rect x="20" y="20" width="160" height="40" rx="8" style="fill:var(--skybg);stroke:#2b8fd0"/><text x="100" y="45" text-anchor="middle">Alumne</text>
+      <rect x="20" y="70" width="160" height="40" rx="8" style="fill:var(--greenbg);stroke:var(--green)"/><text x="100" y="95" text-anchor="middle">Matricula</text>
+      <rect x="20" y="120" width="160" height="40" rx="8" style="fill:var(--goldbg);stroke:#d18b00"/><text x="100" y="145" text-anchor="middle">Modul</text>
+      <rect x="20" y="170" width="160" height="40" rx="8" style="fill:var(--pinkbg);stroke:var(--pink)"/><text x="100" y="195" text-anchor="middle">Professor</text>
+    </g>
+    <path d="M180 40 C 260 40, 260 115, 320 115" style="stroke:var(--ink)" fill="none" stroke-width="1.5"/>
+    <path d="M180 90 C 250 90, 260 115, 320 115" style="stroke:var(--ink)" fill="none" stroke-width="1.5"/>
+    <path d="M180 140 C 250 140, 260 115, 320 115" style="stroke:var(--ink)" fill="none" stroke-width="1.5"/>
+    <path d="M180 190 C 260 190, 260 115, 320 115" style="stroke:var(--ink)" fill="none" stroke-width="1.5"/>
+    <rect x="320" y="95" width="90" height="40" rx="20" style="fill:var(--navy)"/><text x="365" y="120" text-anchor="middle" style="fill:#fff" font-weight="700">JOIN</text>
+    <path d="M410 115 H470" style="stroke:var(--ink)" stroke-width="1.5" marker-end="url(#ar1)"/>
+    <rect x="478" y="60" width="262" height="110" rx="10" style="fill:var(--tint);stroke:var(--line)"/>
+    <text x="609" y="88" text-anchor="middle" font-weight="700">v_matricules</text>
+    <text x="609" y="110" text-anchor="middle" font-size="12" style="fill:var(--mute)">el full original, calculat</text>
+    <text x="609" y="128" text-anchor="middle" font-size="12" style="fill:var(--mute)">sempre coherent: cada dada</text>
+    <text x="609" y="146" text-anchor="middle" font-size="12" style="fill:var(--mute)">ve d'un sol lloc</text>
+  </g>
+</svg>
+</div>
+<figcaption>El full pla es reconstrueix combinant les taules normalitzades. Com que es calcula cada vegada a partir de les dades guardades una sola vegada, no pot tenir contradiccions.</figcaption>
+</figure>
+
+<p>Aquesta és una idea que tornarà a aparèixer a l'apartat 4.3: una bona normalització és una <dfn>descomposició sense pèrdua</dfn>. Es divideix la taula original en diverses taules, i la combinació d'aquestes taules amb <code>JOIN</code> reprodueix exactament la informació original, ni una fila més ni una fila menys.</p>
+
+<h3 id="s1-3-perque">Llavors, per què cal normalitzar?</h3>
+
+<p>Si un bon model E-R ja dona taules ben estructurades, la normalització continua sent imprescindible per diversos motius:</p>
+
+<ol>
+<li><strong>El model E-R pot tenir errors.</strong> És molt fàcil posar un atribut a l'entitat equivocada (el despatx al mòdul), oblidar una entitat que s'amaga dins d'una altra (el codi postal i la població dins del client), o modelitzar com a atribut el que en realitat és una relació. El diagrama no avisa d'aquests errors; la normalització sí.</li>
+<li><strong>Moltes vegades no es parteix d'un model E-R.</strong> A la vida real, sovint no es dissenya des de zero: es reben fulls de càlcul, fitxers CSV exportats d'un altre sistema, formularis en paper o bases de dades antigues. En aquests casos el disseny és <dfn>ascendent</dfn> (<em>bottom-up</em>): es parteix de les dades i s'arriba a l'esquema. La normalització és l'eina principal d'aquest procés, i el farem de principi a fi al cas pràctic de l'apartat 7.</li>
+<li><strong>La normalització és verificable.</strong> El model E-R depèn molt del criteri de qui el fa. La normalització, en canvi, és un procés formal basat en dependències funcionals: donat un conjunt de dependències, es pot <em>demostrar</em> si una taula és o no en 3FN i si una descomposició perd informació.</li>
+<li><strong>Els esquemes evolucionen.</strong> Quan una aplicació en producció afegeix columnes a una taula existent («afegim el despatx del professor a la taula de mòduls, que és més ràpid»), la qualitat del disseny es degrada. Revisar periòdicament l'esquema amb criteris de normalització evita que s'acumulin aquests errors.</li>
+</ol>
+
+<div class="tw"><table>
+<thead><tr><th>Error de disseny conceptual</th><th>Com es manifesta a les taules</th><th>Forma normal que no es compleix</th></tr></thead>
+<tbody>
+<tr><td>Atribut multivalor tractat com a atribut simple</td><td>Cel·les amb llistes o columnes <code>telefon1</code>, <code>telefon2</code></td><td>1FN</td></tr>
+<tr><td>Atribut d'una relació N:M posat en una entitat</td><td>Atributs que depenen d'una part de la clau composta</td><td>2FN</td></tr>
+<tr><td>Atribut posat a l'entitat equivocada</td><td>Atribut que depèn d'un altre atribut no clau</td><td>3FN</td></tr>
+<tr><td>Entitat no identificada (amagada en atributs)</td><td>Grups d'atributs que sempre van junts i es repeteixen</td><td>3FN</td></tr>
+<tr><td>Regles del negoci amb solapaments de claus</td><td>Un atribut no clau determina part d'una clau</td><td>FNBC</td></tr>
+</tbody></table></div>
+
+<p>No us preocupeu si encara no enteneu la columna de la dreta: és el mapa del que veurem a l'apartat 3. El que importa ara és la idea general. Cada error de modelització conceptual deixa una empremta reconeixible en les taules, i les formes normals són precisament els criteris per reconèixer-les.</p>
+
+<h3 id="s1-3-hotel">Una mirada crítica a la base de dades de l'hotel</h3>
+
+<p>La base de dades de la cadena hotelera està, en general, ben normalitzada: les reserves no copien les dades del client ni de l'hotel, les relacions N:M (serveis contractats en una reserva, serveis oferts per cada hotel, habitacions d'una reserva) tenen les seves pròpies taules, i cada taula parla d'un sol tema. Però si hi mirem bé, hi trobarem algunes columnes que es poden calcular a partir d'altres:</p>
+
+<ul>
+<li><code>Clients.nom_complet</code>, que és la concatenació de <code>nom</code> i <code>cognoms</code>.</li>
+<li><code>Hotels.nombre_habitacions</code>, que es pot obtenir comptant les files d'<code>Habitacions</code> de cada hotel.</li>
+<li><code>Habitacions.capacitat_total</code>, que és la suma de <code>capacitat_adults</code> i <code>capacitat_nens</code>.</li>
+<li><code>Reserves.nombre_nits</code>, que és la diferència entre <code>data_sortida</code> i <code>data_entrada</code>.</li>
+</ul>
+
+<p>Són redundàncies? Sí, en el sentit estricte: el mateix fet es pot deduir de dades que ja hi són. Però són redundàncies <em>deliberades</em>, que solen afegir-se per rendiment o per comoditat (és el que anomenem <dfn>desnormalització</dfn>). Que siguin acceptables depèn que hi hagi algun mecanisme que en garanteixi la coherència. Podem comprovar si, de moment, ho són:</p>
+
+<pre class="sql" data-t="SQL · cadena hotelera">SELECT SUM(nom_complet &lt;&gt; CONCAT(nom, ' ', cognoms)) AS clients_incoherents
+FROM Clients;
+
+SELECT SUM(h.nombre_habitacions &lt;&gt; x.n) AS hotels_incoherents
+FROM Hotels h
+JOIN (SELECT codi_hotel, COUNT(*) AS n FROM Habitacions GROUP BY codi_hotel) x
+  ON x.codi_hotel = h.codi_hotel;</pre>
+<pre class="out">+---------------------+
+| clients_incoherents |
++---------------------+
+|                   0 |
++---------------------+
++--------------------+
+| hotels_incoherents |
++--------------------+
+|                  0 |
++--------------------+</pre>
+
+<p>Avui tot quadra. Però res de l'esquema no impedeix que demà algú modifiqui el cognom d'un client sense actualitzar <code>nom_complet</code>, o que esborri una habitació sense descomptar-la de l'hotel. A l'apartat 4.4 veurem com es protegeixen aquestes columnes (columnes generades, disparadors, vistes) i quan té sentit mantenir-les.</p>
+
+<h2 id="s1-resum">Resum de l'apartat</h2>
+
+<div class="box ok"><b>Recorda</b>
+<ul>
+<li>Una taula que barreja diversos temes repeteix fets i és vulnerable a les anomalies. El símptoma més clar són els valors que es repeteixen a moltes files.</li>
+<li>La <strong>redundància</strong> és representar el mateix fet més d'una vegada. Les claus foranes, les dades històriques i les còpies gestionades per l'SGBD no són redundància incontrolada.</li>
+<li><strong>Anomalia d'inserció:</strong> no es pot guardar un fet sense un altre. <strong>De modificació:</strong> canviar un fet obliga a canviar moltes files i, si se'n deixa alguna, hi ha contradiccions. <strong>D'eliminació:</strong> esborrar un fet n'esborra un altre.</li>
+<li>Totes tres tenen la mateixa causa: hi ha atributs que no depenen de la clau de la taula, de tota la clau i de res més que de la clau.</li>
+<li>La normalització pertany al disseny lògic. Complementa el model E-R (el verifica i en detecta errors) i és l'eina principal quan es parteix de dades existents.</li>
+<li>Normalitzar no fa perdre informació: la taula original es pot reconstruir amb <code>JOIN</code>, normalment com a vista.</li>
+</ul>
+</div>
+
+<h3 id="s1-glossari">Vocabulari</h3>
+<div class="tw"><table>
+<thead><tr><th>Terme</th><th>Significat</th></tr></thead>
+<tbody>
+<tr><td>Fet</td><td>Afirmació elemental sobre el món real que la base de dades ha de recordar.</td></tr>
+<tr><td>Redundància</td><td>Representació d'un mateix fet més d'una vegada.</td></tr>
+<tr><td>Anomalia</td><td>Efecte indesitjat d'una operació d'inserció, modificació o eliminació causat per la redundància.</td></tr>
+<tr><td>Factor de repetició</td><td>Files de la taula dividides pel nombre de valors diferents d'una dada; estimació ràpida de la redundància.</td></tr>
+<tr><td>Disseny descendent</td><td>Del model conceptual (E-R) a les taules.</td></tr>
+<tr><td>Disseny ascendent</td><td>De les dades existents (fulls, CSV, formularis) a l'esquema normalitzat.</td></tr>
+<tr><td>Desnormalització</td><td>Introducció deliberada i controlada de redundància, normalment per rendiment.</td></tr>
+</tbody></table></div>
+
+<h2 id="s1-exercicis">Exercicis</h2>
+
+<div class="ex">
+<h4><span>Exercici 1.1</span><span class="lv">Identificar fets</span></h4>
+<p>Una botiga en línia guarda les comandes en aquesta taula:</p>
+<div class="esq"><div><b>COMANDES</b>(<u>num_comanda, codi_producte</u>, data, codi_client, nom_client, email_client, nom_producte, preu_producte, quantitat)</div></div>
+<p>Enumera els fets que s'hi representen, indica de què depèn cadascun i digues quins es repetiran.</p>
+<details class="sol"><summary>Mostra la solució</summary>
+<p>Hi ha quatre temes. <strong>La comanda</strong>: data i client que l'ha feta; depenen de <code>num_comanda</code> i es repeteixen a cada línia de la comanda. <strong>El client</strong>: nom i correu; depenen de <code>codi_client</code> (que no forma part de la clau) i es repeteixen a cada línia de cada comanda del client. <strong>El producte</strong>: nom i preu; depenen de <code>codi_producte</code> i es repeteixen a cada comanda on surt el producte. <strong>La línia</strong>: quantitat; depèn de tota la clau i no es repeteix. Atenció amb <code>preu_producte</code>: si representa el preu cobrat en aquella comanda, és una dada històrica de la línia i no s'ha de treure; si és el preu de catàleg actual, depèn del producte.</p>
+</details>
+</div>
+
+<div class="ex">
+<h4><span>Exercici 1.2</span><span class="lv">Anomalies</span></h4>
+<p>Amb la taula <code>COMANDES</code> de l'exercici anterior, posa un exemple concret de cadascuna de les tres anomalies i escriu la sentència SQL que la provocaria.</p>
+<details class="sol"><summary>Mostra la solució</summary>
+<p><strong>Inserció:</strong> no es pot donar d'alta un producte nou al catàleg si encara no s'ha venut, perquè <code>num_comanda</code> forma part de la clau: <code>INSERT INTO COMANDES (codi_producte, nom_producte, preu_producte) VALUES ('P99', 'Ratolí', 19.90);</code> falla perquè <code>num_comanda</code> no pot ser <code>NULL</code>. El mateix passa amb un client registrat que encara no ha comprat res.</p>
+<p><strong>Modificació:</strong> un client canvia de correu. <code>UPDATE COMANDES SET email_client = 'nou@exemple.cat' WHERE num_comanda = 1500;</code> només el canvia a les línies d'aquella comanda; les comandes anteriors del mateix client conserven el correu antic.</p>
+<p><strong>Eliminació:</strong> si s'anul·la l'única comanda d'un client (<code>DELETE FROM COMANDES WHERE num_comanda = 1501;</code>), desapareixen el seu nom i el seu correu de la base de dades.</p>
+</details>
+</div>
+
+<div class="ex">
+<h4><span>Exercici 1.3</span><span class="lv">Redundància o no?</span></h4>
+<p>Per a cada cas, digues si hi ha redundància incontrolada i justifica-ho amb la pregunta «si canvia en un lloc, ha de canviar a l'altre?».</p>
+<ol type="a">
+<li>La taula <code>Factures</code> guarda l'adreça del client en el moment d'emetre la factura, i la taula <code>Clients</code> guarda l'adreça actual.</li>
+<li>La taula <code>Empleats</code> guarda <code>codi_departament</code> i també <code>nom_departament</code>.</li>
+<li>La taula <code>Reserves</code> guarda <code>codi_hotel</code>, i la taula <code>Reserves_Habitacions</code> guarda <code>codi_habitacio</code>, que pertany a un hotel.</li>
+<li>La taula <code>Alumne</code> guarda <code>data_naixement</code> i <code>edat</code>.</li>
+</ol>
+<details class="sol"><summary>Mostra la solució</summary>
+<ol type="a">
+<li>No hi ha redundància. Una factura és un document legal que ha de reflectir les dades en el moment d'emetre's; si el client es trasllada, la factura antiga no ha de canviar. Són dos fets diferents.</li>
+<li>Sí. El nom del departament depèn del codi del departament, no de l'empleat. Si el departament canvia de nom, cal canviar-lo a totes les files dels seus empleats. El nom ha d'anar a la taula <code>Departaments</code>.</li>
+<li>Hi ha una redundància potencial: l'hotel de la reserva es pot deduir de les habitacions reservades. Si una reserva sempre és d'un sol hotel, <code>Reserves.codi_hotel</code> i l'hotel de les habitacions han de coincidir, però res no ho garanteix. És un cas típic que cal valorar: la columna fa més senzilles moltes consultes, però caldria una restricció (o un disparador) que comprovi la coherència.</li>
+<li>Sí, i a més és una dada que canvia sola amb el pas del temps: l'edat és calculable a partir de la data de naixement i de la data actual. No s'ha de guardar; es calcula a la consulta (<code>TIMESTAMPDIFF(YEAR, data_naixement, CURDATE())</code>).</li>
+</ol>
+</details>
+</div>
+
+<div class="ex">
+<h4><span>Exercici 1.4</span><span class="lv">Del full a l'esquema</span></h4>
+<p>Una associació esportiva porta un full amb les columnes: <code>dni_soci, nom_soci, quota, codi_activitat, nom_activitat, dia_setmana, hora, instal·lacio, adreca_instal·lacio, monitor, telefon_monitor</code>. Cada fila indica que un soci està apuntat a una activitat. Cada activitat es fa un sol dia i hora, en una instal·lació i amb un monitor. Proposa un esquema relacional sense redundància, amb les claus primàries i foranes.</p>
+<details class="sol"><summary>Mostra la solució</summary>
+<div class="esq">
+<div><b>Soci</b>(<u>dni_soci</u>, nom_soci, quota)</div>
+<div><b>Installacio</b>(<u>codi_installacio</u>, nom, adreca)</div>
+<div><b>Monitor</b>(<u>codi_monitor</u>, nom, telefon)</div>
+<div><b>Activitat</b>(<u>codi_activitat</u>, nom, dia_setmana, hora, <i>codi_installacio</i>, <i>codi_monitor</i>)</div>
+<div><b>Inscripcio</b>(<u><i>dni_soci</i>, <i>codi_activitat</i></u>)</div>
+</div>
+<p>Hem afegit claus artificials (<code>codi_installacio</code>, <code>codi_monitor</code>) perquè el nom d'una instal·lació o d'un monitor no és un bon identificador: pot canviar i pot repetir-se. Si cada soci pagués una quota diferent segons l'activitat, la quota aniria a <code>Inscripcio</code>.</p>
+</details>
+</div>
+
+<p>A l'apartat següent donarem nom i notació a la idea que hem anat fent servir de manera intuïtiva («aquesta dada depèn d'aquella altra»): la <strong>dependència funcional</strong>, l'eina formal sobre la qual es construeix tota la normalització.</p>
+
+<nav class="pager" id="pager" aria-label="Apartats del tema"></nav>
+</article>
+</div>
+
+<script src="../../hotel-sql/config.js"></script>
+<script src="../../curs.js"></script>
+<script src="../teoria.js"></script>
+</body>
+</html>
