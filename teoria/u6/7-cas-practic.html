@@ -1,0 +1,718 @@
+<!DOCTYPE html>
+<html lang="ca">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>7. Cas pràctic integrador: del CSV a la 3FN · Tema 6 · Bases de dades</title>
+<meta name="robots" content="noindex">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../teoria.css">
+</head>
+<body data-apartat="u6" data-sub="teoria" data-element="cas-practic">
+<header class="top"><div class="in">
+  <div class="crumbs"><a href="../../">← Curs</a><span>Tema 6 · Normalització i importació / exportació</span><span>Apartat 7 de 8</span></div>
+  <h1>7. Cas pràctic integrador: del CSV a la 3FN</h1>
+  <p class="lead">Una empresa d'excursions que treballa amb els hotels de la cadena ens envia les seves reserves en un sol fitxer CSV exportat d'un programa antic. Les carregarem, n'analitzarem les dependències, dissenyarem un esquema en tercera forma normal, hi repartirem les dades amb SQL, verificarem que no s'ha perdut res i exportarem el resultat. És el procés complet que fa un professional quan rep dades d'un altre sistema.</p>
+</div></header>
+
+<div class="wrap">
+<nav class="toc" id="toc" aria-label="Índex de l'apartat"></nav>
+<article>
+
+<section class="obj">
+  <h2>Objectius de l'apartat</h2>
+  <ul>
+    <li>Aplicar de manera integrada la importació, l'anàlisi de dependències, la normalització i l'exportació.</li>
+    <li>Fer servir una taula provisional per inspeccionar i netejar dades abans de normalitzar-les.</li>
+    <li>Descobrir dependències i problemes de qualitat amb consultes de perfilat.</li>
+    <li>Repartir les dades en un esquema en 3FN amb <code>INSERT ... SELECT DISTINCT</code> en l'ordre correcte.</li>
+    <li>Verificar la descomposició amb <code>JOIN</code> i <code>EXCEPT</code>, i exportar el resultat amb <code>mysqldump</code>.</li>
+  </ul>
+</section>
+
+<div class="box nota"><b>Fitxer del cas pràctic</b>
+<p>Descarrega <a href="fitxers/excursions_reserves.csv" download><code>excursions_reserves.csv</code></a> i fes cada pas al teu MySQL a mesura que llegeixes. Totes les dades són inventades. Els resultats que es mostren s'han obtingut executant exactament el codi d'aquesta pàgina.</p>
+</div>
+
+<h3 id="s7-context">L'encàrrec</h3>
+
+<p>L'empresa <em>Excursions Tramuntana</em> (fictícia) organitza sortides per Mallorca per als clients dels hotels. Fins ara ho gestionava amb un programa d'escriptori que només permet exportar totes les dades en un sol fitxer. Ens demanen tres coses: (1) una base de dades MySQL ben dissenyada amb les dades actuals; (2) que puguin saber quantes persones ha acompanyat cada guia; i (3) una còpia en SQL per poder-la instal·lar al seu servidor.</p>
+
+<p>El responsable ens explica com funciona el negoci:</p>
+
+<ul>
+<li>Un client fa una <strong>reserva</strong>, identificada per un número, en una data. Una reserva pot incloure diverses <strong>línies</strong>: cada línia és una excursió en una data concreta, amb un nombre de places.</li>
+<li>Cada <strong>excursió</strong> té un codi, un nom, una zona de l'illa i una durada en hores.</li>
+<li>Cada excursió es fa diversos dies. Cada <strong>sortida</strong> (una excursió en un dia concret) la porta <strong>un sol guia</strong>, però l'excursió la poden portar guies diferents segons el dia.</li>
+<li>El <strong>preu per plaça</strong> és el que s'ha cobrat en aquella reserva: al mes d'agost hi ha tarifa d'alta temporada i el preu pot variar.</li>
+<li>Dels clients en guarden el DNI, el nom i el correu. Dels guies, un codi, el nom i el telèfon.</li>
+</ul>
+
+<figure>
+<div class="fbox">
+<svg viewBox="0 0 780 120" width="780" role="img" aria-label="Fases del cas pràctic: 7.1 importar el CSV a una taula provisional; 7.2 analitzar i dissenyar l'esquema en 3FN; 7.3 crear les taules i repartir les dades; 7.4 verificar i exportar amb mysqldump.">
+  <defs><marker id="ar8" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10Z" style="fill:var(--ink)"/></marker></defs>
+  <g class="svgtxt" font-size="13">
+    <rect x="10" y="20" width="160" height="80" rx="12" style="fill:var(--skybg);stroke:#2b8fd0"/>
+    <text x="90" y="46" text-anchor="middle" font-weight="700">7.1 Importar</text><text x="90" y="66" text-anchor="middle" font-size="12">CSV → taula</text><text x="90" y="82" text-anchor="middle" font-size="12">provisional</text>
+    <rect x="210" y="20" width="160" height="80" rx="12" style="fill:var(--goldbg);stroke:#d18b00"/>
+    <text x="290" y="46" text-anchor="middle" font-weight="700">7.2 Analitzar</text><text x="290" y="66" text-anchor="middle" font-size="12">perfil, neteja,</text><text x="290" y="82" text-anchor="middle" font-size="12">dependències, 3FN</text>
+    <rect x="410" y="20" width="160" height="80" rx="12" style="fill:var(--greenbg);stroke:var(--green)"/>
+    <text x="490" y="46" text-anchor="middle" font-weight="700">7.3 Carregar</text><text x="490" y="66" text-anchor="middle" font-size="12">CREATE TABLE +</text><text x="490" y="82" text-anchor="middle" font-size="12">INSERT … SELECT</text>
+    <rect x="610" y="20" width="160" height="80" rx="12" style="fill:var(--pinkbg);stroke:var(--pink)"/>
+    <text x="690" y="46" text-anchor="middle" font-weight="700">7.4 Verificar</text><text x="690" y="66" text-anchor="middle" font-size="12">JOIN + EXCEPT,</text><text x="690" y="82" text-anchor="middle" font-size="12">mysqldump</text>
+    <path d="M170 60H210" style="stroke:var(--ink)" stroke-width="1.5" marker-end="url(#ar8)"/>
+    <path d="M370 60H410" style="stroke:var(--ink)" stroke-width="1.5" marker-end="url(#ar8)"/>
+    <path d="M570 60H610" style="stroke:var(--ink)" stroke-width="1.5" marker-end="url(#ar8)"/>
+  </g>
+</svg>
+</div>
+<figcaption>Les quatre fases del cas pràctic, que corresponen als subapartats 7.1 a 7.4.</figcaption>
+</figure>
+
+<h2 id="s7-1">7.1. Importar el CSV a una taula provisional</h2>
+
+<h3 id="s7-1-inspeccio">Inspeccionar el fitxer abans de res</h3>
+
+<p>Abans d'escriure cap SQL, obrim el fitxer amb un editor de text (no amb un full de càlcul, que reinterpreta els valors). Les primeres línies són aquestes:</p>
+
+<pre class="out">num_reserva;data_reserva;dni_client;nom_client;email_client;num_linia;codi_excursio;nom_excursio;zona;durada_h;codi_guia;nom_guia;telefon_guia;data_excursio;places;preu_placa;import
+R2601;16/05/2026;39529101J;"Tomeu Pujol Cerdà";tomeu.pujol45@exemple.cat;1;EX02;"Coves del Drac i Portocristo";Llevant;5;G03;"Rafel Sureda Mas";611200303;19/06/2026;4;39,50;158,00
+R2602;20/05/2026;35555495W;"Pau Sastre Garcia";pau.sastre2@exemple.cat;1;EX07;"Tren de Sóller i tramvia del port";Tramuntana;7;G06;"Francina Ripoll Sbert";611200306;20/06/2026;2;59,00;118,00</pre>
+
+<p>Apliquem la llista de comprovació de l'apartat 6.5:</p>
+
+<div class="tw"><table>
+<thead><tr><th>Pregunta</th><th>Resposta</th><th>Conseqüència</th></tr></thead>
+<tbody>
+<tr><td>Codificació</td><td>UTF-8 sense BOM (l'editor ho indica; «Cerdà» es veu bé)</td><td><code>CHARACTER SET utf8mb4</code></td></tr>
+<tr><td>Separador i delimitador</td><td><code>;</code> i cometes dobles als textos amb espais</td><td><code>FIELDS TERMINATED BY ';' OPTIONALLY ENCLOSED BY '"'</code></td></tr>
+<tr><td>Fins de línia</td><td>CRLF (exportat des de Windows)</td><td><code>LINES TERMINATED BY '\r\n'</code></td></tr>
+<tr><td>Capçalera</td><td>Sí, 17 columnes</td><td><code>IGNORE 1 LINES</code></td></tr>
+<tr><td>Dates</td><td><code>dd/mm/aaaa</code></td><td><code>STR_TO_DATE(..., '%d/%m/%Y')</code></td></tr>
+<tr><td>Decimals</td><td>Coma decimal, sense punt de milers</td><td><code>REPLACE(..., ',', '.')</code></td></tr>
+</tbody></table></div>
+
+<h3 id="s7-1-carrega">Crear la base de dades i la taula provisional</h3>
+
+<p>Seguim l'estratègia de l'apartat 6.4: una taula provisional amb totes les columnes de text, perquè la càrrega no pugui fallar ni alterar cap valor. El prefix <code>stg_</code> (de <em>staging</em>) indica que és una taula de treball que no formarà part del disseny final.</p>
+
+<pre class="sql" data-t="SQL · 7.1">CREATE DATABASE excursions CHARACTER SET utf8mb4;
+USE excursions;
+
+CREATE TABLE stg_excursions (
+  num_reserva   VARCHAR(20),  data_reserva  VARCHAR(20),  dni_client  VARCHAR(20),
+  nom_client    VARCHAR(150), email_client  VARCHAR(150), num_linia   VARCHAR(5),
+  codi_excursio VARCHAR(10),  nom_excursio  VARCHAR(150), zona        VARCHAR(50),
+  durada_h      VARCHAR(5),   codi_guia     VARCHAR(10),  nom_guia    VARCHAR(150),
+  telefon_guia  VARCHAR(20),  data_excursio VARCHAR(20),  places      VARCHAR(5),
+  preu_placa    VARCHAR(20),  import        VARCHAR(20)
+);
+
+LOAD DATA LOCAL INFILE 'excursions_reserves.csv'
+INTO TABLE stg_excursions
+CHARACTER SET utf8mb4
+FIELDS TERMINATED BY ';' OPTIONALLY ENCLOSED BY '"'
+LINES TERMINATED BY '\r\n'
+IGNORE 1 LINES;</pre>
+<pre class="out">Query OK, 125 rows affected
+Records: 125  Deleted: 0  Skipped: 0  Warnings: 0</pre>
+
+<p>125 files, cap avís. Fem un primer recompte per conèixer les dimensions del problema:</p>
+
+<pre class="sql" data-t="SQL">SELECT COUNT(*)                                    AS files,
+       COUNT(DISTINCT num_reserva)                 AS reserves,
+       COUNT(DISTINCT dni_client)                  AS clients,
+       COUNT(DISTINCT codi_excursio)               AS excursions,
+       COUNT(DISTINCT codi_guia)                   AS guies,
+       COUNT(DISTINCT codi_excursio, data_excursio) AS sortides
+FROM stg_excursions;</pre>
+<pre class="out">+-------+----------+---------+------------+-------+----------+
+| files | reserves | clients | excursions | guies | sortides |
++-------+----------+---------+------------+-------+----------+
+|   125 |       95 |      49 |         12 |     6 |       76 |
++-------+----------+---------+------------+-------+----------+</pre>
+
+<p>Aquests números ja anticipen el disseny. Les dades de 12 excursions estan escrites 125 vegades (factor de repetició superior a 10); les de 6 guies, també 125 vegades; les de 49 clients, 125 vegades. Hi ha molta redundància, que la normalització eliminarà.</p>
+
+<h2 id="s7-2">7.2. Analitzar-ne les dependències i dissenyar l'esquema en 3FN</h2>
+
+<h3 id="s7-2-df">Dependències a partir de les regles del negoci</h3>
+
+<p>Traduïm l'explicació del responsable a dependències funcionals (apartat 2.4). Hem posat noms curts als atributs per poder-les escriure còmodament:</p>
+
+<div class="tw"><table>
+<thead><tr><th>Regla del negoci</th><th>Dependència</th></tr></thead>
+<tbody>
+<tr><td>Cada reserva té una data i un client</td><td><code>num_reserva → data_reserva, dni_client</code></td></tr>
+<tr><td>Del client guardem nom i correu</td><td><code>dni_client → nom_client, email_client</code></td></tr>
+<tr><td>Cada excursió té nom, zona i durada</td><td><code>codi_excursio → nom_excursio, zona, durada_h</code></td></tr>
+<tr><td>Cada sortida (excursió + dia) té un sol guia</td><td><code>codi_excursio, data_excursio → codi_guia</code></td></tr>
+<tr><td>Del guia guardem nom i telèfon</td><td><code>codi_guia → nom_guia, telefon_guia</code></td></tr>
+<tr><td>Cada línia d'una reserva és una sortida amb places i el preu cobrat</td><td><code>num_reserva, num_linia → codi_excursio, data_excursio, places, preu_placa</code></td></tr>
+<tr><td>L'import és places × preu</td><td><code>places, preu_placa → import</code> (dada derivada)</td></tr>
+</tbody></table></div>
+
+<p>I, tan important com les anteriors, les que <strong>no</strong> hi són: <code>codi_excursio ↛ codi_guia</code> (cada dia pot ser un guia diferent) i <code>codi_excursio ↛ preu_placa</code> (el preu depèn de la reserva).</p>
+
+<h3 id="s7-2-clau">La clau de la taula plana</h3>
+
+<p>Els atributs que no apareixen a cap part dreta són <code>num_reserva</code> i <code>num_linia</code>. Calculem-ne el tancament: amb la sisena dependència obtenim l'excursió, la data, les places i el preu; amb la primera, la data de reserva i el client; amb la segona, el nom i el correu; amb la tercera, les dades de l'excursió; amb la quarta, el guia; amb la cinquena, les seves dades; i amb la setena, l'import. Tots els atributs: <code>(num_reserva, num_linia)</code> és la clau candidata. Comprovem que les dades la respecten:</p>
+
+<pre class="sql" data-t="SQL">SELECT num_reserva, num_linia, COUNT(*)
+FROM stg_excursions
+GROUP BY num_reserva, num_linia
+HAVING COUNT(*) &gt; 1;</pre>
+<pre class="out">Empty set (0.00 sec)</pre>
+
+<figure>
+<div class="fbox">
+<div class="dfd" data-at="num_reserva,num_linia,dni_client,nom_client,codi_excursio,data_excursio,nom_excursio,codi_guia,nom_guia"
+     data-k="num_reserva,num_linia"
+     data-df="num_reserva,num_linia>codi_excursio,data_excursio:c; num_reserva>dni_client:p; dni_client>nom_client:t; codi_excursio>nom_excursio:t; codi_excursio,data_excursio>codi_guia:t; codi_guia>nom_guia:t"></div>
+</div>
+<figcaption>Dependències de la taula plana, simplificades: data_reserva es comporta com dni_client; email_client com nom_client; zona i durada_h com nom_excursio; telefon_guia com nom_guia; places i preu_placa com codi_excursio (depenen de tota la clau). Hi ha una dependència parcial i quatre transitives.</figcaption>
+</figure>
+
+<h3 id="s7-2-perfil">Contrastar les dependències amb les dades</h3>
+
+<p>Abans de dissenyar, comprovem que les dades compleixen les regles. Fem servir el patró <code>GROUP BY</code> / <code>HAVING COUNT(DISTINCT ...) &gt; 1</code> per a cada dependència, en una sola consulta que en resumeix el resultat:</p>
+
+<pre class="sql" data-t="SQL · perfilat de dependències">SELECT 'num_reserva -> data_reserva, dni_client' AS df, COUNT(*) AS violacions
+FROM (SELECT num_reserva FROM stg_excursions GROUP BY num_reserva
+      HAVING COUNT(DISTINCT data_reserva, dni_client) &gt; 1) t
+UNION ALL
+SELECT 'dni_client -> nom_client', COUNT(*)
+FROM (SELECT dni_client FROM stg_excursions GROUP BY dni_client
+      HAVING COUNT(DISTINCT nom_client) &gt; 1) t
+UNION ALL
+SELECT 'dni_client -> email_client', COUNT(*)
+FROM (SELECT dni_client FROM stg_excursions GROUP BY dni_client
+      HAVING COUNT(DISTINCT email_client) &gt; 1) t
+UNION ALL
+SELECT 'codi_excursio -> nom, zona, durada', COUNT(*)
+FROM (SELECT codi_excursio FROM stg_excursions GROUP BY codi_excursio
+      HAVING COUNT(DISTINCT nom_excursio, zona, durada_h) &gt; 1) t
+UNION ALL
+SELECT 'codi_excursio, data_excursio -> codi_guia', COUNT(*)
+FROM (SELECT codi_excursio, data_excursio FROM stg_excursions GROUP BY codi_excursio, data_excursio
+      HAVING COUNT(DISTINCT codi_guia) &gt; 1) t
+UNION ALL
+SELECT 'codi_guia -> nom_guia, telefon_guia', COUNT(*)
+FROM (SELECT codi_guia FROM stg_excursions GROUP BY codi_guia
+      HAVING COUNT(DISTINCT nom_guia, telefon_guia) &gt; 1) t
+UNION ALL
+SELECT 'codi_excursio -> codi_guia  (no ha de complir-se)', COUNT(*)
+FROM (SELECT codi_excursio FROM stg_excursions GROUP BY codi_excursio
+      HAVING COUNT(DISTINCT codi_guia) &gt; 1) t
+UNION ALL
+SELECT 'codi_excursio -> preu_placa (no ha de complir-se)', COUNT(*)
+FROM (SELECT codi_excursio FROM stg_excursions GROUP BY codi_excursio
+      HAVING COUNT(DISTINCT preu_placa) &gt; 1) t;</pre>
+<pre class="out">+---------------------------------------------------+------------+
+| df                                                | violacions |
++---------------------------------------------------+------------+
+| num_reserva -&gt; data_reserva, dni_client           |          0 |
+| dni_client -&gt; nom_client                          |          1 |
+| dni_client -&gt; email_client                        |          0 |
+| codi_excursio -&gt; nom, zona, durada                |          0 |
+| codi_excursio, data_excursio -&gt; codi_guia         |          0 |
+| codi_guia -&gt; nom_guia, telefon_guia               |          0 |
+| codi_excursio -&gt; codi_guia  (no ha de complir-se) |         12 |
+| codi_excursio -&gt; preu_placa (no ha de complir-se) |         12 |
++---------------------------------------------------+------------+</pre>
+
+<p>Les dues últimes files confirmen el que ens havien dit: totes 12 excursions tenen més d'un guia i més d'un preu, així que aquestes dependències <em>no</em> existeixen i el guia i el preu no poden anar a la taula d'excursions. Però la segona fila indica un problema: hi ha un client amb més d'un nom.</p>
+
+<pre class="sql" data-t="SQL">SELECT dni_client, GROUP_CONCAT(DISTINCT nom_client SEPARATOR ' | ') AS noms
+FROM stg_excursions
+GROUP BY dni_client
+HAVING COUNT(DISTINCT nom_client) &gt; 1;</pre>
+<pre class="out">+------------+---------------------------------+
+| dni_client | noms                            |
++------------+---------------------------------+
+| 35555495W  | Pau Sastre | Pau Sastre Garcia  |
++------------+---------------------------------+</pre>
+
+<p>En una de les reserves, el nom del client es va escriure sense el segon cognom. És exactament l'anomalia de modificació de l'apartat 1.2, que ja s'ha produït al sistema antic. Abans de normalitzar l'haurem de resoldre, perquè si no, en inserir els clients, el mateix DNI apareixeria dues vegades.</p>
+
+<h3 id="s7-2-qualitat">Altres problemes de qualitat que el perfil no veu</h3>
+
+<p>Les comprovacions anteriors diuen que <code>codi_excursio</code> determina el nom i que <code>dni_client</code> determina el correu. Però hi ha dos problemes amagats per la manera com MySQL compara textos:</p>
+
+<pre class="sql" data-t="SQL · espais sobrants i majúscules">-- Noms amb espais al principi o al final
+SELECT codi_excursio, CONCAT('[', nom_excursio, ']') AS nom, LENGTH(nom_excursio) AS bytes
+FROM stg_excursions
+WHERE LENGTH(nom_excursio) &lt;&gt; LENGTH(TRIM(nom_excursio));
+
+-- Correus amb majúscules
+SELECT num_reserva, dni_client, email_client
+FROM stg_excursions
+WHERE BINARY email_client &lt;&gt; LOWER(email_client);</pre>
+<pre class="out">+---------------+-----------------------------------------------+-------+
+| codi_excursio | nom                                           | bytes |
++---------------+-----------------------------------------------+-------+
+| EX01          | [Sa Calobra i Torrent de Pareis en vaixell  ] |    43 |
++---------------+-----------------------------------------------+-------+
++-------------+------------+---------------------------+
+| num_reserva | dni_client | email_client              |
++-------------+------------+---------------------------+
+| R2673       | 32372347P  | CARLA.RAMIS99@EXEMPLE.CAT |
++-------------+------------+---------------------------+</pre>
+
+<div class="box compte"><b>Per què el perfil no ho detectava</b>
+<p>Les col·lacions per defecte de MySQL i MariaDB no distingeixen majúscules i minúscules (<code>_ci</code>, <em>case insensitive</em>), de manera que <code>COUNT(DISTINCT email_client)</code> considera iguals <code>carla.ramis99@exemple.cat</code> i <code>CARLA.RAMIS99@EXEMPLE.CAT</code>. A més, moltes col·lacions són de tipus <em>PAD SPACE</em> i ignoren els espais del final en comparar (<code>'abc' = 'abc  '</code> és cert). Per detectar-ho cal forçar una comparació binària (<code>BINARY</code>) o comparar longituds. Si no es neteja, el valor que es guardarà a la taula definitiva dependrà de quina fila trobi primer el <code>SELECT DISTINCT</code>.</p>
+</div>
+
+<p>Finalment, comprovem la dada derivada <code>import</code>:</p>
+
+<pre class="sql" data-t="SQL">SELECT num_reserva, num_linia, places, preu_placa, import,
+       places * REPLACE(preu_placa, ',', '.') AS calculat
+FROM stg_excursions
+WHERE ABS(places * REPLACE(preu_placa, ',', '.') - REPLACE(import, ',', '.')) &gt; 0.005;</pre>
+<pre class="out">+-------------+-----------+--------+------------+--------+----------+
+| num_reserva | num_linia | places | preu_placa | import | calculat |
++-------------+-----------+--------+------------+--------+----------+
+| R2714       | 1         | 1      | 55,00      | 65,00  |       55 |
++-------------+-----------+--------+------------+--------+----------+</pre>
+
+<p>Una línia té un import que no quadra amb les places i el preu. Ho consultem amb l'empresa, que ens confirma que va ser un error del programa antic: es van cobrar 55 €. Aquesta és una bona raó per <strong>no guardar</strong> l'import: si es calcula sempre a partir de les places i el preu, aquest error no es pot tornar a produir.</p>
+
+<h3 id="s7-2-neteja">Netejar les dades a la taula provisional</h3>
+
+<p>Fem totes les correccions a la taula provisional, abans de repartir res. Així el pas següent serà un procés mecànic sobre dades netes:</p>
+
+<pre class="sql" data-t="SQL · neteja">-- Espais sobrants i majúscules en camps de text
+UPDATE stg_excursions
+SET nom_excursio = TRIM(nom_excursio),
+    nom_client   = TRIM(nom_client),
+    email_client = LOWER(TRIM(email_client));
+
+-- Nom del client unificat (decisió confirmada amb l'empresa)
+UPDATE stg_excursions
+SET nom_client = 'Pau Sastre Garcia'
+WHERE dni_client = '35555495W';</pre>
+
+<p>Després de la neteja, tornem a executar la consulta de perfilat i ara totes les dependències esperades tenen zero violacions.</p>
+
+<div class="box idea"><b>Què hauria passat sense netejar</b>
+<p>Si intentem omplir la taula de clients directament, el <code>SELECT DISTINCT</code> retorna dues files per al DNI 35555495W (una per cada nom) i la clau primària ho impedeix:</p>
+<pre class="err">ERROR 1062 (23000): Duplicate entry '35555495W' for key 'PRIMARY'</pre>
+<p>Com dèiem a l'apartat 3.2, la normalització fa aflorar les incoherències. És molt millor trobar-les aquí que no pas descobrir-les mesos després en un informe.</p>
+</div>
+
+<h3 id="s7-2-disseny">Disseny de l'esquema en 3FN</h3>
+
+<p>Apliquem el mètode de l'apartat 4.1 sobre les dependències confirmades:</p>
+
+<ol class="passos">
+<li><strong>1FN.</strong> La taula ja és en 1FN: valors atòmics i clau <code>(num_reserva, num_linia)</code>. La dada derivada <code>import</code> no es guardarà.</li>
+<li><strong>2FN.</strong> La part <code>num_reserva</code> determina <code>data_reserva</code> i <code>dni_client</code> (i, a través seu, les dades del client): surt la taula <code>Reserva</code>.</li>
+<li><strong>3FN.</strong> Hi ha quatre determinants que no són clau: <code>dni_client</code> (surt <code>Client</code>), <code>codi_excursio</code> (surt <code>Excursio</code>), <code>(codi_excursio, data_excursio)</code> (surt <code>Sortida</code>) i <code>codi_guia</code> (surt <code>Guia</code>).</li>
+<li><strong>Verificació.</strong> A cada taula, l'únic determinant és la clau: l'esquema és en FNBC.</li>
+</ol>
+
+<div class="esq">
+<div><b>Client</b>(<u>dni</u>, nom, email)</div>
+<div><b>Guia</b>(<u>codi_guia</u>, nom, telefon)</div>
+<div><b>Excursio</b>(<u>codi_excursio</u>, nom, zona, durada_h)</div>
+<div><b>Sortida</b>(<u><i>codi_excursio</i>, data_excursio</u>, <i>codi_guia</i>)</div>
+<div><b>Reserva</b>(<u>num_reserva</u>, data_reserva, <i>dni_client</i>)</div>
+<div><b>Linia_Reserva</b>(<u><i>num_reserva</i>, num_linia</u>, <i>codi_excursio</i>, <i>data_excursio</i>, places, preu_placa) <span class="ref">(codi_excursio, data_excursio) → Sortida</span></div>
+</div>
+
+<figure>
+<div class="fbox">
+<svg viewBox="0 0 780 320" width="780" role="img" aria-label="Esquema en 3FN: Client 1 a N Reserva; Reserva 1 a N Linia_Reserva; Excursio 1 a N Sortida; Guia 1 a N Sortida; Sortida 1 a N Linia_Reserva amb una clau forana composta.">
+  <defs><style>.tb7{fill:var(--card);stroke:var(--ink);stroke-width:1.4}.th7{fill:var(--navy)}.cn7{stroke:var(--ink);stroke-width:1.4;fill:none}</style></defs>
+  <g class="svgtxt" font-size="12" font-family="JetBrains Mono, monospace">
+    <rect class="tb7" x="20" y="20" width="160" height="92" rx="8"/><rect class="th7" x="20" y="20" width="160" height="24" rx="8"/><rect class="th7" x="20" y="34" width="160" height="10"/>
+    <text x="100" y="37" text-anchor="middle" font-family="Inter" font-weight="700" style="fill:#fff">Client</text>
+    <text x="30" y="62" text-decoration="underline">dni</text><text x="30" y="80">nom</text><text x="30" y="98">email</text>
+    <rect class="tb7" x="20" y="190" width="160" height="92" rx="8"/><rect class="th7" x="20" y="190" width="160" height="24" rx="8"/><rect class="th7" x="20" y="204" width="160" height="10"/>
+    <text x="100" y="207" text-anchor="middle" font-family="Inter" font-weight="700" style="fill:#fff">Reserva</text>
+    <text x="30" y="232" text-decoration="underline">num_reserva</text><text x="30" y="250">data_reserva</text><text x="30" y="268" font-style="italic">dni_client</text>
+    <rect class="tb7" x="250" y="170" width="230" height="130" rx="8"/><rect class="th7" x="250" y="170" width="230" height="24" rx="8"/><rect class="th7" x="250" y="184" width="230" height="10"/>
+    <text x="365" y="187" text-anchor="middle" font-family="Inter" font-weight="700" style="fill:#fff">Linia_Reserva</text>
+    <text x="260" y="212"><tspan text-decoration="underline" font-style="italic">num_reserva</tspan>, <tspan text-decoration="underline">num_linia</tspan></text>
+    <text x="260" y="230" font-style="italic">codi_excursio</text><text x="260" y="248" font-style="italic">data_excursio</text><text x="260" y="266">places</text><text x="260" y="284">preu_placa</text>
+    <rect class="tb7" x="560" y="170" width="200" height="92" rx="8"/><rect class="th7" x="560" y="170" width="200" height="24" rx="8"/><rect class="th7" x="560" y="184" width="200" height="10"/>
+    <text x="660" y="187" text-anchor="middle" font-family="Inter" font-weight="700" style="fill:#fff">Sortida</text>
+    <text x="570" y="212"><tspan text-decoration="underline" font-style="italic">codi_excursio</tspan>,</text><text x="570" y="230" text-decoration="underline">data_excursio</text><text x="570" y="248" font-style="italic">codi_guia</text>
+    <rect class="tb7" x="400" y="20" width="170" height="110" rx="8"/><rect class="th7" x="400" y="20" width="170" height="24" rx="8"/><rect class="th7" x="400" y="34" width="170" height="10"/>
+    <text x="485" y="37" text-anchor="middle" font-family="Inter" font-weight="700" style="fill:#fff">Excursio</text>
+    <text x="410" y="62" text-decoration="underline">codi_excursio</text><text x="410" y="80">nom</text><text x="410" y="98">zona</text><text x="410" y="116">durada_h</text>
+    <rect class="tb7" x="600" y="20" width="160" height="92" rx="8"/><rect class="th7" x="600" y="20" width="160" height="24" rx="8"/><rect class="th7" x="600" y="34" width="160" height="10"/>
+    <text x="680" y="37" text-anchor="middle" font-family="Inter" font-weight="700" style="fill:#fff">Guia</text>
+    <text x="610" y="62" text-decoration="underline">codi_guia</text><text x="610" y="80">nom</text><text x="610" y="98">telefon</text>
+    <path class="cn7" d="M100 112V190"/><text x="107" y="128" font-family="Inter" font-weight="700">1</text><text x="107" y="184" font-family="Inter" font-weight="700">N</text>
+    <path class="cn7" d="M180 236H250"/><text x="186" y="229" font-family="Inter" font-weight="700">1</text><text x="238" y="229" font-family="Inter" font-weight="700">N</text>
+    <path class="cn7" d="M560 230H480"/><text x="548" y="223" font-family="Inter" font-weight="700">1</text><text x="486" y="223" font-family="Inter" font-weight="700">N</text>
+    <path class="cn7" d="M520 130V150H640V170"/><text x="527" y="146" font-family="Inter" font-weight="700">1</text><text x="647" y="166" font-family="Inter" font-weight="700">N</text>
+    <path class="cn7" d="M680 112V170"/><text x="687" y="128" font-family="Inter" font-weight="700">1</text><text x="687" y="166" font-family="Inter" font-weight="700">N</text>
+  </g>
+</svg>
+</div>
+<figcaption>Esquema final en 3FN. Linia_Reserva fa referència a Sortida amb una clau forana composta (codi_excursio, data_excursio).</figcaption>
+</figure>
+
+<p>Hi ha un detall de disseny que val la pena comentar: <code>Linia_Reserva</code> té la parella <code>(codi_excursio, data_excursio)</code> com a <strong>clau forana composta</strong> cap a <code>Sortida</code>. No apunta a <code>Excursio</code> directament, perquè el que es reserva no és «una excursió» sinó «una sortida concreta». Gràcies a això, l'SGBD impedirà reservar una excursió un dia que no surt, i el guia de cada línia s'obté sempre de la sortida (no es pot contradir).</p>
+
+<h2 id="s7-3">7.3. Crear les taules i repartir les dades amb INSERT ... SELECT DISTINCT i JOIN</h2>
+
+<h3 id="s7-3-create">Crear les taules</h3>
+
+<pre class="sql" data-t="SQL · 7.3 · estructura">CREATE TABLE Client (
+  dni   CHAR(9)      PRIMARY KEY,
+  nom   VARCHAR(120) NOT NULL,
+  email VARCHAR(120) NOT NULL UNIQUE
+);
+CREATE TABLE Excursio (
+  codi_excursio CHAR(4)          PRIMARY KEY,
+  nom           VARCHAR(120)     NOT NULL,
+  zona          VARCHAR(40)      NOT NULL,
+  durada_h      TINYINT UNSIGNED NOT NULL
+);
+CREATE TABLE Guia (
+  codi_guia CHAR(3)      PRIMARY KEY,
+  nom       VARCHAR(120) NOT NULL,
+  telefon   VARCHAR(15)
+);
+CREATE TABLE Sortida (
+  codi_excursio CHAR(4),
+  data_excursio DATE,
+  codi_guia     CHAR(3) NOT NULL,
+  PRIMARY KEY (codi_excursio, data_excursio),
+  FOREIGN KEY (codi_excursio) REFERENCES Excursio(codi_excursio),
+  FOREIGN KEY (codi_guia)     REFERENCES Guia(codi_guia)
+);
+CREATE TABLE Reserva (
+  num_reserva  VARCHAR(10) PRIMARY KEY,
+  data_reserva DATE        NOT NULL,
+  dni_client   CHAR(9)     NOT NULL,
+  FOREIGN KEY (dni_client) REFERENCES Client(dni)
+);
+CREATE TABLE Linia_Reserva (
+  num_reserva   VARCHAR(10),
+  num_linia     TINYINT UNSIGNED,
+  codi_excursio CHAR(4)          NOT NULL,
+  data_excursio DATE             NOT NULL,
+  places        TINYINT UNSIGNED NOT NULL CHECK (places &gt; 0),
+  preu_placa    DECIMAL(7,2)     NOT NULL,
+  PRIMARY KEY (num_reserva, num_linia),
+  FOREIGN KEY (num_reserva) REFERENCES Reserva(num_reserva) ON DELETE CASCADE,
+  FOREIGN KEY (codi_excursio, data_excursio) REFERENCES Sortida(codi_excursio, data_excursio)
+);</pre>
+
+<p>Hem triat tipus ajustats a les dades (<code>CHAR(9)</code> per al DNI, <code>TINYINT UNSIGNED</code> per a places i hores, <code>DECIMAL</code> per als imports, <code>DATE</code> per a les dates) i hem declarat totes les claus primàries, la clau alternativa (<code>email UNIQUE</code>), les claus foranes i una restricció <code>CHECK</code>.</p>
+
+<h3 id="s7-3-ordre">Repartir les dades en l'ordre correcte</h3>
+
+<p>Ara omplim cada taula a partir de la taula provisional. Com que hi ha claus foranes, l'ordre és important (apartat 6.5): primer les taules sense dependències, i després les que hi fan referència.</p>
+
+<figure>
+<div class="fbox">
+<svg viewBox="0 0 760 150" width="760" role="img" aria-label="Ordre de càrrega: primer Client, Excursio i Guia; després Sortida i Reserva; finalment Linia_Reserva.">
+  <defs><marker id="ar9" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10Z" style="fill:var(--ink)"/></marker></defs>
+  <g class="svgtxt" font-size="13" font-family="JetBrains Mono, monospace">
+    <text x="20" y="18" font-family="Inter" font-weight="700" font-size="12" style="fill:var(--mute)">PAS 1 · sense claus foranes</text>
+    <text x="300" y="18" font-family="Inter" font-weight="700" font-size="12" style="fill:var(--mute)">PAS 2</text>
+    <text x="560" y="18" font-family="Inter" font-weight="700" font-size="12" style="fill:var(--mute)">PAS 3</text>
+    <rect x="20" y="28" width="150" height="30" rx="8" style="fill:var(--skybg);stroke:#2b8fd0"/><text x="95" y="48" text-anchor="middle">Client</text>
+    <rect x="20" y="66" width="150" height="30" rx="8" style="fill:var(--skybg);stroke:#2b8fd0"/><text x="95" y="86" text-anchor="middle">Excursio</text>
+    <rect x="20" y="104" width="150" height="30" rx="8" style="fill:var(--skybg);stroke:#2b8fd0"/><text x="95" y="124" text-anchor="middle">Guia</text>
+    <rect x="300" y="28" width="150" height="30" rx="8" style="fill:var(--goldbg);stroke:#d18b00"/><text x="375" y="48" text-anchor="middle">Reserva</text>
+    <rect x="300" y="85" width="150" height="30" rx="8" style="fill:var(--goldbg);stroke:#d18b00"/><text x="375" y="105" text-anchor="middle">Sortida</text>
+    <rect x="560" y="56" width="180" height="30" rx="8" style="fill:var(--greenbg);stroke:var(--green)"/><text x="650" y="76" text-anchor="middle">Linia_Reserva</text>
+    <path d="M170 43H300" style="stroke:var(--ink)" stroke-width="1.3" marker-end="url(#ar9)"/>
+    <path d="M170 81 C 230 81, 240 100, 300 100" style="stroke:var(--ink)" fill="none" stroke-width="1.3" marker-end="url(#ar9)"/>
+    <path d="M170 119 C 230 119, 240 100, 300 100" style="stroke:var(--ink)" fill="none" stroke-width="1.3" marker-end="url(#ar9)"/>
+    <path d="M450 43 C 500 43, 510 71, 560 71" style="stroke:var(--ink)" fill="none" stroke-width="1.3" marker-end="url(#ar9)"/>
+    <path d="M450 100 C 500 100, 510 71, 560 71" style="stroke:var(--ink)" fill="none" stroke-width="1.3" marker-end="url(#ar9)"/>
+  </g>
+</svg>
+</div>
+<figcaption>Ordre de càrrega segons les claus foranes: cada taula es carrega després de les taules a què fa referència.</figcaption>
+</figure>
+
+<pre class="sql" data-t="SQL · 7.3 · repartir les dades">-- Pas 1: taules mestres
+INSERT INTO Client (dni, nom, email)
+SELECT DISTINCT dni_client, nom_client, email_client
+FROM stg_excursions;
+
+INSERT INTO Excursio (codi_excursio, nom, zona, durada_h)
+SELECT DISTINCT codi_excursio, nom_excursio, zona, durada_h
+FROM stg_excursions;
+
+INSERT INTO Guia (codi_guia, nom, telefon)
+SELECT DISTINCT codi_guia, nom_guia, telefon_guia
+FROM stg_excursions;
+
+-- Pas 2: taules que depenen de les mestres
+INSERT INTO Reserva (num_reserva, data_reserva, dni_client)
+SELECT DISTINCT num_reserva, STR_TO_DATE(data_reserva, '%d/%m/%Y'), dni_client
+FROM stg_excursions;
+
+INSERT INTO Sortida (codi_excursio, data_excursio, codi_guia)
+SELECT DISTINCT codi_excursio, STR_TO_DATE(data_excursio, '%d/%m/%Y'), codi_guia
+FROM stg_excursions;
+
+-- Pas 3: les línies (una per fila del fitxer: no cal DISTINCT)
+INSERT INTO Linia_Reserva (num_reserva, num_linia, codi_excursio, data_excursio, places, preu_placa)
+SELECT num_reserva, num_linia, codi_excursio,
+       STR_TO_DATE(data_excursio, '%d/%m/%Y'),
+       places,
+       REPLACE(preu_placa, ',', '.')
+FROM stg_excursions;</pre>
+
+<p>Observeu tres coses. Primer, el <code>SELECT DISTINCT</code> és el que elimina la redundància: de les 125 files, cada client, excursió, guia, reserva i sortida només s'insereix una vegada. Segon, les transformacions de tipus (dates i decimals) es fan en el moment de copiar, amb les mateixes funcions que vam veure a l'apartat 6.4. Tercer, <code>Linia_Reserva</code> no necessita <code>DISTINCT</code>, perquè cada fila del fitxer és exactament una línia.</p>
+
+<pre class="sql" data-t="SQL · recompte">SELECT 'Client' AS taula, COUNT(*) AS files FROM Client
+UNION ALL SELECT 'Excursio', COUNT(*) FROM Excursio
+UNION ALL SELECT 'Guia', COUNT(*) FROM Guia
+UNION ALL SELECT 'Sortida', COUNT(*) FROM Sortida
+UNION ALL SELECT 'Reserva', COUNT(*) FROM Reserva
+UNION ALL SELECT 'Linia_Reserva', COUNT(*) FROM Linia_Reserva;</pre>
+<pre class="out">+---------------+-------+
+| taula         | files |
++---------------+-------+
+| Client        |    49 |
+| Excursio      |    12 |
+| Guia          |     6 |
+| Sortida       |    76 |
+| Reserva       |    95 |
+| Linia_Reserva |   125 |
++---------------+-------+</pre>
+
+<p>Els recomptes coincideixen exactament amb els <code>COUNT(DISTINCT ...)</code> que vam fer en carregar el fitxer (apartat 7.1). És la primera senyal que el repartiment és correcte.</p>
+
+<h3 id="s7-3-variant">Variant: claus artificials i UPDATE ... JOIN</h3>
+
+<p>En aquest cas, totes les entitats ja tenien un codi natural al fitxer (DNI, codi d'excursió, codi de guia). Quan no és així (per exemple, si el fitxer només tingués el nom de la zona i volguéssim una taula <code>Zona</code> amb una clau numèrica), el patró és el de l'apartat 3.3: crear la taula amb <code>AUTO_INCREMENT</code>, omplir-la amb <code>SELECT DISTINCT</code> i obtenir la clau per a les altres taules amb un <code>JOIN</code> pel valor natural:</p>
+
+<pre class="sql" data-t="SQL · si volguéssim una taula Zona amb clau artificial">CREATE TABLE Zona (
+  codi_zona INT AUTO_INCREMENT PRIMARY KEY,
+  nom       VARCHAR(40) NOT NULL UNIQUE
+);
+INSERT INTO Zona (nom) SELECT DISTINCT zona FROM stg_excursions;
+
+-- En omplir Excursio, la clau de la zona s'obté amb un JOIN pel nom
+INSERT INTO Excursio2 (codi_excursio, nom, codi_zona, durada_h)
+SELECT DISTINCT s.codi_excursio, s.nom_excursio, z.codi_zona, s.durada_h
+FROM stg_excursions s
+JOIN Zona z ON z.nom = s.zona;</pre>
+
+<h2 id="s7-4">7.4. Verificar que no s'ha perdut res i exportar el resultat amb mysqldump</h2>
+
+<h3 id="s7-4-perdua">Descomposició sense pèrdua</h3>
+
+<p>Fem la comprovació de l'apartat 4.3: reconstruïm la taula plana combinant les sis taules amb <code>JOIN</code> i la comparem amb la taula provisional (ja neta) en els dos sentits. La columna <code>import</code> no s'inclou, perquè l'hem eliminat deliberadament.</p>
+
+<pre class="sql" data-t="SQL · tuples espúries (el JOIN genera files que no eren al fitxer?)">SELECT COUNT(*) AS espuries
+FROM (
+  SELECT l.num_reserva, r.data_reserva, c.dni, c.nom, c.email, l.num_linia,
+         e.codi_excursio, e.nom, e.zona, e.durada_h, g.codi_guia, g.nom, g.telefon,
+         l.data_excursio, l.places, l.preu_placa
+  FROM Linia_Reserva l
+  JOIN Reserva  r ON r.num_reserva   = l.num_reserva
+  JOIN Client   c ON c.dni           = r.dni_client
+  JOIN Excursio e ON e.codi_excursio = l.codi_excursio
+  JOIN Sortida  s ON s.codi_excursio = l.codi_excursio AND s.data_excursio = l.data_excursio
+  JOIN Guia     g ON g.codi_guia     = s.codi_guia
+  EXCEPT
+  SELECT num_reserva, STR_TO_DATE(data_reserva, '%d/%m/%Y'), dni_client, nom_client, email_client, num_linia,
+         codi_excursio, nom_excursio, zona, durada_h, codi_guia, nom_guia, telefon_guia,
+         STR_TO_DATE(data_excursio, '%d/%m/%Y'), places, REPLACE(preu_placa, ',', '.')
+  FROM stg_excursions
+) AS t;</pre>
+<pre class="out">+----------+
+| espuries |
++----------+
+|        0 |
++----------+</pre>
+
+<p>La consulta simètrica (la taula provisional <code>EXCEPT</code> la reconstrucció) també retorna 0. La descomposició és sense pèrdua: les sis taules contenen exactament la mateixa informació que el fitxer original, un cop netejat.</p>
+
+<h3 id="s7-4-altres">Altres comprovacions</h3>
+
+<p>Una verificació completa no es limita a les files. Comprovem també que els totals econòmics quadren i que les restriccions de l'esquema estan actives:</p>
+
+<pre class="sql" data-t="SQL · totals">SELECT SUM(REPLACE(import, ',', '.'))                     AS import_fitxer,
+       (SELECT SUM(places * preu_placa) FROM Linia_Reserva) AS import_calculat
+FROM stg_excursions;</pre>
+<pre class="out">+---------------+-----------------+
+| import_fitxer | import_calculat |
++---------------+-----------------+
+|       15721.4 |        15711.40 |
++---------------+-----------------+</pre>
+
+<p>La diferència és de 10 €, exactament l'error de la línia R2714 que vam detectar a l'apartat 7.2 i que l'empresa va confirmar. El total correcte és 15.711,40 €. Si haguéssim guardat la columna <code>import</code>, hauríem traspassat l'error a la base de dades nova.</p>
+
+<pre class="sql" data-t="SQL · les restriccions funcionen">-- Reservar una excursió un dia que no surt: ha de fallar
+INSERT INTO Linia_Reserva VALUES ('R2601', 2, 'EX05', '2026-12-25', 2, 22.00);
+-- ERROR 1452 (23000): Cannot add or update a child row: a foreign key constraint fails ...
+
+-- Un correu repetit per a un altre client: ha de fallar
+INSERT INTO Client VALUES ('00000000T', 'Prova', 'tomeu.pujol45@exemple.cat');
+-- ERROR 1062 (23000): Duplicate entry 'tomeu.pujol45@exemple.cat' for key 'email'</pre>
+
+<h3 id="s7-4-encarrec">Respondre l'encàrrec</h3>
+
+<p>L'empresa volia saber quantes persones ha acompanyat cada guia. Amb l'esquema normalitzat, la consulta és directa:</p>
+
+<pre class="sql" data-t="SQL">SELECT g.nom AS guia,
+       COUNT(DISTINCT s.codi_excursio, s.data_excursio) AS sortides,
+       SUM(l.places)                                   AS persones
+FROM Guia g
+JOIN Sortida s       ON s.codi_guia = g.codi_guia
+JOIN Linia_Reserva l ON l.codi_excursio = s.codi_excursio AND l.data_excursio = s.data_excursio
+GROUP BY g.codi_guia, g.nom
+ORDER BY persones DESC;</pre>
+<pre class="out">+-----------------------+----------+----------+
+| guia                  | sortides | persones |
++-----------------------+----------+----------+
+| Llorenç Mulet Bover   |       19 |       80 |
+| Catalina Pou Vich     |       14 |       64 |
+| Xavier Coll Mir       |       13 |       58 |
+| Rafel Sureda Mas      |       11 |       51 |
+| Antònia Pizà Riera    |       10 |       38 |
+| Francina Ripoll Sbert |        9 |       34 |
++-----------------------+----------+----------+</pre>
+
+<p>(La columna <code>sortides</code> compta les sortides que han tingut almenys una reserva.) A més, si l'empresa també necessita el full pla de sempre, es pot crear una vista amb el <code>JOIN</code> de la verificació i l'import calculat (<code>l.places * l.preu_placa AS import</code>), tal com vam fer a l'apartat 1.3.</p>
+
+<h3 id="s7-4-exportar">Exportar el resultat amb mysqldump</h3>
+
+<p>Finalment, generem la còpia en SQL per al servidor de l'empresa. No hi volem la taula provisional, que era una eina de treball; l'opció <code>--ignore-table</code> l'exclou (també es podria esborrar abans amb <code>DROP TABLE stg_excursions</code>):</p>
+
+<pre class="sh" data-t="Terminal">mysqldump -u root -p --default-character-set=utf8mb4 \
+          --single-transaction --routines --triggers --events \
+          --ignore-table=excursions.stg_excursions \
+          --databases excursions &gt; excursions_3fn.sql</pre>
+
+<p>Hem fet servir <code>--databases</code> perquè l'empresa pugui restaurar-lo amb una sola ordre (<code>mysql -u root -p &lt; excursions_3fn.sql</code>), que crearà la base de dades <code>excursions</code> i les sis taules amb les dades. El fitxer resultant ocupa uns 21 KB i conté sis <code>CREATE TABLE</code>. Abans de lliurar-lo, el provem restaurant-lo en una base de dades buida (apartat 6.1) i repetint els recomptes.</p>
+
+<div class="box ok"><b>Resultat del cas pràctic</b>
+<p>Partint d'un fitxer de 125 files i 17 columnes amb redundància i errors, hem obtingut una base de dades en FNBC amb sis taules, totes les claus i restriccions declarades, sense pèrdua d'informació, amb tres errors de dades detectats i corregits (un nom de client duplicat, espais i majúscules, i un import incorrecte), i una còpia SQL preparada per instal·lar.</p>
+</div>
+
+<h3 id="s7-4-script">Tot el procés en un script reproduïble</h3>
+
+<p>Un cop el procés funciona, és bona pràctica deixar-lo en un sol fitxer <code>migracio.sql</code> que es pugui tornar a executar de principi a fi (per exemple, quan l'empresa enviï una versió actualitzada del CSV). L'estructura recomanada és aquesta:</p>
+
+<pre class="sql" data-t="migracio.sql (estructura)">-- 0. Preparació: començar de zero
+DROP DATABASE IF EXISTS excursions;
+CREATE DATABASE excursions CHARACTER SET utf8mb4;
+USE excursions;
+
+-- 1. Taula provisional i càrrega del fitxer (7.1)
+CREATE TABLE stg_excursions ( ... );
+LOAD DATA LOCAL INFILE 'excursions_reserves.csv' INTO TABLE stg_excursions ... ;
+
+-- 2. Neteja (7.2): cada correcció, comentada amb el motiu i qui la va confirmar
+UPDATE stg_excursions SET ... ;
+
+-- 3. Esquema definitiu (7.3)
+CREATE TABLE Client ( ... );
+-- ...
+
+-- 4. Repartiment en una transacció: o es carrega tot o no es carrega res
+START TRANSACTION;
+INSERT INTO Client   SELECT DISTINCT ... ;
+-- ...
+INSERT INTO Linia_Reserva SELECT ... ;
+COMMIT;
+
+-- 5. Verificacions (7.4): han de retornar 0
+SELECT COUNT(*) AS espuries FROM ( ... EXCEPT ... ) t;
+SELECT COUNT(*) AS perdudes FROM ( ... EXCEPT ... ) t;
+
+-- 6. Neteja final
+DROP TABLE stg_excursions;</pre>
+
+<p>Es pot executar amb <code>mysql --local-infile=1 -u root -p &lt; migracio.sql</code>. Fer-ho així té tres avantatges: el procés queda documentat, es pot repetir sense errors manuals i, si alguna cosa falla, la transacció del pas 4 evita que quedin taules a mig omplir.</p>
+
+<h3 id="s7-4-errors">Errors habituals en aquest tipus de migració</h3>
+
+<div class="tw"><table>
+<thead><tr><th>Error</th><th>Conseqüència</th><th>Com evitar-lo</th></tr></thead>
+<tbody>
+<tr><td>Carregar el CSV directament a les taules definitives</td><td>Files perdudes o valors convertits malament (sobretot amb <code>LOCAL</code>)</td><td>Taula provisional de text</td></tr>
+<tr><td>Normalitzar sense comprovar les dependències amb les dades</td><td><code>ERROR 1062</code> en repartir, o dades contradictòries que passen desapercebudes</td><td>Perfilat amb <code>GROUP BY ... HAVING</code> abans de crear res</td></tr>
+<tr><td>Confiar en <code>COUNT(DISTINCT)</code> per detectar variants d'un text</td><td>Majúscules i espais finals no detectats</td><td><code>BINARY</code>, <code>LENGTH</code>, <code>TRIM</code>, <code>LOWER</code></td></tr>
+<tr><td>Posar a la taula mestra una dada que depèn de la transacció</td><td>El preu d'agost sobreescriu el de juny</td><td>Preguntar si la dada pot canviar per a la mateixa entitat</td></tr>
+<tr><td>Guardar dades derivades del fitxer</td><td>Errors del sistema antic traspassats al nou</td><td>Calcular-les a partir de les dades base</td></tr>
+<tr><td>Carregar els fills abans que els pares</td><td><code>ERROR 1452</code></td><td>Ordre topològic segons les claus foranes</td></tr>
+<tr><td>No verificar</td><td>Tuples espúries o files perdudes que ningú no detecta</td><td><code>EXCEPT</code> en els dos sentits i totals de control</td></tr>
+</tbody></table></div>
+
+<h2 id="s7-resum">Resum del procés</h2>
+
+<div class="tw"><table>
+<thead><tr><th>Fase</th><th>Accions</th><th>Eines</th></tr></thead>
+<tbody>
+<tr><td>7.1 Importar</td><td>Inspeccionar el fitxer; crear taula provisional de text; carregar; comptar</td><td><code>LOAD DATA</code>, <code>COUNT(DISTINCT)</code></td></tr>
+<tr><td>7.2 Analitzar</td><td>Escriure les dependències; trobar la clau; contrastar-les amb les dades; detectar i netejar errors; dissenyar en 3FN</td><td><code>GROUP BY ... HAVING</code>, <code>BINARY</code>, <code>LENGTH</code>, <code>UPDATE</code></td></tr>
+<tr><td>7.3 Carregar</td><td>Crear les taules amb tipus, claus i restriccions; repartir les dades en ordre de dependències</td><td><code>CREATE TABLE</code>, <code>INSERT ... SELECT DISTINCT</code>, <code>STR_TO_DATE</code>, <code>JOIN</code></td></tr>
+<tr><td>7.4 Verificar i exportar</td><td>Comprovar sense pèrdua; quadrar totals; provar restriccions; exportar sense taules de treball</td><td><code>EXCEPT</code>, <code>SUM</code>, <code>mysqldump --ignore-table</code></td></tr>
+</tbody></table></div>
+
+<h2 id="s7-exercicis">Exercicis</h2>
+
+<div class="ex">
+<h4><span>Exercici 7.1</span><span class="lv">Ampliar el cas</span></h4>
+<p>L'empresa ens diu que també vol guardar l'hotel on s'allotja el client en cada reserva (pot ser diferent en cada reserva) i la ciutat de l'hotel. Si el fitxer tingués les columnes <code>hotel</code> i <code>ciutat_hotel</code>, com canviaria l'esquema?</p>
+<details class="sol"><summary>Mostra la solució</summary>
+<p>Dependències noves: <code>num_reserva → hotel</code> (l'hotel depèn de la reserva, no del client) i <code>hotel → ciutat_hotel</code>. Es crea <code>Hotel(codi_hotel, nom, ciutat)</code> i s'afegeix <code>codi_hotel</code> com a clau forana a <code>Reserva</code>. Si el fitxer només porta el nom de l'hotel, es fa servir el patró de clau artificial i <code>JOIN</code> pel nom. Si els hotels són els de la cadena hotelera, encara millor: la clau forana apuntaria a la taula <code>Hotels</code> existent.</p>
+</details>
+</div>
+
+<div class="ex">
+<h4><span>Exercici 7.2</span><span class="lv">Una vista per a l'empresa</span></h4>
+<p>Crea una vista <code>v_reserves</code> que torni a mostrar el full pla original, amb l'import calculat i les dates en format <code>dd/mm/aaaa</code>.</p>
+<details class="sol"><summary>Mostra la solució</summary>
+<pre class="sql">CREATE VIEW v_reserves AS
+SELECT l.num_reserva, DATE_FORMAT(r.data_reserva, '%d/%m/%Y') AS data_reserva,
+       c.dni AS dni_client, c.nom AS nom_client, c.email AS email_client,
+       l.num_linia, e.codi_excursio, e.nom AS nom_excursio, e.zona, e.durada_h,
+       g.codi_guia, g.nom AS nom_guia, g.telefon AS telefon_guia,
+       DATE_FORMAT(l.data_excursio, '%d/%m/%Y') AS data_excursio,
+       l.places, l.preu_placa, l.places * l.preu_placa AS import
+FROM Linia_Reserva l
+JOIN Reserva  r ON r.num_reserva   = l.num_reserva
+JOIN Client   c ON c.dni           = r.dni_client
+JOIN Excursio e ON e.codi_excursio = l.codi_excursio
+JOIN Sortida  s ON s.codi_excursio = l.codi_excursio AND s.data_excursio = l.data_excursio
+JOIN Guia     g ON g.codi_guia     = s.codi_guia;</pre>
+</details>
+</div>
+
+<div class="ex">
+<h4><span>Exercici 7.3</span><span class="lv">Exportar un informe</span></h4>
+<p>Exporta a CSV, amb punt i coma i capçalera, la facturació per zona i mes (zona, any-mes, nombre de línies, places i import), per obrir-la amb un full de càlcul.</p>
+<details class="sol"><summary>Mostra la solució</summary>
+<pre class="sql">SELECT 'zona', 'mes', 'linies', 'places', 'import'
+UNION ALL
+(SELECT e.zona, DATE_FORMAT(l.data_excursio, '%Y-%m'), COUNT(*), SUM(l.places),
+        REPLACE(SUM(l.places * l.preu_placa), '.', ',')
+ FROM Linia_Reserva l JOIN Excursio e ON e.codi_excursio = l.codi_excursio
+ GROUP BY e.zona, DATE_FORMAT(l.data_excursio, '%Y-%m')
+ ORDER BY e.zona, 2)
+INTO OUTFILE '/var/lib/mysql-files/facturacio_zones.csv'
+  CHARACTER SET utf8mb4
+  FIELDS TERMINATED BY ';' OPTIONALLY ENCLOSED BY '"'
+  LINES TERMINATED BY '\n';</pre>
+</details>
+</div>
+
+<p>Amb aquest cas pràctic hem recorregut tot el tema. L'apartat 8 en fa un resum, proposa exercicis de consolidació i planteja la pràctica avaluable.</p>
+
+<nav class="pager" id="pager" aria-label="Apartats del tema"></nav>
+</article>
+</div>
+
+<script src="../../hotel-sql/config.js"></script>
+<script src="../../curs.js"></script>
+<script src="../teoria.js"></script>
+</body>
+</html>

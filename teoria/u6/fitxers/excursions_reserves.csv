@@ -1,0 +1,126 @@
+num_reserva;data_reserva;dni_client;nom_client;email_client;num_linia;codi_excursio;nom_excursio;zona;durada_h;codi_guia;nom_guia;telefon_guia;data_excursio;places;preu_placa;import
+R2601;16/05/2026;39529101J;"Tomeu Pujol Cerdà";tomeu.pujol45@exemple.cat;1;EX02;"Coves del Drac i Portocristo";Llevant;5;G03;"Rafel Sureda Mas";611200303;19/06/2026;4;39,50;158,00
+R2602;20/05/2026;35555495W;"Pau Sastre Garcia";pau.sastre2@exemple.cat;1;EX07;"Tren de Sóller i tramvia del port";Tramuntana;7;G06;"Francina Ripoll Sbert";611200306;20/06/2026;2;59,00;118,00
+R2605;11/06/2026;18383030G;"Bel Alemany Mas";bel.alemany46@exemple.cat;1;EX07;"Tren de Sóller i tramvia del port";Tramuntana;7;G06;"Francina Ripoll Sbert";611200306;21/07/2026;4;59,00;236,00
+R2606;28/05/2026;14394744X;"Toni Oliver Martínez";toni.oliver63@exemple.cat;1;EX09;"Mercats del Pla: Sineu";Pla;4;G01;"Xavier Coll Mir";611200301;04/07/2026;2;28,00;56,00
+R2610;15/06/2026;25306422M;"Tomeu Serra Mas";tomeu.serra79@exemple.cat;1;EX05;"Palma històrica a peu";Palma;3;G06;"Francina Ripoll Sbert";611200306;02/07/2026;5;22,00;110,00
+R2614;26/06/2026;18353823F;"Paula Moll Garcia";paula.moll9@exemple.cat;1;EX07;"Tren de Sóller i tramvia del port";Tramuntana;7;G05;"Llorenç Mulet Bover";611200305;10/07/2026;2;59,00;118,00
+R2616;01/08/2026;37867929Q;"Biel Martínez Moll";biel.martinez18@exemple.cat;1;EX10;"Puig de Randa al capvespre";Pla;3;G05;"Llorenç Mulet Bover";611200305;12/08/2026;4;27,50;110,00
+R2616;01/08/2026;37867929Q;"Biel Martínez Moll";biel.martinez18@exemple.cat;2;EX01;"Sa Calobra i Torrent de Pareis en vaixell  ";Tramuntana;8;G05;"Llorenç Mulet Bover";611200305;14/08/2026;3;74,80;224,40
+R2618;30/08/2026;39868218H;"Biel Font Garcia";biel.font74@exemple.cat;1;EX06;"Es Trenc i salines de Llevant";Migjorn;5;G03;"Rafel Sureda Mas";611200303;28/09/2026;4;35,00;140,00
+R2621;17/07/2026;47549753J;"Tomeu Vidal Moll";tomeu.vidal18@exemple.cat;1;EX10;"Puig de Randa al capvespre";Pla;3;G05;"Llorenç Mulet Bover";611200305;09/08/2026;4;27,50;110,00
+R2622;24/07/2026;29185521Q;"Arnau Sastre Martínez";arnau.sastre49@exemple.cat;1;EX08;"Cap de Formentor amb llanxa";Tramuntana;6;G02;"Catalina Pou Vich";611200302;28/07/2026;3;72,00;216,00
+R2625;19/05/2026;49934228D;"Andreu Font Cerdà";andreu.font98@exemple.cat;1;EX03;"Valldemossa i Deià";Tramuntana;6;G05;"Llorenç Mulet Bover";611200305;26/06/2026;2;45,00;90,00
+R2625;19/05/2026;49934228D;"Andreu Font Cerdà";andreu.font98@exemple.cat;2;EX08;"Cap de Formentor amb llanxa";Tramuntana;6;G02;"Catalina Pou Vich";611200302;11/09/2026;4;79,20;316,80
+R2628;24/06/2026;25668644T;"Júlia Cerdà Pons";julia.cerda60@exemple.cat;1;EX06;"Es Trenc i salines de Llevant";Migjorn;5;G02;"Catalina Pou Vich";611200302;08/07/2026;2;35,00;70,00
+R2629;13/08/2026;32372347P;"Carla Ramis Vidal";carla.ramis99@exemple.cat;1;EX04;"Ruta en caiac per Cala Varques";Llevant;4;G05;"Llorenç Mulet Bover";611200305;04/09/2026;4;55,00;220,00
+R2631;02/07/2026;29185521Q;"Arnau Sastre Martínez";arnau.sastre49@exemple.cat;1;EX10;"Puig de Randa al capvespre";Pla;3;G05;"Llorenç Mulet Bover";611200305;09/08/2026;1;25,00;25,00
+R2634;04/05/2026;48630242P;"Pau Vidal Coll";pau.vidal94@exemple.cat;1;EX08;"Cap de Formentor amb llanxa";Tramuntana;6;G01;"Xavier Coll Mir";611200301;09/06/2026;4;72,00;288,00
+R2638;17/09/2026;47062608P;"Clara López Bosch";clara.lopez68@exemple.cat;1;EX09;"Mercats del Pla: Sineu";Pla;4;G03;"Rafel Sureda Mas";611200303;25/09/2026;1;28,00;28,00
+R2641;14/06/2026;42160118Z;"Júlia Torres Gómez";julia.torres97@exemple.cat;1;EX06;"Es Trenc i salines de Llevant";Migjorn;5;G02;"Catalina Pou Vich";611200302;08/07/2026;3;35,00;105,00
+R2644;29/06/2026;13281036P;"Neus Gómez Font";neus.gomez89@exemple.cat;1;EX03;"Valldemossa i Deià";Tramuntana;6;G02;"Catalina Pou Vich";611200302;07/08/2026;2;49,50;99,00
+R2648;10/08/2026;14394744X;"Toni Oliver Martínez";toni.oliver63@exemple.cat;1;EX06;"Es Trenc i salines de Llevant";Migjorn;5;G01;"Xavier Coll Mir";611200301;12/09/2026;4;35,00;140,00
+R2652;07/09/2026;49186070H;"Andreu Vidal Mas";andreu.vidal59@exemple.cat;1;EX03;"Valldemossa i Deià";Tramuntana;6;G05;"Llorenç Mulet Bover";611200305;14/09/2026;4;49,50;198,00
+R2654;20/06/2026;13721495V;"Carla Pons Fiol";carla.pons6@exemple.cat;1;EX04;"Ruta en caiac per Cala Varques";Llevant;4;G03;"Rafel Sureda Mas";611200303;12/07/2026;1;55,00;55,00
+R2656;10/07/2026;48630242P;"Pau Vidal Coll";pau.vidal94@exemple.cat;1;EX07;"Tren de Sóller i tramvia del port";Tramuntana;7;G04;"Antònia Pizà Riera";611200304;03/08/2026;2;64,90;129,80
+R2658;08/07/2026;15427866H;"Clara Roig Rosselló";clara.roig69@exemple.cat;1;EX10;"Puig de Randa al capvespre";Pla;3;G02;"Catalina Pou Vich";611200302;17/07/2026;2;25,00;50,00
+R2660;21/06/2026;10346957Q;"Pau Serra Bauzà";pau.serra66@exemple.cat;1;EX05;"Palma històrica a peu";Palma;3;G05;"Llorenç Mulet Bover";611200305;10/07/2026;1;22,00;22,00
+R2664;07/07/2026;34496630B;"Aina Bosch Coll";aina.bosch38@exemple.cat;1;EX07;"Tren de Sóller i tramvia del port";Tramuntana;7;G05;"Llorenç Mulet Bover";611200305;10/07/2026;3;59,00;177,00
+R2665;19/08/2026;46592628X;"Jordi Pons Gómez";jordi.pons55@exemple.cat;1;EX08;"Cap de Formentor amb llanxa";Tramuntana;6;G05;"Llorenç Mulet Bover";611200305;05/09/2026;3;79,20;237,60
+R2667;09/08/2026;23728015L;"Jordi Gómez Oliver";jordi.gomez13@exemple.cat;1;EX11;"Cabrera: parc nacional";Migjorn;9;G06;"Francina Ripoll Sbert";611200306;23/08/2026;2;93,50;187,00
+R2667;09/08/2026;23728015L;"Jordi Gómez Oliver";jordi.gomez13@exemple.cat;2;EX05;"Palma històrica a peu";Palma;3;G01;"Xavier Coll Mir";611200301;15/09/2026;2;22,00;44,00
+R2669;14/06/2026;48027617Y;"Clara Bauzà Torres";clara.bauza95@exemple.cat;1;EX06;"Es Trenc i salines de Llevant";Migjorn;5;G01;"Xavier Coll Mir";611200301;30/06/2026;3;35,00;105,00
+R2673;12/07/2026;32372347P;"Carla Ramis Vidal";CARLA.RAMIS99@EXEMPLE.CAT;1;EX07;"Tren de Sóller i tramvia del port";Tramuntana;7;G04;"Antònia Pizà Riera";611200304;03/08/2026;1;59,00;59,00
+R2676;28/06/2026;29306580A;"Bel Torres Pujol";bel.torres54@exemple.cat;1;EX04;"Ruta en caiac per Cala Varques";Llevant;4;G04;"Antònia Pizà Riera";611200304;26/07/2026;4;55,00;220,00
+R2680;27/05/2026;13721495V;"Carla Pons Fiol";carla.pons6@exemple.cat;1;EX03;"Valldemossa i Deià";Tramuntana;6;G01;"Xavier Coll Mir";611200301;25/06/2026;2;45,00;90,00
+R2680;27/05/2026;13721495V;"Carla Pons Fiol";carla.pons6@exemple.cat;2;EX02;"Coves del Drac i Portocristo";Llevant;5;G05;"Llorenç Mulet Bover";611200305;17/07/2026;4;39,50;158,00
+R2681;22/09/2026;17045917L;"Jordi Riera Vidal";jordi.riera96@exemple.cat;1;EX09;"Mercats del Pla: Sineu";Pla;4;G05;"Llorenç Mulet Bover";611200305;28/09/2026;2;30,80;61,60
+R2683;08/08/2026;19541648C;"Bel Roig Amengual";bel.roig13@exemple.cat;1;EX10;"Puig de Randa al capvespre";Pla;3;G03;"Rafel Sureda Mas";611200303;22/08/2026;3;25,00;75,00
+R2686;12/07/2026;43771748B;"Xisca Sastre Riera";xisca.sastre58@exemple.cat;1;EX10;"Puig de Randa al capvespre";Pla;3;G02;"Catalina Pou Vich";611200302;17/07/2026;3;25,00;75,00
+R2686;12/07/2026;43771748B;"Xisca Sastre Riera";xisca.sastre58@exemple.cat;2;EX03;"Valldemossa i Deià";Tramuntana;6;G05;"Llorenç Mulet Bover";611200305;26/09/2026;2;45,00;90,00
+R2687;17/08/2026;48630242P;"Pau Vidal Coll";pau.vidal94@exemple.cat;1;EX08;"Cap de Formentor amb llanxa";Tramuntana;6;G04;"Antònia Pizà Riera";611200304;27/08/2026;4;79,20;316,80
+R2691;14/05/2026;11208351Z;"Guillem Martínez Pons";guillem.martinez95@exemple.cat;1;EX05;"Palma històrica a peu";Palma;3;G03;"Rafel Sureda Mas";611200303;02/06/2026;3;22,00;66,00
+R2691;14/05/2026;11208351Z;"Guillem Martínez Pons";guillem.martinez95@exemple.cat;2;EX12;"Tast de vins a Binissalem";Pla;4;G01;"Xavier Coll Mir";611200301;21/09/2026;3;52,80;158,40
+R2694;10/06/2026;14394744X;"Toni Oliver Martínez";toni.oliver63@exemple.cat;1;EX12;"Tast de vins a Binissalem";Pla;4;G04;"Antònia Pizà Riera";611200304;26/06/2026;3;48,00;144,00
+R2694;10/06/2026;14394744X;"Toni Oliver Martínez";toni.oliver63@exemple.cat;2;EX06;"Es Trenc i salines de Llevant";Migjorn;5;G02;"Catalina Pou Vich";611200302;08/07/2026;3;35,00;105,00
+R2695;31/08/2026;48630242P;"Pau Vidal Coll";pau.vidal94@exemple.cat;1;EX05;"Palma històrica a peu";Palma;3;G01;"Xavier Coll Mir";611200301;15/09/2026;2;24,20;48,40
+R2696;25/05/2026;26783684T;"Joan Mas Llull";joan.mas87@exemple.cat;1;EX11;"Cabrera: parc nacional";Migjorn;9;G05;"Llorenç Mulet Bover";611200305;04/06/2026;3;85,00;255,00
+R2696;25/05/2026;26783684T;"Joan Mas Llull";joan.mas87@exemple.cat;2;EX03;"Valldemossa i Deià";Tramuntana;6;G05;"Llorenç Mulet Bover";611200305;07/09/2026;4;49,50;198,00
+R2700;04/05/2026;28169313V;"Marta Garcia Vila";marta.garcia72@exemple.cat;1;EX08;"Cap de Formentor amb llanxa";Tramuntana;6;G01;"Xavier Coll Mir";611200301;09/06/2026;3;72,00;216,00
+R2703;25/05/2026;19541648C;"Bel Roig Amengual";bel.roig13@exemple.cat;1;EX12;"Tast de vins a Binissalem";Pla;4;G03;"Rafel Sureda Mas";611200303;21/06/2026;4;48,00;192,00
+R2703;25/05/2026;19541648C;"Bel Roig Amengual";bel.roig13@exemple.cat;2;EX12;"Tast de vins a Binissalem";Pla;4;G02;"Catalina Pou Vich";611200302;05/09/2026;2;48,00;96,00
+R2706;04/07/2026;33521077A;"Miquel Pujol Sastre";miquel.pujol68@exemple.cat;1;EX03;"Valldemossa i Deià";Tramuntana;6;G02;"Catalina Pou Vich";611200302;07/08/2026;3;49,50;148,50
+R2710;17/05/2026;26606856L;"Laia Rosselló Font";laia.rossello9@exemple.cat;1;EX09;"Mercats del Pla: Sineu";Pla;4;G04;"Antònia Pizà Riera";611200304;02/06/2026;2;28,00;56,00
+R2714;20/06/2026;17548589A;"Bel Mas Moll";bel.mas34@exemple.cat;1;EX04;"Ruta en caiac per Cala Varques";Llevant;4;G02;"Catalina Pou Vich";611200302;27/07/2026;1;55,00;65,00
+R2714;20/06/2026;17548589A;"Bel Mas Moll";bel.mas34@exemple.cat;2;EX10;"Puig de Randa al capvespre";Pla;3;G05;"Llorenç Mulet Bover";611200305;09/08/2026;1;25,00;25,00
+R2717;29/05/2026;49595971J;"Jaume Pujol Serra";jaume.pujol92@exemple.cat;1;EX07;"Tren de Sóller i tramvia del port";Tramuntana;7;G06;"Francina Ripoll Sbert";611200306;20/06/2026;2;59,00;118,00
+R2720;22/08/2026;17045917L;"Jordi Riera Vidal";jordi.riera96@exemple.cat;1;EX12;"Tast de vins a Binissalem";Pla;4;G01;"Xavier Coll Mir";611200301;21/09/2026;1;48,00;48,00
+R2723;26/06/2026;24997737A;"Guillem Pons Pujol";guillem.pons36@exemple.cat;1;EX05;"Palma històrica a peu";Palma;3;G06;"Francina Ripoll Sbert";611200306;02/07/2026;4;22,00;88,00
+R2726;22/07/2026;26474450R;"Lluís Font Gómez";lluis.font50@exemple.cat;1;EX10;"Puig de Randa al capvespre";Pla;3;G02;"Catalina Pou Vich";611200302;15/08/2026;2;27,50;55,00
+R2728;27/06/2026;18383030G;"Bel Alemany Mas";bel.alemany46@exemple.cat;1;EX06;"Es Trenc i salines de Llevant";Migjorn;5;G01;"Xavier Coll Mir";611200301;30/06/2026;2;35,00;70,00
+R2728;27/06/2026;18383030G;"Bel Alemany Mas";bel.alemany46@exemple.cat;2;EX04;"Ruta en caiac per Cala Varques";Llevant;4;G02;"Catalina Pou Vich";611200302;12/08/2026;4;60,50;242,00
+R2732;30/06/2026;18383030G;"Bel Alemany Mas";bel.alemany46@exemple.cat;1;EX03;"Valldemossa i Deià";Tramuntana;6;G02;"Catalina Pou Vich";611200302;07/08/2026;2;45,00;90,00
+R2735;30/08/2026;14394744X;"Toni Oliver Martínez";toni.oliver63@exemple.cat;1;EX01;"Sa Calobra i Torrent de Pareis en vaixell";Tramuntana;8;G04;"Antònia Pizà Riera";611200304;11/09/2026;3;74,80;224,40
+R2739;09/07/2026;29185521Q;"Arnau Sastre Martínez";arnau.sastre49@exemple.cat;1;EX02;"Coves del Drac i Portocristo";Llevant;5;G05;"Llorenç Mulet Bover";611200305;17/07/2026;5;39,50;197,50
+R2742;14/09/2026;47549753J;"Tomeu Vidal Moll";tomeu.vidal18@exemple.cat;1;EX06;"Es Trenc i salines de Llevant";Migjorn;5;G05;"Llorenç Mulet Bover";611200305;20/09/2026;2;35,00;70,00
+R2746;11/06/2026;13906831L;"Toni Gómez Alemany";toni.gomez50@exemple.cat;1;EX10;"Puig de Randa al capvespre";Pla;3;G02;"Catalina Pou Vich";611200302;17/07/2026;2;25,00;50,00
+R2748;14/05/2026;48027617Y;"Clara Bauzà Torres";clara.bauza95@exemple.cat;1;EX12;"Tast de vins a Binissalem";Pla;4;G03;"Rafel Sureda Mas";611200303;21/06/2026;5;48,00;240,00
+R2748;14/05/2026;48027617Y;"Clara Bauzà Torres";clara.bauza95@exemple.cat;2;EX12;"Tast de vins a Binissalem";Pla;4;G02;"Catalina Pou Vich";611200302;05/09/2026;1;52,80;52,80
+R2748;14/05/2026;48027617Y;"Clara Bauzà Torres";clara.bauza95@exemple.cat;3;EX01;"Sa Calobra i Torrent de Pareis en vaixell";Tramuntana;8;G04;"Antònia Pizà Riera";611200304;11/09/2026;1;74,80;74,80
+R2752;30/06/2026;37867929Q;"Biel Martínez Moll";biel.martinez18@exemple.cat;1;EX09;"Mercats del Pla: Sineu";Pla;4;G04;"Antònia Pizà Riera";611200304;10/07/2026;2;28,00;56,00
+R2752;30/06/2026;37867929Q;"Biel Martínez Moll";biel.martinez18@exemple.cat;2;EX03;"Valldemossa i Deià";Tramuntana;6;G05;"Llorenç Mulet Bover";611200305;14/09/2026;2;49,50;99,00
+R2754;26/08/2026;18738745R;"Pau Serra Torres";pau.serra51@exemple.cat;1;EX01;"Sa Calobra i Torrent de Pareis en vaixell";Tramuntana;8;G04;"Antònia Pizà Riera";611200304;11/09/2026;1;74,80;74,80
+R2754;26/08/2026;18738745R;"Pau Serra Torres";pau.serra51@exemple.cat;2;EX06;"Es Trenc i salines de Llevant";Migjorn;5;G01;"Xavier Coll Mir";611200301;12/09/2026;1;35,00;35,00
+R2757;07/08/2026;33521077A;"Miquel Pujol Sastre";miquel.pujol68@exemple.cat;1;EX10;"Puig de Randa al capvespre";Pla;3;G03;"Rafel Sureda Mas";611200303;22/08/2026;1;27,50;27,50
+R2761;21/06/2026;29306580A;"Bel Torres Pujol";bel.torres54@exemple.cat;1;EX03;"Valldemossa i Deià";Tramuntana;6;G05;"Llorenç Mulet Bover";611200305;26/06/2026;1;45,00;45,00
+R2762;26/07/2026;35263452J;"Sergi Coll Gómez";sergi.coll83@exemple.cat;1;EX02;"Coves del Drac i Portocristo";Llevant;5;G03;"Rafel Sureda Mas";611200303;20/08/2026;2;43,45;86,90
+R2764;31/05/2026;19541648C;"Bel Roig Amengual";bel.roig13@exemple.cat;1;EX11;"Cabrera: parc nacional";Migjorn;9;G06;"Francina Ripoll Sbert";611200306;11/06/2026;4;85,00;340,00
+R2764;31/05/2026;19541648C;"Bel Roig Amengual";bel.roig13@exemple.cat;2;EX12;"Tast de vins a Binissalem";Pla;4;G02;"Catalina Pou Vich";611200302;12/07/2026;2;48,00;96,00
+R2768;15/07/2026;19541648C;"Bel Roig Amengual";bel.roig13@exemple.cat;1;EX10;"Puig de Randa al capvespre";Pla;3;G05;"Llorenç Mulet Bover";611200305;04/08/2026;3;27,50;82,50
+R2769;15/06/2026;48630242P;"Pau Vidal Coll";pau.vidal94@exemple.cat;1;EX04;"Ruta en caiac per Cala Varques";Llevant;4;G01;"Xavier Coll Mir";611200301;21/07/2026;2;55,00;110,00
+R2770;12/06/2026;33759964N;"Pau Torres Coll";pau.torres62@exemple.cat;1;EX07;"Tren de Sóller i tramvia del port";Tramuntana;7;G01;"Xavier Coll Mir";611200301;24/06/2026;3;59,00;177,00
+R2771;21/08/2026;13906831L;"Toni Gómez Alemany";toni.gomez50@exemple.cat;1;EX11;"Cabrera: parc nacional";Migjorn;9;G06;"Francina Ripoll Sbert";611200306;23/08/2026;2;93,50;187,00
+R2771;21/08/2026;13906831L;"Toni Gómez Alemany";toni.gomez50@exemple.cat;2;EX01;"Sa Calobra i Torrent de Pareis en vaixell";Tramuntana;8;G05;"Llorenç Mulet Bover";611200305;05/09/2026;4;74,80;299,20
+R2775;11/08/2026;18353823F;"Paula Moll Garcia";paula.moll9@exemple.cat;1;EX01;"Sa Calobra i Torrent de Pareis en vaixell";Tramuntana;8;G04;"Antònia Pizà Riera";611200304;11/09/2026;1;74,80;74,80
+R2776;23/05/2026;19541648C;"Bel Roig Amengual";bel.roig13@exemple.cat;1;EX11;"Cabrera: parc nacional";Migjorn;9;G06;"Francina Ripoll Sbert";611200306;09/06/2026;1;85,00;85,00
+R2776;23/05/2026;19541648C;"Bel Roig Amengual";bel.roig13@exemple.cat;2;EX03;"Valldemossa i Deià";Tramuntana;6;G05;"Llorenç Mulet Bover";611200305;26/09/2026;2;49,50;99,00
+R2778;17/07/2026;14394744X;"Toni Oliver Martínez";toni.oliver63@exemple.cat;1;EX10;"Puig de Randa al capvespre";Pla;3;G05;"Llorenç Mulet Bover";611200305;09/08/2026;2;25,00;50,00
+R2781;30/06/2026;13721495V;"Carla Pons Fiol";carla.pons6@exemple.cat;1;EX03;"Valldemossa i Deià";Tramuntana;6;G02;"Catalina Pou Vich";611200302;07/08/2026;4;45,00;180,00
+R2785;20/05/2026;24997737A;"Guillem Pons Pujol";guillem.pons36@exemple.cat;1;EX05;"Palma històrica a peu";Palma;3;G03;"Rafel Sureda Mas";611200303;02/06/2026;2;22,00;44,00
+R2785;20/05/2026;24997737A;"Guillem Pons Pujol";guillem.pons36@exemple.cat;2;EX10;"Puig de Randa al capvespre";Pla;3;G03;"Rafel Sureda Mas";611200303;22/08/2026;4;25,00;100,00
+R2787;19/05/2026;26606856L;"Laia Rosselló Font";laia.rossello9@exemple.cat;1;EX01;"Sa Calobra i Torrent de Pareis en vaixell";Tramuntana;8;G03;"Rafel Sureda Mas";611200303;01/06/2026;3;68,00;204,00
+R2791;13/09/2026;17045917L;"Jordi Riera Vidal";jordi.riera96@exemple.cat;1;EX10;"Puig de Randa al capvespre";Pla;3;G03;"Rafel Sureda Mas";611200303;28/09/2026;5;27,50;137,50
+R2795;27/05/2026;17045917L;"Jordi Riera Vidal";jordi.riera96@exemple.cat;1;EX02;"Coves del Drac i Portocristo";Llevant;5;G02;"Catalina Pou Vich";611200302;03/06/2026;4;39,50;158,00
+R2799;28/08/2026;17045917L;"Jordi Riera Vidal";jordi.riera96@exemple.cat;1;EX04;"Ruta en caiac per Cala Varques";Llevant;4;G06;"Francina Ripoll Sbert";611200306;17/09/2026;2;55,00;110,00
+R2800;14/06/2026;10124615S;"Bel Bosch Amengual";bel.bosch82@exemple.cat;1;EX03;"Valldemossa i Deià";Tramuntana;6;G05;"Llorenç Mulet Bover";611200305;21/06/2026;2;45,00;90,00
+R2800;14/06/2026;10124615S;"Bel Bosch Amengual";bel.bosch82@exemple.cat;2;EX11;"Cabrera: parc nacional";Migjorn;9;G01;"Xavier Coll Mir";611200301;14/07/2026;2;85,00;170,00
+R2804;29/06/2026;22424632T;"Aina Bosch Sastre";aina.bosch7@exemple.cat;1;EX01;"Sa Calobra i Torrent de Pareis en vaixell";Tramuntana;8;G06;"Francina Ripoll Sbert";611200306;03/07/2026;2;68,00;136,00
+R2806;14/06/2026;34496630B;"Aina Bosch Coll";aina.bosch38@exemple.cat;1;EX05;"Palma històrica a peu";Palma;3;G05;"Llorenç Mulet Bover";611200305;10/07/2026;2;22,00;44,00
+R2806;14/06/2026;34496630B;"Aina Bosch Coll";aina.bosch38@exemple.cat;2;EX12;"Tast de vins a Binissalem";Pla;4;G02;"Catalina Pou Vich";611200302;05/09/2026;2;52,80;105,60
+R2810;27/05/2026;47062608P;"Clara López Bosch";clara.lopez68@exemple.cat;1;EX03;"Valldemossa i Deià";Tramuntana;6;G02;"Catalina Pou Vich";611200302;07/06/2026;2;45,00;90,00
+R2810;27/05/2026;47062608P;"Clara López Bosch";clara.lopez68@exemple.cat;2;EX06;"Es Trenc i salines de Llevant";Migjorn;5;G01;"Xavier Coll Mir";611200301;30/06/2026;5;35,00;175,00
+R2812;19/05/2026;41120848E;"Biel Gómez Pons";biel.gomez34@exemple.cat;1;EX10;"Puig de Randa al capvespre";Pla;3;G01;"Xavier Coll Mir";611200301;23/06/2026;4;25,00;100,00
+R2815;08/08/2026;29957195V;"Bel Martínez Cerdà";bel.martinez38@exemple.cat;1;EX11;"Cabrera: parc nacional";Migjorn;9;G01;"Xavier Coll Mir";611200301;30/08/2026;5;85,00;425,00
+R2815;08/08/2026;29957195V;"Bel Martínez Cerdà";bel.martinez38@exemple.cat;2;EX09;"Mercats del Pla: Sineu";Pla;4;G03;"Rafel Sureda Mas";611200303;25/09/2026;2;30,80;61,60
+R2816;29/06/2026;43771748B;"Xisca Sastre Riera";xisca.sastre58@exemple.cat;1;EX08;"Cap de Formentor amb llanxa";Tramuntana;6;G02;"Catalina Pou Vich";611200302;28/07/2026;2;72,00;144,00
+R2817;31/05/2026;23728015L;"Jordi Gómez Oliver";jordi.gomez13@exemple.cat;1;EX08;"Cap de Formentor amb llanxa";Tramuntana;6;G04;"Antònia Pizà Riera";611200304;24/06/2026;4;72,00;288,00
+R2817;31/05/2026;23728015L;"Jordi Gómez Oliver";jordi.gomez13@exemple.cat;2;EX04;"Ruta en caiac per Cala Varques";Llevant;4;G04;"Antònia Pizà Riera";611200304;14/08/2026;2;55,00;110,00
+R2820;14/07/2026;47412862H;"Marta Martínez Pujol";marta.martinez75@exemple.cat;1;EX07;"Tren de Sóller i tramvia del port";Tramuntana;7;G04;"Antònia Pizà Riera";611200304;03/08/2026;4;64,90;259,60
+R2823;16/05/2026;35555495W;"Pau Sastre Garcia";pau.sastre2@exemple.cat;1;EX03;"Valldemossa i Deià";Tramuntana;6;G05;"Llorenç Mulet Bover";611200305;17/06/2026;3;45,00;135,00
+R2823;16/05/2026;35555495W;"Pau Sastre";pau.sastre2@exemple.cat;2;EX03;"Valldemossa i Deià";Tramuntana;6;G05;"Llorenç Mulet Bover";611200305;14/09/2026;3;49,50;148,50
+R2827;05/06/2026;21069208N;"Andreu Moll Martínez";andreu.moll10@exemple.cat;1;EX09;"Mercats del Pla: Sineu";Pla;4;G03;"Rafel Sureda Mas";611200303;08/06/2026;4;28,00;112,00
+R2827;05/06/2026;21069208N;"Andreu Moll Martínez";andreu.moll10@exemple.cat;2;EX12;"Tast de vins a Binissalem";Pla;4;G06;"Francina Ripoll Sbert";611200306;10/08/2026;1;52,80;52,80
+R2829;16/08/2026;13906831L;"Toni Gómez Alemany";toni.gomez50@exemple.cat;1;EX08;"Cap de Formentor amb llanxa";Tramuntana;6;G04;"Antònia Pizà Riera";611200304;27/08/2026;2;72,00;144,00
+R2833;30/05/2026;33759964N;"Pau Torres Coll";pau.torres62@exemple.cat;1;EX02;"Coves del Drac i Portocristo";Llevant;5;G03;"Rafel Sureda Mas";611200303;19/06/2026;3;39,50;118,50
+R2836;13/08/2026;39529101J;"Tomeu Pujol Cerdà";tomeu.pujol45@exemple.cat;1;EX11;"Cabrera: parc nacional";Migjorn;9;G01;"Xavier Coll Mir";611200301;30/08/2026;2;85,00;170,00
+R2840;30/04/2026;48630242P;"Pau Vidal Coll";pau.vidal94@exemple.cat;1;EX03;"Valldemossa i Deià";Tramuntana;6;G02;"Catalina Pou Vich";611200302;07/06/2026;2;45,00;90,00
+R2840;30/04/2026;48630242P;"Pau Vidal Coll";pau.vidal94@exemple.cat;2;EX05;"Palma històrica a peu";Palma;3;G02;"Catalina Pou Vich";611200302;23/09/2026;2;22,00;44,00
+R2841;21/08/2026;29185521Q;"Arnau Sastre Martínez";arnau.sastre49@exemple.cat;1;EX04;"Ruta en caiac per Cala Varques";Llevant;4;G06;"Francina Ripoll Sbert";611200306;17/09/2026;3;60,50;181,50
+R2844;06/06/2026;29306580A;"Bel Torres Pujol";bel.torres54@exemple.cat;1;EX05;"Palma històrica a peu";Palma;3;G05;"Llorenç Mulet Bover";611200305;10/07/2026;1;22,00;22,00
+R2844;06/06/2026;29306580A;"Bel Torres Pujol";bel.torres54@exemple.cat;2;EX11;"Cabrera: parc nacional";Migjorn;9;G04;"Antònia Pizà Riera";611200304;20/09/2026;1;93,50;93,50
+R2844;06/06/2026;29306580A;"Bel Torres Pujol";bel.torres54@exemple.cat;3;EX12;"Tast de vins a Binissalem";Pla;4;G01;"Xavier Coll Mir";611200301;21/09/2026;2;52,80;105,60
+R2846;18/08/2026;13721495V;"Carla Pons Fiol";carla.pons6@exemple.cat;1;EX08;"Cap de Formentor amb llanxa";Tramuntana;6;G04;"Antònia Pizà Riera";611200304;27/08/2026;1;79,20;79,20
+R2850;03/08/2026;29957195V;"Bel Martínez Cerdà";bel.martinez38@exemple.cat;1;EX10;"Puig de Randa al capvespre";Pla;3;G02;"Catalina Pou Vich";611200302;15/08/2026;3;27,50;82,50
+R2854;22/07/2026;49970861A;"Núria Moll Pujol";nuria.moll49@exemple.cat;1;EX01;"Sa Calobra i Torrent de Pareis en vaixell";Tramuntana;8;G02;"Catalina Pou Vich";611200302;27/07/2026;2;68,00;136,00
+R2854;22/07/2026;49970861A;"Núria Moll Pujol";nuria.moll49@exemple.cat;2;EX06;"Es Trenc i salines de Llevant";Migjorn;5;G05;"Llorenç Mulet Bover";611200305;20/09/2026;1;38,50;38,50
+R2855;24/08/2026;25668644T;"Júlia Cerdà Pons";julia.cerda60@exemple.cat;1;EX05;"Palma històrica a peu";Palma;3;G01;"Xavier Coll Mir";611200301;29/08/2026;4;22,00;88,00
