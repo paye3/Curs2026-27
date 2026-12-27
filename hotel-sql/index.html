@@ -32,6 +32,8 @@ pre,.scroll{overflow-x:auto}code,pre,.mono{font-family:"JetBrains Mono",ui-monos
 .top .row{max-width:1400px;margin:0 auto;display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center}
 .brand{display:flex;align-items:center;gap:10px;margin-right:auto}
 .brand h1{font-size:22px}.brand small{display:block;color:var(--sky);font-size:13px}
+.brand .back{display:inline-block;color:var(--sky);font-size:13px;font-weight:600;text-decoration:none;margin-bottom:2px}.brand .back:hover{text-decoration:underline}
+.login .tornar{display:block;text-align:center;margin-top:14px;color:var(--mute);font-size:14px}
 #syncState{color:#c7d6e6}#syncState[data-s=ok]{color:#7fe0b0}#syncState[data-s=err]{color:#ffb3c7}#syncState[data-s=busy]{color:var(--gold)}
 .login{position:fixed;inset:0;z-index:70;background:var(--navy);display:none;align-items:center;justify-content:center;padding:16px;color:#fff}
 .login.open{display:flex}
@@ -61,7 +63,7 @@ pre,.scroll{overflow-x:auto}code,pre,.mono{font-family:"JetBrains Mono",ui-monos
   <div class="row">
     <div class="brand">
       <svg width="34" height="34" viewBox="0 0 34 34" aria-hidden="true"><rect x="7" y="3" width="20" height="28" rx="4" fill="#ffc94d"/><circle cx="17" cy="10" r="3" fill="#0a2540"/><rect x="11" y="17" width="12" height="2.5" rx="1" fill="#0a2540"/><rect x="11" y="22" width="8" height="2.5" rx="1" fill="#0a2540"/></svg>
-      <div><h1>Hotel SQL</h1><small id="hello">Playground de consultes</small><small id="syncState" hidden></small></div>
+      <div><a class="back" id="backCurs" href="../" hidden>← Curs</a><h1>Hotel SQL</h1><small id="hello">Playground de consultes</small><small id="syncState" hidden></small></div>
     </div>
     <div class="rank" aria-live="polite">
       <svg id="rankIcon" width="40" height="40" viewBox="0 0 40 40" aria-hidden="true"></svg>
@@ -267,12 +269,21 @@ textarea.box{min-height:110px;font-family:"JetBrains Mono";font-size:13px}
     <label for="logPass">Contrasenya</label><input type="password" id="logPass" autocomplete="current-password" required>
     <button class="btn pri" id="logBtn" type="submit">Entra</button>
     <div class="msg" id="logMsg" role="alert"></div>
+    <a class="tornar" href="../">← Torna al curs</a>
   </form>
+</div>
+<div class="login" id="tancat" role="dialog" aria-modal="true" aria-labelledby="tancatTitle">
+  <div class="card">
+    <h2 id="tancatTitle">Activitat tancada</h2>
+    <p>El professorat encara no ha obert Hotel SQL. Quan l'obri, la trobaràs a l'apartat 5 del curs, dins d'Activitats.</p>
+    <a class="btn pri" href="../" style="width:100%;justify-content:center;text-decoration:none">Torna al curs</a>
+  </div>
 </div>
 <div class="modal" id="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle"><div class="box" id="modalBox"></div></div>
 <div class="toasts" id="toasts" aria-live="polite"></div>
 
 <script src="config.js"></script>
+<script src="../curs.js"></script>
 <script src="cm.min.js"></script>
 <script src="esquema_info.js"></script>
 <script src="exercicis.js"></script>
@@ -912,6 +923,13 @@ async function openAccount() {
   if (useLocal || !remote) markDirty(true); else { sync.dirty = false; setSync('ok', 'Progrés desat al teu compte'); }
   if (offline) { setSync('err', 'Sense connexió: es desarà més tard'); toast('Sense connexió', 'Treballes amb la còpia d\'aquest ordinador; es desarà al teu compte quan torni la connexió.'); }
   else toast('Hola, ' + (SES.nom || SES.usuari), nSolved(S) + ' exercicis resolts');
+  checkCurs();
+}
+// el professor pot tancar l'activitat des del panell del curs; si no es pot comprovar (sense connexió), no es bloqueja
+async function checkCurs() {
+  if (!ONLINE || !SES || typeof self.CURS_OBERT !== 'function') return;
+  try { const j = await api('/api/curs'); $('tancat').classList.toggle('open', !self.CURS_OBERT(j.obert, 'u5', 'activitats', 'hotel-sql')); }
+  catch (e) { /* res */ }
 }
 async function logout() {
   if (sync.dirty) await push();
@@ -927,7 +945,7 @@ if (!EXS.length) { $('exText').textContent = 'No s\'han pogut carregar els exerc
 else {
   renderEx();
   startWorker();
-  if (ONLINE) { if (SES) openAccount(); else showLogin(); }
+  if (ONLINE) { $('backCurs').hidden = false; if (SES) openAccount(); else showLogin(); }
   let asked = !!ONLINE;
   if (!ONLINE) { try { asked = !!localStorage.getItem('hotelsql.nom-demanat'); localStorage.setItem('hotelsql.nom-demanat', '1'); } catch (e) { /* sense emmagatzematge */ } }
   if (!S.nom && !asked) {

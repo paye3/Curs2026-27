@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="ca">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Professorat · Panell del curs</title>
+<meta name="robots" content="noindex">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0b1622);--ink:light-dark(#0a2540,#e6edf5);--mute:light-dark(#53657a,#9db0c4);--line:light-dark(#d9e2ec,#22374d);--card:light-dark(#fff,#0f1e2e);--tint:light-dark(#f2f6fb,#122436);--navy:#0a2540;--sky:#8fd3ff;--gold:#ffc94d;--pink:#e0336a;--green:#14845a}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif}
+h1,h2,h3{font-family:"Space Grotesk",Inter,sans-serif;margin:0;line-height:1.15}
+button,input{font:inherit;color:inherit}
+:focus-visible{outline:3px solid var(--sky);outline-offset:2px}
+[hidden]{display:none!important}
+.btn{min-height:44px;padding:0 16px;border-radius:10px;border:1px solid var(--line);background:var(--card);font-weight:600;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:8px;text-decoration:none;color:inherit}
+.btn.pri{background:var(--navy);color:#fff;border-color:var(--navy)}
+.btn:disabled{opacity:.5;cursor:not-allowed}
+input[type=password]{font-size:16px;border:1px solid var(--line);border-radius:10px;padding:10px 12px;background:var(--card);width:100%}
+.msg{min-height:22px;font-weight:600}.msg.err{color:var(--pink)}.msg.ok{color:var(--green)}
+.mute{color:var(--mute)}
+.top{background:var(--navy);color:#fff;padding:14px 16px}
+.top .row{max-width:1100px;margin:0 auto;display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.top h1{font-size:24px;margin-right:auto}.top small{color:var(--sky);display:block;font-size:13px}
+.top .btn{background:#ffffff14;border-color:#ffffff40;color:#fff}
+main{max-width:1100px;margin:0 auto;padding:16px 16px 120px}
+.intro{background:var(--tint);border-radius:12px;padding:12px 14px;margin-bottom:16px}
+.intro p{margin:0}
+.unit{background:var(--card);border:1px solid var(--line);border-radius:14px;margin-bottom:12px;overflow:hidden}
+.unit>header{display:grid;grid-template-columns:44px minmax(0,1fr) auto;gap:12px;align-items:center;padding:12px 14px;border-bottom:1px solid var(--line)}
+.num{width:44px;height:44px;border-radius:12px;background:var(--gold);color:var(--navy);display:grid;place-items:center;font:700 22px "Space Grotesk"}
+.unit.off .num{background:var(--tint);color:var(--mute)}
+.unit h2{font-size:18px}
+.subs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;padding:12px 14px 14px}
+@media(max-width:760px){.subs{grid-template-columns:minmax(0,1fr)}.unit>header{grid-template-columns:44px minmax(0,1fr)}.unit>header .sw{grid-column:1/-1}}
+.sub{background:var(--tint);border-radius:10px;padding:10px 12px}
+.sub>.sw{font-weight:700}
+.els{margin-top:8px;padding-left:14px;border-left:2px solid var(--line)}
+.els .sw{font-weight:500}
+.els small{display:block;color:var(--mute);font-size:13px;margin:-4px 0 6px 52px}
+.empty{color:var(--mute);font-size:14px;margin:6px 0 0}
+.dim{opacity:.55}
+.note{font-size:13px;color:var(--mute);margin:4px 0 0}
+/* interruptor */
+.sw{display:flex;align-items:center;gap:10px;min-height:40px;cursor:pointer}
+.sw input{position:absolute;opacity:0;width:1px;height:1px}
+.sw .tr{width:42px;height:24px;border-radius:12px;background:light-dark(#c3cfdb,#33506b);position:relative;flex:none;transition:background .15s}
+.sw .tr::after{content:"";position:absolute;top:3px;left:3px;width:18px;height:18px;border-radius:50%;background:#fff;transition:transform .15s;box-shadow:0 1px 2px #0003}
+.sw input:checked+.tr{background:var(--green)}
+.sw input:checked+.tr::after{transform:translateX(18px)}
+.sw input:focus-visible+.tr{outline:3px solid var(--sky);outline-offset:2px}
+.sw .st{font-size:12px;font-weight:600;color:var(--mute);margin-left:auto;white-space:nowrap}
+/* barra de desat */
+.savebar{position:fixed;left:0;right:0;bottom:0;background:var(--card);border-top:1px solid var(--line);box-shadow:0 -8px 24px #0a254018;padding:10px 16px;z-index:20}
+.savebar .row{max-width:1100px;margin:0 auto;display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.savebar .msg{margin-right:auto}
+.login{min-height:100vh;display:grid;place-items:center;background:var(--navy);padding:16px}
+.login form{background:var(--bg);border-radius:18px;padding:24px;width:min(400px,100%)}
+.login h1{font-size:26px;margin-bottom:6px}.login p{color:var(--mute);margin:0 0 12px}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<section class="login" id="loginView">
+  <form id="loginForm">
+    <h1>Panell del curs</h1>
+    <p>Accés del professorat: què veuen obert els alumnes, i alumnes i progrés.</p>
+    <label for="pw" style="font-weight:600;font-size:14px">Contrasenya de professor</label>
+    <input type="password" id="pw" autocomplete="current-password" required>
+    <div style="height:12px"></div>
+    <button class="btn pri" id="logBtn" type="submit" style="width:100%">Entra</button>
+    <div class="msg err" id="loginMsg" role="alert" style="margin-top:8px"></div>
+  </form>
+</section>
+
+<div id="app" hidden>
+<header class="top"><div class="row">
+  <h1>Panell del curs<small id="sub">Què poden obrir els alumnes</small></h1>
+  <a class="btn" href="index.html">Vista prèvia de l'alumne</a>
+  <a class="btn" href="hotel-sql/professor.html">Alumnes i progrés</a>
+  <button class="btn" id="outBtn">Surt</button>
+</div></header>
+<main>
+  <div class="intro"><p>Un element és accessible per als alumnes només si estan oberts <b>ell, el seu subapartat i el seu apartat</b>. El que està tancat ho veuen grisat amb un cadenat i «Properament». Els canvis no s'apliquen fins que prems <b>Desa els canvis</b>.</p></div>
+  <div id="units"></div>
+</main>
+<div class="savebar"><div class="row">
+  <div class="msg" id="saveMsg" role="status" aria-live="polite"></div>
+  <button class="btn" id="undoBtn" disabled>Desfés els canvis</button>
+  <button class="btn pri" id="saveBtn" disabled>Desa els canvis</button>
+</div></div>
+</div>
+
+<script src="hotel-sql/config.js"></script>
+<script src="curs.js"></script>
+<script>
+{
+const API = String(self.HOTEL_API || '').replace(/\/+$/, '');
+const C = self.CURS, OBERT_FN = self.CURS_OBERT;
+const $ = id => document.getElementById(id);
+const esc = v => String(v == null ? '' : v).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+let TOKEN = null; try { TOKEN = sessionStorage.getItem('hotelsql.prof'); } catch (e) { TOKEN = null; }
+let DESAT = {}, OBERT = {}, ACTUALITZAT = null, PER_DEFECTE = false;
+
+async function api(path, opts) {
+  opts = opts || {};
+  const headers = { 'Content-Type': 'application/json' };
+  if (TOKEN) headers.Authorization = 'Bearer ' + TOKEN;
+  let r;
+  try { r = await fetch(API + path, Object.assign({}, opts, { headers })); }
+  catch (e) { const x = new Error('No hi ha connexió amb el servidor (' + (API || 'sense adreça a config.js') + ').'); x.status = 0; throw x; }
+  let j = {}; try { j = await r.json(); } catch (e) { /* res */ }
+  if (r.status === 401 && path !== '/api/admin/login') { logout('La sessió ha caducat. Torna a entrar.'); }
+  if (!r.ok) {
+    const x = new Error(r.status === 404 ? 'El servidor encara no coneix el panell del curs: cal tornar a enganxar servidor/worker.js a Cloudflare (vegeu el README).' : (j.error || ('Error ' + r.status)));
+    x.status = r.status; throw x;
+  }
+  return j;
+}
+const same = (a, b) => { const ka = Object.keys(a).filter(k => a[k]).sort(), kb = Object.keys(b).filter(k => b[k]).sort(); return ka.join('|') === kb.join('|'); };
+const dirty = () => !same(OBERT, DESAT);
+
+function sw(k, label, extra) {
+  return '<label class="sw' + (extra || '') + '"><input type="checkbox" role="switch" data-k="' + esc(k) + '"' + (OBERT[k] ? ' checked' : '') + '><span class="tr"></span><span>' + label + '</span><span class="st">' + (OBERT[k] ? 'Obert' : 'Tancat') + '</span></label>';
+}
+function subHtml(a, sub, nom) {
+  const k = a.id + '/' + sub, els = a[sub] || [];
+  const parentOff = !OBERT[a.id];
+  let h = '<section class="sub' + (parentOff ? ' dim' : '') + '">' + sw(k, esc(nom));
+  if (!els.length) h += '<p class="empty">Encara no hi ha contingut' + (sub === 'teoria' ? ' de teoria' : ' d\'activitats') + '. Si l\'obres, els alumnes veuran «Encara no hi ha contingut».</p>';
+  else {
+    h += '<div class="els' + (OBERT[k] ? '' : ' dim') + '">' + els.map(el => sw(k + '/' + el.id, esc(el.titol)) + (el.desc ? '<small>' + esc(el.desc) + '</small>' : '')).join('') + '</div>';
+  }
+  return h + '</section>';
+}
+function render() {
+  $('units').innerHTML = C.apartats.map((a, i) => {
+    const on = !!OBERT[a.id];
+    return '<article class="unit' + (on ? '' : ' off') + '"><header><div class="num">' + (i + 1) + '</div><h2>' + esc(a.titol) + '</h2>' + sw(a.id, 'Apartat') + '</header>' +
+      '<div class="subs">' + subHtml(a, 'teoria', 'Teoria') + subHtml(a, 'activitats', 'Activitats') + '</div>' +
+      (on ? '' : '<p class="note" style="padding:0 14px 12px">Apartat tancat: els alumnes el veuen amb «Properament», encara que hi hagi subapartats oberts a dins.</p>') + '</article>';
+  }).join('');
+  updateBar();
+}
+function accessibles() {
+  const out = [];
+  for (const a of C.apartats) for (const sub of ['teoria', 'activitats']) for (const el of (a[sub] || [])) if (OBERT_FN(OBERT, a.id, sub, el.id)) out.push(el.titol);
+  return out;
+}
+function updateBar() {
+  const d = dirty();
+  $('saveBtn').disabled = !d; $('undoBtn').disabled = !d;
+  const acc = accessibles();
+  const m = $('saveMsg');
+  m.className = 'msg' + (d ? '' : ' ok');
+  m.textContent = (d ? 'Canvis sense desar. ' : 'Desat. ') + 'Accessible per als alumnes: ' + (acc.length ? acc.join(', ') : 'res') + '.';
+  $('sub').textContent = PER_DEFECTE ? 'Encara no has desat res: es mostra la configuració inicial' : (ACTUALITZAT ? 'Últim canvi desat: ' + new Date(ACTUALITZAT).toLocaleString('ca-ES') : 'Què poden obrir els alumnes');
+}
+$('units').addEventListener('change', e => {
+  const k = e.target.dataset && e.target.dataset.k; if (!k) return;
+  if (e.target.checked) OBERT[k] = true; else delete OBERT[k];
+  const scroll = window.scrollY; render(); window.scrollTo(0, scroll);
+  const again = document.querySelector('input[data-k="' + CSS.escape(k) + '"]'); if (again) again.focus();
+});
+$('undoBtn').onclick = () => { OBERT = Object.assign({}, DESAT); render(); };
+$('saveBtn').onclick = async () => {
+  $('saveBtn').disabled = true; $('saveMsg').className = 'msg'; $('saveMsg').textContent = 'Desant…';
+  try {
+    const j = await api('/api/admin/curs', { method: 'PUT', body: JSON.stringify({ obert: OBERT }) });
+    DESAT = Object.assign({}, j.obert); OBERT = Object.assign({}, j.obert); ACTUALITZAT = j.actualitzat; PER_DEFECTE = false;
+    render();
+  } catch (e) { $('saveMsg').className = 'msg err'; $('saveMsg').textContent = e.message; $('saveBtn').disabled = false; }
+};
+window.addEventListener('beforeunload', e => { if (TOKEN && dirty()) { e.preventDefault(); e.returnValue = ''; } });
+
+async function load() {
+  $('loginView').hidden = true; $('app').hidden = false;
+  $('saveMsg').className = 'msg'; $('saveMsg').textContent = 'Carregant…';
+  try {
+    const j = await api('/api/curs');
+    DESAT = Object.assign({}, j.obert); OBERT = Object.assign({}, j.obert); ACTUALITZAT = j.actualitzat; PER_DEFECTE = !!j.perDefecte;
+    render();
+  } catch (e) { if (e.status !== 401) { render(); $('saveMsg').className = 'msg err'; $('saveMsg').textContent = e.message; $('saveBtn').disabled = true; } }
+}
+function logout(msg) {
+  TOKEN = null; try { sessionStorage.removeItem('hotelsql.prof'); } catch (e) { /* res */ }
+  $('app').hidden = true; $('loginView').hidden = false; $('loginMsg').textContent = msg || ''; $('pw').focus();
+}
+$('outBtn').onclick = () => { if (dirty() && !confirm('Tens canvis sense desar. Vols sortir igualment?')) return; logout(''); };
+$('loginForm').addEventListener('submit', async ev => {
+  ev.preventDefault(); $('logBtn').disabled = true; $('loginMsg').textContent = '';
+  try {
+    const j = await api('/api/admin/login', { method: 'POST', body: JSON.stringify({ contrasenya: $('pw').value }) });
+    TOKEN = j.token; try { sessionStorage.setItem('hotelsql.prof', TOKEN); } catch (e) { /* res */ }
+    $('pw').value = ''; await load();
+  } catch (e) { $('loginMsg').textContent = e.message; }
+  finally { $('logBtn').disabled = false; }
+});
+if (TOKEN) load(); else $('pw').focus();
+}
+</script>
+</body>
+</html>

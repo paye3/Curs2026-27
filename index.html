@@ -3,30 +3,247 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Curs 2026-27</title>
-<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;600&display=swap" rel="stylesheet">
+<title>Bases de dades · Curs 2026-27</title>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
-:root{color-scheme:light dark;--bg:light-dark(#fff,#0b1622);--ink:light-dark(#0a2540,#e6edf5);--mute:light-dark(#53657a,#9db0c4);--line:light-dark(#d9e2ec,#22374d);--navy:#0a2540;--gold:#ffc94d;--sky:#8fd3ff}
-*{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.55 Inter,system-ui,sans-serif}
-header{background:var(--navy);color:#fff;padding:56px 20px 64px}
-header div,main{max-width:900px;margin:0 auto}
-h1{font:700 clamp(36px,6vw,52px)/1.05 "Space Grotesk",Inter,sans-serif;margin:0 0 10px}
-header p{color:var(--sky);margin:0;font-size:18px}
-main{padding:28px 20px 60px}
-a.card{display:grid;grid-template-columns:64px minmax(0,1fr);gap:18px;align-items:center;text-decoration:none;color:inherit;border:1px solid var(--line);border-radius:16px;padding:20px;margin-top:-56px;background:var(--bg);box-shadow:0 12px 30px #0a25401f}
-a.card:hover,a.card:focus-visible{border-color:var(--gold);outline:none;box-shadow:0 0 0 3px var(--gold)}
-a.card h2{font:700 24px "Space Grotesk",Inter,sans-serif;margin:0 0 4px}
-a.card p{margin:0;color:var(--mute)}
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0b1622);--ink:light-dark(#0a2540,#e6edf5);--mute:light-dark(#53657a,#9db0c4);--line:light-dark(#d9e2ec,#22374d);--card:light-dark(#fff,#0f1e2e);--tint:light-dark(#f2f6fb,#122436);--navy:#0a2540;--sky:#8fd3ff;--gold:#ffc94d;--pink:#e0336a;--green:#14845a;--goldink:light-dark(#8a5a00,#ffc94d)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif}
+h1,h2,h3{font-family:"Space Grotesk",Inter,sans-serif;margin:0;line-height:1.15}
+button,input{font:inherit;color:inherit}
+a{color:inherit}
+:focus-visible{outline:3px solid var(--sky);outline-offset:2px}
+[hidden]{display:none!important}
+.btn{min-height:44px;padding:0 16px;border-radius:10px;border:1px solid var(--line);background:var(--card);font-weight:600;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:8px;text-decoration:none}
+.btn.pri{background:var(--navy);color:#fff;border-color:var(--navy)}
+.btn:disabled{opacity:.5;cursor:not-allowed}
+input[type=text],input[type=password]{font-size:16px;border:1px solid var(--line);border-radius:10px;padding:10px 12px;background:var(--card);width:100%}
+label{font-weight:600;font-size:14px;display:block;margin:10px 0 4px}
+.msg{min-height:22px;font-weight:600;margin-top:8px}.msg.err{color:var(--pink)}.msg.ok{color:var(--green)}
+
+/* capçalera */
+.top{background:var(--navy);color:#fff;padding:28px 16px 64px}
+.top .row{max-width:1000px;margin:0 auto;display:flex;flex-wrap:wrap;gap:12px 16px;align-items:flex-end}
+.top .tit{margin-right:auto}
+.top h1{font-size:clamp(32px,5vw,46px)}
+.top .subt{color:var(--sky);margin-top:6px}
+.top .who{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.top .who span{color:#cfe0f0;font-size:14px;margin-right:4px}
+.top .btn{background:#ffffff14;border-color:#ffffff40;color:#fff}
+main{max-width:1000px;margin:-40px auto 0;padding:0 16px 48px}
+.banner{background:var(--card);border:1px solid var(--line);border-left:4px solid var(--gold);border-radius:12px;padding:12px 14px;margin-bottom:14px;box-shadow:0 8px 24px #0a254014}
+.banner.err{border-left-color:var(--pink)}
+
+/* apartats */
+.unit{background:var(--card);border:1px solid var(--line);border-radius:16px;margin-bottom:14px;box-shadow:0 8px 24px #0a254012;overflow:hidden}
+.unit>header{display:grid;grid-template-columns:52px minmax(0,1fr) auto;gap:14px;align-items:center;padding:16px 18px}
+.num{width:52px;height:52px;border-radius:14px;background:var(--gold);color:var(--navy);display:grid;place-items:center;font:700 26px "Space Grotesk"}
+.unit h2{font-size:20px}
+.badge{font-size:13px;font-weight:600;border-radius:999px;padding:4px 10px;white-space:nowrap;display:inline-flex;align-items:center;gap:6px}
+.badge.on{background:light-dark(#e3f5ec,#0f2e22);color:var(--green)}
+.badge.off{background:var(--tint);color:var(--mute)}
+.subs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;padding:0 18px 18px}
+@media(max-width:700px){.subs{grid-template-columns:minmax(0,1fr)}.unit>header{grid-template-columns:44px minmax(0,1fr)}.unit>header .badge{grid-column:2;justify-self:start}.num{width:44px;height:44px;font-size:22px}}
+.sub{background:var(--tint);border-radius:12px;padding:12px}
+.sub h3{font-size:15px;text-transform:uppercase;letter-spacing:.06em;color:var(--mute);display:flex;align-items:center;gap:6px;margin-bottom:8px}
+.item{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px;text-decoration:none;margin-top:8px}
+.item:first-of-type{margin-top:0}
+a.item:hover{border-color:var(--gold);box-shadow:0 0 0 2px var(--gold)}
+.item b{display:block}.item small{color:var(--mute);display:block;font-size:14px;line-height:1.4}
+.item .go{font-weight:700;color:var(--goldink);white-space:nowrap}
+.item.locked{opacity:.6}
+.empty{margin:0;color:var(--mute);font-size:14px;display:flex;align-items:center;gap:6px}
+.unit.off>header h2{color:var(--mute)}
+.unit.off .num{background:var(--tint);color:var(--mute)}
+.lock{width:14px;height:14px;flex:none}
+
+/* inici de sessió */
+.login{min-height:100vh;display:grid;place-items:center;background:var(--navy);padding:16px}
+.login form{background:var(--bg);border-radius:18px;padding:24px;width:min(400px,100%)}
+.login h1{font-size:28px;margin-bottom:4px}.login p{color:var(--mute);margin:0 0 8px}
+.foot{text-align:center;color:var(--mute);font-size:14px;margin-top:24px}
+.foot a{color:var(--mute)}
+
+.modal{position:fixed;inset:0;background:#0a254099;display:none;align-items:flex-start;justify-content:center;padding:48px 16px;z-index:40;overflow:auto}
+.modal.open{display:flex}
+.modal form{background:var(--bg);border-radius:16px;padding:20px;width:min(420px,100%);border:1px solid var(--line)}
+.modal h2{font-size:22px;margin-bottom:4px}
+.row2{display:flex;gap:8px;justify-content:flex-end;margin-top:14px}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 </head>
 <body>
-<header><div><h1>Curs 2026-27</h1><p>Materials i pràctiques del curs</p></div></header>
+<section class="login" id="loginView" hidden>
+  <form id="loginForm">
+    <h1 id="loginTitle">Bases de dades</h1>
+    <p>Entra amb l'usuari i la contrasenya que t'ha donat el professorat.</p>
+    <label for="logUser">Usuari</label>
+    <input type="text" id="logUser" autocomplete="username" autocapitalize="none" spellcheck="false" required>
+    <label for="logPass">Contrasenya</label>
+    <input type="password" id="logPass" autocomplete="current-password" required>
+    <div style="height:14px"></div>
+    <button class="btn pri" id="logBtn" type="submit" style="width:100%">Entra</button>
+    <div class="msg err" id="logMsg" role="alert"></div>
+  </form>
+</section>
+
+<div id="app" hidden>
+<header class="top"><div class="row">
+  <div class="tit"><h1 id="titol">Bases de dades</h1><div class="subt" id="subtitol"></div></div>
+  <div class="who" id="who"></div>
+</div></header>
 <main>
-  <a class="card" href="hotel-sql/">
-    <svg width="64" height="64" viewBox="0 0 34 34" aria-hidden="true"><rect x="7" y="3" width="20" height="28" rx="4" fill="#ffc94d"/><circle cx="17" cy="10" r="3" fill="#0a2540"/><rect x="11" y="17" width="12" height="2.5" rx="1" fill="#0a2540"/><rect x="11" y="22" width="8" height="2.5" rx="1" fill="#0a2540"/></svg>
-    <div><h2>Hotel SQL</h2><p>Playground de consultes SQL: 287 exercicis en cinc plantes de dificultat, amb pistes, rangs i insígnies. Entra amb el teu usuari.</p></div>
-  </a>
+  <div id="banners"></div>
+  <div id="units"></div>
+  <p class="foot"><a href="professor.html">Accés del professorat</a></p>
 </main>
+</div>
+
+<div class="modal" id="pwModal" role="dialog" aria-modal="true" aria-labelledby="pwTitle">
+  <form id="pwForm">
+    <h2 id="pwTitle">Canvia la contrasenya</h2>
+    <label for="pwOld">Contrasenya actual</label><input type="password" id="pwOld" autocomplete="current-password" required>
+    <label for="pwNew">Contrasenya nova</label><input type="password" id="pwNew" autocomplete="new-password" minlength="4" required>
+    <label for="pwNew2">Repeteix la contrasenya nova</label><input type="password" id="pwNew2" autocomplete="new-password" minlength="4" required>
+    <div class="msg" id="pwMsg" role="status"></div>
+    <div class="row2"><button class="btn" type="button" id="pwCancel">Cancel·la</button><button class="btn pri" type="submit" id="pwOk">Desa</button></div>
+  </form>
+</div>
+
+<script src="hotel-sql/config.js"></script>
+<script src="curs.js"></script>
+<script>
+{
+const API = String(self.HOTEL_API || '').replace(/\/+$/, '');
+const C = self.CURS, OBERT_FN = self.CURS_OBERT;
+const PER_DEFECTE = { 'u5': true, 'u5/activitats': true, 'u5/activitats/hotel-sql': true };
+const $ = id => document.getElementById(id);
+const esc = v => String(v == null ? '' : v).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const LOCK = '<svg class="lock" viewBox="0 0 16 16" aria-hidden="true"><rect x="2.5" y="7" width="11" height="8" rx="2" fill="currentColor"/><path d="M5 7V5a3 3 0 0 1 6 0v2" fill="none" stroke="currentColor" stroke-width="1.8"/></svg>';
+const ls = { get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }, set(k, v) { try { localStorage.setItem(k, v); } catch (e) { /* res */ } }, del(k) { try { localStorage.removeItem(k); } catch (e) { /* res */ } } };
+
+let SES = null; try { SES = JSON.parse(ls.get('hotelsql.sessio') || 'null'); } catch (e) { SES = null; }
+let PROF = null; try { PROF = sessionStorage.getItem('hotelsql.prof'); } catch (e) { PROF = null; }
+let OBERT = null; try { OBERT = JSON.parse(ls.get('curs.obert') || 'null'); } catch (e) { OBERT = null; }
+
+document.title = C.titol + ' · ' + C.subtitol.replace(/^.*·\s*/, '');
+$('titol').textContent = C.titol; $('subtitol').textContent = C.subtitol; $('loginTitle').textContent = C.titol;
+
+async function api(path, opts, token) {
+  opts = opts || {};
+  const headers = { 'Content-Type': 'application/json' };
+  if (token) headers.Authorization = 'Bearer ' + token;
+  let r;
+  try { r = await fetch(API + path, Object.assign({}, opts, { headers })); }
+  catch (e) { const x = new Error('No hi ha connexió amb el servidor.'); x.status = 0; throw x; }
+  let j = {}; try { j = await r.json(); } catch (e) { /* res */ }
+  if (!r.ok) { const x = new Error(j.error || ('Error ' + r.status)); x.status = r.status; throw x; }
+  return j;
+}
+
+/* ---------- pintar ---------- */
+function banner(html, err) { $('banners').insertAdjacentHTML('beforeend', '<div class="banner' + (err ? ' err' : '') + '">' + html + '</div>'); }
+function renderWho() {
+  const w = $('who');
+  if (SES) {
+    w.innerHTML = '<span>' + esc(SES.nom || SES.usuari) + '</span><button class="btn" id="pwBtn">Canvia la contrasenya</button><button class="btn" id="outBtn">Surt</button>';
+    $('pwBtn').onclick = openPw; $('outBtn').onclick = logout;
+  } else if (PROF) {
+    w.innerHTML = '<a class="btn" href="professor.html">Torna al panell</a>';
+  } else w.innerHTML = '';
+}
+function itemHtml(a, sub, el) {
+  const ok = OBERT_FN(OBERT, a.id, sub, el.id);
+  const txt = '<span><b>' + esc(el.titol) + '</b>' + (el.desc ? '<small>' + esc(el.desc) + '</small>' : '') + '</span>';
+  if (ok) return '<a class="item" href="' + esc(el.url) + '">' + txt + '<span class="go">Obre →</span></a>';
+  return '<div class="item locked" aria-disabled="true">' + txt + '<span class="badge off">' + LOCK + 'Properament</span></div>';
+}
+function subHtml(a, sub, nom) {
+  const ok = OBERT_FN(OBERT, a.id, sub);
+  const els = a[sub] || [];
+  let body;
+  if (els.length) body = els.map(el => itemHtml(a, sub, el)).join('');
+  else body = '<p class="empty">' + (ok ? 'Encara no hi ha contingut.' : LOCK + 'Properament') + '</p>';
+  return '<section class="sub" aria-label="' + esc(nom) + '"><h3>' + (ok ? '' : LOCK) + esc(nom) + '</h3>' + body + '</section>';
+}
+function render() {
+  renderWho();
+  $('units').innerHTML = C.apartats.map((a, i) => {
+    const ok = OBERT_FN(OBERT, a.id);
+    return '<article class="unit' + (ok ? '' : ' off') + '" id="' + esc(a.id) + '"><header><div class="num">' + (i + 1) + '</div><h2>' + esc(a.titol) + '</h2>' +
+      (ok ? '<span class="badge on">Obert</span>' : '<span class="badge off">' + LOCK + 'Properament</span>') + '</header>' +
+      '<div class="subs">' + subHtml(a, 'teoria', 'Teoria') + subHtml(a, 'activitats', 'Activitats') + '</div></article>';
+  }).join('');
+  $('loginView').hidden = true; $('app').hidden = false;
+}
+
+/* ---------- càrrega ---------- */
+async function load() {
+  $('banners').innerHTML = '';
+  if (PROF && !SES) banner('<b>Vista prèvia del professor.</b> Així veuen el curs els alumnes amb el que tens obert ara.');
+  if (OBERT) render();   // pinta de seguida amb l'última còpia i després actualitza
+  try {
+    const j = await api('/api/curs', {}, SES ? SES.token : PROF);
+    OBERT = j.obert || {}; ls.set('curs.obert', JSON.stringify(OBERT));
+  } catch (e) {
+    if (e.status === 401 || e.status === 403) {
+      if (SES) { const u = SES.usuari; SES = null; ls.del('hotelsql.sessio'); showLogin('La sessió ha caducat. Torna a entrar, si us plau.', u); return; }
+      PROF = null; try { sessionStorage.removeItem('hotelsql.prof'); } catch (x) { /* res */ }
+      showLogin(); return;
+    }
+    if (e.status === 404) OBERT = OBERT || PER_DEFECTE;   // servidor encara sense la ruta del curs
+    else { OBERT = OBERT || PER_DEFECTE; banner('No s\'ha pogut actualitzar què hi ha obert (' + esc(e.message) + '). Es mostra l\'última informació desada.', true); }
+  }
+  render();
+}
+function showLogin(msg, user) {
+  $('app').hidden = true; $('loginView').hidden = false;
+  $('logMsg').textContent = msg || '';
+  if (user) $('logUser').value = user;
+  setTimeout(() => ($('logUser').value ? $('logPass') : $('logUser')).focus(), 50);
+}
+$('loginForm').addEventListener('submit', async ev => {
+  ev.preventDefault();
+  const usuari = $('logUser').value.trim(), contrasenya = $('logPass').value;
+  if (!usuari || !contrasenya) return;
+  $('logBtn').disabled = true; $('logMsg').textContent = '';
+  try {
+    const j = await api('/api/login', { method: 'POST', body: JSON.stringify({ usuari, contrasenya }) });
+    SES = { token: j.token, usuari: j.usuari, nom: j.nom };
+    ls.set('hotelsql.sessio', JSON.stringify(SES));
+    $('logPass').value = '';
+    await load();
+  } catch (e) { $('logMsg').textContent = e.message; }
+  finally { $('logBtn').disabled = false; }
+});
+function logout() {
+  SES = null; ls.del('hotelsql.sessio'); ls.del('curs.obert'); OBERT = null;
+  $('logPass').value = ''; showLogin('Has tancat la sessió.');
+}
+
+/* ---------- contrasenya ---------- */
+function openPw() { $('pwForm').reset(); $('pwMsg').textContent = ''; $('pwModal').classList.add('open'); setTimeout(() => $('pwOld').focus(), 50); }
+function closePw() { $('pwModal').classList.remove('open'); $('pwBtn') && $('pwBtn').focus(); }
+$('pwCancel').onclick = closePw;
+$('pwModal').addEventListener('keydown', e => { if (e.key === 'Escape') closePw(); });
+$('pwForm').addEventListener('submit', async ev => {
+  ev.preventDefault();
+  const msg = $('pwMsg');
+  if ($('pwNew').value !== $('pwNew2').value) { msg.className = 'msg err'; msg.textContent = 'Les dues contrasenyes noves no coincideixen.'; return; }
+  $('pwOk').disabled = true; msg.className = 'msg'; msg.textContent = 'Desant…';
+  try {
+    await api('/api/contrasenya', { method: 'POST', body: JSON.stringify({ actual: $('pwOld').value, nova: $('pwNew').value }) }, SES.token);
+    msg.className = 'msg ok'; msg.textContent = 'Contrasenya canviada.';
+    setTimeout(closePw, 1200);
+  } catch (e) { msg.className = 'msg err'; msg.textContent = e.message; }
+  finally { $('pwOk').disabled = false; }
+});
+
+/* ---------- inici ---------- */
+if (!API) { OBERT = PER_DEFECTE; render(); }
+else if (SES || PROF) load();
+else showLogin();
+}
+</script>
 </body>
 </html>

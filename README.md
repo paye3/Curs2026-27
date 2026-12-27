@@ -1,9 +1,10 @@
 # Curs 2026-27
 
-Materials del curs. De moment conté **Hotel SQL**, un playground gamificat per practicar consultes SQL sobre la base de dades d'una cadena hotelera.
+Portal del mòdul de **Bases de dades**: 8 apartats, cadascun amb Teoria i Activitats. El professorat decideix què està obert. De moment hi ha l'activitat **Hotel SQL** (apartat 5), un playground gamificat de consultes SQL sobre la base de dades d'una cadena hotelera.
 
-- Alumnat: `https://paye3.github.io/Curs2026-27/hotel-sql/`
-- Professorat: `https://paye3.github.io/Curs2026-27/hotel-sql/professor.html`
+- Alumnat: `https://paye3.github.io/Curs2026-27/` (un sol inici de sessió per a tot el curs)
+- Professorat, què està obert: `https://paye3.github.io/Curs2026-27/professor.html`
+- Professorat, alumnes i progrés de Hotel SQL: `https://paye3.github.io/Curs2026-27/hotel-sql/professor.html`
 
 ## Com funciona
 
@@ -18,9 +19,12 @@ Les consultes SQL s'executen al navegador de cada alumne (SQLite amb compatibili
 
 | Carpeta / fitxer | Què és |
 |---|---|
-| `hotel-sql/` | L'aplicació (pàgina, motor SQL, exercicis i dades). |
+| `index.html` | Portal de l'alumne: inici de sessió i els 8 apartats amb Teoria i Activitats. |
+| `professor.html` | Panell del curs: obrir i tancar apartats, subapartats i activitats. |
+| `curs.js` | Catàleg del curs: títols dels apartats i llista de teoria i activitats de cadascun. |
+| `hotel-sql/` | L'activitat Hotel SQL (pàgina, motor SQL, exercicis i dades). |
 | `hotel-sql/config.js` | L'adreça del Worker. És l'únic fitxer que s'ha de tocar en posar-ho en marxa. |
-| `hotel-sql/professor.html` | Panell del professorat. |
+| `hotel-sql/professor.html` | Alumnes (altes, contrasenyes) i progrés de Hotel SQL. |
 | `servidor/worker.js` | Codi del Cloudflare Worker. |
 
 ## Posada en marxa (una sola vegada, uns 20 minuts)
@@ -71,7 +75,7 @@ Si `HOTEL_API` és buit, l'aplicació funciona sense comptes: el progrés només
 
 ### 5. Donar d'alta l'alumnat
 
-Obre `hotel-sql/professor.html`, entra amb `ADMIN_PASSWORD` i escriu una línia per alumne:
+Obre `hotel-sql/professor.html` (o, des de `professor.html`, «Alumnes i progrés»), entra amb `ADMIN_PASSWORD` i escriu una línia per alumne:
 
 ```
 anna.puig; Anna Puig Serra; contrasenya
@@ -80,11 +84,25 @@ biel.mas; Biel Mas Ferrer;
 
 Si deixes la contrasenya en blanc, se'n genera una. Copia o descarrega les credencials en aquell moment: es desen xifrades i no es poden tornar a veure (sí que les pots restablir). Des del panell també pots desactivar alumnes, veure el progrés de cada un (exercicis resolts, on s'encallen, últimes consultes) i descarregar un CSV de la classe.
 
+### 6. Obrir el curs
+
+A `professor.html` hi ha un interruptor per a cada apartat, per a la seva Teoria i les seves Activitats, i per a cada element. Un element és accessible només si estan oberts ell, el seu subapartat i el seu apartat; la resta els alumnes ho veuen grisat amb «Properament». Els canvis s'apliquen en prémer **Desa els canvis** i es guarden a `curs.json` del repositori privat. Mentre no hagis desat res, només hi ha obert Hotel SQL.
+
+«Vista prèvia de l'alumne» mostra el portal tal com el veuen els alumnes. Si tanques Hotel SQL, un alumne que hi entri per l'adreça directa veu «Activitat tancada».
+
+## Afegir teoria i activitats
+
+El contingut es declara a `curs.js`: cada element de `teoria` o `activitats` és `{ id, titol, desc, url }`, amb `url` relativa a l'arrel (per exemple `teoria/u1/`). Un element nou surt **tancat** fins que l'obris al panell. No canviïs l'`id` d'un element un cop obert, perquè el panell el reconeix per l'`id`.
+
+## Actualitzar el servidor
+
+Quan canviï `servidor/worker.js`, a Cloudflare: Worker → *Edit code*, enganxa-hi el contingut de `https://raw.githubusercontent.com/paye3/Curs2026-27/main/servidor/worker.js` i prem **Deploy**. Les variables es mantenen. `…/api/ping` mostra la versió (ara `1.1`).
+
 ## Per a l'alumnat
 
-- Entra amb l'usuari i la contrasenya que t'ha donat el professorat. El progrés es desa al teu compte i el recuperes des de qualsevol ordinador.
+- Entra a `https://paye3.github.io/Curs2026-27/` amb l'usuari i la contrasenya que t'ha donat el professorat. Un cop dins, les activitats ja no et tornen a demanar la contrasenya. El progrés es desa al teu compte i el recuperes des de qualsevol ordinador.
 - Si ja havies començat abans amb un **codi de progrés** (`HSQL1:…` o `HSQL2:…`), ves a **Progrés → Importar** i enganxa'l: passarà al teu compte.
-- Pots canviar la contrasenya des de **Progrés**.
+- Pots canviar la contrasenya des del portal (botó a dalt) o des de Hotel SQL, a **Progrés**.
 
 ## Dades, seguretat i límits
 

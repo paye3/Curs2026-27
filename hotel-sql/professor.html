@@ -70,6 +70,7 @@ tr.off td{opacity:.5}
   <h1>Hotel SQL · Professorat<small id="srvInfo"></small></h1>
   <button class="btn" id="refresh">Actualitza</button>
   <button class="btn" id="csvBtn">Descarrega CSV</button>
+  <a class="btn" href="../professor.html" style="text-decoration:none">Panell del curs</a>
   <a class="btn" href="./" style="text-decoration:none">Obre el playground</a>
   <button class="btn" id="outBtn">Surt</button>
 </div></header>
@@ -90,7 +91,7 @@ tr.off td{opacity:.5}
 
   <div class="card" style="margin-top:16px">
     <h2>Donar d'alta alumnes</h2>
-    <p class="mute">Una línia per alumne: <code>usuari; Nom i cognoms; contrasenya</code>. Si deixes la contrasenya en blanc, se'n genera una. L'usuari només pot tenir lletres sense accents, números, punt, guió i guió baix. Si l'usuari ja existeix, se n'actualitzen el nom i la contrasenya.</p>
+    <p class="mute">Una línia per alumne: <code>usuari; Nom i cognoms; contrasenya</code>. Si deixes la contrasenya en blanc, se'n genera una. L'usuari pot ser el correu de l'alumne (lletres sense accents, números, punt, guió, guió baix i @). Si l'usuari ja existeix, se n'actualitzen el nom i la contrasenya.</p>
     <textarea id="bulk" placeholder="anna.puig; Anna Puig Serra; &#10;biel.mas; Biel Mas Ferrer; Hotel2027"></textarea>
     <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:10px"><button class="btn pri" id="addBtn">Dona'ls d'alta</button></div>
     <div class="msg" id="addMsg" role="status"></div>

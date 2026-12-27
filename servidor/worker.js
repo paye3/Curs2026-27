@@ -5,6 +5,7 @@
  *   usuaris.json          alumnes (contrasenyes xifrades amb PBKDF2)
  *   progres/<usuari>.json estat complet de cada alumne
  *   resum/<usuari>.json   resum petit per al panell del professor
+ *   curs.json             apartats, subapartats i activitats que el professor ha obert
  *
  * Variables i secrets del Worker (Settings → Variables and Secrets):
  *   GITHUB_TOKEN    secret · token "fine-grained" amb Contents: Read and write només sobre el repo privat
@@ -14,10 +15,13 @@
  *   BRANCH          text   · opcional, per defecte main
  */
 
-const VERSION = '1.0';
+const VERSION = '1.1';
 const SESSION_DAYS = 30;
 const PBKDF2_ITER = 5000;
 const MAX_STATE = 900000; // bytes de JSON per alumne
+// el que està obert mentre el professor no hagi desat res: només Hotel SQL (apartat 5, Activitats)
+const OBERT_PER_DEFECTE = { 'u5': true, 'u5/activitats': true, 'u5/activitats/hotel-sql': true };
+const CLAU_CURS = /^u\d{1,2}(\/(teoria|activitats)(\/[a-z0-9][a-z0-9-]{0,59})?)?$/;
 
 export default {
   async fetch(request, env) {
@@ -78,7 +82,30 @@ async function route(req, env) {
     return json(env, { ok: true });
   }
 
+  /* ---- portal del curs: què està obert (alumnes i professor) ---- */
+  if (p === '/api/curs' && m === 'GET') {
+    await auth(req, env, ['alumne', 'admin']);
+    const f = await ghGetFile(env, 'curs.json');
+    const d = f ? JSON.parse(f.text) : null;
+    return json(env, { obert: d && d.obert ? d.obert : OBERT_PER_DEFECTE, actualitzat: d ? d.actualitzat : null, perDefecte: !d });
+  }
+
   /* ---- professor ---- */
+  if (p === '/api/admin/curs' && m === 'PUT') {
+    await auth(req, env, 'admin');
+    const { obert } = await body(req);
+    if (!obert || typeof obert !== 'object' || Array.isArray(obert)) throw err(400, 'Falta l\'estat del curs.');
+    const net = {};
+    for (const [k, v] of Object.entries(obert)) {
+      if (!CLAU_CURS.test(k)) throw err(400, `Element del curs no vàlid: ${String(k).slice(0, 80)}`);
+      if (v === true) net[k] = true;
+    }
+    if (Object.keys(net).length > 2000) throw err(400, 'Massa elements.');
+    const f = await ghGetFile(env, 'curs.json');
+    const actualitzat = new Date().toISOString();
+    await ghPutFile(env, 'curs.json', JSON.stringify({ obert: net, actualitzat }, null, 2), f && f.sha, 'curs: elements oberts');
+    return json(env, { ok: true, obert: net, actualitzat });
+  }
   if (p === '/api/admin/login' && m === 'POST') {
     const { contrasenya } = await body(req);
     if (!safeEqual(String(contrasenya || ''), env.ADMIN_PASSWORD)) throw err(401, 'Contrasenya de professor incorrecta.');
@@ -173,7 +200,7 @@ async function auth(req, env, role) {
   let s;
   try { s = JSON.parse(new TextDecoder().decode(fromB64u(parts[1]))); } catch (e) { throw err(401, 'Cal tornar a iniciar sessió.'); }
   if (!s.exp || s.exp < Date.now()) throw err(401, 'La sessió ha caducat: torna a iniciar sessió.');
-  if (s.r !== role) throw err(403, 'No tens permís per fer això.');
+  if (!(Array.isArray(role) ? role.includes(s.r) : s.r === role)) throw err(403, 'No tens permís per fer això.');
   return s;
 }
 async function derive(env, password, saltB64, iter) {
