@@ -1,0 +1,652 @@
+<!DOCTYPE html>
+<html lang="ca">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>4. Normalització pas a pas · Tema 6 · Bases de dades</title>
+<meta name="robots" content="noindex">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../teoria.css">
+<style>
+.factura{background:#fff;color:#1a1a1a;border:1px solid var(--line);border-radius:10px;padding:22px 24px;font:14px/1.45 Inter,sans-serif;max-width:720px;margin:0 auto}
+.factura h4{font:700 20px "Space Grotesk",sans-serif;margin:0;color:#0a2540}
+.factura .cap{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin-bottom:14px}
+.factura .cap div{background:#f2f6fb;border-radius:8px;padding:10px 12px}
+.factura small{color:#53657a;display:block;font-size:12px;text-transform:uppercase;letter-spacing:.05em}
+.factura table{font-size:13px}.factura th{background:#0a2540;color:#fff}.factura td,.factura th{border-color:#d9e2ec}
+.factura .tot{margin-left:auto;width:min(320px,100%);margin-top:10px}
+.factura .tot td{padding:4px 8px}.factura .tot tr:last-child td{font-weight:700;font-size:15px;border-top:2px solid #0a2540}
+@media(max-width:600px){.factura .cap{grid-template-columns:minmax(0,1fr)}}
+</style>
+</head>
+<body data-apartat="u6" data-sub="teoria" data-element="pas-a-pas">
+<header class="top"><div class="in">
+  <div class="crumbs"><a href="../../">← Curs</a><span>Tema 6 · Normalització i importació / exportació</span><span>Apartat 4 de 8</span></div>
+  <h1>4. Normalització pas a pas</h1>
+  <p class="lead">Les formes normals diuen què ha de complir un esquema; aquest apartat explica com s'hi arriba. Seguirem un mètode de treball ordenat, normalitzarem una factura real de principi a fi, demostrarem que no s'ha perdut informació i veurem quan i com es fa el camí invers: la desnormalització.</p>
+</div></header>
+
+<div class="wrap">
+<nav class="toc" id="toc" aria-label="Índex de l'apartat"></nav>
+<article>
+
+<section class="obj">
+  <h2>Objectius de l'apartat</h2>
+  <ul>
+    <li>Aplicar un mètode sistemàtic per passar d'una taula inicial a un esquema en 3FN.</li>
+    <li>Normalitzar un document real (una factura) identificant-ne els atributs, les dependències i les dades històriques.</li>
+    <li>Comprovar que una descomposició és sense pèrdua, tant amb la regla teòrica com amb consultes SQL.</li>
+    <li>Decidir quan té sentit desnormalitzar i aplicar mecanismes que mantinguin la coherència de les dades redundants.</li>
+    <li>Reconèixer els errors més habituals en la normalització.</li>
+  </ul>
+</section>
+
+<h2 id="s4-1">4.1. Mètode de treball: de la taula inicial a la 3FN</h2>
+
+<p>Normalitzar no és endevinar taules. És un procés que, ben fet, sempre porta al mateix resultat partint de les mateixes dependències. El mètode que proposem té set passos i es pot aplicar tant a un full de càlcul heretat com a un document (una factura, un albarà, una fitxa) o a una taula existent.</p>
+
+<figure>
+<div class="fbox">
+<svg viewBox="0 0 780 470" width="780" role="img" aria-label="Diagrama de flux del mètode de normalització: reunir atributs, establir dependències, trobar claus, comprovar 1FN, 2FN, 3FN i FNBC, descomponent quan no es compleixen, i verificar.">
+  <defs><marker id="ar5" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10Z" style="fill:var(--ink)"/></marker>
+  <style>.st{fill:var(--card);stroke:var(--ink);stroke-width:1.5}.dc{fill:var(--goldbg);stroke:var(--ink);stroke-width:1.5}.fx{fill:var(--pinkbg);stroke:var(--pink);stroke-width:1.5}.ln{stroke:var(--ink);stroke-width:1.5;fill:none}</style></defs>
+  <g class="svgtxt" font-size="13">
+    <rect class="st" x="20" y="14" width="250" height="44" rx="10"/><text x="145" y="41" text-anchor="middle">1. Reunir tots els atributs</text>
+    <rect class="st" x="20" y="82" width="250" height="44" rx="10"/><text x="145" y="102" text-anchor="middle">2. Establir les dependències</text><text x="145" y="118" text-anchor="middle" font-size="11" style="fill:var(--mute)">regles del negoci + comprovació amb SQL</text>
+    <rect class="st" x="20" y="150" width="250" height="44" rx="10"/><text x="145" y="177" text-anchor="middle">3. Trobar les claus candidates</text>
+    <path class="ln" d="M145 58V82" marker-end="url(#ar5)"/><path class="ln" d="M145 126V150" marker-end="url(#ar5)"/><path class="ln" d="M145 194V222" marker-end="url(#ar5)"/>
+    <path class="dc" d="M145 222 L225 252 L145 282 L65 252 Z"/><text x="145" y="256" text-anchor="middle" font-weight="700">1FN?</text>
+    <path class="dc" d="M145 306 L225 336 L145 366 L65 336 Z"/><text x="145" y="340" text-anchor="middle" font-weight="700">2FN?</text>
+    <path class="dc" d="M145 390 L225 420 L145 450 L65 420 Z"/><text x="145" y="424" text-anchor="middle" font-weight="700">3FN?</text>
+    <path class="ln" d="M145 282V306" marker-end="url(#ar5)"/><text x="152" y="298" font-size="11">sí</text>
+    <path class="ln" d="M145 366V390" marker-end="url(#ar5)"/><text x="152" y="382" font-size="11">sí</text>
+    <rect class="fx" x="300" y="230" width="240" height="44" rx="10"/><text x="420" y="250" text-anchor="middle">Taula per a cada multivalor</text><text x="420" y="266" text-anchor="middle" font-size="11">o despivotar els grups repetitius</text>
+    <rect class="fx" x="300" y="314" width="240" height="44" rx="10"/><text x="420" y="334" text-anchor="middle">Taula per a cada part de la clau</text><text x="420" y="350" text-anchor="middle" font-size="11">que determina atributs</text>
+    <rect class="fx" x="300" y="398" width="240" height="44" rx="10"/><text x="420" y="418" text-anchor="middle">Taula per a cada determinant</text><text x="420" y="434" text-anchor="middle" font-size="11">no clau (queda com a clau forana)</text>
+    <path class="ln" d="M225 252H300" marker-end="url(#ar5)"/><text x="240" y="246" font-size="11">no</text>
+    <path class="ln" d="M225 336H300" marker-end="url(#ar5)"/><text x="240" y="330" font-size="11">no</text>
+    <path class="ln" d="M225 420H300" marker-end="url(#ar5)"/><text x="240" y="414" font-size="11">no</text>
+    <path class="ln" d="M540 252H570V200H145" style="stroke-dasharray:4 3"/><path class="ln" d="M540 336H580V200" style="stroke-dasharray:4 3"/><path class="ln" d="M540 420H590V200" style="stroke-dasharray:4 3"/>
+    <text x="600" y="214" font-size="11" style="fill:var(--mute)">tornar a comprovar</text><text x="600" y="228" font-size="11" style="fill:var(--mute)">cada taula nova</text>
+    <rect x="600" y="300" width="160" height="104" rx="10" style="fill:var(--greenbg);stroke:var(--green)" stroke-width="1.5"/>
+    <text x="680" y="324" text-anchor="middle" font-weight="700">7. Verificar</text>
+    <text x="680" y="344" text-anchor="middle" font-size="11">FNBC?</text>
+    <text x="680" y="360" text-anchor="middle" font-size="11">sense pèrdua (JOIN)?</text>
+    <text x="680" y="376" text-anchor="middle" font-size="11">dependències preservades?</text>
+    <text x="680" y="392" text-anchor="middle" font-size="11">claus i FK declarades</text>
+    <path class="ln" d="M145 450V462H680V404" marker-end="url(#ar5)"/><text x="400" y="458" font-size="11">sí</text>
+  </g>
+</svg>
+</div>
+<figcaption>Mètode de normalització per descomposició. Cada taula nova que es crea es torna a sotmetre a les comprovacions, fins que totes són en 3FN (o FNBC).</figcaption>
+</figure>
+
+<ol class="passos">
+<li><strong>Reunir tots els atributs.</strong> Fes una llista de totes les dades que apareixen a la font (columnes del full, camps del document). Dona'ls noms clars i únics, i detecta-hi de seguida els atributs <em>derivats</em> (totals, imports, edats, comptadors), que normalment no s'han de guardar. Aquesta llista, posada en una sola relació, s'anomena <dfn>relació universal</dfn>.</li>
+<li><strong>Establir les dependències funcionals.</strong> A partir de les regles del negoci (apartat 2.4), escriu les dependències i redueix-les a un recobriment mínim. Si tens dades, contrasta-les amb <code>GROUP BY</code> i <code>HAVING</code>.</li>
+<li><strong>Trobar les claus candidates</strong> amb el tancament (apartat 2.3) i marca els atributs principals.</li>
+<li><strong>1FN.</strong> Elimina els valors multivalor i els grups repetitius.</li>
+<li><strong>2FN.</strong> Per a cada dependència parcial, crea una taula amb la part de la clau i els atributs que en depenen.</li>
+<li><strong>3FN.</strong> Per a cada dependència transitiva, crea una taula amb el determinant com a clau i deixa'l com a clau forana a la taula d'origen. Comprova també la FNBC.</li>
+<li><strong>Verificar.</strong> Comprova que totes les taules són en 3FN/FNBC, que la descomposició és sense pèrdua, que les dependències es poden garantir amb claus i que has declarat totes les claus primàries, alternatives i foranes.</li>
+</ol>
+
+<div class="box idea"><b>Un camí alternatiu: la síntesi</b>
+<p>Hi ha un segon mètode, anomenat <dfn>síntesi</dfn> (algorisme de Bernstein), que en lloc de partir una relació gran construeix les taules directament a partir de les dependències: (1) es calcula un recobriment mínim; (2) es crea una taula per a cada determinant, amb el determinant com a clau i tots els atributs que en depenen; (3) si cap taula no conté una clau candidata de la relació original, se n'afegeix una amb aquesta clau. El resultat és sempre en 3FN, sense pèrdua i preservant les dependències. Per exemple, amb les dependències de <code>MATRICULES</code> s'obtenen directament <code>(dni, alumne, telefon, cicle)</code>, <code>(codi_modul, modul, hores, professor)</code>, <code>(professor, despatx)</code> i <code>(dni, codi_modul, nota)</code>: exactament el resultat de l'apartat 3.</p>
+</div>
+
+<h3 id="s4-1-consells">Consells pràctics</h3>
+
+<ul>
+<li><strong>Treballa amb dades d'exemple.</strong> Escriure quatre o cinc files realistes al costat de l'esquema fa visibles les repeticions i ajuda a descobrir dependències que no s'havien dit.</li>
+<li><strong>Desconfia dels noms.</strong> Dues columnes amb el mateix nom (<code>nom</code> a <code>Client</code> i <code>nom</code> a <code>Article</code>) no són el mateix atribut; i dues columnes amb noms diferents (<code>codi_client</code> i <code>nif</code>) poden ser-ho.</li>
+<li><strong>Pregunta pel temps.</strong> Per a cada atribut, pregunta't si pot canviar i si el valor antic s'ha de conservar. És la manera de detectar les dades històriques, que és l'error més freqüent en normalitzar documents.</li>
+<li><strong>Normalitza primer i decideix després.</strong> Arriba sempre a la 3FN. Si després vols desnormalitzar alguna cosa (apartat 4.4), que sigui una decisió conscient sobre un esquema correcte, no una dependència que se t'ha escapat.</li>
+</ul>
+
+<h2 id="s4-2">4.2. Exemple guiat complet: una factura</h2>
+
+<p>Una empresa de subministraments informàtics, <em>Subministraments Tramuntana SL</em> (fictícia), emet les factures amb un programa antic que les guarda en un sol fitxer pla. Volem dissenyar la base de dades nova a partir del document. Aquesta és una de les factures:</p>
+
+<figure>
+<div class="fbox">
+<div class="factura">
+  <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap;margin-bottom:14px">
+    <div><h4>Subministraments Tramuntana SL</h4><div style="color:#53657a;font-size:12px">NIF B07000000 · Polígon Son Castelló · 07009 Palma</div></div>
+    <div style="text-align:right"><small>Factura</small><b style="font-size:18px">2026/0457</b><div style="font-size:12px;color:#53657a">Data: 18/11/2026</div></div>
+  </div>
+  <div class="cap">
+    <div><small>Client</small><b>Acadèmia Ses Fonts SL</b><br>NIF B07123456<br>C. de la Mar, 3<br>07620 Llucmajor (Illes Balears)</div>
+    <div><small>Pagament</small>Transferència bancària<br>Venciment: 18/12/2026</div>
+  </div>
+  <div class="tw"><table>
+    <thead><tr><th>Línia</th><th>Codi</th><th>Descripció</th><th class="num">Quant.</th><th class="num">Preu</th><th class="num">Dte.</th><th class="num">IVA</th><th class="num">Import</th></tr></thead>
+    <tbody>
+      <tr><td>1</td><td>RAT-01</td><td>Ratolí òptic USB</td><td class="num">10</td><td class="num">8,50</td><td class="num">0 %</td><td class="num">21 %</td><td class="num">85,00</td></tr>
+      <tr><td>2</td><td>TEC-02</td><td>Teclat català USB</td><td class="num">10</td><td class="num">14,90</td><td class="num">0 %</td><td class="num">21 %</td><td class="num">149,00</td></tr>
+      <tr><td>3</td><td>LLI-07</td><td>Llibre «SQL per a tothom»</td><td class="num">5</td><td class="num">22,00</td><td class="num">5 %</td><td class="num">4 %</td><td class="num">104,50</td></tr>
+      <tr><td>4</td><td>CAB-01</td><td>Cable HDMI 2 m</td><td class="num">12</td><td class="num">4,25</td><td class="num">10 %</td><td class="num">21 %</td><td class="num">45,90</td></tr>
+    </tbody>
+  </table></div>
+  <table class="tot">
+    <tr><td>Base imposable 21 %</td><td class="num">279,90</td></tr>
+    <tr><td>IVA 21 %</td><td class="num">58,78</td></tr>
+    <tr><td>Base imposable 4 %</td><td class="num">104,50</td></tr>
+    <tr><td>IVA 4 %</td><td class="num">4,18</td></tr>
+    <tr><td>Total factura</td><td class="num">447,36 €</td></tr>
+  </table>
+</div>
+</div>
+<figcaption>Factura d'exemple. Totes les dades (empresa, client i articles) són inventades.</figcaption>
+</figure>
+
+<h3 id="s4-2-pas1">Pas 1. Reunir els atributs</h3>
+
+<p>Recorrem el document de dalt a baix i anotem cada dada. Les dades de l'empresa emissora (nom, NIF, adreça) són sempre les mateixes: són configuració de l'aplicació, no informació de cada factura, i les deixem fora. La resta, agrupades per zona del document:</p>
+
+<div class="tw"><table>
+<thead><tr><th>Zona</th><th>Atributs</th><th>Observacions</th></tr></thead>
+<tbody>
+<tr><td>Capçalera</td><td><code>num_factura</code>, <code>data</code>, <code>forma_pagament</code>, <code>venciment</code></td><td>Una vegada per factura</td></tr>
+<tr><td>Client</td><td><code>nif_client</code>, <code>nom_client</code>, <code>adreca</code>, <code>codi_postal</code>, <code>poblacio</code>, <code>provincia</code></td><td>Una vegada per factura</td></tr>
+<tr><td>Línies</td><td><code>num_linia</code>, <code>codi_article</code>, <code>descripcio</code>, <code>quantitat</code>, <code>preu_unitari</code>, <code>descompte</code>, <code>percentatge_iva</code>, <code>import_linia</code></td><td>Es repeteixen: <strong>grup repetitiu</strong></td></tr>
+<tr><td>Totals</td><td><code>base_21</code>, <code>iva_21</code>, <code>base_4</code>, <code>iva_4</code>, <code>total</code></td><td>Tots <strong>derivats</strong> de les línies</td></tr>
+</tbody></table></div>
+
+<p>Els totals i l'import de cada línia es poden calcular a partir de la quantitat, el preu, el descompte i el percentatge d'IVA. Per tant, de moment no els guardem (més endavant discutirem si convé fer-ho per motius legals o de rendiment). Fixeu-vos també que els totals per tipus d'IVA (<code>base_21</code>, <code>base_4</code>) són en si mateixos un grup repetitiu disfressat: si el govern crea un tipus del 10 %, caldria una columna nova.</p>
+
+<p>La relació universal, amb el grup repetitiu marcat entre claus, és:</p>
+
+<div class="esq"><div><b>FACTURA</b>(num_factura, data, forma_pagament, venciment, nif_client, nom_client, adreca, codi_postal, poblacio, provincia, { num_linia, codi_article, descripcio, quantitat, preu_unitari, descompte, percentatge_iva })</div></div>
+
+<h3 id="s4-2-pas2">Pas 2. Establir les dependències</h3>
+
+<p>Parlem amb l'administració de l'empresa, que ens explica el funcionament:</p>
+
+<div class="tw"><table>
+<thead><tr><th>Regla explicada per l'empresa</th><th>Dependència</th></tr></thead>
+<tbody>
+<tr><td>Cada factura té un número únic, una data, una forma de pagament, un venciment i un sol client.</td><td><code>num_factura → data, forma_pagament, venciment, nif_client</code></td></tr>
+<tr><td>Del client guardem el nom fiscal i l'adreça.</td><td><code>nif_client → nom_client, adreca, codi_postal</code></td></tr>
+<tr><td>El codi postal determina la població i la província (per als clients, tots de les Balears).</td><td><code>codi_postal → poblacio, provincia</code></td></tr>
+<tr><td>Cada línia d'una factura és d'un article, amb una quantitat i un descompte negociat en aquella venda.</td><td><code>num_factura, num_linia → codi_article, quantitat, descompte</code></td></tr>
+<tr><td>Cada article té un codi, una descripció, un preu de tarifa i un tipus d'IVA (general, reduït o superreduït).</td><td><code>codi_article → descripcio, preu_actual, codi_iva</code></td></tr>
+<tr><td>El percentatge de cada tipus d'IVA el fixa la llei i canvia de tant en tant.</td><td><code>codi_iva → percentatge</code> (el vigent)</td></tr>
+<tr><td>A la factura s'hi escriu el preu i l'IVA que s'han aplicat <em>aquell dia</em>; no han de canviar si després canvia la tarifa o la llei.</td><td><code>num_factura, num_linia → preu_unitari, percentatge_iva</code></td></tr>
+</tbody></table></div>
+
+<p>Les dues últimes files són la clau d'aquest exemple, i el motiu pel qual l'hem triat. Hi ha <strong>dos preus</strong> i <strong>dos percentatges d'IVA</strong> diferents:</p>
+
+<div class="cols">
+<div><h4>Dades vigents (de l'article)</h4><p><code>preu_actual</code>: el preu de tarifa avui. <code>codi_iva</code> i el seu <code>percentatge</code> vigent. Si canvien, els pressupostos i factures <em>nous</em> han d'usar el valor nou.</p></div>
+<div><h4>Dades històriques (de la línia)</h4><p><code>preu_unitari</code> i <code>percentatge_iva</code>: els que es van aplicar en aquella factura. Una factura emesa és un document legal i no pot canviar si demà puja el preu o l'IVA.</p></div>
+</div>
+
+<p>Si haguéssim escrit <code>codi_article → preu_unitari</code>, la normalització hauria tret el preu de la línia i l'hauria posat a l'article; aleshores, en apujar la tarifa, totes les factures antigues canviarien d'import. És exactament el mateix raonament que vam fer amb <code>Reserves_Serveis.preu_unitari</code> a l'hotel (apartat 1.2).</p>
+
+<figure>
+<div class="fbox">
+<div class="dfd" data-at="num_factura,num_linia,data,nif_client,codi_postal,poblacio,codi_article,descripcio,quantitat"
+     data-k="num_factura,num_linia"
+     data-df="num_factura,num_linia>codi_article,quantitat:c; num_factura>data,nif_client:p; nif_client>codi_postal:t; codi_postal>poblacio:t; codi_article>descripcio:t"></div>
+</div>
+<figcaption>Diagrama de dependències (simplificat) de la factura un cop resolt el grup repetitiu: completes (verd), parcials (taronja) i transitives (rosa). Per claredat s'han omès atributs que es comporten igual que un dels dibuixats: forma_pagament i venciment com data; nom_client i adreca com codi_postal; provincia com poblacio; preu_unitari, descompte i percentatge_iva com quantitat.</figcaption>
+</figure>
+
+<h3 id="s4-2-pas3">Pas 3. Claus candidates</h3>
+
+<p>Després de resoldre el grup repetitiu (pas 4), la relació té una fila per línia de factura. Els atributs que no apareixen a cap part dreta són <code>num_factura</code> i <code>num_linia</code>; el seu tancament inclou tots els atributs (comproveu-ho aplicant les dependències en ordre). Per tant, l'única clau candidata és <code>(num_factura, num_linia)</code>. Una alternativa seria <code>(num_factura, codi_article)</code>, però l'empresa ens diu que un mateix article pot aparèixer en dues línies d'una factura (per exemple, amb descomptes diferents), i per tant no és clau.</p>
+
+<h3 id="s4-2-pas4">Pas 4. Primera forma normal</h3>
+
+<p>El grup repetitiu de les línies es resol fent una fila per línia: cada fila conté les dades de la capçalera i del client <em>repetides</em> i les dades d'una línia. Mostrem dues factures perquè es vegin bé les repeticions:</p>
+
+<p class="tcap">FACTURA_1FN <small>Clau: (num_factura, num_linia). Algunes columnes omeses per espai.</small></p>
+<div class="tw"><table class="d">
+<thead><tr><th class="pk">num_factura</th><th class="pk">num_linia</th><th>data</th><th>nif_client</th><th>nom_client</th><th>codi_postal</th><th>poblacio</th><th>codi_article</th><th>descripcio</th><th class="num">quantitat</th><th class="num">preu_unitari</th><th class="num">descompte</th><th class="num">percentatge_iva</th></tr></thead>
+<tbody>
+<tr><td>2026/0457</td><td>1</td><td>2026-11-18</td><td>B07123456</td><td>Acadèmia Ses Fonts SL</td><td>07620</td><td>Llucmajor</td><td>RAT-01</td><td>Ratolí òptic USB</td><td class="num">10</td><td class="num">8.50</td><td class="num">0</td><td class="num">21</td></tr>
+<tr><td>2026/0457</td><td>2</td><td class="r">2026-11-18</td><td class="r">B07123456</td><td class="r">Acadèmia Ses Fonts SL</td><td class="r">07620</td><td class="r">Llucmajor</td><td>TEC-02</td><td>Teclat català USB</td><td class="num">10</td><td class="num">14.90</td><td class="num">0</td><td class="num">21</td></tr>
+<tr><td>2026/0457</td><td>3</td><td class="r">2026-11-18</td><td class="r">B07123456</td><td class="r">Acadèmia Ses Fonts SL</td><td class="r">07620</td><td class="r">Llucmajor</td><td>LLI-07</td><td>Llibre «SQL per a tothom»</td><td class="num">5</td><td class="num">22.00</td><td class="num">5</td><td class="num">4</td></tr>
+<tr><td>2026/0457</td><td>4</td><td class="r">2026-11-18</td><td class="r">B07123456</td><td class="r">Acadèmia Ses Fonts SL</td><td class="r">07620</td><td class="r">Llucmajor</td><td>CAB-01</td><td>Cable HDMI 2 m</td><td class="num">12</td><td class="num">4.25</td><td class="num">10</td><td class="num">21</td></tr>
+<tr><td>2026/0458</td><td>1</td><td>2026-11-19</td><td>B07654321</td><td>Bar Es Pou SL</td><td>07001</td><td>Palma</td><td>RAT-01</td><td class="r">Ratolí òptic USB</td><td class="num">2</td><td class="num">8.50</td><td class="num">0</td><td class="num">21</td></tr>
+<tr><td>2026/0458</td><td>2</td><td class="r">2026-11-19</td><td class="r">B07654321</td><td class="r">Bar Es Pou SL</td><td class="r">07001</td><td class="r">Palma</td><td>CAB-01</td><td class="r">Cable HDMI 2 m</td><td class="num">1</td><td class="num">4.25</td><td class="num">0</td><td class="num">21</td></tr>
+</tbody></table></div>
+
+<p>És en 1FN (cap cel·la amb llistes, cap grup repetitiu, clau definida), però les repeticions acolorides delaten les dependències parcials i transitives.</p>
+
+<h3 id="s4-2-pas5">Pas 5. Segona forma normal</h3>
+
+<p>La part <code>num_factura</code> de la clau determina <code>data</code>, <code>forma_pagament</code>, <code>venciment</code> i <code>nif_client</code> (i, a través seu, totes les dades del client). Són dependències parcials. Les traiem a una taula pròpia:</p>
+
+<div class="esq">
+<div><b>Factura</b>(<u>num_factura</u>, data, forma_pagament, venciment, nif_client, nom_client, adreca, codi_postal, poblacio, provincia)</div>
+<div><b>Linia_Factura</b>(<u><i>num_factura</i>, num_linia</u>, codi_article, descripcio, quantitat, preu_unitari, descompte, percentatge_iva)</div>
+</div>
+
+<p>Atenció: <code>descripcio</code> depèn de <code>codi_article</code>, que no és part de la clau sinó un atribut no principal. Per tant, no és una dependència parcial sinó transitiva, i es queda a <code>Linia_Factura</code> fins al pas següent. Ara les dues taules són en 2FN: <code>Factura</code> té clau simple, i a <code>Linia_Factura</code> cap atribut no principal depèn només de <code>num_factura</code> o només de <code>num_linia</code>.</p>
+
+<h3 id="s4-2-pas6">Pas 6. Tercera forma normal</h3>
+
+<p>Revisem cada taula amb la regla de Zaniolo (per a cada <code>X → A</code>, <code>X</code> superclau o <code>A</code> principal):</p>
+
+<div class="tw"><table>
+<thead><tr><th>Taula</th><th>Dependència</th><th>Determinant superclau?</th><th>Acció</th></tr></thead>
+<tbody>
+<tr><td>Factura</td><td><code>nif_client → nom_client, adreca, codi_postal</code></td><td class="r">No</td><td>Taula <code>Client</code></td></tr>
+<tr><td>Factura</td><td><code>codi_postal → poblacio, provincia</code></td><td class="r">No</td><td>Taula <code>Codi_Postal</code></td></tr>
+<tr><td>Linia_Factura</td><td><code>codi_article → descripcio</code></td><td class="r">No</td><td>Taula <code>Article</code> (amb <code>preu_actual</code> i <code>codi_iva</code>)</td></tr>
+<tr><td>Article</td><td><code>codi_iva → percentatge</code></td><td class="r">No</td><td>Taula <code>Tipus_IVA</code></td></tr>
+</tbody></table></div>
+
+<p>Observeu l'ordre: en treure <code>Client</code> de <code>Factura</code>, la dependència <code>codi_postal → poblacio</code> passa a <code>Client</code>, i és allà on cal resoldre-la. Cada taula nova es torna a comprovar, tal com indica el diagrama de flux.</p>
+
+<h3 id="s4-2-final">Esquema final</h3>
+
+<div class="esq">
+<div><b>Codi_Postal</b>(<u>codi_postal</u>, poblacio, provincia)</div>
+<div><b>Client</b>(<u>nif</u>, nom, adreca, <i>codi_postal</i>)</div>
+<div><b>Tipus_IVA</b>(<u>codi_iva</u>, percentatge)</div>
+<div><b>Article</b>(<u>codi_article</u>, descripcio, preu_actual, <i>codi_iva</i>)</div>
+<div><b>Factura</b>(<u>num_factura</u>, data, <i>nif_client</i>, forma_pagament, venciment)</div>
+<div><b>Linia_Factura</b>(<u><i>num_factura</i>, num_linia</u>, <i>codi_article</i>, quantitat, preu_unitari, descompte, percentatge_iva)</div>
+</div>
+
+<figure>
+<div class="fbox">
+<svg viewBox="0 0 780 300" width="780" role="img" aria-label="Esquema relacional final de la factura: Codi_Postal 1 a N Client; Client 1 a N Factura; Factura 1 a N Linia_Factura; Article 1 a N Linia_Factura; Tipus_IVA 1 a N Article.">
+  <defs><style>.tb{fill:var(--card);stroke:var(--ink);stroke-width:1.4}.th{fill:var(--navy)}.cn{stroke:var(--ink);stroke-width:1.4;fill:none}</style></defs>
+  <g class="svgtxt" font-size="12" font-family="JetBrains Mono, monospace">
+    <rect class="tb" x="20" y="20" width="170" height="92" rx="8"/><rect class="th" x="20" y="20" width="170" height="24" rx="8"/><rect class="th" x="20" y="34" width="170" height="10"/>
+    <text x="105" y="37" text-anchor="middle" font-family="Inter" font-weight="700" style="fill:#fff">Codi_Postal</text>
+    <text x="30" y="62" text-decoration="underline">codi_postal</text><text x="30" y="80">poblacio</text><text x="30" y="98">provincia</text>
+    <rect class="tb" x="20" y="170" width="170" height="110" rx="8"/><rect class="th" x="20" y="170" width="170" height="24" rx="8"/><rect class="th" x="20" y="184" width="170" height="10"/>
+    <text x="105" y="187" text-anchor="middle" font-family="Inter" font-weight="700" style="fill:#fff">Client</text>
+    <text x="30" y="212" text-decoration="underline">nif</text><text x="30" y="230">nom</text><text x="30" y="248">adreca</text><text x="30" y="266" font-style="italic">codi_postal</text>
+    <rect class="tb" x="250" y="170" width="180" height="110" rx="8"/><rect class="th" x="250" y="170" width="180" height="24" rx="8"/><rect class="th" x="250" y="184" width="180" height="10"/>
+    <text x="340" y="187" text-anchor="middle" font-family="Inter" font-weight="700" style="fill:#fff">Factura</text>
+    <text x="260" y="212" text-decoration="underline">num_factura</text><text x="260" y="230">data</text><text x="260" y="248" font-style="italic">nif_client</text><text x="260" y="266">forma_pagament, …</text>
+    <rect class="tb" x="490" y="150" width="270" height="140" rx="8"/><rect class="th" x="490" y="150" width="270" height="24" rx="8"/><rect class="th" x="490" y="164" width="270" height="10"/>
+    <text x="625" y="167" text-anchor="middle" font-family="Inter" font-weight="700" style="fill:#fff">Linia_Factura</text>
+    <text x="500" y="192"><tspan text-decoration="underline" font-style="italic">num_factura</tspan>, <tspan text-decoration="underline">num_linia</tspan></text>
+    <text x="500" y="210" font-style="italic">codi_article</text><text x="500" y="228">quantitat, descompte</text><text x="500" y="246">preu_unitari</text><text x="500" y="264">percentatge_iva</text>
+    <text x="500" y="282" font-family="Inter" font-size="11" style="fill:var(--mute)">← dades històriques de la venda</text>
+    <rect class="tb" x="490" y="20" width="180" height="92" rx="8"/><rect class="th" x="490" y="20" width="180" height="24" rx="8"/><rect class="th" x="490" y="34" width="180" height="10"/>
+    <text x="580" y="37" text-anchor="middle" font-family="Inter" font-weight="700" style="fill:#fff">Article</text>
+    <text x="500" y="62" text-decoration="underline">codi_article</text><text x="500" y="80">descripcio, preu_actual</text><text x="500" y="98" font-style="italic">codi_iva</text>
+    <rect class="tb" x="250" y="20" width="180" height="74" rx="8"/><rect class="th" x="250" y="20" width="180" height="24" rx="8"/><rect class="th" x="250" y="34" width="180" height="10"/>
+    <text x="340" y="37" text-anchor="middle" font-family="Inter" font-weight="700" style="fill:#fff">Tipus_IVA</text>
+    <text x="260" y="62" text-decoration="underline">codi_iva</text><text x="260" y="80">percentatge</text>
+    <path class="cn" d="M105 112V170"/><text x="112" y="128" font-family="Inter" font-weight="700">1</text><text x="112" y="164" font-family="Inter" font-weight="700">N</text>
+    <path class="cn" d="M190 225H250"/><text x="196" y="218" font-family="Inter" font-weight="700">1</text><text x="238" y="218" font-family="Inter" font-weight="700">N</text>
+    <path class="cn" d="M430 225H490"/><text x="436" y="218" font-family="Inter" font-weight="700">1</text><text x="478" y="218" font-family="Inter" font-weight="700">N</text>
+    <path class="cn" d="M580 112V150"/><text x="587" y="128" font-family="Inter" font-weight="700">1</text><text x="587" y="146" font-family="Inter" font-weight="700">N</text>
+    <path class="cn" d="M430 57H490"/><text x="436" y="50" font-family="Inter" font-weight="700">1</text><text x="478" y="50" font-family="Inter" font-weight="700">N</text>
+  </g>
+</svg>
+</div>
+<figcaption>Esquema final en 3FN de la facturació, amb les relacions 1:N entre taules (claus foranes en cursiva).</figcaption>
+</figure>
+
+<p>Comprovem que és en FNBC: a cada taula, l'únic determinant no trivial és la clau primària. Per tant, l'esquema és en FNBC (i, per tant, en 3FN).</p>
+
+<h3 id="s4-2-sql">Implementació i consultes</h3>
+
+<pre class="sql" data-t="SQL · esquema de facturació">CREATE TABLE Codi_Postal (
+  codi_postal CHAR(5)     PRIMARY KEY,
+  poblacio    VARCHAR(80) NOT NULL,
+  provincia   VARCHAR(60) NOT NULL
+);
+CREATE TABLE Client (
+  nif         CHAR(9)      PRIMARY KEY,
+  nom         VARCHAR(120) NOT NULL,
+  adreca      VARCHAR(150) NOT NULL,
+  codi_postal CHAR(5)      NOT NULL,
+  FOREIGN KEY (codi_postal) REFERENCES Codi_Postal(codi_postal)
+);
+CREATE TABLE Tipus_IVA (
+  codi_iva    VARCHAR(12)  PRIMARY KEY,           -- 'general', 'reduit', 'superreduit'
+  percentatge DECIMAL(4,2) NOT NULL
+);
+CREATE TABLE Article (
+  codi_article VARCHAR(10)   PRIMARY KEY,
+  descripcio   VARCHAR(120)  NOT NULL,
+  preu_actual  DECIMAL(10,2) NOT NULL,
+  codi_iva     VARCHAR(12)   NOT NULL,
+  FOREIGN KEY (codi_iva) REFERENCES Tipus_IVA(codi_iva)
+);
+CREATE TABLE Factura (
+  num_factura    VARCHAR(12) PRIMARY KEY,
+  data           DATE        NOT NULL,
+  nif_client     CHAR(9)     NOT NULL,
+  forma_pagament VARCHAR(30) NOT NULL,
+  venciment      DATE        NOT NULL,
+  FOREIGN KEY (nif_client) REFERENCES Client(nif)
+);
+CREATE TABLE Linia_Factura (
+  num_factura     VARCHAR(12),
+  num_linia       TINYINT,
+  codi_article    VARCHAR(10)   NOT NULL,
+  quantitat       DECIMAL(10,2) NOT NULL,
+  preu_unitari    DECIMAL(10,2) NOT NULL,          -- preu aplicat en aquesta venda
+  descompte       DECIMAL(5,2)  NOT NULL DEFAULT 0,
+  percentatge_iva DECIMAL(4,2)  NOT NULL,          -- IVA aplicat en aquesta venda
+  PRIMARY KEY (num_factura, num_linia),
+  FOREIGN KEY (num_factura)  REFERENCES Factura(num_factura) ON DELETE CASCADE,
+  FOREIGN KEY (codi_article) REFERENCES Article(codi_article)
+);</pre>
+
+<p>En crear una línia nova, l'aplicació copia el preu i l'IVA vigents a la línia. És una còpia <em>intencionada</em>: a partir d'aquell moment són dades diferents de les de l'article.</p>
+
+<pre class="sql" data-t="SQL · afegir una línia amb el preu i l'IVA vigents">INSERT INTO Linia_Factura (num_factura, num_linia, codi_article, quantitat, preu_unitari, descompte, percentatge_iva)
+SELECT '2026/0458', 3, a.codi_article, 4, a.preu_actual, 0, t.percentatge
+FROM Article a
+JOIN Tipus_IVA t ON t.codi_iva = a.codi_iva
+WHERE a.codi_article = 'TEC-02';</pre>
+
+<p>Els imports i els totals, que no hem guardat, es calculen a partir de les línies. La consulta següent reprodueix el desglossament d'IVA de la factura 2026/0457:</p>
+
+<pre class="sql" data-t="SQL · bases i quotes d'IVA d'una factura">SELECT percentatge_iva,
+       SUM(ROUND(quantitat * preu_unitari * (1 - descompte / 100), 2)) AS base,
+       ROUND(SUM(ROUND(quantitat * preu_unitari * (1 - descompte / 100), 2)) * percentatge_iva / 100, 2) AS quota
+FROM Linia_Factura
+WHERE num_factura = '2026/0457'
+GROUP BY percentatge_iva;</pre>
+<pre class="out">+-----------------+--------+-------+
+| percentatge_iva | base   | quota |
++-----------------+--------+-------+
+|            4.00 | 104.50 |  4.18 |
+|           21.00 | 279.90 | 58.78 |
++-----------------+--------+-------+</pre>
+
+<p>I el total: 104,50 + 4,18 + 279,90 + 58,78 = <strong>447,36 €</strong>, exactament el de la factura. A més, el desglossament per tipus d'IVA ja no depèn d'un nombre fix de columnes: si apareix un tipus nou, la consulta el mostrarà sense tocar l'esquema.</p>
+
+<div class="box nota"><b>I si cal guardar els totals?</b>
+<p>En facturació hi ha bons motius per guardar els totals d'una factura un cop emesa: la normativa exigeix que el document sigui immutable, els programes de comptabilitat els llegeixen milers de vegades i el càlcul amb arrodoniments pot variar si es canvia la consulta. És un cas típic de <strong>desnormalització justificada</strong>: es guarden els totals a <code>Factura</code> en el moment d'emetre-la, i a partir d'aquí la factura (i les seves línies) es bloquegen per a modificació. L'apartat 4.4 explica com fer-ho sense perdre la coherència.</p>
+</div>
+
+<h2 id="s4-3">4.3. Descomposició sense pèrdua: recuperar la taula original amb JOIN</h2>
+
+<p>Cada pas de la normalització substitueix una relació per diverses relacions més petites. Perquè aquesta substitució sigui legítima, cal que no es perdi informació: a partir de les relacions noves s'ha de poder reconstruir exactament la relació original.</p>
+
+<div class="box def"><b>Definició</b>
+<p>Una descomposició de <code>R</code> en <code>R₁, R₂, …, Rₙ</code> és <dfn>sense pèrdua</dfn> (o de combinació sense pèrdua, <em>lossless join</em>) si, per a tota extensió vàlida de <code>R</code>, la combinació natural de les projeccions dona exactament <code>R</code>:</p>
+<p style="text-align:center"><code>π<sub>R₁</sub>(R) ⋈ π<sub>R₂</sub>(R) ⋈ … ⋈ π<sub>Rₙ</sub>(R) = R</code></p>
+</div>
+
+<p>Atenció al nom, que pot confondre: en una descomposició «amb pèrdua» no es perden files, sinó que se'n <strong>guanyen</strong>. La combinació genera files que no eren a l'original, anomenades <dfn>tuples espúries</dfn>, i com que no sabem quines són les bones, hem perdut informació sobre quines combinacions eren certes.</p>
+
+<h3 id="s4-3-regla">La regla per a dues relacions</h3>
+
+<div class="box def"><b>Teorema (Heath, 1971)</b>
+<p>La descomposició de <code>R</code> en <code>R₁</code> i <code>R₂</code> és sense pèrdua si i només si els atributs comuns determinen funcionalment tots els atributs d'una de les dues:</p>
+<p style="text-align:center"><code>(R₁ ∩ R₂) → R₁</code> &nbsp;o bé&nbsp; <code>(R₁ ∩ R₂) → R₂</code></p>
+<p>És a dir: l'atribut (o atributs) pel qual es fa el <code>JOIN</code> ha de ser clau d'almenys una de les dues relacions.</p>
+</div>
+
+<p>Totes les descomposicions que hem fet compleixen la regla, perquè sempre hem posat el determinant com a clau de la taula nova i l'hem deixat com a clau forana a l'antiga. Per exemple, <code>Factura</code> i <code>Linia_Factura</code> comparteixen <code>num_factura</code>, que és clau de <code>Factura</code>. Per a descomposicions en més de dues relacions, es comprova aplicant la regla parella a parella, en l'ordre en què s'han fet les descomposicions.</p>
+
+<h3 id="s4-3-perdua">Un exemple amb pèrdua</h3>
+
+<p>Vegem què passa si es descompon malament. Partim de <code>MATRICULES</code> (12 files) i, per error, la dividim en dues taules que comparteixen <code>professor</code>:</p>
+
+<div class="esq">
+<div><b>P1</b>(dni, alumne, professor)</div>
+<div><b>P2</b>(professor, codi_modul, nota)</div>
+</div>
+
+<p>L'atribut comú, <code>professor</code>, no és clau de cap de les dues: un professor té diversos alumnes a <code>P1</code> i diversos mòduls i notes a <code>P2</code>. La regla de Heath no es compleix. Comprovem-ho amb SQL:</p>
+
+<pre class="sql" data-t="SQL · descomposició amb pèrdua">CREATE TABLE P1 AS SELECT DISTINCT dni, alumne, professor FROM MATRICULES;
+CREATE TABLE P2 AS SELECT DISTINCT professor, codi_modul, nota FROM MATRICULES;
+
+SELECT (SELECT COUNT(*) FROM MATRICULES)                AS originals,
+       (SELECT COUNT(*) FROM P1 JOIN P2 USING (professor)) AS despres_del_join;</pre>
+<pre class="out">+-----------+------------------+
+| originals | despres_del_join |
++-----------+------------------+
+|        12 |               38 |
++-----------+------------------+</pre>
+
+<p>De 12 files hem passat a 38. El <code>JOIN</code> combina cada alumne de la Marta Vidal amb <em>totes</em> les notes de tots els alumnes de la Marta Vidal, de manera que ara sembla que en Pau té quatre notes diferents a Bases de dades. Hi ha 26 tuples espúries i ja no podem saber quina era la nota real de cada alumne.</p>
+
+<figure>
+<div class="fbox">
+<svg viewBox="0 0 760 170" width="760" role="img" aria-label="Comparació: una descomposició sense pèrdua dona el mateix nombre de files després del JOIN (12), mentre que una descomposició amb pèrdua en dona més (38), amb 26 tuples espúries.">
+  <g class="svgtxt" font-size="13">
+    <text x="20" y="22" font-weight="700">Files després de reconstruir amb JOIN</text>
+    <text x="20" y="60">Original</text><rect x="210" y="45" width="120" height="22" rx="4" style="fill:var(--mute)"/><text x="338" y="61">12</text>
+    <text x="20" y="98">Sense pèrdua (2FN)</text><rect x="210" y="83" width="120" height="22" rx="4" style="fill:var(--green)"/><text x="338" y="99">12</text>
+    <text x="20" y="136">Amb pèrdua (P1 ⋈ P2)</text><rect x="210" y="121" width="120" height="22" rx="4" style="fill:var(--green)"/><rect x="330" y="121" width="260" height="22" rx="4" style="fill:var(--pink)"/><text x="598" y="137">38 (26 espúries)</text>
+  </g>
+</svg>
+</div>
+<figcaption>Una descomposició sense pèrdua reprodueix exactament les files originals. Una amb pèrdua genera tuples espúries.</figcaption>
+</figure>
+
+<h3 id="s4-3-sql">Comprovar una descomposició amb SQL</h3>
+
+<p>Per verificar que una descomposició real és sense pèrdua, es compara la taula original amb el resultat del <code>JOIN</code> en els dos sentits. MySQL 8.0.31 i MariaDB 10.3 o posteriors tenen l'operador <code>EXCEPT</code>, que retorna les files de la primera consulta que no són a la segona:</p>
+
+<pre class="sql" data-t="SQL · verificar la descomposició a 2FN de MATRICULES">-- Files que el JOIN genera i no eren a l'original (tuples espúries)
+SELECT m.dni, a.alumne, a.telefon, a.cicle, m.codi_modul, mo.modul, mo.hores, mo.professor, mo.despatx, m.nota
+FROM Matricula m
+JOIN Alumne a  USING (dni)
+JOIN Modul  mo USING (codi_modul)
+EXCEPT
+SELECT dni, alumne, telefon, cicle, codi_modul, modul, hores, professor, despatx, nota
+FROM MATRICULES;
+
+-- Files de l'original que el JOIN no reprodueix (informació perduda)
+SELECT dni, alumne, telefon, cicle, codi_modul, modul, hores, professor, despatx, nota
+FROM MATRICULES
+EXCEPT
+SELECT m.dni, a.alumne, a.telefon, a.cicle, m.codi_modul, mo.modul, mo.hores, mo.professor, mo.despatx, m.nota
+FROM Matricula m
+JOIN Alumne a  USING (dni)
+JOIN Modul  mo USING (codi_modul);</pre>
+<pre class="out">Empty set (0.00 sec)
+Empty set (0.00 sec)</pre>
+
+<p>Si totes dues consultes retornen el conjunt buit, la descomposició ha conservat exactament la informació. En versions sense <code>EXCEPT</code>, es pot fer el mateix amb <code>NOT EXISTS</code> o comparant recomptes (<code>COUNT(*)</code> de l'original, del <code>JOIN</code> i de la seva unió amb <code>UNION</code>). Aquesta verificació és el darrer pas del cas pràctic de l'apartat 7.</p>
+
+<h3 id="s4-3-preservacio">La segona propietat: preservar les dependències</h3>
+
+<p>Una descomposició <dfn>preserva les dependències</dfn> si cada dependència de la relació original es pot comprovar dins d'alguna de les relacions noves (o es dedueix de les que s'hi poden comprovar). És important perquè l'SGBD garanteix eficientment les dependències que coincideixen amb claus d'una sola taula (<code>PRIMARY KEY</code> i <code>UNIQUE</code>), però no les que impliquen diverses taules.</p>
+
+<p>Recordem el cas TUTORIA de l'apartat 3.4: la descomposició en <code>Professor_Materia(professor, materia)</code> i <code>Tutoria(alumne, professor)</code> és sense pèrdua (el comú, <code>professor</code>, és clau de la primera), però no preserva <code>alumne, materia → professor</code>. Les descomposicions a 3FN que fem amb el mètode d'aquest apartat sempre preserven les dependències; és un dels motius pels quals la 3FN és l'objectiu habitual.</p>
+
+<h2 id="s4-4">4.4. Desnormalització: quan i per què es fa</h2>
+
+<p>La normalització optimitza l'esquema per a la integritat i per a les escriptures: cada fet en un sol lloc, actualitzacions d'una sola fila, cap anomalia. Però té un cost: les consultes necessiten més <code>JOIN</code>, i alguns càlculs (totals, recomptes) s'han de refer cada vegada. En sistemes amb moltíssimes lectures, aquest cost pot ser important.</p>
+
+<div class="box def"><b>Definició</b>
+<p>La <dfn>desnormalització</dfn> és la introducció <strong>deliberada i controlada</strong> de redundància en un esquema normalitzat, habitualment per millorar el rendiment de les consultes o per conservar dades amb valor legal o històric.</p>
+</div>
+
+<p>Les tres paraules clau són <em>deliberada</em> (es parteix d'un esquema normalitzat i es decideix conscientment), <em>controlada</em> (hi ha un mecanisme que garanteix que les còpies són coherents) i <em>justificada</em> (hi ha una mesura o un requisit que la motiva). Un esquema que no està normalitzat perquè ningú no s'ho va plantejar no està desnormalitzat: està mal dissenyat.</p>
+
+<h3 id="s4-4-quan">Quan té sentit</h3>
+
+<div class="tw"><table>
+<thead><tr><th>Situació</th><th>Exemple</th><th>Tècnica habitual</th></tr></thead>
+<tbody>
+<tr><td>Dades derivades molt consultades i cares de calcular</td><td>Nombre d'habitacions de cada hotel, valoració mitjana</td><td>Columna derivada mantinguda per disparadors</td></tr>
+<tr><td>Concatenacions o càlculs simples sobre la mateixa fila</td><td><code>Clients.nom_complet</code>, <code>import_total</code> d'una línia</td><td>Columna generada</td></tr>
+<tr><td>Documents que han de ser immutables</td><td>Totals d'una factura emesa, adreça d'enviament d'una comanda</td><td>Còpia en el moment de crear el document</td></tr>
+<tr><td>Informes i estadístiques sobre grans volums</td><td>Ingressos per hotel i mes</td><td>Taules de resum (agregats) recalculades periòdicament</td></tr>
+<tr><td>Magatzems de dades i analítica</td><td>Esquemes en estrella amb dimensions desnormalitzades</td><td>Processos ETL que carreguen dades d'un sistema normalitzat</td></tr>
+<tr><td>Evitar un <code>JOIN</code> molt freqüent amb una taula gran</td><td>Guardar <code>codi_hotel</code> a <code>Reserves</code> encara que es pugui deduir de les habitacions</td><td>Atribut duplicat amb restricció o disparador de comprovació</td></tr>
+</tbody></table></div>
+
+<p>I, igual d'important, quan <strong>no</strong> té sentit: quan no s'ha mesurat cap problema de rendiment («ho faig per si de cas»), quan l'SGBD ja ho resol bé amb índexs adequats, o quan no hi ha cap mecanisme per mantenir la coherència. Un <code>JOIN</code> entre taules ben indexades amb uns quants milers o milions de files és molt ràpid en qualsevol SGBD modern; la desnormalització prematura és una de les fonts més comunes de dades incoherents.</p>
+
+<h3 id="s4-4-generades">Tècnica 1: columnes generades</h3>
+
+<p>Si la dada redundant es calcula a partir d'altres columnes de la <strong>mateixa fila</strong>, la millor opció és una <dfn>columna generada</dfn>: l'SGBD la calcula automàticament i no es pot modificar a mà, de manera que la incoherència és impossible. N'hi ha de dos tipus: <code>VIRTUAL</code> (es calcula en llegir-la, no ocupa espai) i <code>STORED</code> (es calcula en escriure la fila i es guarda; es pot indexar).</p>
+
+<pre class="sql" data-t="SQL · nom_complet sempre coherent">CREATE TABLE Clients (
+  codi_client INT PRIMARY KEY,
+  nom         VARCHAR(100) NOT NULL,
+  cognoms     VARCHAR(150) NOT NULL,
+  nom_complet VARCHAR(251) GENERATED ALWAYS AS (CONCAT(nom, ' ', cognoms)) STORED
+);
+
+INSERT INTO Clients (codi_client, nom, cognoms) VALUES (1, 'Anna', 'Riera Pons');
+UPDATE Clients SET cognoms = 'Riera Mas' WHERE codi_client = 1;
+SELECT nom_complet FROM Clients WHERE codi_client = 1;   -- 'Anna Riera Mas'</pre>
+
+<h3 id="s4-4-triggers">Tècnica 2: disparadors</h3>
+
+<p>Si la dada redundant depèn d'<strong>altres files o altres taules</strong> (un recompte, una suma), es pot mantenir amb <dfn>disparadors</dfn> (<em>triggers</em>): blocs de codi que l'SGBD executa automàticament abans o després de cada <code>INSERT</code>, <code>UPDATE</code> o <code>DELETE</code>. Per mantenir <code>Hotels.nombre_habitacions</code> calen tres disparadors sobre <code>Habitacions</code>:</p>
+
+<pre class="sql" data-t="SQL · mantenir un comptador amb disparadors">DELIMITER //
+CREATE TRIGGER trg_hab_ins AFTER INSERT ON Habitacions FOR EACH ROW
+  UPDATE Hotels SET nombre_habitacions = nombre_habitacions + 1
+  WHERE codi_hotel = NEW.codi_hotel//
+
+CREATE TRIGGER trg_hab_del AFTER DELETE ON Habitacions FOR EACH ROW
+  UPDATE Hotels SET nombre_habitacions = nombre_habitacions - 1
+  WHERE codi_hotel = OLD.codi_hotel//
+
+CREATE TRIGGER trg_hab_upd AFTER UPDATE ON Habitacions FOR EACH ROW
+BEGIN
+  IF NEW.codi_hotel &lt;&gt; OLD.codi_hotel THEN     -- l'habitació canvia d'hotel
+    UPDATE Hotels SET nombre_habitacions = nombre_habitacions - 1 WHERE codi_hotel = OLD.codi_hotel;
+    UPDATE Hotels SET nombre_habitacions = nombre_habitacions + 1 WHERE codi_hotel = NEW.codi_hotel;
+  END IF;
+END//
+DELIMITER ;</pre>
+
+<p>Els disparadors s'estudiaran a fons al tema 7 (programació de bases de dades). Aquí és important retenir-ne dues coses: que s'han de cobrir <em>totes</em> les operacions que poden alterar la dada (oblidar el cas de l'<code>UPDATE</code> és un error típic) i que afegeixen cost a cada escriptura. És el preu que es paga per llegir el comptador sense fer un <code>COUNT(*)</code>.</p>
+
+<h3 id="s4-4-resum">Tècnica 3: taules de resum</h3>
+
+<p>Per a informes sobre grans volums, en lloc de mantenir la dada fila a fila, es pot recalcular periòdicament una <dfn>taula de resum</dfn> (en altres SGBD existeixen les <em>vistes materialitzades</em>, que fan això automàticament; MySQL no en té). Per exemple, reserves i ingressos per hotel i mes:</p>
+
+<pre class="sql" data-t="SQL · taula de resum (cadena hotelera)">CREATE TABLE Resum_Reserves (
+  any_mes    CHAR(7),
+  codi_hotel INT,
+  reserves   INT,
+  ingressos  DECIMAL(12,2),
+  PRIMARY KEY (any_mes, codi_hotel)
+);
+
+-- Recàlcul complet (per exemple, cada nit amb un EVENT programat)
+REPLACE INTO Resum_Reserves
+SELECT DATE_FORMAT(data_entrada, '%Y-%m'), codi_hotel, COUNT(*), SUM(import_final)
+FROM Reserves
+GROUP BY DATE_FORMAT(data_entrada, '%Y-%m'), codi_hotel;</pre>
+
+<p>Amb les dades de la cadena hotelera, la taula de resum té 1.603 files que resumeixen les 5.879 reserves. Un informe anual en llegirà unes poques desenes en lloc de recórrer totes les reserves. La contrapartida és que les dades del resum poden estar desfasades fins al recàlcul següent: s'ha de documentar i acceptar.</p>
+
+<h3 id="s4-4-norma">Regles per desnormalitzar bé</h3>
+
+<ol class="passos">
+<li><strong>Parteix d'un esquema normalitzat</strong> i conserva-hi sempre la font de veritat: la dada redundant ha de ser una còpia d'una dada que continua existint normalitzada.</li>
+<li><strong>Mesura abans</strong>: identifica la consulta lenta, mira'n el pla d'execució (<code>EXPLAIN</code>) i prova primer amb índexs.</li>
+<li><strong>Tria el mecanisme de coherència</strong>: columna generada si és de la mateixa fila; disparador si s'ha de mantenir al moment; recàlcul periòdic si es pot tolerar un retard.</li>
+<li><strong>Documenta-ho</strong> a l'esquema (comentaris a la columna) i a la documentació del projecte: qui la manté, com i per què.</li>
+<li><strong>Preveu una comprovació</strong>: una consulta de coherència com les de l'apartat 1.3, que es pugui executar periòdicament per detectar desviacions.</li>
+</ol>
+
+<h2 id="s4-5">4.5. Errors habituals i exercicis</h2>
+
+<h3 id="s4-5-errors">Errors habituals</h3>
+
+<div class="tw"><table>
+<thead><tr><th>Error</th><th>Exemple</th><th>Com evitar-lo</th></tr></thead>
+<tbody>
+<tr><td>Treure dades històriques a la taula mestra</td><td>Moure <code>preu_unitari</code> de la línia de factura a l'article</td><td>Preguntar sempre: si canvia després, ha de canviar aquí?</td></tr>
+<tr><td>Normalitzar per noms en lloc de per significat</td><td>Fusionar <code>Client.nom</code> i <code>Article.nom</code> perquè es diuen igual</td><td>Donar noms únics als atributs a la relació universal</td></tr>
+<tr><td>Inventar dependències a partir de les dades</td><td>Deduir <code>alumne → dni</code> perquè a les dades no hi ha noms repetits</td><td>Confirmar cada dependència amb una regla del negoci</td></tr>
+<tr><td>Descomposició amb pèrdua</td><td>Partir per un atribut que no és clau de cap taula (P1/P2)</td><td>Regla de Heath: el comú ha de ser clau d'una de les parts</td></tr>
+<tr><td>Oblidar la clau forana en la taula original</td><td>Crear <code>Professor</code> però treure <code>professor</code> de <code>Modul</code></td><td>El determinant es queda sempre com a clau forana</td></tr>
+<tr><td>Clau artificial sense protegir la natural</td><td><code>id AUTO_INCREMENT</code> a <code>Matricula</code> i matrícules duplicades</td><td>Declarar la clau natural amb <code>UNIQUE</code></td></tr>
+<tr><td>Sobrenormalitzar</td><td>Crear una taula <code>Nom(codi_nom, nom)</code> per a noms propis, o separar en dues taules 1:1 atributs que sempre van junts</td><td>Normalitzar per dependències, no per tipus de dada</td></tr>
+<tr><td>Guardar dades derivades sense control</td><td><code>edat</code>, <code>total</code>, <code>nombre_x</code> sense disparador ni columna generada</td><td>No guardar-les o aplicar l'apartat 4.4</td></tr>
+<tr><td>Grups repetitius «moderns»</td><td>Columnes JSON o <code>SET</code> per a relacions que s'han de consultar</td><td>Taula de detall; JSON només per a dades realment semiestructurades</td></tr>
+</tbody></table></div>
+
+<h3 id="s4-5-exercicis">Exercicis</h3>
+
+<div class="ex">
+<h4><span>Exercici 4.1</span><span class="lv">Normalització completa</span></h4>
+<p>Una clínica veterinària té un full amb aquestes columnes: <code>num_visita, data_visita, codi_mascota, nom_mascota, especie, raça, dni_propietari, nom_propietari, telefon_propietari, codi_veterinari, nom_veterinari, num_colegiat, codi_tractament, desc_tractament, preu_tractament, preu_aplicat</code>. Cada visita és d'una mascota i la fa un veterinari; en una visita es poden aplicar diversos tractaments, cadascun amb el preu aplicat aquell dia. La raça determina l'espècie. Normalitza fins a 3FN mostrant cada pas.</p>
+<details class="sol"><summary>Mostra la solució</summary>
+<p><strong>Dependències:</strong> <code>num_visita → data_visita, codi_mascota, codi_veterinari</code>; <code>codi_mascota → nom_mascota, raça, dni_propietari</code>; <code>raça → especie</code>; <code>dni_propietari → nom_propietari, telefon_propietari</code>; <code>codi_veterinari → nom_veterinari, num_colegiat</code>; <code>num_colegiat → codi_veterinari</code>; <code>codi_tractament → desc_tractament, preu_tractament</code>; <code>num_visita, codi_tractament → preu_aplicat</code>.</p>
+<p><strong>1FN:</strong> el grup repetitiu són els tractaments; una fila per visita i tractament. Clau: <code>(num_visita, codi_tractament)</code>.</p>
+<p><strong>2FN:</strong> surten <code>Visita(num_visita, data_visita, codi_mascota, nom_mascota, especie, raça, dni_propietari, nom_propietari, telefon_propietari, codi_veterinari, nom_veterinari, num_colegiat)</code> i <code>Tractament(codi_tractament, desc_tractament, preu_tractament)</code>; queda <code>Visita_Tractament(num_visita, codi_tractament, preu_aplicat)</code>.</p>
+<p><strong>3FN:</strong> de <code>Visita</code> surten <code>Mascota(codi_mascota, nom_mascota, raça, dni_propietari)</code>, <code>Raça(raça, especie)</code>, <code>Propietari(dni, nom, telefon)</code> i <code>Veterinari(codi_veterinari, nom, num_colegiat UNIQUE)</code>; queda <code>Visita(num_visita, data_visita, codi_mascota, codi_veterinari)</code>.</p>
+<p>Atenció a <code>preu_aplicat</code>: és històric i es queda a <code>Visita_Tractament</code>; <code>preu_tractament</code> és el preu de tarifa i va a <code>Tractament</code>.</p>
+</details>
+</div>
+
+<div class="ex">
+<h4><span>Exercici 4.2</span><span class="lv">Sense pèrdua?</span></h4>
+<p>Donada <code>R(A, B, C, D)</code> amb <code>F = { A → B, C → D }</code> i clau <code>AC</code>, digues si aquestes descomposicions són sense pèrdua: (a) <code>R1(A, B)</code>, <code>R2(A, C, D)</code>; (b) <code>R1(A, B)</code>, <code>R2(C, D)</code>; (c) <code>R1(A, B, C)</code>, <code>R2(B, D)</code>.</p>
+<details class="sol"><summary>Mostra la solució</summary>
+<p>(a) Comú: <code>A</code>; <code>A → B</code>, és a dir <code>A → R1</code>: <strong>sense pèrdua</strong>. (b) No tenen cap atribut comú: el <code>JOIN</code> és un producte cartesià; <strong>amb pèrdua</strong> (a més, no hi ha cap taula que relacioni A amb C). (c) Comú: <code>B</code>; <code>B</code> no determina ni R1 ni R2: <strong>amb pèrdua</strong>. Una descomposició correcta en 3FN seria <code>(A, B)</code>, <code>(C, D)</code> i <code>(A, C)</code>.</p>
+</details>
+</div>
+
+<div class="ex">
+<h4><span>Exercici 4.3</span><span class="lv">Verificació amb SQL</span></h4>
+<p>Has descompost la taula <code>COMANDES(num_comanda, codi_producte, data, codi_client, nom_client, nom_producte, quantitat)</code> en <code>Comanda</code>, <code>Client</code>, <code>Producte</code> i <code>Linia</code>. Escriu la consulta que comprova que no hi ha tuples espúries.</p>
+<details class="sol"><summary>Mostra la solució</summary>
+<pre class="sql">SELECT l.num_comanda, l.codi_producte, c.data, c.codi_client, cl.nom_client, p.nom_producte, l.quantitat
+FROM Linia l
+JOIN Comanda  c  ON c.num_comanda   = l.num_comanda
+JOIN Client   cl ON cl.codi_client  = c.codi_client
+JOIN Producte p  ON p.codi_producte = l.codi_producte
+EXCEPT
+SELECT num_comanda, codi_producte, data, codi_client, nom_client, nom_producte, quantitat
+FROM COMANDES;</pre>
+<p>Ha de retornar zero files. Cal fer també la comprovació en sentit contrari (original <code>EXCEPT</code> combinació) per assegurar que no s'ha perdut cap fila.</p>
+</details>
+</div>
+
+<div class="ex">
+<h4><span>Exercici 4.4</span><span class="lv">Desnormalització</span></h4>
+<p>A la base de dades de l'hotel, la taula <code>Hotels</code> té les columnes <code>valoracio_mitjana</code> i <code>nombre_ressenyes</code>, que es poden calcular a partir de la taula <code>Ressenyes</code>. (a) Escriu la consulta que comprova si són coherents. (b) Proposa el mecanisme per mantenir-les i justifica'l. (c) Quin risc tindria fer servir una columna generada?</p>
+<details class="sol"><summary>Mostra la solució</summary>
+<p>(a) La puntuació de cada ressenya és a la columna <code>Ressenyes.valoracio</code> (es pot veure amb <code>DESCRIBE Ressenyes</code>):</p>
+<pre class="sql">SELECT h.codi_hotel, h.nombre_ressenyes, x.n, h.valoracio_mitjana, x.mitjana
+FROM Hotels h
+LEFT JOIN (SELECT codi_hotel, COUNT(*) AS n, ROUND(AVG(valoracio), 2) AS mitjana
+           FROM Ressenyes GROUP BY codi_hotel) x ON x.codi_hotel = h.codi_hotel
+WHERE h.nombre_ressenyes &lt;&gt; COALESCE(x.n, 0)
+   OR h.valoracio_mitjana &lt;&gt; x.mitjana;</pre>
+<p>Amb les dades actuals retorna un sol hotel, el 41: té 8 ressenyes i la mitjana exacta és 3,125, però l'hotel guarda 3.12 i <code>ROUND</code> dona 3.13. No és un error de dades sinó d'arrodoniment (truncar o arrodonir), i il·lustra un altre risc de les dades derivades: el càlcul que les va generar pot no coincidir amb el que fa servir qui les comprova.</p>
+<p>(b) Disparadors <code>AFTER INSERT</code>, <code>AFTER UPDATE</code> i <code>AFTER DELETE</code> sobre <code>Ressenyes</code> que recalculin les dues columnes de l'hotel afectat (amb un <code>UPDATE ... SET valoracio_mitjana = (SELECT AVG ...)</code>), o bé un recàlcul nocturn si es pot tolerar un dia de retard. Es justifica perquè la valoració es mostra a cada pàgina de l'hotel i en cada llistat de cerca.</p>
+<p>(c) No es pot: les columnes generades només poden fer servir columnes de la mateixa fila, no subconsultes sobre altres taules.</p>
+</details>
+</div>
+
+<div class="ex">
+<h4><span>Exercici 4.5</span><span class="lv">Detectar l'error</span></h4>
+<p>Un company ha normalitzat la factura de l'apartat 4.2 i ha obtingut <code>Linia_Factura(num_factura, num_linia, codi_article, quantitat, descompte)</code> i <code>Article(codi_article, descripcio, preu, percentatge_iva)</code>. Explica quin problema té i què passarà l'1 de gener si el govern puja l'IVA general al 22 %.</p>
+<details class="sol"><summary>Mostra la solució</summary>
+<p>Ha tractat el preu i l'IVA com si depenguessin només de l'article, i són dades històriques de cada venda. Quan es modifiqui el percentatge a <code>Article</code> (o el preu de tarifa), totes les factures antigues, en recalcular-se, mostraran el 22 % i un total diferent del que es va cobrar i declarar. A més, té <code>percentatge_iva</code> directament a l'article: quan canviï la llei, caldrà actualitzar tots els articles del tipus general (anomalia de modificació). La solució és la de l'apartat: <code>Tipus_IVA</code> amb el percentatge vigent, i <code>preu_unitari</code> i <code>percentatge_iva</code> copiats a cada línia.</p>
+</details>
+</div>
+
+<div class="ex">
+<h4><span>Exercici 4.6</span><span class="lv">Síntesi</span></h4>
+<p>Aplica l'algorisme de síntesi a <code>R(A, B, C, D, E, G)</code> amb el recobriment mínim <code>F = { A → B, B → C, D → E, AD → G }</code>.</p>
+<details class="sol"><summary>Mostra la solució</summary>
+<p>Una taula per determinant: <code>R1(A, B)</code>, <code>R2(B, C)</code>, <code>R3(D, E)</code>, <code>R4(A, D, G)</code>. La clau de R és <code>AD</code> (<code>{A, D}⁺</code> = tots), i R4 ja la conté, per tant no cal afegir cap taula. Totes quatre són en 3FN (de fet en FNBC) i la descomposició és sense pèrdua i preserva les dependències.</p>
+</details>
+</div>
+
+<p>Amb aquest apartat tanquem la part de disseny. Els apartats 5 i 6 canvien de perspectiva: deixarem de pensar en <em>com</em> han de ser les taules per aprendre a <em>moure</em> dades, exportant-les i important-les amb les eines de MySQL. A l'apartat 7 ho ajuntarem tot en un cas pràctic: importarem un CSV desnormalitzat i el portarem fins a la 3FN.</p>
+
+<nav class="pager" id="pager" aria-label="Apartats del tema"></nav>
+</article>
+</div>
+
+<script src="../../hotel-sql/config.js"></script>
+<script src="../../curs.js"></script>
+<script src="../teoria.js"></script>
+</body>
+</html>
