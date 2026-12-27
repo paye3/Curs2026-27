@@ -61,8 +61,6 @@ a.item:hover{border-color:var(--gold);box-shadow:0 0 0 2px var(--gold)}
 .login{min-height:100vh;display:grid;place-items:center;background:var(--navy);padding:16px}
 .login form{background:var(--bg);border-radius:18px;padding:24px;width:min(400px,100%)}
 .login h1{font-size:28px;margin-bottom:4px}.login p{color:var(--mute);margin:0 0 8px}
-.foot{text-align:center;color:var(--mute);font-size:14px;margin-top:24px}
-.foot a{color:var(--mute)}
 
 .modal{position:fixed;inset:0;background:#0a254099;display:none;align-items:flex-start;justify-content:center;padding:48px 16px;z-index:40;overflow:auto}
 .modal.open{display:flex}
@@ -95,7 +93,6 @@ a.item:hover{border-color:var(--gold);box-shadow:0 0 0 2px var(--gold)}
 <main>
   <div id="banners"></div>
   <div id="units"></div>
-  <p class="foot"><a href="professor.html">Accés del professorat</a></p>
 </main>
 </div>
 
@@ -149,7 +146,7 @@ function renderWho() {
     w.innerHTML = '<span>' + esc(SES.nom || SES.usuari) + '</span><button class="btn" id="pwBtn">Canvia la contrasenya</button><button class="btn" id="outBtn">Surt</button>';
     $('pwBtn').onclick = openPw; $('outBtn').onclick = logout;
   } else if (PROF) {
-    w.innerHTML = '<a class="btn" href="professor.html">Torna al panell</a>';
+    w.innerHTML = '<button class="btn" id="backBtn">Torna enrere</button>'; $('backBtn').onclick = () => history.back();
   } else w.innerHTML = '';
 }
 function itemHtml(a, sub, el) {
