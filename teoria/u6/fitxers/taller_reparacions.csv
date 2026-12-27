@@ -1,0 +1,142 @@
+num_ordre;data_entrada;data_lliurament;nif_client;nom_client;telefons;num_bastidor;marca;model;tipus_bici;codi_mecanic;nom_mecanic;hores_ma_obra;preu_hora;num_linia;codi_recanvi;descripcio_recanvi;categoria;unitats;preu_unitari;total_ordre
+OT-501;"29/10/26";"05/11/26";12967170T;"Clara Moll Fiol";"690446552 / 971888187";WB46623862;Trek;"FX 2";urbà;M3;"Toni Florit Pou";1,0;35,00;1;R009;"Cinta de manillar";components;2;14,00;121,00
+OT-501;"29/10/26";"05/11/26";12967170T;"Clara Moll Fiol";"690446552 / 971888187";WB46623862;Trek;"FX 2";urbana;M3;"Toni Florit Pou";1,0;35,00;2;R012;"Pedals automàtics";components;1;58,00;121,00
+OT-502;"30/11/26";"08/12/26";21144288C;"Àngela Llull Bauzà";622122881;WB83921396;Giant;"TCR Advanced";carretera;M1;"Biel Mir Coll";3,0;38,00;1;R013;"Líquid tubeless 250 ml";pneumàtics;1;12,00;218,90
+OT-502;"30/11/26";"08/12/26";21144288C;"Àngela Llull Bauzà";622122881;WB83921396;Giant;"TCR Advanced";carretera;M1;"Biel Mir Coll";3,0;38,00;2;R002;"Coberta 700x25";pneumàtics;1;32,00;218,90
+OT-502;"30/11/26";"08/12/26";21144288C;"Àngela Llull Bauzà";622122881;WB83921396;Giant;"TCR Advanced";carretera;M1;"Biel Mir Coll";3,0;38,00;3;R012;"Pedals automàtics";components;1;60,90;218,90
+OT-503;"10/10/26";"19/10/26";21144288C;"Àngela Llull Bauzà";622122881;WB83921396;Giant;"TCR Advanced";carretera;M1;"Biel Mir Coll";0,5;35,00;1;R013;"Líquid tubeless 250 ml";pneumàtics;1;12,00;113,50
+OT-503;"10/10/26";"19/10/26";21144288C;"Àngela Llull Bauzà";622122881;WB83921396;Giant;"TCR Advanced";carretera;M1;"Biel Mir Coll";0,5;35,00;2;R010;"Seient esportiu";components;1;39,00;113,50
+OT-503;"10/10/26";"19/10/26";21144288C;"Àngela Llull Bauzà";622122881;WB83921396;Giant;"TCR Advanced";carretera;M1;"Biel Mir Coll";0,5;35,00;3;R008;"Manetes de canvi";transmissió;1;45,00;113,50
+OT-504;"16/10/26";"23/10/26";21144288C;"Àngela Llull Bauzà";622122881;WB83921396;Giant;"TCR Advanced";carretera;M2;"Joana Sbert Mas";1,0;35,00;1;R014;"Bateria 500 Wh (revisió)";elèctrica;1;0,00;80,00
+OT-504;"16/10/26";"23/10/26";21144288C;"Àngela Llull Bauzà";622122881;WB83921396;Giant;"TCR Advanced";carretera;M2;"Joana Sbert Mas";1,0;35,00;2;R008;"Manetes de canvi";transmissió;1;45,00;80,00
+OT-505;"30/09/26";;13761023P;"Àngela Bauzà Riera";672608952;WB42613762;Orbea;"Orca M30";carretera;M1;"Biel Mir Coll";2,5;35,00;1;R014;"Bateria 500 Wh (revisió)";elèctrica;1;0,00;87,50
+OT-506;"21/10/26";"24/10/26";10380043M;"Núria Ramis Oliver";617746323;WB51898526;Specialized;Allez;carretera;M4;"Laura Bestard Vich";2,5;35,00;1;R007;"Desviador posterior";transmissió;1;62,50;150,00
+OT-507;"08/12/26";"11/12/26";24351982L;"Lluís Rosselló Bauzà";697494319;WB80234551;Orbea;"Alma H50";muntanya;M4;"Laura Bestard Vich";1,0;38,00;1;R012;"Pedals automàtics";components;2;60,90;159,80
+OT-508;"23/10/26";"25/10/26";41847786E;"Biel Cerdà Pons";669956733;WB60319340;Specialized;Allez;carretera;M2;"Joana Sbert Mas";0,5;35,00;1;R008;"Manetes de canvi";transmissió;1;45,00;111,50
+OT-508;"23/10/26";"25/10/26";41847786E;"Biel Cerdà Pons";669956733;WB60319340;SPECIALIZED;Allez;carretera;M2;"Joana Sbert Mas";0,5;35,00;2;R011;"Llum davantera LED";accessoris;2;24,50;111,50
+OT-509;"27/09/26";"28/09/26";24719284B;"Marta Riera Cerdà";631985451;WB59365816;Orbea;"Alma H50";muntanya;M4;"Laura Bestard Vich";1,5;35,00;1;R004;"Cable de fre";frens;2;4,20;92,90
+OT-509;"27/09/26";"28/09/26";24719284B;"Marta Riera Cerdà";631985451;WB59365816;Orbea;"Alma H50";muntanya;M4;"Laura Bestard Vich";1,5;35,00;2;R002;"Coberta 700x25";pneumàtics;1;32,00;92,90
+OT-510;"01/09/26";"10/09/26";36098341W;"Pere Bauzà Martínez";676433543;WB37723227;Specialized;Allez;carretera;M1;"Biel Mir Coll";3,0;35,00;1;R012;"Pedals automàtics";components;1;58,00;163,00
+OT-511;"19/10/26";"26/10/26";13761023P;"Àngela Bauzà Riera";672608952;WB42613762;Orbea;"Orca M30";carretera;M1;"Biel Mir Coll";0,5;35,00;1;R005;"Cadena 11 velocitats";transmissió;1;29,95;167,45
+OT-511;"19/10/26";"26/10/26";13761023P;"Àngela Bauzà Riera";672608952;WB42613762;Orbea;"Orca M30";carretera;M1;"Biel Mir Coll";0,5;35,00;2;R013;"Líquid tubeless 250 ml";pneumàtics;1;12,00;167,45
+OT-511;"19/10/26";"26/10/26";13761023P;"Àngela Bauzà Riera";672608952;WB42613762;Orbea;"Orca M30";carretera;M1;"Biel Mir Coll";0,5;35,00;3;R006;"Pinyons 11-32";transmissió;2;54,00;167,45
+OT-512;"17/11/26";"22/11/26";32875742W;"Júlia Oliver Llull";665423789;WB23623095;Giant;"Escape 3";urbana;M4;"Laura Bestard Vich";1,0;38,00;1;R003;"Pastilles de fre de disc";frens;1;18,90;116,80
+OT-512;"17/11/26";"22/11/26";32875742W;"Júlia Oliver Llull";665423789;WB23623095;Giant;"Escape 3";urbana;M4;"Laura Bestard Vich";1,0;38,00;2;R005;"Cadena 11 velocitats";transmissió;2;29,95;116,80
+OT-513;"25/09/26";"28/09/26";40861852Y;"Maria Pons Bosch";664164637;WB85642766;Orbea;"Alma H50";muntanya;M1;"Biel Mir Coll";2,5;35,00;1;R004;"Cable de fre";frens;2;4,20;107,90
+OT-513;"25/09/26";"28/09/26";40861852Y;"Maria Pons Bosch";664164637;WB85642766;Orbea;"Alma H50";muntanya;M1;"Biel Mir Coll";2,5;35,00;2;R013;"Líquid tubeless 250 ml";pneumàtics;1;12,00;107,90
+OT-514;"27/11/26";"03/12/26";14873426Q;"Neus Cerdà Coll";687214100;WB27662179;Giant;"TCR Advanced";carretera;M3;"Toni Florit Pou";2,5;38,00;1;R002;"Coberta 700x25";pneumàtics;1;32,00;248,80
+OT-514;"27/11/26";"03/12/26";14873426Q;"Neus Cerdà Coll";687214100;WB27662179;Giant;"TCR Advanced";carretera;M3;"Toni Florit Pou";2,5;38,00;2;R012;"Pedals automàtics";components;2;60,90;248,80
+OT-515;"17/10/26";"26/10/26";19483915V;"Marc Bauzà Torres";684359151;WB89876353;Brompton;"C Line";plegable;M3;"Toni Florit Pou";1,0;35,00;1;R004;"Cable de fre";frens;1;4,20;39,20
+OT-516;"14/11/26";"19/11/26";16083700F;"Jaume Bauzà Fiol";626130992;WB67579716;Orbea;"Alma H50";muntanya;M4;"Laura Bestard Vich";2,0;38,00;1;R002;"Coberta 700x25";pneumàtics;2;32,00;140,00
+OT-517;"04/12/26";"06/12/26";19483915V;"Marc Bauzà Torres";684359151;WB89876353;Brompton;"C Line";plegable;M4;"Laura Bestard Vich";1,5;38,00;1;R006;"Pinyons 11-32";transmissió;1;54,00;225,36
+OT-517;"04/12/26";"06/12/26";19483915V;"Marc Bauzà Torres";684359151;WB89876353;Brompton;"C Line";plegable;M4;"Laura Bestard Vich";1,5;38,00;2;R005;"Cadena 11 velocitats";transmissió;2;31,45;225,36
+OT-517;"04/12/26";"06/12/26";19483915V;"Marc Bauzà Torres";684359151;WB89876353;Brompton;"C Line";plegable;M4;"Laura Bestard Vich";1,5;38,00;3;R011;"Llum davantera LED";accessoris;2;25,73;225,36
+OT-517;"04/12/26";"06/12/26";19483915V;"Marc Bauzà Torres";684359151;WB89876353;Brompton;"C Line";plegable;M4;"Laura Bestard Vich";1,5;38,00;4;R014;"Bateria 500 Wh (revisió)";elèctrica;1;0,00;225,36
+OT-518;"13/10/26";;42121508K;"Pau Serra Roig";"639991302 / 971904287";WB62562358;BH;"Atom X";elèctrica;M1;"Biel Mir Coll";3,0;35,00;1;R001;"Cambra d'aire 29""";pneumàtics;1;6,50;154,70
+OT-518;"13/10/26";;42121508K;"Pau Serra Roig";"639991302 / 971904287";WB62562358;BH;"Atom X";elèctrica;M1;"Biel Mir Coll";3,0;35,00;2;R004;"Cable de fre";frens;1;4,20;154,70
+OT-518;"13/10/26";;42121508K;"Pau Serra Roig";"639991302 / 971904287";WB62562358;BH;"Atom X";elèctrica;M1;"Biel Mir Coll";3,0;35,00;3;R010;"Seient esportiu";components;1;39,00;154,70
+OT-519;"22/09/26";"25/09/26";45136879T;"Jaume Fiol Garcia";640258835;WB76768125;Orbea;"Orca M30";carretera;M1;"Biel Mir Coll";1,5;35,00;1;R010;"Seient esportiu";components;1;39,00;162,50
+OT-519;"22/09/26";"25/09/26";45136879T;"Jaume Fiol Garcia";640258835;WB76768125;Orbea;"Orca M30";carretera;M1;"Biel Mir Coll";1,5;35,00;2;R008;"Manetes de canvi";transmissió;1;45,00;162,50
+OT-519;"22/09/26";"25/09/26";45136879T;"Jaume Fiol Garcia";640258835;WB76768125;Orbea;"Orca M30";carretera;M1;"Biel Mir Coll";1,5;35,00;3;R013;"Líquid tubeless 250 ml";pneumàtics;1;12,00;162,50
+OT-519;"22/09/26";"25/09/26";45136879T;"Jaume Fiol Garcia";640258835;WB76768125;Orbea;"Orca M30";carretera;M1;"Biel Mir Coll";1,5;35,00;4;R009;"Cinta de manillar";components;1;14,00;162,50
+OT-520;"01/10/26";;45136879T;"Jaume Fiol Garcia";640258835;WB76768125;Orbea;"Orca M30";carretera;M3;"Toni Florit Pou";1,5;35,00;1;R005;"Cadena 11 velocitats";transmissió;1;29,95;198,95
+OT-520;"01/10/26";;45136879T;"Jaume Fiol Garcia";640258835;WB76768125;Orbea;"Orca M30";carretera;M3;"Toni Florit Pou";1,5;35,00;2;R006;"Pinyons 11-32";transmissió;1;54,00;198,95
+OT-520;"01/10/26";;45136879T;"Jaume Fiol Garcia";640258835;WB76768125;Orbea;"Orca M30";carretera;M3;"Toni Florit Pou";1,5;35,00;3;R007;"Desviador posterior";transmissió;1;62,50;198,95
+OT-521;"24/10/26";"27/10/26";21144288C;"Àngela Llull Bauzà";622122881;WB83921396;Giant;"TCR Advanced";carretera;M1;"Biel Mir Coll";1,5;35,00;1;R005;"Cadena 11 velocitats";transmissió;2;29,95;112,40
+OT-521;"24/10/26";"27/10/26";21144288C;"Àngela Llull Bauzà";622122881;WB83921396;Giant;"TCR Advanced";carretera;M1;"Biel Mir Coll";1,5;35,00;2;R014;"Bateria 500 Wh (revisió)";elèctrica;1;0,00;112,40
+OT-522;"25/09/26";;15854869A;"Carla Ferrer Garcia";665360667;WB52228920;Trek;"Marlin 5";muntanya;M1;"Biel Mir Coll";2,0;35,00;1;R006;"Pinyons 11-32";transmissió;1;54,00;148,50
+OT-522;"25/09/26";;15854869A;"Carla Ferrer Garcia";665360667;WB52228920;Trek;"Marlin 5";muntanya;M1;"Biel Mir Coll";2,0;35,00;2;R011;"Llum davantera LED";accessoris;1;24,50;148,50
+OT-523;"16/09/26";"23/09/26";20205323F;"Sergi Mas Vila";660690790;WB51083714;Giant;"Escape 3";urbana;M1;"Biel Mir Coll";1,0;35,00;1;R007;"Desviador posterior";transmissió;1;62,50;97,50
+OT-524;"30/10/26";"08/11/26";19483915V;"Marc Bauzà Torres";684359151;WB89876353;Brompton;"C Line";plegable;M2;"Joana Sbert Mas";1,5;35,00;1;R012;"Pedals automàtics";components;1;58,00;110,50
+OT-525;"05/11/26";"09/11/26";36098341W;"Pere Bauzà Martínez";676433543;WB33906026;Orbea;"Orca M30";carretera;M1;"Biel Mir Coll";3,0;38,00;1;R007;"Desviador posterior";transmissió;1;62,50;272,00
+OT-525;"05/11/26";"09/11/26";36098341W;"Pere Bauzà Martínez";676433543;WB33906026;Orbea;"Orca M30";carretera;M1;"Biel Mir Coll";3,0;38,00;2;R010;"Seient esportiu";components;1;39,00;272,00
+OT-525;"05/11/26";"09/11/26";36098341W;"Pere Bauzà Martínez";676433543;WB33906026;Orbea;"Orca M30";carretera;M1;"Biel Mir Coll";3,0;38,00;3;R002;"Coberta 700x25";pneumàtics;1;32,00;272,00
+OT-525;"05/11/26";"09/11/26";36098341W;"Pere Bauzà Martínez";676433543;WB33906026;Orbea;"Orca M30";carretera;M1;"Biel Mir Coll";3,0;38,00;4;R011;"Llum davantera LED";accessoris;1;24,50;272,00
+OT-526;"29/10/26";;17198030X;"Paula Pons Ramis";641963682;WB32995367;BH;"Atom X";elèctrica;M1;"Biel Mir Coll";1,5;35,00;1;R003;"Pastilles de fre de disc";frens;1;18,90;120,40
+OT-526;"29/10/26";;17198030X;"Paula Pons Ramis";641963682;WB32995367;BH;"Atom X";elèctrica;M1;"Biel Mir Coll";1,5;35,00;2;R011;"Llum davantera LED";accessoris;2;24,50;120,40
+OT-527;"14/11/26";"21/11/26";35784602Y;"Elena Ramis Amengual";628068717;WB25937762;BH;"Atom X";elèctrica;M3;"Toni Florit Pou";1,5;38,00;1;R009;"Cinta de manillar";components;1;14,00;71,00
+OT-528;"12/09/26";"19/09/26";41847786E;"Biel Cerdà Pons";669956733;WB60319340;Specialized;Allez;carretera;M1;"Biel Mir Coll";2,0;35,00;1;R004;"Cable de fre";frens;2;4,20;102,90
+OT-528;"12/09/26";"19/09/26";41847786E;"Biel Cerdà Pons";669956733;WB60319340;Specialized;Allez;carretera;M1;"Biel Mir Coll";2,0;35,00;2;R011;"Llum davantera LED";accessoris;1;24,50;102,90
+OT-529;"17/10/26";"21/10/26";20529508F;"Rafel Bosch Pujol";627105169;WB83454755;Orbea;"Alma H50";muntanya;M4;"Laura Bestard Vich";1,0;35,00;1;R003;"Pastilles de fre de disc";frens;1;18,90;53,90
+OT-530;"25/10/26";"01/11/26";35784602Y;"Elena Ramis Amengual";628068717;WB25937762;BH;"Atom X";elèctrica;M4;"Laura Bestard Vich";2,5;35,00;1;R003;"Pastilles de fre de disc";frens;1;18,90;106,40
+OT-531;"07/12/26";"15/12/26";39828871R;"Pere Sastre Ramis";"694856512 / 971692935";WB78476162;Brompton;"C Line";plegable;M3;"Toni Florit Pou";1,5;38,00;1;R005;"Cadena 11 velocitats";transmissió;2;29,95;194,40
+OT-531;"07/12/26";"15/12/26";39828871R;"Pere Sastre Ramis";"694856512 / 971692935";WB78476162;Brompton;"C Line";plegable;M3;"Toni Florit Pou";1,5;38,00;2;R010;"Seient esportiu";components;1;39,00;194,40
+OT-531;"07/12/26";"15/12/26";39828871R;"Pere Sastre Ramis";"694856512 / 971692935";WB78476162;Brompton;"C Line";plegable;M3;"Toni Florit Pou";1,5;38,00;3;R001;"Cambra d'aire 29""";pneumàtics;1;6,50;194,40
+OT-531;"07/12/26";"15/12/26";39828871R;"Pere Sastre Ramis";"694856512 / 971692935";WB78476162;Brompton;"C Line";plegable;M3;"Toni Florit Pou";1,5;38,00;4;R002;"Coberta 700x25";pneumàtics;1;32,00;194,40
+OT-532;"17/09/26";"22/09/26";21144288C;"Àngela Llull Bauzà";622122881;WB83921396;Giant;"TCR Advanced";carretera;M2;"Joana Sbert Mas";2,0;35,00;1;R008;"Manetes de canvi";transmissió;1;45,00;115,00
+OT-533;"07/11/26";"09/11/26";42121508K;"Pau Serra Roig";"639991302 / 971904287";WB62562358;BH;"Atom X";elèctrica;M4;"Laura Bestard Vich";2,0;38,00;1;R009;"Cinta de manillar";components;1;14,00;161,00
+OT-533;"07/11/26";"09/11/26";42121508K;"Pau Serra Roig";"639991302 / 971904287";WB62562358;BH;"Atom X";elèctrica;M4;"Laura Bestard Vich";2,0;38,00;2;R010;"Seient esportiu";components;1;39,00;161,00
+OT-533;"07/11/26";"09/11/26";42121508K;"Pau Serra Roig";"639991302 / 971904287";WB62562358;BH;"Atom X";elèctrica;M4;"Laura Bestard Vich";2,0;38,00;3;R002;"Coberta 700x25";pneumàtics;1;32,00;161,00
+OT-534;"03/10/26";"10/10/26";24386178Z;"Andreu Riera Coll";622972605;WB18577766;Orbea;"Orca M30";carretera;M2;"Joana Sbert Mas";2,0;35,00;1;R008;"Manetes de canvi";transmissió;1;45,00;154,00
+OT-534;"03/10/26";"10/10/26";24386178Z;"Andreu Riera Coll";622972605;WB18577766;Orbea;"Orca M30";carretera;M2;"Joana Sbert Mas";2,0;35,00;2;R010;"Seient esportiu";components;1;39,00;154,00
+OT-535;"21/09/26";"25/09/26";23793248R;"Lluís Torres Bauzà";628418892;WB47162999;BH;"Atom X";elèctrica;M3;"Toni Florit Pou";2,5;35,00;1;R008;"Manetes de canvi";transmissió;1;45,00;132,50
+OT-536;"15/09/26";"17/09/26";14873426Q;"Neus Cerdà Coll";687214100;WB27662179;Giant;"TCR Advanced";carretera;M3;"Toni Florit Pou";1,5;35,00;1;R012;"Pedals automàtics";components;1;58,00;110,50
+OT-537;"30/10/26";"05/11/26";24351982L;"Lluís Rosselló Bauzà";697494319;WB50487051;Giant;"TCR Advanced";carretera;M3;"Toni Florit Pou";2,5;35,00;1;R006;"Pinyons 11-32";transmissió;1;54,00;141,50
+OT-538;"18/09/26";"25/09/26";43641417K;"Elena Pujol Bosch";647566478;WB42479463;Trek;"FX 2";urbana;M1;"Biel Mir Coll";1,0;35,00;1;R006;"Pinyons 11-32";transmissió;1;54,00;89,00
+OT-539;"21/09/26";"26/09/26";19681180B;"Sergi Mas Torres";668140761;WB12536532;BH;"Atom X";elèctrica;M1;"Biel Mir Coll";1,5;35,00;1;R012;"Pedals automàtics";components;2;58,00;176,90
+OT-539;"21/09/26";"26/09/26";19681180B;"Sergi Mas Torres";668140761;WB12536532;BH;"Atom X";elèctrica;M1;"Biel Mir Coll";1,5;35,00;2;R004;"Cable de fre";frens;2;4,20;176,90
+OT-540;"07/09/26";"13/09/26";10380043M;"Núria Ramis Oliver";617746323;WB51898526;Specialized;Allez;carretera;M4;"Laura Bestard Vich";2,5;35,00;1;R006;"Pinyons 11-32";transmissió;1;54,00;148,00
+OT-540;"07/09/26";"13/09/26";10380043M;"Núria Ramis Oliver";617746323;WB51898526;Specialized;Allez;carretera;M4;"Laura Bestard Vich";2,5;35,00;2;R001;"Cambra d'aire 29""";pneumàtics;1;6,50;148,00
+OT-541;"24/09/26";"02/10/26";32875742W;"Júlia Oliver Llull";665423789;WB23623095;Giant;"Escape 3";urbana;M4;"Laura Bestard Vich";2,5;35,00;1;R012;"Pedals automàtics";components;1;58,00;215,30
+OT-541;"24/09/26";"02/10/26";32875742W;"Júlia Oliver Llull";665423789;WB23623095;Giant;"Escape 3";urbana;M4;"Laura Bestard Vich";2,5;35,00;2;R002;"Coberta 700x25";pneumàtics;1;32,00;215,30
+OT-541;"24/09/26";"02/10/26";32875742W;"Júlia Oliver Llull";665423789;WB23623095;Giant;"Escape 3";urbana;M4;"Laura Bestard Vich";2,5;35,00;3;R003;"Pastilles de fre de disc";frens;2;18,90;215,30
+OT-542;"24/10/26";"27/10/26";24386178Z;"Andreu Riera Coll";622972605;WB18577766;Orbea;"Orca M30";carretera;M4;"Laura Bestard Vich";2,0;35,00;1;R013;"Líquid tubeless 250 ml";pneumàtics;1;12,00;191,00
+OT-542;"24/10/26";"27/10/26";24386178Z;"Andreu Riera Coll";622972605;WB18577766;Orbea;"Orca M30";carretera;M4;"Laura Bestard Vich";2,0;35,00;2;R002;"Coberta 700x25";pneumàtics;2;32,00;191,00
+OT-542;"24/10/26";"27/10/26";24386178Z;"Andreu Riera Coll";622972605;WB18577766;Orbea;"Orca M30";carretera;M4;"Laura Bestard Vich";2,0;35,00;3;R008;"Manetes de canvi";transmissió;1;45,00;191,00
+OT-543;"21/09/26";"28/09/26";21144288C;"Àngela Llull Bauzà";622122881;WB83921396;Giant;"TCR Advanced";carretera;M3;"Toni Florit Pou";0,5;35,00;1;R006;"Pinyons 11-32";transmissió;2;54,00;169,45
+OT-543;"21/09/26";"28/09/26";21144288C;"Àngela Llull Bauzà";622122881;WB83921396;Giant;"TCR Advanced";carretera;M3;"Toni Florit Pou";0,5;35,00;2;R005;"Cadena 11 velocitats";transmissió;1;29,95;169,45
+OT-543;"21/09/26";"28/09/26";21144288C;"Àngela Llull Bauzà";622122881;WB83921396;Giant;"TCR Advanced";carretera;M3;"Toni Florit Pou";0,5;35,00;3;R009;"Cinta de manillar";components;1;14,00;169,45
+OT-544;"09/11/26";"12/11/26";12967170T;"Clara Moll Fiol";"690446552 / 971888187";WB46623862;Trek;"FX 2";urbana;M1;"Biel Mir Coll";2,0;38,00;1;R002;"Coberta 700x25";pneumàtics;1;32,00;108,00
+OT-545;"20/11/26";;21144288C;"Àngela Llull Bauzà";622122881;WB83921396;Giant;"TCR Advanced";carretera;M4;"Laura Bestard Vich";0,5;38,00;1;R013;"Líquid tubeless 250 ml";pneumàtics;2;12,00;43,00
+OT-546;"07/09/26";"15/09/26";23793248R;"Lluís Torres Bauzà";628418892;WB96584135;Orbea;"Alma H50";muntanya;M2;"Joana Sbert Mas";1,5;35,00;1;R010;"Seient esportiu";components;1;39,00;130,00
+OT-546;"07/09/26";"15/09/26";23793248R;"Lluís Torres Bauzà";628418892;WB96584135;Orbea;"Alma H50";muntanya;M2;"Joana Sbert Mas";1,5;35,00;2;R009;"Cinta de manillar";components;1;14,00;130,00
+OT-546;"07/09/26";"15/09/26";23793248R;"Lluís Torres Bauzà";628418892;WB96584135;Orbea;"Alma H50";muntanya;M2;"Joana Sbert Mas";1,5;35,00;3;R011;"Llum davantera LED";accessoris;1;24,50;130,00
+OT-547;"07/12/26";"12/12/26";19666695Q;"Joan Roig Pujol";696579366;WB93551543;BH;"Atom X";elèctrica;M4;"Laura Bestard Vich";2,5;38,00;1;R012;"Pedals automàtics";components;2;60,90;244,80
+OT-547;"07/12/26";"12/12/26";19666695Q;"Joan Roig Pujol";696579366;WB93551543;BH;"Atom X";elèctrica;M4;"Laura Bestard Vich";2,5;38,00;2;R009;"Cinta de manillar";components;2;14,00;244,80
+OT-548;"13/10/26";;38069825H;"Pau Riera Sastre";641536947;WB86073948;BH;"Atom X";elèctrica;M3;"Toni Florit Pou";1,0;35,00;1;R008;"Manetes de canvi";transmissió;1;45,00;144,45
+OT-548;"13/10/26";;38069825H;"Pau Riera Sastre";641536947;WB86073948;BH;"Atom X";elèctrica;M3;"Toni Florit Pou";1,0;35,00;2;R005;"Cadena 11 velocitats";transmissió;1;29,95;144,45
+OT-548;"13/10/26";;38069825H;"Pau Riera Sastre";641536947;WB86073948;BH;"Atom X";elèctrica;M3;"Toni Florit Pou";1,0;35,00;3;R009;"Cinta de manillar";components;2;14,00;144,45
+OT-548;"13/10/26";;38069825H;"Pau Riera Sastre";641536947;WB86073948;BH;"Atom X";elèctrica;M3;"Toni Florit Pou";1,0;35,00;4;R001;"Cambra d'aire 29""";pneumàtics;1;6,50;144,45
+OT-549;"18/10/26";"24/10/26";36098341W;"Pere Bauzà Martínez";676433543;WB37723227;Specialized;Allez;carretera;M2;"Joana Sbert Mas";1,0;35,00;1;R004;"Cable de fre";frens;1;4,20;39,20
+OT-549;"18/10/26";"24/10/26";36098341W;"Pere Bauzà Martínez";676433543;WB37723227;Specialized;Allez;carretera;M2;"Joana Sbert Mas";1,0;35,00;2;R014;"Bateria 500 Wh (revisió)";elèctrica;2;0,00;39,20
+OT-550;"14/11/26";;39828871R;"Pere Sastre Ramis";"694856512 / 971692935";WB78476162;Brompton;"C Line";plegable;M3;"Toni Florit Pou";2,0;38,00;1;R011;"Llum davantera LED";accessoris;1;24,50;225,50
+OT-550;"14/11/26";;39828871R;"Pere Sastre Ramis";"694856512 / 971692935";WB78476162;Brompton;"C Line";plegable;M3;"Toni Florit Pou";2,0;38,00;2;R007;"Desviador posterior";transmissió;2;62,50;225,50
+OT-551;"04/11/26";"09/11/26";40861852Y;"Maria Pons Bosch";664164637;WB85642766;Orbea;"Alma H50";muntanya;M2;"Joana Sbert Mas";2,5;38,00;1;R003;"Pastilles de fre de disc";frens;1;18,90;113,90
+OT-552;"19/11/26";"25/11/26";24351982L;"Lluís Rosselló Bauzà";697494319;WB80234551;Orbea;"Alma H50";muntanya;M1;"Biel Mir Coll";1,5;38,00;1;R012;"Pedals automàtics";components;1;58,00;127,00
+OT-552;"19/11/26";"25/11/26";24351982L;"Lluís Rosselló Bauzà";697494319;WB80234551;Orbea;"Alma H50";muntanya;M1;"Biel Mir Coll";1,5;38,00;2;R013;"Líquid tubeless 250 ml";pneumàtics;1;12,00;127,00
+OT-553;"07/09/26";"16/09/26";32875742W;"Júlia Oliver Llull";665423789;WB23623095;Giant;"Escape 3";urbana;M2;"Joana Sbert Mas";1,0;35,00;1;R003;"Pastilles de fre de disc";frens;1;18,90;143,90
+OT-553;"07/09/26";"16/09/26";32875742W;"Júlia Oliver Llull";665423789;WB23623095;Giant;"Escape 3";urbana;M2;"Joana Sbert Mas";1,0;35,00;2;R008;"Manetes de canvi";transmissió;2;45,00;143,90
+OT-554;"09/09/26";"18/09/26";21144288C;"Àngela Llull Bauzà";622122881;WB95171606;Trek;"Marlin 5";muntanya;M2;"Joana Sbert Mas";3,0;35,00;1;R014;"Bateria 500 Wh (revisió)";elèctrica;2;0,00;105,00
+OT-555;"17/11/26";"24/11/26";24351982L;"Lluís Rosselló Bauzà";697494319;WB50487051;Giant;"TCR Advanced";carretera;M1;"Biel Mir Coll";2,5;38,00;1;R002;"Coberta 700x25";pneumàtics;1;32,00;143,80
+OT-555;"17/11/26";"24/11/26";24351982L;"Lluís Rosselló Bauzà";697494319;WB50487051;Giant;"TCR Advanced";carretera;M1;"Biel Mir Coll";2,5;38,00;2;R014;"Bateria 500 Wh (revisió)";elèctrica;2;0,00;143,80
+OT-555;"17/11/26";"24/11/26";24351982L;"Lluís Rosselló Bauzà";697494319;WB50487051;Giant;"TCR Advanced";carretera;M1;"Biel Mir Coll";2,5;38,00;3;R013;"Líquid tubeless 250 ml";pneumàtics;1;12,60;143,80
+OT-555;"17/11/26";"24/11/26";24351982L;"Lluís Rosselló Bauzà";697494319;WB50487051;Giant;"TCR Advanced";carretera;M1;"Biel Mir Coll";2,5;38,00;4;R004;"Cable de fre";frens;1;4,20;143,80
+OT-556;"05/10/26";"11/10/26";24719284B;"Marta Riera Cerdà";631985451;WB59365816;Orbea;"Alma H50";muntanya;M3;"Toni Florit Pou";1,0;35,00;1;R011;"Llum davantera LED";accessoris;1;24,50;59,50
+OT-557;"04/09/26";"10/09/26";36625672N;"Lluís Llull Ramis";"660135672 / 971555495";WB28772252;Specialized;Rockhopper;muntanya;M2;"Joana Sbert Mas";2,0;35,00;1;R011;"Llum davantera LED";accessoris;1;24,50;158,50
+OT-557;"04/09/26";"10/09/26";36625672N;"Lluís Llull Ramis";"660135672 / 971555495";WB28772252;Specialized;Rockhopper;muntanya;M2;"Joana Sbert Mas";2,0;35,00;2;R002;"Coberta 700x25";pneumàtics;2;32,00;158,50
+OT-558;"25/11/26";;15854869A;"Carla Ferrer Garcia";665360667;WB15413908;Orbea;"Orca M30";carretera;M4;"Laura Bestard Vich";1,5;38,00;1;R007;"Desviador posterior";transmissió;1;65,62;122,62
+OT-559;"19/09/26";"24/09/26";21144288C;"Àngela Llull Bauzà";622122881;WB95171606;Trek;"Marlin 5";muntanya;M1;"Biel Mir Coll";1,5;35,00;1;R012;"Pedals automàtics";components;2;58,00;168,50
+OT-560;"29/09/26";;17985938F;"Neus Ferrer Gómez";699336857;WB11072564;Giant;"TCR Advanced";carretera;M2;"Joana Sbert Mas";1,0;35,00;1;R014;"Bateria 500 Wh (revisió)";elèctrica;1;0,00;35,00
+OT-561;"01/11/26";"08/11/26";12967170T;"Clara Moll Fiol";"690446552 / 971888187";WB46623862;Trek;"FX 2";urbana;M3;"Toni Florit Pou";3,0;38,00;1;R010;"Seient esportiu";components;1;39,00;153,00
+OT-562;"16/11/26";"20/11/26";39828871R;"Pere Sastre Ramis";"694856512 / 971692935";WB78476162;Brompton;"C Line";plegable;M4;"Laura Bestard Vich";1,5;38,00;1;R001;"Cambra d'aire 29""";pneumàtics;1;6,83;78,53
+OT-562;"16/11/26";"20/11/26";39828871R;"Pere Sastre Ramis";"694856512 / 971692935";WB78476162;Brompton;"C Line";plegable;M4;"Laura Bestard Vich";1,5;38,00;2;R009;"Cinta de manillar";components;1;14,70;78,53
+OT-563;"20/11/26";"28/11/26";36098341W;"Pere Bauzà Martínez";676433543;WB37723227;SPECIALIZED;Allez;carretera;M3;"Toni Florit Pou";1,0;38,00;1;R009;"Cinta de manillar";components;2;14,70;80,40
+OT-563;"20/11/26";"28/11/26";36098341W;"Pere Bauzà Martínez";676433543;WB37723227;SPECIALIZED;Allez;carretera;M3;"Toni Florit Pou";1,0;38,00;2;R001;"Cambra d'aire 29""";pneumàtics;2;6,50;80,40
+OT-564;"28/11/26";"30/11/26";26296170V;"Carla Amengual Pujol";641687645;WB97968165;Trek;"FX 2";urbana;M2;"Joana Sbert Mas";2,5;38,00;1;R002;"Coberta 700x25";pneumàtics;1;33,60;279,80
+OT-564;"28/11/26";"30/11/26";26296170V;"Carla Amengual Pujol";641687645;WB97968165;Trek;"FX 2";urbana;M2;"Joana Sbert Mas";2,5;38,00;2;R003;"Pastilles de fre de disc";frens;2;18,90;279,80
+OT-564;"28/11/26";"30/11/26";26296170V;"Carla Amengual Pujol";641687645;WB97968165;Trek;"FX 2";urbana;M2;"Joana Sbert Mas";2,5;38,00;3;R006;"Pinyons 11-32";transmissió;2;56,70;279,80
+OT-565;"07/09/26";"08/09/26";42121508K;"Pau Serra Roig";"639991302 / 971904287";WB62562358;BH;"Atom X";elèctrica;M1;"Biel Mir Coll";2,5;35,00;1;R012;"Pedals automàtics";components;1;58,00;232,50
+OT-565;"07/09/26";"08/09/26";42121508K;"Pau Serra Roig";"639991302 / 971904287";WB62562358;BH;"Atom X";elèctrica;M1;"Biel Mir Coll";2,5;35,00;2;R011;"Llum davantera LED";accessoris;1;24,50;232,50
+OT-565;"07/09/26";"08/09/26";42121508K;"Pau Serra Roig";"639991302 / 971904287";WB62562358;BH;"Atom X";elèctrica;M1;"Biel Mir Coll";2,5;35,00;3;R007;"Desviador posterior";transmissió;1;62,50;232,50
+OT-566;"01/09/26";;24719284B;"Marta Riera Cerdà";631985451;WB97729752;Giant;"TCR Advanced";carretera;M2;"Joana Sbert Mas";2,5;35,00;1;R005;"Cadena 11 velocitats";transmissió;2;29,95;254,90
+OT-566;"01/09/26";;24719284B;"Marta Riera Cerdà";631985451;WB97729752;Giant;"TCR Advanced";carretera;M2;"Joana Sbert Mas";2,5;35,00;2;R007;"Desviador posterior";transmissió;1;62,50;254,90
+OT-566;"01/09/26";;24719284B;"Marta Riera Cerdà";631985451;WB97729752;Giant;"TCR Advanced";carretera;M2;"Joana Sbert Mas";2,5;35,00;3;R008;"Manetes de canvi";transmissió;1;45,00;254,90
+OT-567;"17/09/26";"26/09/26";19666695Q;"Joan Roig Pujol";696579366;WB93551543;BH;"Atom X";elèctrica;M2;"Joana Sbert Mas";2,5;35,00;1;R005;"Cadena 11 velocitats";transmissió;2;29,95;375,40
+OT-567;"17/09/26";"26/09/26";19666695Q;"Joan Roig Pujol";696579366;WB93551543;BH;"Atom X";elèctrica;M2;"Joana Sbert Mas";2,5;35,00;2;R007;"Desviador posterior";transmissió;2;62,50;375,40
+OT-567;"17/09/26";"26/09/26";19666695Q;"Joan Roig Pujol";696579366;WB93551543;BH;"Atom X";elèctrica;M2;"Joana Sbert Mas";2,5;35,00;3;R002;"Coberta 700x25";pneumàtics;2;32,00;375,40
+OT-567;"17/09/26";"26/09/26";19666695Q;"Joan Roig Pujol";696579366;WB93551543;BH;"Atom X";elèctrica;M2;"Joana Sbert Mas";2,5;35,00;4;R010;"Seient esportiu";components;1;39,00;375,40
+OT-568;"22/09/26";"29/09/26";14873426Q;"Neus Cerdà Coll";687214100;WB27662179;Giant;"TCR Advanced";carretera;M2;"Joana Sbert Mas";0,5;35,00;1;R003;"Pastilles de fre de disc";frens;1;18,90;36,40
+OT-569;"03/09/26";"07/09/26";14873426Q;"Neus Cerdà Coll";687214100;WB27662179;Giant;"TCR Advanced";carretera;M4;"Laura Bestard Vich";3,0;35,00;1;R011;"Llum davantera LED";accessoris;1;24,50;200,00
+OT-569;"03/09/26";"07/09/26";14873426Q;"Neus Cerdà Coll";687214100;WB27662179;Giant;"TCR Advanced";carretera;M4;"Laura Bestard Vich";3,0;35,00;2;R001;"Cambra d'aire 29""";pneumàtics;1;6,50;200,00
+OT-569;"03/09/26";"07/09/26";14873426Q;"Neus Cerdà Coll";687214100;WB27662179;Giant;"TCR Advanced";carretera;M4;"Laura Bestard Vich";3,0;35,00;3;R002;"Coberta 700x25";pneumàtics;2;32,00;200,00
+OT-570;"29/11/26";"07/12/26";13761023P;"Àngela Bauzà Riera";672608952;WB42613762;Orbea;"Orca M30";carretera;M2;"Joana Sbert Mas";2,5;38,00;1;R008;"Manetes de canvi";transmissió;2;45,00;185,00
