@@ -103,23 +103,41 @@
   }
 
   /* ---------- accés ---------- */
+  // El professor (sessió del panell en aquesta pestanya) ho pot veure tot, obert o tancat.
+  // Els alumnes només hi entren si han iniciat sessió i el professor ho ha obert.
   const API = String(self.HOTEL_API || '').replace(/\/+$/, '');
   if (!API) return;
-  let tok = null;
-  try { const s = JSON.parse(localStorage.getItem('hotelsql.sessio') || 'null'); tok = s && s.token; } catch (e) { /* res */ }
-  if (!tok) { try { tok = sessionStorage.getItem('hotelsql.prof'); } catch (e) { /* res */ } }
+  let alumne = null, prof = null;
+  try { const s = JSON.parse(localStorage.getItem('hotelsql.sessio') || 'null'); alumne = s && s.token; } catch (e) { /* res */ }
+  try { prof = sessionStorage.getItem('hotelsql.prof'); } catch (e) { /* res */ }
   const gate = (t, p) => {
     const g = document.createElement('div'); g.className = 'gate'; g.setAttribute('role', 'dialog'); g.setAttribute('aria-modal', 'true');
     g.innerHTML = '<div><h2>' + t + '</h2><p>' + p + '</p><a href="' + ROOT + '">Ves al curs</a></div>';
     document.body.appendChild(g); document.querySelectorAll('.wrap,.top').forEach(e => e.setAttribute('inert', ''));
   };
-  if (!tok) { gate('Cal entrar al curs', 'Entra al portal del curs amb el teu usuari i després obre aquest apartat des de la Teoria.'); return; }
-  fetch(API + '/api/curs', { headers: { Authorization: 'Bearer ' + tok } })
-    .then(r => r.status === 401 ? { caducat: true } : r.ok ? r.json() : null)
-    .then(j => {
+  const curs = tok => fetch(API + '/api/curs', { headers: { Authorization: 'Bearer ' + tok } })
+    .then(r => r.status === 401 || r.status === 403 ? { caducat: true } : r.ok ? r.json() : null);
+  const avisProfessor = obert => {
+    const art = document.querySelector('article'); if (!art) return;
+    const ok = obert && self.CURS_OBERT ? self.CURS_OBERT(obert, B.apartat, B.sub, B.element) : null;
+    const d = document.createElement('div'); d.className = 'box noprint ' + (ok ? 'ok' : 'idea');
+    d.innerHTML = '<b>Vista del professor</b><p>' + (ok === null ? 'No s\'ha pogut consultar si aquest apartat és obert per als alumnes.'
+      : ok ? 'Aquest apartat és <strong>obert</strong>: els alumnes el poden veure.'
+      : 'Aquest apartat és <strong>tancat</strong> per als alumnes: només tu el pots veure. L\'obres des del panell del curs.') + '</p>';
+    art.insertBefore(d, art.firstChild);
+  };
+  const comAlumne = () => {
+    if (!alumne) { gate('Cal entrar al curs', 'Entra al portal del curs amb el teu usuari i després obre aquest apartat des de la Teoria.'); return; }
+    curs(alumne).then(j => {
       if (!j) return;
       if (j.caducat) { gate('Cal tornar a entrar', 'La sessió ha caducat. Entra de nou al portal del curs.'); return; }
       if (self.CURS_OBERT && !self.CURS_OBERT(j.obert, B.apartat, B.sub, B.element)) gate('Encara no està obert', 'El professorat encara no ha obert aquest apartat. Quan l\'obri, el trobaràs a la Teoria del curs.');
-    })
-    .catch(() => { /* sense connexió: no es bloqueja */ });
+    }).catch(() => { /* sense connexió: no es bloqueja */ });
+  };
+  if (prof) {
+    curs(prof).then(j => {
+      if (j && j.caducat) { try { sessionStorage.removeItem('hotelsql.prof'); } catch (e) { /* res */ } comAlumne(); return; }
+      avisProfessor(j && j.obert);
+    }).catch(() => avisProfessor(null));
+  } else comAlumne();
 })();

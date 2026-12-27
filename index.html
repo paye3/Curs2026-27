@@ -153,6 +153,7 @@ function itemHtml(a, sub, el) {
   const ok = OBERT_FN(OBERT, a.id, sub, el.id);
   const txt = '<span><b>' + esc(el.titol) + '</b>' + (el.desc ? '<small>' + esc(el.desc) + '</small>' : '') + '</span>';
   if (ok) return '<a class="item" href="' + esc(el.url) + '">' + txt + '<span class="go">Obre →</span></a>';
+  if (PROF && !SES) return '<a class="item locked" href="' + esc(el.url) + '">' + txt + '<span class="badge off">' + LOCK + 'Tancat · obre →</span></a>';
   return '<div class="item locked" aria-disabled="true">' + txt + '<span class="badge off">' + LOCK + 'Properament</span></div>';
 }
 function subHtml(a, sub, nom) {
@@ -177,7 +178,7 @@ function render() {
 /* ---------- càrrega ---------- */
 async function load() {
   $('banners').innerHTML = '';
-  if (PROF && !SES) banner('<b>Vista prèvia del professor.</b> Així veuen el curs els alumnes amb el que tens obert ara.');
+  if (PROF && !SES) banner('<b>Vista prèvia del professor.</b> Així veuen el curs els alumnes amb el que tens obert ara. Com a professor, també pots obrir el que està tancat.');
   if (OBERT) render();   // pinta de seguida amb l'última còpia i després actualitza
   try {
     const j = await api('/api/curs', {}, SES ? SES.token : PROF);

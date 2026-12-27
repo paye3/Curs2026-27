@@ -39,6 +39,7 @@ main{max-width:1100px;margin:0 auto;padding:16px 16px 120px}
 .els{margin-top:8px;padding-left:14px;border-left:2px solid var(--line)}
 .els .sw{font-weight:500}
 .els small{display:block;color:var(--mute);font-size:13px;margin:-4px 0 6px 52px}
+.els small a{color:var(--ink);font-weight:600}
 .empty{color:var(--mute);font-size:14px;margin:6px 0 0}
 .dim{opacity:.55}
 .note{font-size:13px;color:var(--mute);margin:4px 0 0}
@@ -130,7 +131,7 @@ function subHtml(a, sub, nom) {
   let h = '<section class="sub' + (parentOff ? ' dim' : '') + '">' + sw(k, esc(nom));
   if (!els.length) h += '<p class="empty">Encara no hi ha contingut' + (sub === 'teoria' ? ' de teoria' : ' d\'activitats') + '. Si l\'obres, els alumnes veuran «Encara no hi ha contingut».</p>';
   else {
-    h += '<div class="els' + (OBERT[k] ? '' : ' dim') + '">' + els.map(el => sw(k + '/' + el.id, esc(el.titol)) + (el.desc ? '<small>' + esc(el.desc) + '</small>' : '')).join('') + '</div>';
+    h += '<div class="els' + (OBERT[k] ? '' : ' dim') + '">' + els.map(el => sw(k + '/' + el.id, esc(el.titol)) + '<small>' + (el.desc ? esc(el.desc) + ' · ' : '') + '<a href="' + esc(el.url) + '">Veure-ho</a></small>').join('') + '</div>';
   }
   return h + '</section>';
 }
