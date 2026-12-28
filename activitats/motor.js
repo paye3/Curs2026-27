@@ -122,6 +122,20 @@ function toast(t, p) { const d = document.createElement('div'); d.className = 't
 function hash(s) { let h = 2166136261; for (const c of s) { h ^= c.charCodeAt(0); h = Math.imul(h, 16777619); } return h >>> 0; }
 function barreja(arr, seed) { const a = arr.slice(); let x = seed || 1; for (let i = a.length - 1; i > 0; i--) { x = (Math.imul(x, 1103515245) + 12345) >>> 0; const j = x % (i + 1); [a[i], a[j]] = [a[j], a[i]]; } return a; }
 const k2 = (r, c) => r + ',' + c;
+// cada alumne veu els elements i les opcions en un ordre propi (sempre el mateix per a ell)
+const USR = SES && SES.usuari ? SES.usuari : 'prof';
+const llavor = (a, n, x) => hash(a.id + ':' + n + ':' + x + ':' + USR);
+// ordre de les opcions tal que les respostes correctes, llegides de dalt a baix, no segueixin cap seqüència (1a, 2a, 3a…)
+function ordreOpcions(nOps, respostes, seed) {
+  let millor = null, pitjor = Infinity;
+  for (let k = 0; k < 400; k++) {
+    const ord = barreja([...Array(nOps).keys()], seed + k * 7919), pos = respostes.map(r => ord.indexOf(r));
+    let pen = 0;
+    for (let i = 0; i < pos.length; i++) { if (pos[i] === i) pen += 2; if (i && Math.abs(pos[i] - pos[i - 1]) === 1) pen += 3; if (i && pos[i] === pos[i - 1] && respostes[i] !== respostes[i - 1]) pen += 1; }
+    if (pen < pitjor) { pitjor = pen; millor = ord; if (!pen) break; }
+  }
+  return millor;
+}
 function taulaHtml(t, opt) {
   opt = opt || {};
   const clau = new Set(t.clau || []), esb = new Set(opt.esborrades || []), bloq = new Set(opt.bloq || []);
@@ -274,13 +288,13 @@ const PASSOS = {
       solucio() { labels.forEach(l => { l.classList.remove('mal'); if (l.dataset.i === '0') { l.classList.add('bo'); l.querySelector('input').checked = true; } }); },
       bloqueja() { el.querySelectorAll('input').forEach(i => { i.disabled = true; }); } };
   },
-  buckets(p, a) {
+  buckets(p, a, n) {
     const el = document.createElement('div'), lloc = p.cartes.map(() => -1);
     const curt = p.cartes.every(c => c[0].length < 16);
     let sel = null;
     el.innerHTML = visual(p) + '<div class="bk"><div class="pool" data-g="-1" aria-label="Targetes per col·locar"></div><div class="grups">' + p.grups.map((g, i) => '<div class="grup" data-g="' + i + '" tabindex="0" role="button" aria-label="Grup ' + esc(g) + '"><h4>' + esc(g) + '</h4></div>').join('') + '</div></div>';
     const zones = [...el.querySelectorAll('[data-g]')];
-    const ordre = barreja(p.cartes.map((c, i) => i), hash(a.id));
+    const ordre = barreja(p.cartes.map((c, i) => i), llavor(a, n, 'c'));
     const cartes = p.cartes.map((c, i) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'carta' + (curt ? ' mono' : ''); b.draggable = true; b.textContent = c[0]; b.dataset.i = i; return b; });
     const pinta = () => { zones.forEach(z => { z.querySelectorAll('.carta').forEach(c => c.remove()); }); ordre.forEach(i => { zones.find(z => +z.dataset.g === lloc[i]).appendChild(cartes[i]); }); };
     const mou = (i, g) => { lloc[i] = g; cartes[i].classList.remove('sel', 'mal', 'bo'); sel = null; pinta(); };
@@ -305,11 +319,11 @@ const PASSOS = {
       solucio() { p.cartes.forEach((c, i) => { lloc[i] = c[1]; }); pinta(); cartes.forEach(c => { c.classList.remove('mal'); c.classList.add('bo'); }); },
       bloqueja() { el.style.pointerEvents = 'none'; } };
   },
-  grid(p) {
+  grid(p, a, n) {
     const el = document.createElement('div'), st = {};
     p.files.forEach(f => { st[f] = new Set(); });
     el.innerHTML = '<div class="tw"><table class="grid"><thead><tr><th>Columna</th>' + p.taules.map(t => '<th>' + esc(t) + '</th>').join('') + '</tr></thead><tbody>' +
-      p.files.map(f => '<tr data-f="' + esc(f) + '"><td><code>' + esc(f) + '</code></td>' + p.taules.map((t, j) => '<td><button type="button" aria-pressed="false" data-j="' + j + '" aria-label="' + esc(f) + ' a ' + esc(t) + '"></button></td>').join('') + '</tr>').join('') + '</tbody></table></div>';
+      barreja(p.files, llavor(a, n, 'g')).map(f => '<tr data-f="' + esc(f) + '"><td><code>' + esc(f) + '</code></td>' + p.taules.map((t, j) => '<td><button type="button" aria-pressed="false" data-j="' + j + '" aria-label="' + esc(f) + ' a ' + esc(t) + '"></button></td>').join('') + '</tr>').join('') + '</tbody></table></div>';
     el.querySelectorAll('button').forEach(b => b.onclick = () => {
       const f = b.closest('tr').dataset.f, j = +b.dataset.j, s = st[f];
       s.has(j) ? s.delete(j) : s.add(j); b.setAttribute('aria-pressed', s.has(j)); b.textContent = s.has(j) ? '✓' : ''; b.closest('tr').classList.remove('mal');
@@ -329,11 +343,13 @@ const PASSOS = {
       bloqueja() { el.style.pointerEvents = 'none'; } };
   },
   // una resposta (botons) per a cada element: «es compleix / no es compleix», «trivial / no trivial»…
-  tria(p) {
+  tria(p, a, n) {
     const el = document.createElement('div'), tria = p.elements.map(() => -1);
-    el.innerHTML = visual(p) + '<div class="tria">' + p.elements.map((e, i) => '<div class="t" data-i="' + i + '"><span class="df">' + e + '</span><span class="seg" role="group">' +
+    const eo = p.fixa ? p.elements.map((e, i) => i) : barreja(p.elements.map((e, i) => i), llavor(a, n, 't'));
+    el.innerHTML = visual(p) + '<div class="tria">' + eo.map(i => '<div class="t" data-i="' + i + '"><span class="df">' + p.elements[i] + '</span><span class="seg" role="group">' +
       p.opcions.map((o, j) => '<button type="button" aria-pressed="false" data-j="' + j + '">' + esc(o) + '</button>').join('') + '</span></div>').join('') + '</div>';
-    const files = [...el.querySelectorAll('.t')];
+    const files = [];
+    el.querySelectorAll('.t').forEach(f => { files[+f.dataset.i] = f; });
     files.forEach((f, i) => f.querySelectorAll('button').forEach(b => b.onclick = () => { tria[i] = +b.dataset.j; f.classList.remove('mal'); f.querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', x === b)); }));
     return { el,
       check() {
@@ -370,13 +386,14 @@ const PASSOS = {
       bloqueja() { el.style.pointerEvents = 'none'; } };
   },
   // calcular el tancament d'un conjunt d'atributs aplicant dependències
-  tancament(p) {
+  tancament(p, a, n) {
     const el = document.createElement('div'), cur = new Set(p.inici), usades = new Set();
     const dfs = p.dfs.map(x => { const [l, r] = x.split('>'); return { l: l.split(',').map(y => y.trim()), r: r.split(',').map(y => y.trim()) }; });
     const aplicable = d => d.l.every(a => cur.has(a)) && d.r.some(a => !cur.has(a));
     el.innerHTML = visual(p) + '<div class="tanc"><div class="conj"><h4>{' + esc(p.inici.join(', ')) + '}⁺</h4><div class="atrs">' + p.atributs.map(a => '<span class="atr' + (cur.has(a) ? ' on' : '') + '" data-a="' + esc(a) + '">' + esc(a) + '</span>').join('') + '</div><div class="log" id="tlog">Comences amb els atributs en lila.</div></div>' +
-      '<div class="dfs"><h4>Dependències: clica la que puguis aplicar</h4>' + dfs.map((d, i) => '<button type="button" class="dfb" data-i="' + i + '">' + esc(d.l.join(', ') + ' → ' + d.r.join(', ')) + '</button>').join('') + '</div></div>';
-    const bs = [...el.querySelectorAll('.dfb')], log = el.querySelector('#tlog');
+      '<div class="dfs"><h4>Dependències: clica la que puguis aplicar</h4>' + barreja(dfs.map((d, i) => i), llavor(a, n, 'd')).map(i => '<button type="button" class="dfb" data-i="' + i + '">' + esc(dfs[i].l.join(', ') + ' → ' + dfs[i].r.join(', ')) + '</button>').join('') + '</div></div>';
+    const bs = [], log = el.querySelector('#tlog');
+    el.querySelectorAll('.dfb').forEach(b => { bs[+b.dataset.i] = b; });
     const pinta = nous => el.querySelectorAll('.atr').forEach(s => { s.classList.toggle('on', cur.has(s.dataset.a)); if (nous && nous.includes(s.dataset.a)) { s.classList.remove('nou'); void s.offsetWidth; s.classList.add('nou'); } });
     let errSim = 0;
     bs.forEach((b, i) => b.onclick = () => {
@@ -395,9 +412,9 @@ const PASSOS = {
       bloqueja() { bs.forEach(b => { b.disabled = true; }); } };
   },
   // completar una sentència triant cada buit
-  buits(p) {
+  buits(p, a, n) {
     const el = document.createElement('div');
-    const html = esc(p.plantilla).replace(/\{(\d+)\}/g, (m, i) => '<select data-i="' + i + '" aria-label="Buit ' + (+i + 1) + '"><option value="">···</option>' + p.opcions[+i].map((o, j) => '<option value="' + j + '">' + esc(o) + '</option>').join('') + '</select>');
+    const html = esc(p.plantilla).replace(/\{(\d+)\}/g, (m, i) => '<select data-i="' + i + '" aria-label="Buit ' + (+i + 1) + '"><option value="">···</option>' + barreja(p.opcions[+i].map((o, j) => j), llavor(a, n, 'b' + i)).map(j => '<option value="' + j + '">' + esc(p.opcions[+i][j]) + '</option>').join('') + '</select>');
     el.innerHTML = visual(p) + '<div class="buits">' + html + '</div>';
     const sels = [...el.querySelectorAll('select')];
     sels.forEach(s => s.onchange = () => s.classList.remove('mal'));
@@ -410,18 +427,20 @@ const PASSOS = {
       solucio() { sels.forEach(s => { s.value = p.ok[+s.dataset.i]; s.classList.remove('mal'); s.classList.add('bo'); }); },
       bloqueja() { sels.forEach(s => { s.disabled = true; }); } };
   },
-  match(p, a) {
+  match(p, a, n) {
     const el = document.createElement('div');
-    el.innerHTML = visual(p) + '<div class="match">' + p.elements.map((e, i) => '<div class="m"><label for="mt' + i + '"><b>' + esc(e) + '</b></label><select id="mt' + i + '"><option value="">Tria què esdevé…</option>' + p.opcions.map((o, j) => '<option value="' + j + '">' + esc(o) + '</option>').join('') + '</select></div>').join('') + '</div>';
+    const eo = p.fixa ? p.elements.map((e, i) => i) : barreja(p.elements.map((e, i) => i), llavor(a, n, 'e'));
+    const oo = ordreOpcions(p.opcions.length, eo.map(i => p.ok[i]), llavor(a, n, 'o'));
+    el.innerHTML = visual(p) + '<div class="match">' + eo.map((i, k) => '<div class="m"><label for="mt' + k + '"><b>' + esc(p.elements[i]) + '</b></label><select id="mt' + k + '" data-e="' + i + '"><option value="">Tria una opció…</option>' + oo.map(j => '<option value="' + j + '">' + esc(p.opcions[j]) + '</option>').join('') + '</select></div>').join('') + '</div>';
     const sels = [...el.querySelectorAll('select')];
     sels.forEach(s => s.onchange = () => s.closest('.m').classList.remove('mal'));
     return { el,
       check() {
         if (sels.some(s => s.value === '')) return { buit: true, msg: 'Tria una opció per a cada element.' };
-        let mal = 0; sels.forEach((s, i) => { const ok = +s.value === p.ok[i]; s.closest('.m').classList.toggle('mal', !ok); if (!ok) mal++; });
+        let mal = 0; sels.forEach(s => { const ok = +s.value === p.ok[+s.dataset.e]; s.closest('.m').classList.toggle('mal', !ok); if (!ok) mal++; });
         return mal ? { ok: false, msg: mal + (mal === 1 ? ' element no és correcte (marcat en vermell).' : ' elements no són correctes (marcats en vermell).') } : { ok: true };
       },
-      solucio() { sels.forEach((s, i) => { s.value = p.ok[i]; s.closest('.m').classList.remove('mal'); s.closest('.m').classList.add('bo'); }); },
+      solucio() { sels.forEach(s => { s.value = p.ok[+s.dataset.e]; s.closest('.m').classList.remove('mal'); s.closest('.m').classList.add('bo'); }); },
       bloqueja() { sels.forEach(s => { s.disabled = true; }); } };
   }
 };
