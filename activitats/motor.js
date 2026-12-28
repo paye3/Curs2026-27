@@ -200,7 +200,7 @@ function dfdSvg(d) {
 }
 // el que s'ensenya damunt d'un pas de resposta: una taula, un diagrama E-R, un diagrama de dependències o un gràfic
 function visual(p) {
-  return (p.taula ? taulaHtml(p.taula, {}) : '') + (p.dfd ? dfdSvg(p.dfd) : '') + (p.diagrama ? diagramaER() : '') + (p.grafic ? grafic(p.grafic) : '') + (p.esquema ? '<p class="df" style="margin:0 0 12px">' + p.esquema + '</p>' : '');
+  return (p.html || '') + (p.mostra ? '<div class="tws">' + p.mostra.map(t => '<div class="tw-n"><p class="tnom">' + esc(t.nom) + '</p>' + taulaHtml(t, {}) + '</div>').join('') + '</div>' : '') + (p.taula ? taulaHtml(p.taula, {}) : '') + (p.dfd ? dfdSvg(p.dfd) : '') + (p.diagrama ? diagramaER() : '') + (p.grafic ? grafic(p.grafic) : '') + (p.esquema ? '<p class="df" style="margin:0 0 12px">' + p.esquema + '</p>' : '');
 }
 
 /* ---------- tipus de pas: cada un retorna { el, check() -> {ok, msg, buit}, solucio() } ---------- */
@@ -461,6 +461,34 @@ const PASSOS = {
       },
       solucio() { p.taules.forEach((t, i) => { st[i] = new Map(t.at.map(x => [x, t.clau.includes(x) ? 2 : 1])); cards[i].classList.remove('mal'); cards[i].classList.add('bo'); pinta(i); }); },
       bloqueja() { el.querySelectorAll('.ch').forEach(b => { b.disabled = true; }); } };
+  },
+  // posar en ordre una llista (amb botons ↑ ↓ o arrossegant): ok és l'ordre correcte dels elements tal com estan escrits
+  ordena(p, a, n) {
+    const el = document.createElement('div'), N = p.elements.length;
+    let ord = barreja([...Array(N).keys()], llavor(a, n, 'o'));
+    for (let k = 1; ord.every((x, i) => x === i) && k < 50; k++) ord = barreja([...Array(N).keys()], llavor(a, n, 'o') + k);
+    el.innerHTML = visual(p) + '<ol class="ordena" aria-label="Llista per ordenar"></ol>';
+    const ol = el.querySelector('ol');
+    let arr = null;
+    const pinta = focus => {
+      ol.innerHTML = ord.map((i, k) => '<li draggable="true" data-i="' + i + '"><span class="num">' + (k + 1) + '</span><span class="tx">' + p.elements[i] + '</span><span class="mv"><button type="button" data-d="-1" aria-label="Puja"' + (k ? '' : ' disabled') + '>↑</button><button type="button" data-d="1" aria-label="Baixa"' + (k < N - 1 ? '' : ' disabled') + '>↓</button></span></li>').join('');
+      ol.querySelectorAll('li').forEach((li, k) => {
+        li.querySelectorAll('button').forEach(b => b.onclick = () => { const d = +b.dataset.d, j = k + d; [ord[k], ord[j]] = [ord[j], ord[k]]; pinta({ i: ord[j], d }); });
+        li.addEventListener('dragstart', e => { arr = k; e.dataTransfer.setData('text/plain', String(k)); });
+        li.addEventListener('dragover', e => { e.preventDefault(); li.classList.add('over'); });
+        li.addEventListener('dragleave', () => li.classList.remove('over'));
+        li.addEventListener('drop', e => { e.preventDefault(); const de = arr; arr = null; if (de == null || de === k) { li.classList.remove('over'); return; } const [x] = ord.splice(de, 1); ord.splice(k, 0, x); pinta(); });
+      });
+      if (focus) { const li = ol.querySelector('li[data-i="' + focus.i + '"]'), b = li && li.querySelector('button[data-d="' + focus.d + '"]:not([disabled])') || li && li.querySelector('button:not([disabled])'); if (b) b.focus(); }
+    };
+    pinta();
+    return { el,
+      check() {
+        let mal = 0; ol.querySelectorAll('li').forEach((li, k) => { const ok = ord[k] === p.ok[k]; li.classList.toggle('mal', !ok); if (!ok) mal++; });
+        return mal ? { ok: false, msg: mal + (mal === 1 ? ' element no és al seu lloc (marcat en vermell).' : ' elements no són al seu lloc (marcats en vermell).') } : { ok: true };
+      },
+      solucio() { ord = p.ok.slice(); pinta(); ol.querySelectorAll('li').forEach(li => li.classList.add('bo')); },
+      bloqueja() { ol.querySelectorAll('button').forEach(b => { b.disabled = true; }); ol.querySelectorAll('li').forEach(li => { li.draggable = false; }); ol.style.pointerEvents = 'none'; } };
   },
   match(p, a, n) {
     const el = document.createElement('div');

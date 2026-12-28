@@ -1,5 +1,6 @@
 /* Tema 6 · Activitats 3 · Formes normals (apartat 6.3)
- * Vint activitats de dificultat creixent: 1FN, 2FN, 3FN, FNBC, una idea de la 4FN i dues normalitzacions completes.
+ * Vint activitats de dificultat creixent: 1FN, 2FN, 3FN, FNBC i una idea de la 4FN. Les normalitzacions completes són a les Activitats 4 (6.4).
+ * Les dues últimes tenen els id f21 i f22 (les antigues f19 i f20 es van moure a les Activitats 4).
  * Alguns casos s'inspiren en exercicis clàssics de normalització. Totes les dades són inventades.
  * Tipus de pas: vegeu activitats/motor.js. En els passos choice, la primera opció és la correcta (pos diu on es mostra). */
 (function () {
@@ -46,14 +47,13 @@
   const GUIES = T('GUIES', ['guia', 'idioma', 'especialitat'], [
     ['Aina Bauçà', 'català', 'senderisme'], ['Aina Bauçà', 'català', 'història'], ['Aina Bauçà', 'anglès', 'senderisme'],
     ['Aina Bauçà', 'anglès', 'història'], ['Aina Bauçà', 'francès', 'senderisme'], ['Aina Bauçà', 'francès', 'història']], [0, 1, 2]);
-  const GESTIO = T('GESTIO_COMANDES', ['NumComanda', 'DataComanda', 'CodiArticle', 'DescripcioArticle', 'Qtat', 'Preu', 'DataPrevista', 'NomProv', 'PaisProv', 'Moneda'], [
-    ['22523', '25-05-2000', 'PC3-500', 'PC Pentium III 500', '5', '150', '01-06-2000', 'ARKANSAS', 'XINA', 'EUR'],
-    ['22523', '25-05-2000', 'PRO-15', 'Protector pantalla 15"', '5', '8', '01-06-2000', 'ARKANSAS', 'XINA', 'EUR'],
-    ['22524', '27-05-2000', 'PC3-500', 'PC Pentium III 500', '15', '145', '05-06-2000', 'MELISSA', 'ITÀLIA', 'USD']], [0, 2]);
-  const VISITES = T('HISTORIAL_VISITES', ['NumVisita', 'DataVisita', 'NumXipAnimal', 'NomAnimal', 'EspecieAnimal', 'DniPropietari', 'NomPropietari', 'DniVeterinari', 'NomVeterinari', 'EspecialitatVet', 'CodiTractament', 'NomTractament', 'PreuTractament'], [
-    ['1', '10-01-24', '123', 'Tobby', 'Gos', '111A', 'Carles Puig', '999X', 'Laura Font', 'Cirurgia', 'V01', 'Vacuna Anual', '50'],
-    ['1', '10-01-24', '123', 'Tobby', 'Gos', '111A', 'Carles Puig', '999X', 'Laura Font', 'Cirurgia', 'D02', 'Desparasitació', '30'],
-    ['2', '15-02-24', '456', 'Mixa', 'Gat', '222B', 'Eva Soler', '888Y', 'Marc Vila', 'General', 'V01', 'Vacuna Anual', '50']], [0, 10]);
+  const PADEL = T('RESERVES_PISTA', ['pista', 'hora_inici', 'hora_fi', 'tarifa'], [
+    ['1', '09:30', '10:30', 'SOCI-1'], ['1', '11:00', '12:30', 'SOCI-1'], ['1', '14:00', '15:30', 'ESTANDARD-1'],
+    ['2', '10:00', '11:30', 'PREMIUM-2'], ['2', '11:30', '13:30', 'PREMIUM-2'], ['2', '15:00', '16:30', 'ESTANDARD-2']], [0, 1]);
+  const HORARI = T('HORARI', ['grup', 'dia', 'hora', 'aula', 'professor', 'materia'], [
+    ['1DAW', 'dl', '08:00', 'A12', 'Marta Vidal', 'BD'], ['1DAW', 'dl', '09:00', 'A12', 'Joan Riera', 'PRG'], ['2DAW', 'dl', '08:00', 'A14', 'Joan Riera', 'DWEC'],
+    ['2DAW', 'dl', '09:00', 'A14', 'Marta Vidal', 'DWES'], ['1DAW', 'dt', '08:00', 'A14', 'Marta Vidal', 'BD'], ['2DAW', 'dt', '08:00', 'A12', 'Joan Riera', 'DWEC'],
+    ['1DAW', 'dt', '09:00', 'A14', 'Pere Mas', 'FOL'], ['1DAW', 'dc', '10:00', 'LAB1', 'Marta Vidal', 'BD']], [0, 1, 2]);
   const FN = ['1FN', '2FN', '3FN', 'FNBC'];
 
   const A = [
@@ -476,59 +476,80 @@
           explica: 'Conté la clau de R: amb ella, el <code>JOIN</code> de les tres taules recupera R exactament.' }
       ] },
     /* 19 ----------------------------------------------------------------- */
-    { id: 'f19', titol: 'Normalització completa: comandes', icona: '🧾', xp: 80, resum: 'Porta a 3FN una relació universal de comandes de compra.',
-      intro: 'Regles: cada comanda té una data, una data prevista d\'arribada i un proveïdor; cada article té una descripció; a cada línia es compra una quantitat a un preu (que pot variar d\'una comanda a l\'altra); cada proveïdor és d\'un país, i la moneda de pagament depèn del país. La clau és (NumComanda, CodiArticle).',
+    { id: 'f21', titol: 'Les pistes de pàdel', icona: '🎾', xp: 80, resum: 'Quatre claus candidates, una taula en 3FN que no és en FNBC.',
+      intro: 'Reserves d\'un dia en un club de pàdel. Regles: cada tarifa s\'aplica a una sola pista (<code>tarifa → pista</code>); a una pista, cada reserva comença i acaba a una hora que no es repeteix aquell dia (<code>pista, hora_inici → hora_fi, tarifa</code> i <code>pista, hora_fi → hora_inici, tarifa</code>).',
       passos: [
-        { tipus: 'tria', taula: GESTIO, opcions: ['NumComanda', 'CodiArticle', 'Tota la clau', 'NomProv', 'PaisProv'],
-          enunciat: 'Per a cada atribut, tria de què depèn directament.',
-          elements: ['DataComanda', 'DescripcioArticle', 'Qtat', 'Preu', 'DataPrevista', 'NomProv', 'PaisProv', 'Moneda'],
-          ok: [0, 1, 2, 2, 0, 0, 3, 4],
-          pista: 'El preu del PC3-500 és diferent a les dues comandes. El país és del proveïdor i la moneda és del país.',
-          explica: 'Hi ha parcials (dades de la comanda i de l\'article) i transitives (país i moneda).' },
+        { tipus: 'tancament', taula: PADEL, atributs: ['pista', 'hora_inici', 'hora_fi', 'tarifa'], dfs: ['tarifa > pista', 'pista, hora_inici > hora_fi, tarifa', 'pista, hora_fi > hora_inici, tarifa'], inici: ['tarifa', 'hora_inici'],
+          enunciat: 'Calcula <code>{tarifa, hora_inici}⁺</code>.',
+          pista: 'La tarifa et dona la pista; amb la pista i l\'hora d\'inici ja tens la reserva.',
+          explica: '{tarifa, hora_inici}⁺ = {pista, hora_inici, hora_fi, tarifa}: és superclau, i cap dels dos atributs no sobra.' },
+        { tipus: 'number',
+          enunciat: 'Quantes claus candidates té RESERVES_PISTA?',
+          ok: 4, unitat: 'claus',
+          pista: 'Combina un atribut que identifica la pista (pista o tarifa) amb una hora (inici o fi).',
+          explica: '(pista, hora_inici), (pista, hora_fi), (tarifa, hora_inici) i (tarifa, hora_fi). Tots quatre atributs són principals.' },
+        { tipus: 'tria', opcions: ['Determinant superclau', 'Determinat principal', 'Cap de les dues'],
+          enunciat: 'Aplica la regla de Zaniolo a cada dependència.',
+          elements: ['pista, hora_inici → hora_fi, tarifa', 'pista, hora_fi → hora_inici, tarifa', 'tarifa → pista'],
+          ok: [0, 0, 1], fixaOpcions: true,
+          pista: 'La tarifa tota sola identifica una reserva? I pista forma part d\'alguna clau?',
+          explica: 'Les dues primeres tenen una clau a l\'esquerra. <code>tarifa → pista</code> no, però pista és principal: la 3FN es compleix.' },
         { tipus: 'choice', pos: 2,
-          enunciat: 'En quina forma normal és GESTIO_COMANDES?',
-          ops: ['1FN', '2FN', '3FN', 'FNBC'],
-          pista: 'Hi ha dependències parcials?',
-          explica: 'Té dependències parcials: és en 1FN però no en 2FN.' },
-        { tipus: 'esquema', atributs: GESTIO.cols,
-          taules: [ESQ('Comanda', ['NumComanda', 'DataComanda', 'DataPrevista', 'NomProv'], ['NumComanda']), ESQ('Article', ['CodiArticle', 'DescripcioArticle'], ['CodiArticle']), ESQ('Linia', ['NumComanda', 'CodiArticle', 'Qtat', 'Preu'], ['NumComanda', 'CodiArticle']), ESQ('Proveidor', ['NomProv', 'PaisProv'], ['NomProv']), ESQ('Pais', ['PaisProv', 'Moneda'], ['PaisProv'])],
-          enunciat: 'Dissenya l\'esquema final en 3FN.',
-          pista: 'Cinc taules: una per a cada determinant (NumComanda, CodiArticle, la clau sencera, NomProv i PaisProv).',
-          explica: 'Comanda, Article, Linia, Proveidor i Pais. Les claus foranes: Comanda.NomProv, Linia.NumComanda, Linia.CodiArticle i Proveidor.PaisProv.' },
-        { tipus: 'choice', pos: 1,
-          enunciat: 'Per què el Preu es queda a Linia i no va a Article?',
-          ops: ['Perquè és el preu d\'aquella compra, que pot variar',
-                'Perquè els articles no poden tenir mai cap preu propi',
-                'Perquè així Article té menys columnes de text',
-                'Perquè el preu forma part de la clau de Linia'],
-          pista: 'Mira els dos preus del PC3-500.',
-          explica: 'El mateix article s\'ha comprat a 150 i a 145: el preu depèn de la línia, no només de l\'article.' }
+          enunciat: 'Quina és la forma normal més alta de RESERVES_PISTA?',
+          ops: ['3FN', 'FNBC', '1FN', '2FN'],
+          pista: 'La FNBC no admet l\'excepció de l\'atribut principal.',
+          explica: 'És en 3FN, però no en FNBC: <code>tarifa</code> és un determinant que no és superclau.' },
+        { tipus: 'esquema', atributs: ['pista', 'hora_inici', 'hora_fi', 'tarifa'],
+          taules: [ESQ('Tarifa', ['tarifa', 'pista'], ['tarifa']), ESQ('Reserva', ['tarifa', 'hora_inici', 'hora_fi'], ['tarifa', 'hora_inici'])],
+          enunciat: 'Descompon-la en FNBC. Fes servir (tarifa, hora_inici) com a clau de la reserva.',
+          pista: 'Treu la dependència que trenca la FNBC a una taula pròpia.',
+          explica: '<code>Tarifa(<u>tarifa</u>, pista)</code> i <code>Reserva(<u>tarifa, hora_inici</u>, hora_fi)</code>. És sense pèrdua: el comú, tarifa, és clau de Tarifa.' },
+        { tipus: 'choice', pos: 0,
+          enunciat: 'Què no pot garantir ara cap clau?',
+          ops: ['Que una pista no tingui dues reserves alhora',
+                'Que cada tarifa s\'apliqui sempre a una sola pista',
+                'Que cada reserva tingui una hora de fi coneguda',
+                'Que les tarifes tinguin un nom que no es repeteixi'],
+          pista: 'pista i hora_inici ja no són a la mateixa taula.',
+          explica: 'Amb tarifes diferents de la mateixa pista es podrien fer dues reserves a la mateixa hora. La FNBC no preserva aquesta dependència: per això sovint es prefereix la 3FN.' }
       ] },
     /* 20 ----------------------------------------------------------------- */
-    { id: 'f20', titol: 'Normalització completa: clínica veterinària', icona: '🐾', xp: 90, resum: 'El repte final: una relació universal amb tretze atributs.',
-      intro: 'Regles: a cada visita s\'atén un sol animal, la fa un sol veterinari i s\'hi poden fer diversos tractaments; cada animal té un sol propietari; cada veterinari té una especialitat; cada tractament té un nom i un preu de tarifa. Si un propietari canvia de nom o de dades, ara cal canviar-ho a cada visita dels seus animals.',
+    { id: 'f22', titol: 'L\'horari de l\'institut', icona: '🗓️', xp: 90, resum: 'Tres claus que s\'encreuen: quan no cal descompondre i quan sí.',
+      intro: 'Horari setmanal. Regles: a cada franja (dia i hora), un grup és en una sola aula, amb un professor i una matèria; un professor és amb un sol grup a cada franja; i una aula només té un grup a cada franja.',
       passos: [
-        { tipus: 'choice', pos: 3, taula: VISITES,
-          enunciat: 'Quina és la clau de HISTORIAL_VISITES?',
-          ops: ['(NumVisita, CodiTractament)', 'Només NumVisita, la visita', '(NumXipAnimal, DataVisita)', '(DniPropietari, CodiTractament)'],
-          pista: 'Una visita surt en dues files, una per tractament.',
-          explica: 'Cada fila és un tractament fet en una visita.' },
-        { tipus: 'tria', opcions: ['NumVisita', 'NumXipAnimal', 'DniPropietari', 'DniVeterinari', 'CodiTractament'],
-          enunciat: 'Per a cada atribut, tria de què depèn directament.',
-          elements: ['DataVisita', 'NumXipAnimal', 'NomAnimal', 'EspecieAnimal', 'DniPropietari', 'NomPropietari', 'DniVeterinari', 'NomVeterinari', 'EspecialitatVet', 'NomTractament', 'PreuTractament'],
-          ok: [0, 0, 1, 1, 1, 2, 0, 3, 3, 4, 4],
-          pista: 'El propietari és de l\'animal, no de la visita. El veterinari és de la visita.',
-          explica: 'Visita → animal i veterinari; animal → propietari i dades de l\'animal; propietari, veterinari i tractament tenen les seves dades.' },
-        { tipus: 'esquema', atributs: VISITES.cols,
-          taules: [ESQ('Visita', ['NumVisita', 'DataVisita', 'NumXipAnimal', 'DniVeterinari'], ['NumVisita']), ESQ('Animal', ['NumXipAnimal', 'NomAnimal', 'EspecieAnimal', 'DniPropietari'], ['NumXipAnimal']), ESQ('Propietari', ['DniPropietari', 'NomPropietari'], ['DniPropietari']), ESQ('Veterinari', ['DniVeterinari', 'NomVeterinari', 'EspecialitatVet'], ['DniVeterinari']), ESQ('Tractament', ['CodiTractament', 'NomTractament', 'PreuTractament'], ['CodiTractament']), ESQ('Visita_Tractament', ['NumVisita', 'CodiTractament'], ['NumVisita', 'CodiTractament'])],
-          enunciat: 'Dissenya l\'esquema final en 3FN.',
-          pista: 'Sis taules: una per a cada determinant i una per relacionar visites i tractaments.',
-          explica: 'Visita, Animal, Propietari, Veterinari, Tractament i Visita_Tractament. Totes són també en FNBC.' },
-        { tipus: 'number',
-          enunciat: 'Quantes claus foranes hi ha, en total, a l\'esquema final?',
-          ok: 5, unitat: 'claus foranes',
-          pista: 'Visita en té dues, Animal una i Visita_Tractament dues.',
-          explica: 'Visita.NumXipAnimal, Visita.DniVeterinari, Animal.DniPropietari, Visita_Tractament.NumVisita i Visita_Tractament.CodiTractament.' }
+        { tipus: 'tancament', taula: HORARI, atributs: HORARI.cols, dfs: ['grup, dia, hora > aula, professor, materia', 'professor, dia, hora > grup', 'aula, dia, hora > grup'], inici: ['professor', 'dia', 'hora'],
+          enunciat: 'Calcula <code>{professor, dia, hora}⁺</code>.',
+          pista: 'El professor, a una franja, és amb un grup. I el grup, a aquella franja…',
+          explica: 'Arriba a tots els atributs: (professor, dia, hora) també és clau.' },
+        { tipus: 'choice', pos: 1,
+          enunciat: 'Quines són les claus candidates de HORARI?',
+          ops: ['(grup, dia, hora), (professor, dia, hora) i (aula, dia, hora)',
+                'Només (grup, dia, hora), perquè és la que surt a la primera regla',
+                '(grup, professor, aula), que identifiquen la classe a qualsevol hora',
+                '(dia, hora), perquè a cada franja només hi ha una sola classe'],
+          pista: 'Cada una de les tres regles té (dia, hora) i un atribut més a l\'esquerra.',
+          explica: 'Tres claus que comparteixen (dia, hora). Que les claus s\'encreuin no és cap problema per si sol.' },
+        { tipus: 'tria', opcions: ['Superclau', 'No és superclau'],
+          enunciat: 'El determinant de cada dependència, és superclau?',
+          elements: ['grup, dia, hora → aula, professor, materia', 'professor, dia, hora → grup', 'aula, dia, hora → grup'],
+          ok: [0, 0, 0],
+          pista: 'Són les tres claus que acabes de trobar.',
+          explica: 'Tots tres determinants són claus.' },
+        { tipus: 'choice', pos: 3,
+          enunciat: 'Amb aquestes regles, en quina forma normal és HORARI?',
+          ops: ['FNBC', '1FN', '2FN', '3FN'],
+          pista: 'Si tots els determinants són superclaus…',
+          explica: 'És en FNBC: no cal descompondre-la. Una taula amb moltes columnes i claus compostes pot estar perfectament normalitzada.' },
+        { tipus: 'choice', pos: 0,
+          enunciat: 'Afegim una regla: «a cada grup, cada matèria la fa sempre el mateix professor» (<code>grup, materia → professor</code>). Ara, en quina forma normal és?',
+          ops: ['3FN, però no FNBC', 'FNBC, igual que abans', '2FN, però no la 3FN', '1FN, però no la 2FN'],
+          pista: '(grup, materia) és superclau? I professor és principal?',
+          explica: '(grup, materia) no és superclau (un grup fa BD moltes hores), però professor és principal: compleix la 3FN i no la FNBC.' },
+        { tipus: 'number', taula: HORARI,
+          enunciat: 'Amb la regla nova, si la professora de BD de 1DAW canvia, quantes cel·les cal modificar en aquesta taula?',
+          ok: 3, unitat: 'cel·les',
+          pista: 'Compta les files de 1DAW amb la matèria BD.',
+          explica: 'Tres: el mateix fet (qui fa BD a 1DAW) està escrit tres vegades. És la redundància que una descomposició en FNBC eliminaria, a canvi de no poder garantir amb claus que un professor no estigui en dos grups alhora.' }
       ] }
   ];
 
@@ -542,7 +563,7 @@
     { id: 'zaniolo', ab: 'Z', nom: 'Jutge de Zaniolo', desc: 'L\'activitat 12 sense cap errada', p: s => [s.perfecta('f12') ? 1 : 0, 1] },
     { id: 'diagnosi', ab: '🩺', nom: 'Bon diagnòstic', desc: 'L\'activitat 14 sense cap errada', p: s => [s.perfecta('f14') ? 1 : 0, 1] },
     { id: 'bcnf', ab: 'BC', nom: 'Boyce-Codd', desc: 'Completa les activitats 15 i 16 (FNBC)', p: s => [['f15', 'f16'].filter(x => s.fet(x)).length, 2] },
-    { id: 'arquitecte', ab: '🏛', nom: 'Arquitecte/a de bases de dades', desc: 'Completa les dues normalitzacions completes (19 i 20)', p: s => [['f19', 'f20'].filter(x => s.fet(x)).length, 2] },
+    { id: 'claus', ab: '🔑', nom: 'Claus que s\'encreuen', desc: 'Completa les activitats 19 i 20', p: s => [['f21', 'f22'].filter(x => s.fet(x)).length, 2] },
     { id: 'ull', ab: '👁', nom: 'Ull de falcó', desc: '5 activitats sense cap errada', p: s => [s.perfectes, 5] },
     { id: 'impecable', ab: '★', nom: 'Impecable', desc: 'Les 20 activitats sense cap errada', p: s => [s.perfectes, 20] },
     { id: 'llamp', ab: '⚡', nom: 'Llamp', desc: 'Una activitat sense errades en menys de 90 segons', p: s => [s.llamp ? 1 : 0, 1] },

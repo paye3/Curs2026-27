@@ -197,3 +197,25 @@ td.ed s{opacity:.7}td.ed b{color:inherit}
 .esqt .res u{text-decoration-thickness:2px}
 .esqt.mal{border-color:var(--pink)}.esqt.bo{border-color:var(--green)}
 .tria .df{white-space:normal;overflow-wrap:anywhere}
+
+/* ordenar una llista */
+.ordena{list-style:none;margin:0 0 12px;padding:0;display:grid;gap:8px}
+.ordena li{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:10px;align-items:center;background:var(--tint);border-radius:12px;padding:8px 10px;cursor:grab}
+.ordena li.over{box-shadow:inset 0 0 0 2px var(--violet)}
+.ordena .num{font:700 15px "Space Grotesk",Inter,sans-serif;width:28px;height:28px;border-radius:50%;display:grid;place-items:center;background:var(--card);border:1px solid var(--line)}
+.ordena .tx{text-align:left}
+.ordena .mv{display:inline-flex;gap:4px}
+.ordena .mv button{min-width:40px;min-height:40px;border:1px solid var(--line);border-radius:10px;background:var(--card);cursor:pointer;font-size:16px;color:inherit}
+.ordena .mv button:disabled{opacity:.35;cursor:default}
+.ordena li.mal{box-shadow:inset 0 0 0 2px var(--pink)}.ordena li.bo{box-shadow:inset 0 0 0 2px var(--green)}
+/* diverses taules una al costat de l'altra, i documents */
+.tws{display:flex;flex-wrap:wrap;gap:14px;align-items:flex-start;margin-bottom:12px}
+.tws .tw-n{flex:1 1 260px;min-width:0}.tws .tw{margin-bottom:0}
+.tnom{margin:0 0 4px;font:700 13px "Space Grotesk",Inter,sans-serif;letter-spacing:.03em}
+.doc{background:#fff;color:#1a1a1a;border:1px solid var(--line);border-radius:12px;padding:16px 18px;margin:0 0 12px;font-size:14px;line-height:1.45;max-width:640px}
+.doc h4{margin:0 0 2px;font:700 18px "Space Grotesk",Inter,sans-serif;color:#0a2540}
+.doc .sub{color:#53657a;font-size:12.5px;margin:0 0 10px}
+.doc .cap{display:flex;flex-wrap:wrap;gap:6px 18px;background:#f2f6fb;border-radius:8px;padding:8px 10px;margin-bottom:10px}
+.doc table{width:100%;border-collapse:collapse;font-size:13px}.doc th{background:#0a2540;color:#fff;text-align:left;padding:5px 7px}.doc td{border-bottom:1px solid #d9e2ec;padding:5px 7px}
+.doc td,.doc th{font-family:Inter,sans-serif;white-space:normal}.doc td.n,.doc th.n{text-align:right;white-space:nowrap}
+.doc .tot{margin:8px 0 0 auto;width:min(260px,100%)}.doc .tot td{border:0;padding:2px 7px}.doc .tot tr:last-child td{font-weight:700;border-top:2px solid #0a2540}

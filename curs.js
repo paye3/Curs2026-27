@@ -39,7 +39,8 @@ self.CURS = {
       activitats: [
         { id: 'normalitzar', titol: 'Activitats 1 · Per què normalitzar', desc: '10 activitats visuals sobre la redundància i les anomalies (apartat 6.1), amb experiència i insígnies.', url: 'activitats/u6/normalitzar/', analisi: 'activitats/u6/normalitzar/professor.html' },
         { id: 'dependencies', titol: 'Activitats 2 · Dependències funcionals', desc: '13 activitats visuals, de dificultat creixent, sobre les dependències funcionals (apartat 6.2), amb experiència i insígnies.', url: 'activitats/u6/dependencies/', analisi: 'activitats/u6/dependencies/professor.html' },
-        { id: 'formes-normals', titol: 'Activitats 3 · Formes normals', desc: '20 activitats visuals, de dificultat creixent, sobre la 1FN, la 2FN, la 3FN i la FNBC (apartat 6.3), amb experiència i insígnies.', url: 'activitats/u6/formes-normals/', analisi: 'activitats/u6/formes-normals/professor.html' }
+        { id: 'formes-normals', titol: 'Activitats 3 · Formes normals', desc: '20 activitats visuals, de dificultat creixent, sobre la 1FN, la 2FN, la 3FN i la FNBC (apartat 6.3), amb experiència i insígnies.', url: 'activitats/u6/formes-normals/', analisi: 'activitats/u6/formes-normals/professor.html' },
+        { id: 'pas-a-pas', titol: 'Activitats 4 · Normalització pas a pas', desc: '20 activitats pràctiques, de dificultat creixent, sobre el mètode de normalització, la descomposició sense pèrdua i la desnormalització (apartat 6.4), amb experiència i insígnies.', url: 'activitats/u6/pas-a-pas/', analisi: 'activitats/u6/pas-a-pas/professor.html' }
       ]
     },
     { id: 'u7', titol: 'Programació de bases de dades relacionals', teoria: [], activitats: [] },
