@@ -372,7 +372,7 @@
             if (!d) return cap(st, x => x.tipus === 'restaura' && x.err) ? ko('La restauració ha fallat: llegeix el missatge d\'error del terminal.') : buit('Encara no existeix la base de dades cadena_copia.');
             const t = Object.keys(d.taules);
             if (t.length !== 4) return ko('cadena_copia té ' + t.length + ' taules i n\'hi ha d\'haver 4. Hi has restaurat el fitxer?');
-            if (d.taules.Reserves.rows.length !== 52) return ko('A cadena_copia.Reserves hi ha ' + d.taules.Reserves.rows.length + ' files.');
+            const nr = X()._.nFiles(d, 'Reserves'); if (nr !== 52) return ko('A cadena_copia.Reserves hi ha ' + nr + ' files.');
             return true;
           },
           pista: 'Primer <code>mysql -u root -p -e "CREATE DATABASE cadena_copia"</code>. Després, el client <code>mysql</code> llegeix el fitxer per l\'entrada estàndard (<code>&lt;</code>).',

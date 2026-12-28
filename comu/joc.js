@@ -1,29 +1,75 @@
-/* Experiència i rangs comuns a tot el curs.
- * Cada activitat calcula la seva XP i la desa al seu resum; el rang de l'alumne es calcula amb la suma de totes.
- * Ús: self.JOC.rankOf(xp), self.JOC.xpCurs(api, token) -> { 'hotel-sql': 1200, 'u6-normalitzar': 140 } o null */
+/* Experiència, rangs i insígnies comuns a tot el mòdul de Bases de Dades.
+ * Cada sèrie (Hotel SQL i cada grup d'activitats) calcula la seva XP i la desa al seu resum.
+ * El rang de l'alumne es calcula amb la suma de totes, més l'XP de les insígnies del mòdul.
+ *
+ * Pressupost d'experiència (màxims, per dimensionar l'escala de rangs):
+ *   Hotel SQL (349 exercicis) ................................ 8.850 XP
+ *   Tema 6: Activitats 1 a 6 (98 activitats, amb insígnies) .. ~9.800 XP
+ *   Insígnies del mòdul (11) ................................. 3.150 XP
+ *   Temes 7 i 8 (previstos) .................................. ~10.000 XP cadascun
+ * L'últim rang (41.000 XP) només s'assoleix amb gairebé tot el mòdul fet.
+ *
+ * Ús: self.JOC.rankOf(xp), self.JOC.info(xp)
+ *     self.JOC.xpCurs(api, token) -> { 'hotel-sql': 1200, 'u6-normalitzar': 140, ..., modul: 200 } o null
+ *     self.JOC.estatCurs(api, token) -> { xp, det, insignies: [{ id, ab, nom, desc, xp, ok, prog: [actual, objectiu] }] } o null */
 (function () {
   const RANKS = [
-    [0, 'Becari/ària'], [100, 'Mosso/a d\'equipatges'], [300, 'Recepcionista'], [700, 'Conserge'], [1200, 'Cap de recepció'],
-    [2000, 'Governant/a'], [3000, 'Sotsdirector/a'], [4500, 'Director/a d\'hotel'], [6000, 'Director/a de cadena'],
-    [7500, 'Director/a regional'], [9000, 'Director/a general'], [11000, 'Conseller/a delegat/da'], [13000, 'Propietari/ària de la cadena'],
-    [15000, 'Magnat/ssa de l\'hoteleria'], [17500, 'Llegenda de l\'hoteleria'],
-    [20000, 'Ambaixador/a del turisme'], [23000, 'Fundador/a d\'un imperi hoteler'], [26500, 'Icona mundial de l\'hostaleria'],
-    [30000, 'Mite de l\'hostaleria'], [34000, 'Immortal de l\'hostaleria']
+    [0, 'Becari/ària'], [100, 'Mosso/a d\'equipatges'], [250, 'Grum'], [500, 'Recepcionista'], [800, 'Recepcionista sènior'],
+    [1200, 'Conserge'], [1700, 'Cap de recepció'], [2300, 'Governant/a'], [3000, 'Maître'], [3800, 'Cap de departament'],
+    [4700, 'Sotsdirector/a'], [5700, 'Director/a d\'hotel'], [6800, 'Director/a de resort'], [8000, 'Director/a de cadena'],
+    [9500, 'Director/a regional'], [11000, 'Director/a d\'operacions'], [13000, 'Director/a general'], [15000, 'Conseller/a delegat/da'],
+    [17500, 'Membre del consell d\'administració'], [20000, 'Propietari/ària de la cadena'], [23000, 'Magnat/ssa de l\'hoteleria'],
+    [26000, 'Llegenda de l\'hoteleria'], [29000, 'Ambaixador/a del turisme'], [32000, 'Fundador/a d\'un imperi hoteler'],
+    [35000, 'Icona mundial de l\'hostaleria'], [38000, 'Mite de l\'hostaleria'], [41000, 'Immortal de l\'hostaleria']
   ];
-  const NOMS = { 'hotel-sql': 'Hotel SQL', 'u6-normalitzar': 'Tema 6 · Activitats 1', 'u6-dependencies': 'Tema 6 · Activitats 2', 'u6-formes-normals': 'Tema 6 · Activitats 3', 'u6-pas-a-pas': 'Tema 6 · Activitats 4', 'u6-exportacio': 'Tema 6 · Activitats 5' };
+  const NOMS = { 'hotel-sql': 'Hotel SQL', 'u6-normalitzar': 'Tema 6 · Activitats 1', 'u6-dependencies': 'Tema 6 · Activitats 2', 'u6-formes-normals': 'Tema 6 · Activitats 3', 'u6-pas-a-pas': 'Tema 6 · Activitats 4', 'u6-exportacio': 'Tema 6 · Activitats 5', 'u6-importacio': 'Tema 6 · Activitats 6', modul: 'Insígnies del mòdul' };
+  // nombre d'exercicis o activitats de cada sèrie (per saber si està completa)
+  const SERIES = { 'hotel-sql': 349, 'u6-normalitzar': 10, 'u6-dependencies': 13, 'u6-formes-normals': 20, 'u6-pas-a-pas': 20, 'u6-exportacio': 15, 'u6-importacio': 20 };
+  const U6 = ['u6-normalitzar', 'u6-dependencies', 'u6-formes-normals', 'u6-pas-a-pas', 'u6-exportacio', 'u6-importacio'];
+  const fets = (d, id) => { const x = d && d[id]; return x ? +(id === 'hotel-sql' ? x.resolts : x.fets) || 0 : 0; };
+  const complet = (d, id) => fets(d, id) >= SERIES[id];
+  const sumaU6 = (d, camp) => U6.reduce((s, k) => s + (+(d && d[k] && d[k][camp]) || 0), 0);
+  const INSIGNIES_MODUL = [
+    { id: 'primer-pas', ab: '👣', nom: 'Primer pas', desc: 'Resol el primer exercici o la primera activitat del mòdul', xp: 50, p: d => [Object.keys(SERIES).some(k => fets(d, k) > 0) ? 1 : 0, 1] },
+    { id: 'hotel100', ab: '🛎', nom: 'Hoste habitual', desc: 'Resol 100 exercicis de Hotel SQL', xp: 150, p: d => [Math.min(fets(d, 'hotel-sql'), 100), 100] },
+    { id: 'hotel-complet', ab: '🏨', nom: 'Hotel ple', desc: 'Resol tots els exercicis de Hotel SQL', xp: 500, p: d => [fets(d, 'hotel-sql'), SERIES['hotel-sql']] },
+    { id: 'normalitzador', ab: '📐', nom: 'Normalitzador/a', desc: 'Completa les Activitats 1 a 4 del Tema 6 (normalització)', xp: 400, p: d => [U6.slice(0, 4).filter(k => complet(d, k)).length, 4] },
+    { id: 'dades-viatgeres', ab: '🚚', nom: 'Dades viatgeres', desc: 'Completa les Activitats 5 i 6 del Tema 6 (exportació i importació)', xp: 300, p: d => [U6.slice(4).filter(k => complet(d, k)).length, 2] },
+    { id: 'tema6', ab: '6️⃣', nom: 'Tema 6 superat', desc: 'Completa totes les activitats del Tema 6', xp: 500, p: d => [U6.filter(k => complet(d, k)).length, U6.length] },
+    { id: 'sense-xuleta', ab: '🙈', nom: 'Sense xuleta', desc: 'Completa 3 sèries d\'activitats sense mirar cap solució', xp: 300, p: d => [U6.filter(k => complet(d, k) && !(+(d[k] && d[k].solucions) || 0)).length, 3] },
+    { id: 'perfeccionista', ab: '💎', nom: 'Perfeccionista', desc: '50 activitats sense cap errada, sumant totes les sèries', xp: 300, p: d => [Math.min(sumaU6(d, 'perfectes'), 50), 50] },
+    { id: 'centenari', ab: '💯', nom: 'Centenari/ària', desc: '100 activitats completades, sumant totes les sèries', xp: 300, p: d => [Math.min(sumaU6(d, 'fets'), 100), 100] },
+    { id: 'polivalent', ab: '🧭', nom: 'Polivalent', desc: 'Comença 5 sèries diferents (Hotel SQL hi compta)', xp: 150, p: d => [Math.min(Object.keys(SERIES).filter(k => fets(d, k) > 0).length, 5), 5] },
+    { id: 'equilibri', ab: '⚖️', nom: 'Equilibri', desc: '100 exercicis de Hotel SQL i 50 activitats del Tema 6', xp: 200, p: d => [(fets(d, 'hotel-sql') >= 100 ? 1 : 0) + (sumaU6(d, 'fets') >= 50 ? 1 : 0), 2] }
+  ];
   function rankOf(xp) { let i = 0; RANKS.forEach((r, k) => { if (xp >= r[0]) i = k; }); return i; }
   function info(xp) {
     const i = rankOf(xp), next = RANKS[i + 1], lo = RANKS[i][0], hi = next ? next[0] : lo;
     return { i, nom: RANKS[i][1], seguent: next ? next[1] : null, falten: next ? next[0] - xp : 0, pct: next ? Math.min(100, 100 * (xp - lo) / (hi - lo)) : 100 };
   }
-  async function xpCurs(api, token) {
-    if (!api || !token) return null;
-    try {
-      const r = await fetch(String(api).replace(/\/+$/, '') + '/api/xp', { headers: { Authorization: 'Bearer ' + token } });
-      if (!r.ok) return null;   // servidor antic (sense /api/xp) o sessió caducada
-      return (await r.json()).xp || null;
-    } catch (e) { return null; }
+  function insignies(det) {
+    return INSIGNIES_MODUL.map(b => { const [c, t] = b.p(det || {}); return { id: b.id, ab: b.ab, nom: b.nom, desc: b.desc, xp: b.xp, ok: c >= t, prog: [Math.min(c, t), t] }; });
   }
+  let cache = null;
+  async function estatCurs(api, token) {
+    if (!api || !token) return null;
+    if (cache && cache.token === token && Date.now() - cache.t < 4000) return cache.p;
+    const p = (async () => {
+      try {
+        const r = await fetch(String(api).replace(/\/+$/, '') + '/api/xp', { headers: { Authorization: 'Bearer ' + token } });
+        if (!r.ok) return null;   // servidor antic (sense /api/xp) o sessió caducada
+        const j = await r.json(); if (!j.xp) return null;
+        const xp = Object.assign({}, j.xp);
+        const ins = j.det ? insignies(j.det) : [];   // servidor 1.2: sense detall, sense insígnies del mòdul
+        const m = ins.filter(b => b.ok).reduce((s, b) => s + b.xp, 0);
+        if (m) xp.modul = m;
+        return { xp, det: j.det || null, insignies: ins };
+      } catch (e) { return null; }
+    })();
+    cache = { token, t: Date.now(), p };
+    return p;
+  }
+  async function xpCurs(api, token) { const e = await estatCurs(api, token); return e ? e.xp : null; }
   const suma = (obj, excepte) => Object.entries(obj || {}).reduce((s, [k, v]) => s + (k === excepte ? 0 : (+v || 0)), 0);
-  self.JOC = { RANKS, NOMS, rankOf, info, xpCurs, suma };
+  self.JOC = { RANKS, NOMS, SERIES, INSIGNIES_MODUL, rankOf, info, xpCurs, estatCurs, insignies, suma };
 })();

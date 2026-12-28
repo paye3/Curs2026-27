@@ -102,3 +102,11 @@
 .fx-xl th,.fx-xl td{font-family:Calibri,Inter,sans-serif}
 .fx-xl td{border:1px solid #e1e1e1;padding:2px 8px;white-space:nowrap;min-width:80px}
 .fx-xl td.n{text-align:right}.fx-xl td.txt{color:#b45309}
+
+/* importació (Workbench) */
+.wb-cfg{margin-left:auto;border:1px solid #ffffff55;background:#ffffff1a;color:#fff;border-radius:7px;padding:4px 10px;cursor:pointer;min-height:30px}
+.wb-cfgtabs{margin:10px 0 4px;border-bottom:1px solid var(--line);font-size:12.5px}
+.wb-others{display:flex;flex-direction:column;gap:4px}.wb-others textarea{font:13px "JetBrains Mono",monospace;border:1px solid var(--line);border-radius:6px;padding:6px;background:var(--card);color:var(--ink)}
+.ti-fx{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
+.ti-fx button{font-family:"JetBrains Mono",monospace;font-size:12.5px}
+.ti-map{border-collapse:collapse;margin:8px 0;font-size:13px}.ti-map th,.ti-map td{border:1px solid var(--line);padding:4px 8px;text-align:left}

@@ -481,11 +481,11 @@ FROM stg_clients;</pre>
 <tbody>
 <tr><td>UTF-8</td><td><code>utf8mb4</code></td><td class="v">Àngela</td><td class="v">Lluís</td><td>Correcte</td></tr>
 <tr><td>UTF-8</td><td><code>latin1</code></td><td class="r">Ã€ngela</td><td class="r">LluÃ­s</td><td>Cada caràcter UTF-8 de dos bytes es llegeix com dos caràcters Latin-1 (<em>mojibake</em>)</td></tr>
-<tr><td>Latin-1</td><td><code>utf8mb4</code></td><td class="r">?ngela</td><td class="r">Llu?s</td><td>Bytes invàlids en UTF-8: avís <code>1366 Incorrect string value: '\xC0ngela'</code></td></tr>
+<tr><td>Latin-1</td><td><code>utf8mb4</code></td><td class="r">—</td><td class="r">—</td><td>Bytes invàlids en UTF-8: la càrrega s'atura amb <code>ERROR 1300: Invalid utf8mb4 character string</code>, fins i tot amb <code>LOCAL</code>, i no es carrega cap fila</td></tr>
 <tr><td>Latin-1</td><td><code>latin1</code></td><td class="v">Àngela</td><td class="v">Lluís</td><td>Correcte (MySQL converteix a <code>utf8mb4</code> en guardar)</td></tr>
 </tbody></table></div>
 
-<p>Els patrons <code>Ã©</code>, <code>Ã </code>, <code>Ã§</code> són la firma inconfusible d'un fitxer UTF-8 llegit com a Latin-1; els <code>?</code> o <code>�</code>, d'un fitxer Latin-1 llegit com a UTF-8. Per saber la codificació d'un fitxer: a Linux i macOS, l'ordre <code>file -i fitxer.csv</code>; en qualsevol sistema, obrir-lo amb un editor com Visual Studio Code o Notepad++, que la mostren a la barra d'estat.</p>
+<p>Els patrons <code>Ã©</code>, <code>Ã </code>, <code>Ã§</code> són la firma inconfusible d'un fitxer UTF-8 llegit com a Latin-1, i és el cas més perillós: no dona cap error ni cap avís. A l'inrevés, un fitxer Latin-1 llegit com a UTF-8 no arriba a entrar: MySQL atura la càrrega amb l'error 1300 al primer camp que té un caràcter no ASCII (en un editor de text, aquests caràcters es veuen com a <code>?</code> o <code>�</code>). Per saber la codificació d'un fitxer: a Linux i macOS, l'ordre <code>file -i fitxer.csv</code>; en qualsevol sistema, obrir-lo amb un editor com Visual Studio Code o Notepad++, que la mostren a la barra d'estat.</p>
 
 <div class="box compte"><b>utf8 no és utf8mb4</b>
 <p>A MySQL, el joc de caràcters <code>utf8</code> (àlies de <code>utf8mb3</code>) només admet caràcters de fins a 3 bytes: no pot guardar emojis ni alguns caràcters asiàtics. El joc correcte per a UTF-8 complet és <code>utf8mb4</code>, que és el valor per defecte des de MySQL 8. Feu-lo servir sempre a les taules, a les connexions (<code>--default-character-set=utf8mb4</code>) i a <code>LOAD DATA ... CHARACTER SET utf8mb4</code>.</p>
@@ -998,6 +998,10 @@ COMMIT;</pre>
 <li>Dues files, amb loc NULL a la segona fila</li>
 </ol>
 <div class="exp"><p><code>NESTED PATH</code> genera una fila per a cada element de l'array i hi repeteix les columnes de fora (<code>loc</code>). <code>FOR ORDINALITY</code> numera les habitacions dins de la reserva: és la clau (<code>localitzador</code>, <code>num</code>) de la taula filla.</p></div>
+</div>
+
+<div class="box idea"><b>Practica-ho al laboratori i a les Activitats 6</b>
+<p>Al <a href="../../activitats/u6/exportacio/laboratori.html">laboratori d'exportació i importació</a> tens un terminal i un MySQL Workbench connectats a un servidor MySQL amb una mostra de la base de dades <code>cadena</code>, i els fitxers d'exemple d'aquest apartat a la carpeta <code>~/Baixades</code> del portàtil i a <code>/var/lib/mysql-files</code> del servidor. Hi pots provar <code>source</code>, l'assistent d'importació de Workbench, <code>LOAD DATA</code> amb i sense <code>LOCAL</code>, les transformacions amb <code>SET</code>, <code>SHOW WARNINGS</code>, els problemes de codificació i de claus foranes, i <code>LOAD_FILE</code> amb <code>JSON_TABLE</code>. A les <a href="../../activitats/u6/importacio/">Activitats 6</a> hi ha vint pràctiques guiades. Tot passa dins del teu navegador: no es modifica cap base de dades real. El professorat obre el laboratori i les activitats.</p>
 </div>
 
 <h2 id="s6-resum">Resum de l'apartat</h2>

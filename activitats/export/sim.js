@@ -55,19 +55,122 @@
     for (const [t, td] of Object.entries(def.taules || {})) creaTaula(db, t, td);
     return db;
   }
-  const sqliteTipus = k => k === 'int' ? 'INTEGER' : k === 'dec' ? 'REAL' : 'TEXT';
+  /* ---------- esquema de les taules (tipus de MySQL) ---------- */
+  // analitza un CREATE TABLE de MySQL: { nom, cols:[{c,k,s,p,len,fix,nn,def,ai,enumv,t,min,max}], pk:[], uniq:[{nom,cols}], keys:[], fks:[{nom,cols,ref,rcols,od}], ifne }
+  function separaDefs(txt) { return trossos(txt); }
+  const unq = x => String(x).trim().replace(/^`|`$/g, '');
+  const llistaCols = x => x.replace(/^\(|\)$/g, '').split(',').map(c => unq(c.trim().replace(/\(\d+\)$/, '').replace(/\s+(ASC|DESC)$/i, '')));
+  function tipusCol(ty) {
+    const t = ty.trim(), m = t.match(/^(\w+)\s*(?:\(([^)]*)\))?\s*(UNSIGNED)?/i); if (!m) return null;
+    const b = m[1].toLowerCase(), a = m[2], uns = !!m[3];
+    const R = { tinyint: [-128, 127], smallint: [-32768, 32767], mediumint: [-8388608, 8388607], int: [-2147483648, 2147483647], integer: [-2147483648, 2147483647], bigint: [-9223372036854775808, 9223372036854775807] };
+    if (b === 'bool' || b === 'boolean') return { k: 'int', t: 'tinyint(1)', min: -128, max: 127 };
+    if (R[b]) { let [mn, mx] = R[b]; if (uns) { mx = mx * 2 + 1; mn = 0; } const nb = b === 'integer' ? 'int' : b; return { k: 'int', t: nb + (b === 'tinyint' && a === '1' ? '(1)' : '') + (uns ? ' unsigned' : ''), min: mn, max: mx }; }
+    if (b === 'decimal' || b === 'numeric' || b === 'dec') { const [p, sc] = (a || '10,0').split(',').map(x => +x.trim()); return { k: 'dec', p: p || 10, s: sc || 0, t: 'decimal(' + (p || 10) + ',' + (sc || 0) + ')' }; }
+    if (b === 'float' || b === 'double' || b === 'real') return { k: 'real', t: b === 'real' ? 'double' : b };
+    if (b === 'date') return { k: 'date', t: 'date' };
+    if (b === 'datetime' || b === 'timestamp') return { k: 'datetime', t: b };
+    if (b === 'time') return { k: 'str', t: 'time', len: 10 };
+    if (b === 'year') return { k: 'int', t: 'year', min: 1901, max: 2155 };
+    if (b === 'char') return { k: 'str', fix: true, len: a ? +a : 1, t: 'char(' + (a || 1) + ')' };
+    if (b === 'varchar') return { k: 'str', len: +a, t: 'varchar(' + a + ')' };
+    if (/^(tiny|medium|long)?text$/.test(b)) return { k: 'str', len: b === 'tinytext' ? 255 : b === 'text' ? 65535 : 16777215, t: b };
+    if (b === 'enum' || b === 'set') { const vals = []; (a || '').replace(/'((?:[^'\\]|\\.|'')*)'/g, (x, v) => { vals.push(v.replace(/''/g, "'")); return x; }); return { k: 'enum', enumv: vals, t: b + '(' + vals.map(v => "'" + v.replace(/'/g, "''") + "'").join(',') + ')' }; }
+    if (b === 'json') return { k: 'json', t: 'json' };
+    if (/blob|binary/.test(b)) return { k: 'str', t: b + (a ? '(' + a + ')' : ''), len: a ? +a : 65535 };
+    return null;
+  }
+  function parseCreate(sql) {
+    const h = amagaLiterals(sql);
+    const m = h.match(/^\s*CREATE\s+(?:TEMPORARY\s+)?TABLE\s+(IF\s+NOT\s+EXISTS\s+)?`?(?:(\w+)`?\.`?)?(\w+)`?\s*/i);
+    if (!m) return { err: 'sintaxi' };
+    const nom = m[3], db = m[2] || null, ini = h.indexOf('(', m[0].length - 1);
+    if (/^\s*LIKE\b/i.test(h.slice(m[0].length))) return { nom, db, like: unq(h.slice(m[0].length).replace(/^\s*LIKE\s+/i, '').replace(/[;\s]+$/, '')), ifne: !!m[1] };
+    if (ini < 0) return { err: 'sintaxi' };
+    let d = 0, fi = -1; for (let i = ini; i < h.length; i++) { if (h[i] === '(') d++; else if (h[i] === ')') { d--; if (!d) { fi = i; break; } } }
+    if (fi < 0) return { err: 'sintaxi' };
+    const T = { nom, db, ifne: !!m[1], cols: [], pk: [], uniq: [], keys: [], fks: [], checks: [] };
+    let nfk = 0, nck = 0;
+    const ckExpr = txt => { const k = txt.indexOf('('); let d = 0; for (let j = k; j < txt.length; j++) { if (txt[j] === '(') d++; else if (txt[j] === ')') { d--; if (!d) return txt.slice(k + 1, j).trim(); } } return txt.slice(k + 1).trim(); };
+    for (const def of separaDefs(sql.slice(ini + 1, fi))) {
+      const dh = amagaLiterals(def); let mm;
+      if ((mm = dh.match(/^PRIMARY\s+KEY\s*(\([^)]*\))/i))) { T.pk = llistaCols(def.slice(dh.indexOf('('), dh.indexOf(')') + 1)); continue; }
+      if ((mm = dh.match(/^UNIQUE\s+(?:KEY|INDEX)?\s*`?(\w+)?`?\s*\(/i))) { const cols = llistaCols(def.slice(dh.indexOf('('), dh.lastIndexOf(')') + 1)); T.uniq.push({ nom: mm[1] || cols[0], cols }); continue; }
+      if ((mm = dh.match(/^(?:KEY|INDEX)\s+`?(\w+)?`?\s*\(/i))) { T.keys.push({ nom: mm[1], cols: llistaCols(def.slice(dh.indexOf('('), dh.lastIndexOf(')') + 1)) }); continue; }
+      if ((mm = dh.match(/^(?:CONSTRAINT\s+`?(\w+)`?\s+)?FOREIGN\s+KEY\s*(?:`?\w+`?\s*)?\(([^)]*)\)\s*REFERENCES\s+`?(\w+)`?\s*\(([^)]*)\)(.*)$/i))) { nfk++; const od = (mm[5].match(/ON\s+DELETE\s+(CASCADE|SET\s+NULL|RESTRICT|NO\s+ACTION)/i) || [])[1]; T.fks.push({ nom: mm[1] || (nom + '_ibfk_' + nfk), cols: llistaCols(mm[2]), ref: mm[3], rcols: llistaCols(mm[4]), od: od ? od.toUpperCase().replace(/\s+/, ' ') : null, explicit: !!mm[1] }); continue; }
+      if ((mm = dh.match(/^(?:CONSTRAINT\s+`?(\w+)`?\s+)?CHECK\s*\(/i))) { T.checks.push({ nom: mm[1] || (nom + '_chk_' + (++nck)), expr: ckExpr(def.slice(dh.indexOf('(', mm[0].length - 1))) }); continue; }
+      mm = dh.match(/^`?(\w+)`?\s+(.*)$/s); if (!mm) return { err: 'sintaxi', def };
+      const cn = mm[1]; const resta = def.slice(def.length - mm[2].length);
+      const rh = amagaLiterals(resta);
+      const tm = rh.match(/^(\w+\s*(?:\([^)]*\))?(?:\s+UNSIGNED)?)/i);
+      const tc = tipusCol(resta.slice(0, tm ? tm[0].length : 0)); if (!tc) return { err: 'tipus', col: cn, def };
+      const col = Object.assign({ c: cn }, tc);
+      const mods = rh.slice(tm[0].length);
+      col.nn = /\bNOT\s+NULL\b/i.test(mods) || /\bPRIMARY\s+KEY\b/i.test(mods);
+      col.ai = /\bAUTO_INCREMENT\b/i.test(mods);
+      const dm = mods.match(/\bDEFAULT\s+('(?:[^'\\]|\\.|'')*'|-?[\d.]+|NULL|TRUE|FALSE|CURRENT_TIMESTAMP(?:\(\))?|\(.*?\))/i);
+      if (dm) { const raw = resta.slice(tm[0].length).substr(dm.index + dm[0].length - dm[1].length, dm[1].length); col.def = /^NULL$/i.test(raw) ? null : /^'/.test(raw) ? llegeixLit(raw, 0)[0] : /^TRUE$/i.test(raw) ? '1' : /^FALSE$/i.test(raw) ? '0' : /^CURRENT_TIMESTAMP/i.test(raw) ? 'CURRENT_TIMESTAMP' : raw.replace(/^\(|\)$/g, ''); col.teDef = true; }
+      if (/\bGENERATED\s+ALWAYS\b|\bAS\s*\(/i.test(mods)) col.gen = true;
+      if (/\bPRIMARY\s+KEY\b/i.test(mods)) T.pk = [cn];
+      else if (/\bUNIQUE\b/i.test(mods)) T.uniq.push({ nom: cn, cols: [cn] });
+      const ci = mods.search(/\bCHECK\s*\(/i); if (ci >= 0) { const tx = resta.slice(tm[0].length).slice(ci); T.checks.push({ nom: nom + '_chk_' + (++nck), expr: ckExpr(tx) }); }
+      const rf = mods.match(/\bREFERENCES\s+`?(\w+)`?\s*\(([^)]*)\)/i); if (rf) { nfk++; T.fks.push({ nom: nom + '_ibfk_' + nfk, cols: [cn], ref: rf[1], rcols: llistaCols(rf[2]) }); }
+      T.cols.push(col);
+    }
+    T.pk.forEach(c => { const x = T.cols.find(y => y.c.toLowerCase() === c.toLowerCase()); if (x) x.nn = true; });
+    if (!T.cols.length) return { err: 'sintaxi' };
+    return T;
+  }
+  const qv = v => "'" + String(v).replace(/'/g, "''") + "'";
+  function genCreate(T, autoinc) { // el text que retornaria SHOW CREATE TABLE a MySQL 8
+    const L = T.meta.cols.map(c => '  `' + c.c + '` ' + c.t + (c.nn ? ' NOT NULL' : '') + (c.teDef ? (c.def === null ? ' DEFAULT NULL' : c.def === 'CURRENT_TIMESTAMP' ? ' DEFAULT CURRENT_TIMESTAMP' : ' DEFAULT ' + qv(c.def)) : (!c.nn && !c.ai && !c.gen ? ' DEFAULT NULL' : '')) + (c.ai ? ' AUTO_INCREMENT' : ''));
+    if (T.meta.pk.length) L.push('  PRIMARY KEY (' + T.meta.pk.map(c => '`' + c + '`').join(',') + ')');
+    T.meta.uniq.forEach(u => L.push('  UNIQUE KEY `' + u.nom + '` (' + u.cols.map(c => '`' + c + '`').join(',') + ')'));
+    const indexades = [T.meta.pk].concat(T.meta.uniq.map(u => u.cols), T.meta.keys.map(k => k.cols)).filter(x => x.length).map(x => x[0].toLowerCase());
+    T.meta.keys.forEach(k => L.push('  KEY `' + k.nom + '` (' + k.cols.map(c => '`' + c + '`').join(',') + ')'));
+    T.meta.fks.forEach(f => { if (!indexades.includes(f.cols[0].toLowerCase())) { L.push('  KEY `' + f.nom + '` (' + f.cols.map(c => '`' + c + '`').join(',') + ')'); indexades.push(f.cols[0].toLowerCase()); } });
+    T.meta.fks.forEach(f => L.push('  CONSTRAINT `' + f.nom + '` FOREIGN KEY (' + f.cols.map(c => '`' + c + '`').join(', ') + ') REFERENCES `' + f.ref + '` (' + f.rcols.map(c => '`' + c + '`').join(', ') + ')' + (f.od ? ' ON DELETE ' + f.od : '')));
+    (T.meta.checks || []).slice().sort((a, b) => a.nom.toLowerCase() < b.nom.toLowerCase() ? -1 : 1).forEach(c => { const noms = T.meta.cols.map(x => x.c.toLowerCase()); const h = amagaLiterals(c.expr); let e = '', k = 0; h.replace(/`?\b([A-Za-z_]\w*)\b`?/g, (x, n, off) => { if (noms.includes(n.toLowerCase()) && !/\(\s*$/.test('') && h[off + x.length] !== '(') { e += c.expr.slice(k, off) + '`' + T.meta.cols[noms.indexOf(n.toLowerCase())].c + '`'; k = off + x.length; } return x; }); e += c.expr.slice(k); L.push('  CONSTRAINT `' + c.nom + '` CHECK ((' + e + '))'); });
+    return 'CREATE TABLE `' + T.nom + '` (\n' + L.join(',\n') + '\n) ENGINE=InnoDB ' + (autoinc > 1 ? 'AUTO_INCREMENT=' + autoinc + ' ' : '') + 'DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci';
+  }
+  function createText(T) { // el CREATE TABLE actual de la taula (amb el comptador AUTO_INCREMENT al dia)
+    const ai = T.meta.cols.some(c => c.ai) ? T.autoinc : 0;
+    if (T.create) return T.create.replace(/ AUTO_INCREMENT=\d+/, ai > 1 ? ' AUTO_INCREMENT=' + ai : '').replace(/;$/, '') + ';';
+    return genCreate(T, ai) + ';';
+  }
+  const sqliteTipus = k => k === 'int' ? 'INTEGER' : (k === 'dec' || k === 'real') ? 'REAL' : 'TEXT';
   function creaTaula(db, t, td) {
-    db.taules[t] = { create: td.create, trigger: td.trigger || '', cols: td.cols, rows: [] };
+    let meta = td.meta;
+    if (!meta && td.create) { meta = parseCreate(td.create); if (meta.err) meta = null; }
+    if (!meta) meta = { nom: t, cols: td.cols.map(c => Object.assign({}, c)), pk: [td.cols[0].c], uniq: [], keys: [], fks: [] };
+    meta.nom = t;
+    db.taules[t] = { nom: t, create: td.create && td.verbatim !== false ? td.create.replace(/;$/, '') : null, trigger: td.trigger || '', meta, cols: meta.cols, autoinc: 1 };
     db.sql.run('DROP TABLE IF EXISTS "' + t + '"');
-    db.sql.run('CREATE TABLE "' + t + '" (' + td.cols.map(c => '"' + c.c + '" ' + sqliteTipus(c.k) + (c.k === 'str' ? ' COLLATE NOCASE' : '')).join(', ') + ')');
+    db.sql.run('CREATE TABLE "' + t + '" (' + meta.cols.map(c => '"' + c.c + '" ' + sqliteTipus(c.k) + (c.k !== 'int' && c.k !== 'dec' && c.k !== 'real' ? ' COLLATE NOCASE' : '')).join(', ') + ')');
     (td.rows || []).forEach(r => insereix(db, t, r));
+    const m = (td.create || '').match(/AUTO_INCREMENT=(\d+)/); if (m) db.taules[t].autoinc = Math.max(db.taules[t].autoinc, +m[1]);
   }
-  function insereix(db, t, r) {
+  function insereix(db, t, r) { // insereix una fila ja convertida (cadenes o null), sense comprovacions
     const T = db.taules[t];
-    T.rows.push(r.slice());
-    const v = r.map((x, i) => x === null ? null : (T.cols[i].k === 'int' || T.cols[i].k === 'dec') ? Number(x) : x);
+    const v = r.map((x, i) => x === null || x === undefined ? null : (T.cols[i].k === 'int' || T.cols[i].k === 'dec' || T.cols[i].k === 'real') ? Number(x) : x);
     db.sql.run('INSERT INTO "' + t + '" VALUES (' + v.map(() => '?').join(',') + ')', v);
+    T.cols.forEach((c, i) => { if (c.ai && v[i] !== null && +v[i] >= T.autoinc) T.autoinc = +v[i] + 1; });
   }
+  const ordrePk = T => T.meta.pk.length ? T.meta.pk.map(c => '"' + c + '"').join(', ') : 'rowid';
+  function filesTaula(db, t, where) { // files com a cadenes (format de MySQL), per ordre de clau primària; amb where opcional (SQL ja traduït)
+    const T = db.taules[t];
+    const r = db.sql.exec('SELECT rowid, * FROM "' + t + '"' + (where ? ' WHERE ' + where : '') + ' ORDER BY ' + ordrePk(T));
+    if (!r.length) return [];
+    return r[0].values.map(row => row.slice(1).map((v, i) => formataCol(v, T.cols[i])));
+  }
+  function formataCol(v, c) {
+    if (v === null || v === undefined) return null;
+    if (c.k === 'dec') return Number(v).toFixed(c.s || 0);
+    if (c.k === 'int') return String(Math.round(Number(v)));
+    if (c.k === 'real') return String(+Number(v).toPrecision(15));
+    return String(v);
+  }
+  const nFiles = (db, t) => { const r = db.sql.exec('SELECT COUNT(*) FROM "' + t + '"'); return r[0].values[0][0]; };
   const resolDb = (st, nom) => { if (!nom) return null; const k = Object.keys(st.dbs).find(d => d.toLowerCase() === String(nom).toLowerCase()); return k ? st.dbs[k] : null; };
   const resolTaula = (db, nom) => Object.keys(db.taules).find(t => t.toLowerCase() === String(nom).toLowerCase());
 
@@ -91,7 +194,7 @@
   function escMysql(s) { // com mysql_real_escape_string
     return String(s).replace(/[\0\n\r\\'"\x1a]/g, c => ({ '\0': '\\0', '\n': '\\n', '\r': '\\r', '\\': '\\\\', '\'': '\\\'', '"': '\\"', '\x1a': '\\Z' }[c]));
   }
-  const litDump = (v, k) => v === null ? 'NULL' : (k === 'int' || k === 'dec') ? String(v) : '\'' + escMysql(v) + '\'';
+  const litDump = (v, k) => v === null ? 'NULL' : (k === 'int' || k === 'dec' || k === 'real') ? String(v) : k === 'json' ? '\'' + escMysql(v) + '\'' : '\'' + escMysql(v) + '\'';
 
   /* ---------- mysqldump ---------- */
   const SETS_INICI = (cs) => '/*!40101 SET @OLD_CHARACTER_SET_CLIENT=@@CHARACTER_SET_CLIENT */;\n/*!40101 SET @OLD_CHARACTER_SET_RESULTS=@@CHARACTER_SET_RESULTS */;\n/*!40101 SET @OLD_COLLATION_CONNECTION=@@COLLATION_CONNECTION */;\n/*!50503 SET NAMES ' + cs + ' */;\n/*!40103 SET @OLD_TIME_ZONE=@@TIME_ZONE */;\n/*!40103 SET TIME_ZONE=\'+00:00\' */;\n/*!40014 SET @OLD_UNIQUE_CHECKS=@@UNIQUE_CHECKS, UNIQUE_CHECKS=0 */;\n/*!40014 SET @OLD_FOREIGN_KEY_CHECKS=@@FOREIGN_KEY_CHECKS, FOREIGN_KEY_CHECKS=0 */;\n/*!40101 SET @OLD_SQL_MODE=@@SQL_MODE, SQL_MODE=\'NO_AUTO_VALUE_ON_ZERO\' */;\n/*!40111 SET @OLD_SQL_NOTES=@@SQL_NOTES, SQL_NOTES=0 */;\n';
@@ -118,16 +221,13 @@
         if (!o.noCreate) {
           if (com) out += '\n--\n-- Table structure for table `' + t + '`\n--\n\n'; else out += o.compact ? '' : '\n';
           if (o.dropTable !== false && !o.compact) out += 'DROP TABLE IF EXISTS `' + t + '`;\n';
-          let create = T.create;
-          if (o.compact) out += '/*!40101 SET @saved_cs_client     = @@character_set_client */;\n/*!50503 SET character_set_client = ' + cs + ' */;\n' + create + '\n/*!40101 SET character_set_client = @saved_cs_client */;\n';
-          else out += '/*!40101 SET @saved_cs_client     = @@character_set_client */;\n/*!50503 SET character_set_client = ' + cs + ' */;\n' + create + '\n/*!40101 SET character_set_client = @saved_cs_client */;\n';
+          let create = createText(T).replace(/;$/, '');
+          out += '/*!40101 SET @saved_cs_client     = @@character_set_client */;\n/*!50503 SET character_set_client = ' + cs + ' */;\n' + create + ';\n/*!40101 SET character_set_client = @saved_cs_client */;\n';
         }
         if (!o.noData) {
-          let rows = T.rows;
-          if (o.where) {
-            try { const r = db.sql.exec('SELECT rowid FROM "' + t + '" WHERE ' + root.MySQLCompat.rewrite(o.where)); const ids = new Set(r.length ? r[0].values.map(x => x[0]) : []); rows = T.rows.filter((x, i) => ids.has(i + 1)); }
-            catch (e) { const m = String(e.message || e).match(/no such column: (?:\w+\.)?(\w+)/); return { text: out, err: 'mysqldump: Couldn\'t execute \'SELECT /*!40001 SQL_NO_CACHE */ * FROM `' + t + '` WHERE ' + o.where + '\': ' + (m ? 'Unknown column \'' + m[1] + '\' in \'where clause\' (1054)' : 'You have an error in your SQL syntax (1064)') }; }
-          }
+          let rows;
+          try { rows = filesTaula(db, t, o.where ? root.MySQLCompat.rewrite(o.where) : null); }
+          catch (e) { const m = String(e.message || e).match(/no such column: (?:\w+\.)?(\w+)/); return { text: out, err: 'mysqldump: Couldn\'t execute \'SELECT /*!40001 SQL_NO_CACHE */ * FROM `' + t + '` WHERE ' + o.where + '\': ' + (m ? 'Unknown column \'' + m[1] + '\' in \'where clause\' (1054)' : 'You have an error in your SQL syntax (1064)') }; }
           if (com) out += '\n--\n-- Dumping data for table `' + t + '`\n--\n' + (o.where ? '-- WHERE:  ' + o.where + '\n' : '') + '\n';
           if (!o.single && !o.compact) out += 'LOCK TABLES `' + t + '` WRITE;\n';
           if (!o.compact) out += '/*!40000 ALTER TABLE `' + t + '` DISABLE KEYS */;\n';
@@ -236,7 +336,7 @@
     const f = posNivell0(rest, /FROM\b/i), u = posNivell0(rest, /UNION\b/i);
     const fi = [f, u].filter(x => x >= 0); if (fi.length) rest = rest.slice(0, Math.min(...fi));
     return trossos(rest).map(it => {
-      const m = amagaLiterals(it).match(/\s+(?:AS\s+)?(`?\w+`?|'[^']*'|"[^"]*")$/i);
+      const m = amagaLiterals(it).match(/\s+(?:AS\s+)?(`[^`]+`|\w+|'[^']*'|"[^"]*")$/i);
       return m && !/^(END)$/i.test(m[1]) && !/^\w+\s*$/.test(amagaLiterals(it).slice(0, m.index).trim() === '' ? 'x' : 'x x') ? it.slice(0, m.index).trim() : it;
     });
   }
@@ -269,10 +369,10 @@
   function formata(v, k) {
     if (v === null || v === undefined) return null;
     if (v instanceof Uint8Array) return '[BLOB]';
-    if (k && k.k === 'json') return jsonMysql(String(v), k.claus);
+    if (k && k.k === 'json') return root.ExportSim && root.ExportSim._ext ? root.ExportSim._ext.jsonNorm(String(v), k.claus) : jsonMysql(String(v), k.claus);
     if (typeof v === 'number') {
       if (k && (k.k === 'dec' || (k.k === 'str' && k.s))) return v.toFixed(k.s || 0);
-      if (k && k.k === 'int') return String(Math.round(v));
+      if (k && k.k === 'int') return Number.isInteger(v) ? String(v) : String(+v.toPrecision(15));
       return Number.isInteger(v) ? String(v) : String(+v.toPrecision(15));
     }
     return String(v);
@@ -322,7 +422,7 @@
       let s = String(v);
       if (esc) s = s.replace(/[\s\S]/g, c => c === '\0' ? esc + '0' : specials.has(c) ? esc + c : c);
       const k = res.kinds[i];
-      const tanca = enc && (!o.fopt || !k || k.k === 'str' || k.k === 'json' || k.k === 'date');
+      const tanca = enc && (!o.fopt || !k || !(k.k === 'int' || k.k === 'dec' || k.k === 'real'));
       return tanca ? enc + s + enc : s;
     }).join(o.ft) + o.lt);
     return linies.join('');
@@ -376,7 +476,12 @@
   }
   // executa una sentència. ctx: { usuari, db (nom per defecte), on: 'wb'|'mysql' }
   // retorna { cols, kinds, rows } | { afectades, msg } | { err:{codi,estat,msg} } ; i pot escriure fitxers al servidor
+  // si s'ha carregat el motor d'importació (sim-import.js), és ell qui rep la sentència i decideix si crida la base
   function sentencia(st, sql, ctx) {
+    const ext = root.ExportSim && root.ExportSim._ext;
+    return ext ? ext.sentencia(st, sql, ctx, sentenciaBase) : sentenciaBase(st, sql, ctx);
+  }
+  function sentenciaBase(st, sql, ctx) {
     let s = sql.trim().replace(/;\s*$/, '').trim();
     if (!s) return { buit: true };
     if (/^SELECT\s+(@@|VERSION\(|DATABASE\(|SCHEMA\(|USER\(|CURRENT_USER)/i.test(s) && !/\bFROM\b/i.test(amagaLiterals(s))) s = s.replace(/\s+LIMIT\s+0\s*,\s*\d+$/i, '');
@@ -426,7 +531,7 @@
       if (!rr.length) { const cols = []; r = { cols, rows: [] }; try { const stt = db.sql.prepare(sq); r.cols = stt.getColumnNames(); stt.free(); } catch (e) { /* res */ } }
       else r = { cols: rr[rr.length - 1].columns, rows: rr[rr.length - 1].values };
     } catch (e) { return { err: errSqlite(e, db) }; }
-    const kinds = tipusResultat(cons, db, r.cols.length).map((k, i) => k || (r.rows.length ? (typeof r.rows[0][i] === 'number' ? (Number.isInteger(r.rows[0][i]) ? { k: 'int' } : { k: 'dec', s: 0 }) : { k: 'str' }) : { k: 'str' }));
+    const kinds = tipusResultat(cons, db, r.cols.length).map((k, i) => k || (r.rows.length ? (typeof r.rows[0][i] === 'number' ? (Number.isInteger(r.rows[0][i]) ? { k: 'int' } : { k: 'real' }) : { k: 'str' }) : { k: 'str' }));
     const res = { cols: r.cols.map(c => c.replace(/\*1\.0\//g, '/').replace(/printf\('%\.\d+f', ([^()]*)\)/g, '$1')), kinds, rows: r.rows.map(row => row.map((v, i) => formata(v, kinds[i]))) };
     if (!of) return res;
     // escriure el fitxer al servidor
@@ -450,7 +555,7 @@
   function taulaText(res) {
     const w = res.cols.map((c, i) => Math.max(amplada(c), ...res.rows.map(r => amplada(r[i] === null ? 'NULL' : r[i]))));
     const sep = '+' + w.map(x => '-'.repeat(x + 2)).join('+') + '+';
-    const dreta = i => res.kinds[i] && (res.kinds[i].k === 'int' || res.kinds[i].k === 'dec');
+    const dreta = i => res.kinds[i] && (res.kinds[i].k === 'int' || res.kinds[i].k === 'dec' || res.kinds[i].k === 'real');
     const fila = (r, cap) => '|' + r.map((v, i) => { const s = v === null ? 'NULL' : String(v); const p = ' '.repeat(w[i] - amplada(s)); return ' ' + (!cap && dreta(i) ? p + s : s + p) + ' '; }).join('|') + '|';
     return [sep, fila(res.cols, true), sep, ...res.rows.map(r => fila(r)), sep].join('\n');
   }
@@ -458,20 +563,33 @@
   function batchText(res, cap) { return (cap ? res.cols.join('\t') + '\n' : '') + res.rows.map(r => r.map(v => v === null ? 'NULL' : escBatch(v)).join('\t') + '\n').join(''); }
 
   /* ---------- restauració d'un fitxer SQL amb el client mysql ---------- */
-  function divideixSql(text) { // sentències, respectant DELIMITER i literals
-    const out = []; let delim = ';', b = '', i = 0, linia = 1, liniaIni = 1;
-    const lines = text.split('\n');
-    for (const L of lines) {
+  function divideixSql(text) { // sentències, respectant DELIMITER, literals i comentaris (diverses per línia)
+    const out = []; let delim = ';', b = '', linia = 1, liniaIni = 1;
+    let q = null, com = null; // estat: dins d'un literal ('"`) o d'un comentari ('--' | '/*')
+    for (const L of text.split('\n')) {
       const m = L.match(/^\s*DELIMITER\s+(\S+)\s*$/i);
-      if (m && !b.trim()) { delim = m[1]; linia++; continue; }
+      if (m && !b.trim() && !q && com !== '/*') { delim = m[1]; linia++; continue; }
       if (!b.trim()) liniaIni = linia;
-      b += L + '\n'; linia++;
-      // fi de sentència si la línia acaba amb el delimitador fora de literals
-      const h = amagaLiterals(b.replace(/\/\*(?!!)[\s\S]*?\*\//g, ''));
-      if (h.trimEnd().endsWith(delim) && !/^\s*--/.test(L)) { out.push({ s: b.trim().slice(0, -delim.length).trim(), l: liniaIni }); b = ''; }
+      const ini = b.length; b += L + '\n';
+      if (com === '--') com = null;
+      let k = ini, tall = 0;
+      while (k < b.length) {
+        const c = b[k];
+        if (com === '--') { if (c === '\n') com = null; k++; continue; }
+        if (com === '/*') { if (c === '*' && b[k + 1] === '/') { com = null; k += 2; continue; } k++; continue; }
+        if (q) { if (c === '\\' && q !== '`') { k += 2; continue; } if (c === q) { if (b[k + 1] === q) { k += 2; continue; } q = null; } k++; continue; }
+        if (c === '\'' || c === '"' || c === '`') { q = c; k++; continue; }
+        if (c === '#' || (c === '-' && b[k + 1] === '-' && /[\s]/.test(b[k + 2] || ' '))) { com = '--'; k++; continue; }
+        if (c === '/' && b[k + 1] === '*' && b[k + 2] !== '!') { com = '/*'; k += 2; continue; }
+        if (b.startsWith(delim, k)) { out.push({ s: b.slice(tall, k).trim(), l: liniaIni }); tall = k + delim.length; k = tall; liniaIni = linia; continue; }
+        k++;
+      }
+      if (tall) b = b.slice(tall);
+      linia++;
     }
     if (b.trim()) out.push({ s: b.trim(), l: liniaIni });
-    return out.filter(x => x.s && !/^--/.test(x.s.replace(/^(--[^\n]*\n)+/, '').trim() || '--')).map(x => ({ s: x.s.replace(/^(\s*--[^\n]*\n)+/, '').trim(), l: x.l }));
+    const senseComent = x => x.replace(/^(\s*(--[^\n]*|#[^\n]*)(\n|$))+/, '').replace(/^\s*\/\*(?!!)[\s\S]*?\*\/\s*/, '').trim();
+    return out.map(x => ({ s: senseComent(x.s), l: x.l })).filter(x => x.s && !/^(--|#)/.test(x.s));
   }
   function parseValors(txt) { // (1,'a',NULL),(2,...) -> [[...],...]
     const files = []; let i = 0, fila = null, v = '', enLit = false;
@@ -495,7 +613,7 @@
         if (/DROP EVENT/i.test(s)) continue;
         continue; // SET ... condicionals
       }
-      if (/^(SET|LOCK TABLES|UNLOCK TABLES)\b/i.test(s)) continue;
+      if (/^(LOCK TABLES|UNLOCK TABLES)\b/i.test(s) || /^SET\b/i.test(s) && (!root.ExportSim._ext || /^SET\s+(@saved_|character_set_client|NAMES|TIME_ZONE|SQL_MODE\s*=\s*@OLD|FOREIGN_KEY_CHECKS\s*=\s*@OLD|UNIQUE_CHECKS|SQL_NOTES|@OLD_)/i.test(s))) continue;
       if ((m = s.match(/^\/\*!40000 DROP DATABASE IF EXISTS `(\w+)`\*\/$/i))) { const d = resolDb(st, m[1]); if (d && !d.creadaPerAlumne) { /* es reemplaça */ } continue; }
       if ((m = s.match(/^CREATE DATABASE (?:\/\*!32312 IF NOT EXISTS\*\/ )?`(\w+)`/i))) { if (!resolDb(st, m[1])) { st.dbs[m[1]] = nouDb(m[1], { taules: {} }); st.dbs[m[1]].creadaPerAlumne = true; } continue; }
       if ((m = s.match(/^USE `?(\w+)`?$/i))) { const d = resolDb(st, m[1]); if (!d) return { err: 'ERROR 1049 (42000) at line ' + l + ': Unknown database \'' + m[1] + '\'' }; db = d; ctx.db = d.nom; continue; }
@@ -503,16 +621,16 @@
       if ((m = s.match(/^CREATE TABLE `(\w+)` \(([\s\S]*)\)[^)]*$/i))) {
         if (!db) return { err: 'ERROR 1046 (3D000) at line ' + l + ': No database selected' };
         if (resolTaula(db, m[1])) return { err: 'ERROR 1050 (42S01) at line ' + l + ': Table \'' + m[1] + '\' already exists' };
-        const cols = []; m[2].split('\n').forEach(x => { const c = x.match(/^\s*`(\w+)` (\w+)(?:\((\d+)(?:,(\d+))?\))?/); if (c) { const ty = c[2].toLowerCase(); cols.push({ c: c[1], k: /int$/.test(ty) ? 'int' : ty === 'decimal' ? 'dec' : ty === 'date' ? 'date' : 'str', s: c[4] ? +c[4] : 0 }); } });
-        creaTaula(db, m[1], { create: s + ';', cols, rows: [] }); n.taules++; usats.add(m[1]); continue;
+        const meta = parseCreate(s); if (meta.err) return { err: 'ERROR 1064 (42000) at line ' + l + ': You have an error in your SQL syntax' };
+        creaTaula(db, m[1], { create: s, meta, rows: [] }); n.taules++; usats.add(m[1]); continue;
       }
       if ((m = s.match(/^INSERT INTO `(\w+)`(?:\s*\(([^)]*)\))?\s*VALUES\s*([\s\S]*)$/i))) {
         if (!db) return { err: 'ERROR 1046 (3D000) at line ' + l + ': No database selected' };
         const t = resolTaula(db, m[1]); if (!t) return { err: 'ERROR 1146 (42S02) at line ' + l + ': Table \'' + db.nom + '.' + m[1] + '\' doesn\'t exist' };
         const files = parseValors(m[3]); const T = db.taules[t];
         for (const f of files) {
-          const pk = f[0];
-          if (T.rows.some(r => String(r[0]) === String(pk))) return { err: 'ERROR 1062 (23000) at line ' + l + ': Duplicate entry \'' + pk + '\' for key \'' + t + '.PRIMARY\'' };
+          const pk = f[0], pc = T.meta.pk[0] || T.cols[0].c;
+          if (db.sql.exec('SELECT 1 FROM "' + t + '" WHERE "' + pc + '" = ?', [pk]).length) return { err: 'ERROR 1062 (23000) at line ' + l + ': Duplicate entry \'' + pk + '\' for key \'' + t + '.PRIMARY\'' };
           insereix(db, t, f); n.files++;
         }
         continue;
@@ -521,8 +639,15 @@
       if (/EVENT/i.test(s) && /CREATE/i.test(s)) { n.events++; continue; }
       if (/TRIGGER/i.test(s) && /CREATE/i.test(s)) { n.triggers++; continue; }
       if (/^\/\*!|^ALTER TABLE|^DROP PROCEDURE|^DROP EVENT/i.test(s)) continue;
+      if (root.ExportSim._ext) { // un script SQL qualsevol (no un bolcat): cada sentència al servidor
+        ctx.db = db ? db.nom : null; ctx.on = ctx.on || 'mysql';
+        const r = sentencia(st, s, ctx);
+        if (ctx.db !== (db && db.nom)) db = resolDb(st, ctx.db);
+        if (r.err) { if (ctx.force) { (ctx.errors = ctx.errors || []).push('ERROR ' + r.err.codi + ' (' + r.err.estat + ') at line ' + l + ': ' + r.err.msg); continue; } return { err: 'ERROR ' + r.err.codi + ' (' + r.err.estat + ') at line ' + l + ': ' + r.err.msg, n, db: db && db.nom }; }
+        n.altres = (n.altres || 0) + 1; if (r.rows) (n.sortida = n.sortida || []).push(r);
+      }
     }
-    return { n, db: db && db.nom };
+    return { n, db: db && db.nom, errs: ctx.errors };
   }
 
   /* ---------- intèrpret d'ordres (terminal del portàtil) ---------- */
@@ -654,7 +779,8 @@
     const ce = connecta(st, 'mysql', o, pass); if (ce) return { err: err.concat(ce).join('\n'), code: 1 };
     const dbn = o.opts.database || o.pos[0] || null;
     if (dbn && !resolDb(st, dbn)) return { err: err.concat('ERROR 1049 (42000): Unknown database \'' + dbn + '\'').join('\n'), code: 1 };
-    const sctx = { usuari: o.opts.user, db: dbn ? resolDb(st, dbn).nom : null, on: 'mysql' };
+    const li = o.opts['local-infile'];
+    const sctx = { usuari: o.opts.user, db: dbn ? resolDb(st, dbn).nom : null, on: 'mysql', localInfile: li !== undefined && li !== '0' && li !== 'OFF' && li !== 'false', force: !!o.opts.force };
     const batch = !!o.opts.batch || (!o.opts.table && (ctx.redirigit || ctx.enPipe));
     const cap = !o.opts['skip-column-names'];
     if (o.opts.execute !== undefined || ctx.stdin !== undefined) {
@@ -662,18 +788,23 @@
       if (text === null) return { err: err.concat('ERROR: ASCII \'\\0\' while in binary mode... (el fitxer està comprimit: fes servir zcat fitxer.gz | mysql ...)').join('\n'), code: 1 };
       if (o.opts.execute === undefined) { // restauració des d'un fitxer
         const r = restaura(st, text, sctx);
+        tancaSessio(st, sctx);
         registra(st, { tipus: 'restaura', db: r.db || sctx.db, err: r.err || null, n: r.n, usuari: o.opts.user, origen: ctx.origen });
-        if (r.err) return { err: err.concat(r.err).join('\n'), code: 1 };
-        return { err: err.join('\n'), info: 'Restaurat a `' + r.db + '`: ' + r.n.taules + ' taules creades, ' + r.n.files + ' files inserides' + (r.n.triggers ? ', ' + r.n.triggers + ' disparador(s)' : '') + (r.n.rutines ? ', ' + r.n.rutines + ' procediment(s)' : '') + (r.n.events ? ', ' + r.n.events + ' esdeveniment(s)' : '') + '.' };
+        const sort = (r.n && r.n.sortida || []).map(x => batchText(x, cap)).join('');
+        if (r.err) return { out: sort, err: err.concat(r.errs || [], r.err).join('\n'), code: 1 };
+        if (r.errs && r.errs.length) err.push(...r.errs);
+        if (!r.n.taules && !r.n.files && r.n.altres) return { out: sort, err: err.join('\n'), info: 'Script executat: ' + r.n.altres + ' sentència(es)' + (r.db ? ' (base de dades activa: `' + r.db + '`)' : '') + '.' };
+        return { out: sort, err: err.join('\n'), info: 'Restaurat a `' + r.db + '`: ' + r.n.taules + ' taules creades, ' + r.n.files + ' files inserides' + (r.n.triggers ? ', ' + r.n.triggers + ' disparador(s)' : '') + (r.n.rutines ? ', ' + r.n.rutines + ' procediment(s)' : '') + (r.n.events ? ', ' + r.n.events + ' esdeveniment(s)' : '') + '.' };
       }
       let out = '';
       const sents = divideixSql(text.endsWith(';') ? text : text + ';');
       for (const { s } of sents) {
         const r = sentencia(st, s, sctx);
         registra(st, { tipus: 'sql', on: 'mysql', sql: s, dbUs: sctx.db, err: r.err || null, files: r.rows ? r.rows.length : null, usuari: o.opts.user, batch, redirigit: !!ctx.redirigit, cap, res: r.rows ? { cols: r.cols, n: r.rows.length } : null });
-        if (r.err) return { out, err: err.concat('ERROR ' + r.err.codi + ' (' + r.err.estat + ') at line 1: ' + r.err.msg).join('\n'), code: 1 };
+        if (r.err) { tancaSessio(st, sctx); return { out, err: err.concat('ERROR ' + r.err.codi + ' (' + r.err.estat + ') at line 1: ' + r.err.msg).join('\n'), code: 1 }; }
         if (r.rows) out += batch ? batchText(r, cap) : (r.rows.length ? taulaText(r) + '\n' : '');
       }
+      tancaSessio(st, sctx);
       return { out, err: err.join('\n') };
     }
     // mode interactiu
@@ -683,22 +814,34 @@
   function mysqlLinia(st, line) { // una línia dins de mysql>
     const M = st.mysql;
     const l = line.trim();
-    if (!M.buf && /^(exit|quit|\\q)\s*;?$/i.test(l)) { st.mysql = null; return { out: 'Bye\n' }; }
+    if (!M.buf && /^(exit|quit|\\q)\s*;?$/i.test(l)) { tancaSessio(st, M.ctx); st.mysql = null; return { out: 'Bye\n' }; }
     if (/\\c\s*$/.test(l)) { M.buf = ''; return { out: '' }; }
+    let sm;
+    if (!M.buf && (sm = l.match(/^(?:source|\\\.)\s+(.+?);?$/i))) { // source fitxer.sql: el llegeix el client (al portàtil)
+      const p = abs(sm[1].replace(/^['"]|['"]$/g, ''), st.client.cwd), f = st.client.fs[p];
+      if (!f || f.gz) return { out: 'ERROR: \nFailed to open file \'' + sm[1] + '\', error: 2\n' };
+      registra(st, { tipus: 'source', path: p, usuari: M.ctx.usuari });
+      return mysqlText(st, M, f.text, true);
+    }
     M.buf += (M.buf ? '\n' : '') + line;
     const h = amagaLiterals(M.buf).trimEnd();
     if (!h.endsWith(';') && !h.endsWith('\\G') && !h.endsWith('\\g')) return { cont: true };
     const text = M.buf.replace(/\\[gG]\s*$/, ';'); M.buf = '';
+    return mysqlText(st, M, text, false);
+  }
+  function tancaSessio(st, ctx) { const e = root.ExportSim._ext; if (e && e.tanca && ctx && ctx.tx) e.tanca(st, ctx); }
+  const nAvisos = r => r.avisos ? ', ' + r.avisos + (r.avisos === 1 ? ' warning' : ' warnings') : '';
+  function mysqlText(st, M, text, script) {
     let out = '';
     for (const { s } of divideixSql(text)) {
       const t0 = Date.now();
       const r = sentencia(st, s, M.ctx);
       registra(st, { tipus: 'sql', on: 'mysql', sql: s, dbUs: M.ctx.db, err: r.err || null, files: r.rows ? r.rows.length : null, usuari: M.ctx.usuari, res: r.rows ? { cols: r.cols, n: r.rows.length } : null });
       const temps = ' (' + ((Date.now() - t0) / 1000 + 0.01).toFixed(2) + ' sec)';
-      if (r.err) { out += 'ERROR ' + r.err.codi + ' (' + r.err.estat + '): ' + r.err.msg + '\n'; continue; }
+      if (r.err) { out += 'ERROR ' + r.err.codi + ' (' + r.err.estat + ')' + (script ? ' at line ' + 1 : '') + ': ' + r.err.msg + '\n'; continue; }
       if (r.use) { out += 'Database changed\n'; continue; }
-      if (r.rows) { out += r.rows.length ? taulaText(r) + '\n' + r.rows.length + (r.rows.length === 1 ? ' row' : ' rows') + ' in set' + temps + '\n\n' : 'Empty set' + temps + '\n\n'; continue; }
-      if (r.afectades !== undefined) out += 'Query OK, ' + r.afectades + (r.afectades === 1 ? ' row' : ' rows') + ' affected' + temps + '\n\n';
+      if (r.rows) { out += r.rows.length ? taulaText(r) + '\n' + r.rows.length + (r.rows.length === 1 ? ' row' : ' rows') + ' in set' + nAvisos(r) + temps + '\n\n' : 'Empty set' + nAvisos(r) + temps + '\n\n'; continue; }
+      if (r.afectades !== undefined) out += 'Query OK, ' + r.afectades + (r.afectades === 1 ? ' row' : ' rows') + ' affected' + nAvisos(r) + temps + '\n' + (r.info ? r.info + '\n' : '') + '\n';
     }
     return { out };
   }
@@ -828,7 +971,7 @@
       case 'cp': case 'mv': { const fs = args.filter(a => !a.startsWith('-')); if (fs.length < 2) return { err: prog + ': missing file operand', code: 1 }; const a = abs(fs[0], cwd); let b = abs(fs[1], cwd); if (!st.client.fs[a]) return { err: prog + ': cannot stat \'' + fs[0] + '\': No such file or directory', code: 1 }; if (esDirClient(st, b)) b = b + '/' + nomDe(a); const w = escriuClient(st, b, clone(st.client.fs[a])); if (w) return { err: prog + ': cannot create regular file \'' + fs[1] + '\': No such file or directory', code: 1 }; if (prog === 'mv') delete st.client.fs[a]; return {}; }
       case 'ssh': case 'scp': return { err: prog + ': (laboratori) no tens accés al servidor ' + SRV + ' amb ' + prog + '. Els fitxers del servidor els pots veure al panell «Fitxers».', code: 255 };
       case 'sudo': return { err: 'alumne is not in the sudoers file.  This incident will be reported.', code: 1 };
-      case 'help': return { out: AJUDA };
+      case 'help': return { out: AJUDA + (root.ExportSim._ajudaExtra || '') };
       case 'mysql_config_editor': return { out: '(laboratori) mysql_config_editor desa les credencials xifrades a ~/.mylogin.cnf. Aquí no està disponible.\n' };
       default: return { err: prog + ': command not found', code: 127 };
     }
@@ -883,7 +1026,7 @@
     if (!t) return { err: 'Taula desconeguda.' };
     const T = db.taules[t];
     const idx = (cfg.cols && cfg.cols.length ? cfg.cols : T.cols.map(c => c.c)).map(c => T.cols.findIndex(x => x.c === c));
-    let rows = T.rows.slice(+cfg.offset || 0); if (cfg.limit) rows = rows.slice(0, +cfg.limit);
+    let rows = filesTaula(db, t).slice(+cfg.offset || 0); if (cfg.limit) rows = rows.slice(0, +cfg.limit);
     const res = { cols: idx.map(i => T.cols[i].c), kinds: idx.map(i => ({ k: T.cols[i].k, s: T.cols[i].s })), rows: rows.map(r => idx.map(i => r[i])) };
     const text = cfg.format === 'json' ? jsonWb(res) : csvWb(res, cfg);
     const p = abs(cfg.path || ('~/' + t + '.' + (cfg.format || 'csv')), HOME);
@@ -893,11 +1036,11 @@
   }
   function csvWb(res, cfg) {
     const sep = cfg.sep === 'tab' ? '\t' : (cfg.sep || ','), q = cfg.enclose === undefined ? '"' : cfg.enclose, eol = cfg.eol === 'CRLF' ? '\r\n' : cfg.eol === 'CR' ? '\r' : '\n';
-    const cel = (v, k) => { if (v === null) return ''; const s = String(v); if (!q) return s; const cal = (k && k.k !== 'int' && k.k !== 'dec') || s.includes(sep) || s.includes(q) || /[\r\n]/.test(s); return cal ? q + s.split(q).join(q + q) + q : s; };
+    const cel = (v, k) => { if (v === null) return ''; const s = String(v); if (!q) return s; const cal = (k && k.k !== 'int' && k.k !== 'dec' && k.k !== 'real') || s.includes(sep) || s.includes(q) || /[\r\n]/.test(s); return cal ? q + s.split(q).join(q + q) + q : s; };
     return (cfg.capcalera !== false ? res.cols.map(c => cel(c, { k: 'str' })).join(sep) + eol : '') + res.rows.map(r => r.map((v, i) => cel(v, res.kinds[i])).join(sep) + eol).join('');
   }
   function jsonWb(res) {
-    const val = (v, k) => v === null ? 'null' : k && (k.k === 'int' || k.k === 'dec') ? String(v) : JSON.stringify(String(v));
+    const val = (v, k) => v === null ? 'null' : k && (k.k === 'int' || k.k === 'dec' || k.k === 'real') ? String(v) : JSON.stringify(String(v));
     return '[\n' + res.rows.map(r => '\t{\n' + r.map((v, i) => '\t\t' + JSON.stringify(res.cols[i]) + ' : ' + val(v, res.kinds[i])).join(',\n') + '\n\t}').join(',\n') + '\n]\n';
   }
   // Editor SQL de Workbench: executa una o més sentències amb el límit de files
@@ -911,10 +1054,12 @@
       const esSelect = /^\(?\s*SELECT\b/i.test(q) && !/\bINTO\s+(OUTFILE|DUMPFILE)\b/i.test(amagaLiterals(q));
       if (esSelect && ctx.limit && !/\bLIMIT\s+\d+/i.test(amagaLiterals(q).replace(/\([^()]*\)/g, ''))) { q = q.replace(/;?\s*$/, '') + ' LIMIT 0, ' + ctx.limit; limitat = true; }
       const t0 = Date.now();
-      const r = sentencia(st, q, { usuari: ctx.usuari, db: ctx.db, on: 'wb' });
-      if (r.use) ctx.db = r.use;
+      const sx = ctx.sessio || (ctx.sessio = { on: 'wb', vars: {} });
+      sx.usuari = ctx.usuari; sx.db = ctx.db; sx.localInfile = !!ctx.localInfile; if (sx.safe === undefined) sx.safe = ctx.safe !== false;
+      const r = sentencia(st, q, sx);
+      ctx.db = sx.db; if (r.use) ctx.db = r.use;
       const dur = ((Date.now() - t0) / 1000 + 0.001).toFixed(3) + ' sec';
-      const ent = { sql: q, ok: !r.err, msg: r.err ? 'Error Code: ' + r.err.codi + '. ' + r.err.msg : r.rows ? r.rows.length + ' row(s) returned' : r.use ? '0 row(s) affected' : (r.afectades || 0) + ' row(s) affected', dur };
+      const ent = { sql: q, ok: !r.err, msg: r.err ? 'Error Code: ' + r.err.codi + '. ' + r.err.msg : r.rows ? r.rows.length + ' row(s) returned' : r.use ? '0 row(s) affected' : (r.afectades || 0) + ' row(s) affected' + (r.avisos ? ', ' + r.avisos + ' warning(s):' + (r.llistaAvisos || []).slice(0, 3).map(a => ' ' + a[1] + ' ' + a[2]).join('') + (r.avisos > 3 ? ' …' : '') : '') + (r.info ? ' ' + r.info : ''), dur };
       sortides.push(ent);
       registra(st, { tipus: 'sql', on: 'wb', sql: q, dbUs: ctx.db, err: r.err || null, files: r.rows ? r.rows.length : null, limitat, usuari: ctx.usuari, res: r.rows ? { cols: r.cols, n: r.rows.length } : null, outfile: r.outfile || null });
       if (r.rows) darrer = Object.assign({ sql: q, limitat }, r);
@@ -962,4 +1107,5 @@
   function liniesDe(f) { const t = f ? f.text : ''; return t.split(/\r?\n/).filter((x, i, a) => !(i === a.length - 1 && x === '')); }
 
   root.ExportSim = { prepara, llest, nouEstat, terminal, sentencia, wbExecuta, wbDataExport, wbTableExport, wbRecordset, genDump, analitzaDump, fitxerClient, fitxerServidor, darrer, liniesDe, abs, midaFitxer, taulaText, batchText, textOutfile, extreuOutfile, mojibakeLatin1, HOME, SRV, CLI, SECURE, AJUDA, VER, resolDb, dirsClient, nomDe, dirDe, avuiISO };
+  root.ExportSim._ = { parseCreate, creaTaula, insereix, filesTaula, formataCol, nFiles, resolTaula, registra, amagaLiterals, preparaSqlite, decimalsEnText, llegeixLit, divideixSql, tipusResultat, formata, taulaSimple, errSqlite, createText, genCreate, tipusCol, trossos, restaura, nouDb, hora, DIRS_SERVER, escriuClient, jsonMysql, sqliteTipus, ordrePk, errNoDb, taulesFrom, kindExpr, posNivell0, itemsSelect };
 })(typeof self !== 'undefined' ? self : this);

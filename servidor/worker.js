@@ -17,7 +17,7 @@
  *   BRANCH          text   · opcional, per defecte main
  */
 
-const VERSION = '1.2';
+const VERSION = '1.3';
 const SESSION_DAYS = 30;
 const PBKDF2_ITER = 5000;
 const MAX_STATE = 900000; // bytes de JSON per alumne
@@ -110,14 +110,21 @@ async function route(req, env) {
   // experiència de l'alumne a cada activitat (per al rang comú del curs)
   if (p === '/api/xp' && m === 'GET') {
     const s = await auth(req, env, 'alumne');
-    const out = { 'hotel-sql': 0 };
+    // xp: experiència per sèrie; det: el que cal per a les insígnies del mòdul (comu/joc.js)
+    const out = { 'hotel-sql': 0 }, det = { 'hotel-sql': { resolts: 0 } };
     const h = await ghGetFile(env, `resum/${s.u}.json`);
-    if (h) { try { out['hotel-sql'] = +JSON.parse(h.text).xp || 0; } catch (e) { /* res */ } }
+    if (h) { try { const j = JSON.parse(h.text); out['hotel-sql'] = +j.xp || 0; det['hotel-sql'] = { resolts: +j.resolts || 0 }; } catch (e) { /* res */ } }
     for (const id of await llistaActivitats(env)) {
       const f = await ghGetFile(env, `activitats/${id}/resum/${s.u}.json`);
-      if (f) { try { out[id] = +JSON.parse(f.text).xp || 0; } catch (e) { /* res */ } }
+      if (f) {
+        try {
+          const j = JSON.parse(f.text);
+          out[id] = +j.xp || 0;
+          det[id] = { fets: +j.fets || 0, perfectes: +j.perfectes || 0, solucions: Object.values(j.act || {}).filter(x => Array.isArray(x) && x[3]).length };
+        } catch (e) { /* res */ }
+      }
     }
-    return json(env, { xp: out });
+    return json(env, { xp: out, det });
   }
 
   /* ---- portal del curs: què està obert (alumnes i professor) ---- */

@@ -1,6 +1,8 @@
-/* Laboratori d'exportació: la interfície (terminal, MySQL Workbench i explorador de fitxers) sobre ExportSim.
+/* Laboratori d'exportació i importació: la interfície (terminal, MySQL Workbench i explorador de fitxers) sobre ExportSim.
  * ExportLab.munta(element, estat, opcions) dibuixa el laboratori dins d'un element.
- * opcions: { eines: ['terminal','workbench','fitxers'], inici: 'terminal', wb: ['sql','dataexport','tablewizard'], wbInici, alt, onCanvi } */
+ * opcions: { eines: ['terminal','workbench','fitxers'], inici: 'terminal',
+ *            wb: ['sql','dataexport','tablewizard','tableimport','dataimport','script'], wbInici, alt, onCanvi }
+ * Les eines d'importació necessiten sim-import.js. */
 (function () {
   'use strict';
   const S = self.ExportSim;
@@ -35,7 +37,7 @@
     const NOMS = { terminal: '⌨ Terminal', workbench: '🐬 MySQL Workbench', fitxers: '🗂 Fitxers' };
     L.innerHTML = '<div class="xl-bar" role="tablist" aria-label="Eines del laboratori">' + op.eines.map(e => '<button type="button" role="tab" data-e="' + e + '">' + NOMS[e] + '</button>').join('') +
       '<span class="xl-esp"></span><button type="button" class="xl-info" aria-expanded="false">ℹ Connexió</button></div>' +
-      '<div class="xl-infobox" hidden><b>Servidor MySQL:</b> <code>' + S.SRV + '</code>, port 3306 (MySQL ' + S.VER + '). <b>El teu ordinador:</b> <code>' + S.CLI + '</code>, usuari <code>alumne</code>.<br><b>Usuaris de MySQL:</b> <code>root</code> (contrasenya <code>root</code>, tots els permisos) · <code>copies</code> (<code>copies</code>, pot fer còpies però no té FILE) · <code>app</code> (<code>app</code>, només SELECT).<br>El fitxer <code>~/.my.cnf</code> ja indica el servidor: no cal posar <code>-h</code>. <code>secure_file_priv</code> = <code>' + esc(st.server.secure === null ? 'NULL' : st.server.secure) + '</code>.<br><small>Tot passa dins del teu navegador: no es modifica cap base de dades real i cada alumne té el seu propi servidor simulat.</small></div>' +
+      '<div class="xl-infobox" hidden><b>Servidor MySQL:</b> <code>' + S.SRV + '</code>, port 3306 (MySQL ' + S.VER + '). <b>El teu ordinador:</b> <code>' + S.CLI + '</code>, usuari <code>alumne</code>.<br><b>Usuaris de MySQL:</b> <code>root</code> (contrasenya <code>root</code>, tots els permisos) · <code>copies</code> (<code>copies</code>, pot fer còpies però no té FILE) · <code>app</code> (<code>app</code>, només SELECT).<br>El fitxer <code>~/.my.cnf</code> ja indica el servidor: no cal posar <code>-h</code>. <code>secure_file_priv</code> = <code>' + esc(st.server.secure === null ? 'NULL' : st.server.secure) + '</code>' + (S.imp ? ' · <code>local_infile</code> del servidor: <code class="xl-li">' + (st.server.localInfile ? 'ON' : 'OFF') + '</code>' : '') + '.<br><small>Tot passa dins del teu navegador: no es modifica cap base de dades real i cada alumne té el seu propi servidor simulat.</small></div>' +
       '<div class="xl-panes"></div>';
     const panes = L.querySelector('.xl-panes');
     L.querySelector('.xl-info').onclick = e => { const b = L.querySelector('.xl-infobox'); b.hidden = !b.hidden; e.target.setAttribute('aria-expanded', String(!b.hidden)); };
@@ -55,7 +57,7 @@
       const escriu = (t, cls) => { if (!t) return; const s = document.createElement('span'); if (cls) s.className = cls; s.textContent = t; out.appendChild(s); out.scrollTop = out.scrollHeight; };
       const refresca = () => { pr.textContent = prompt(); ta.classList.toggle('pw', !!espera); ta.value = ''; ajusta(); };
       const ajusta = () => { ta.style.height = 'auto'; ta.style.height = Math.min(ta.scrollHeight, 200) + 'px'; };
-      escriu(st.termText || ('Linux ' + S.CLI + ' 6.8.0 x86_64 · Laboratori d\'exportació (simulat)\nEscriu help per veure les ordres disponibles.\n\n'));
+      escriu(st.termText || ('Linux ' + S.CLI + ' 6.8.0 x86_64 · Laboratori d\'' + (S.imp ? 'exportació i importació' : 'exportació') + ' (simulat)\nEscriu help per veure les ordres disponibles.\n\n'));
       const executa = (linia, opts) => {
         const r = S.terminal(st, linia, opts || {});
         if (r.clear) out.textContent = '';
@@ -95,8 +97,10 @@
     const wb = (function () {
       if (!P.workbench) return { bloqueja() {} };
       const p = P.workbench;
-      const SUB = { sql: 'Editor SQL', dataexport: 'Server › Data Export', tablewizard: 'Table Data Export Wizard' };
-      p.innerHTML = '<div class="wb"><div class="wb-top"><span class="wb-logo">🐬 MySQL Workbench</span><span class="wb-con">' + esc(st.wb.usuari) + '@' + S.SRV + ':3306</span></div>' +
+      const SUB = { sql: 'Editor SQL', dataexport: 'Server › Data Export', tablewizard: 'Table Data Export Wizard', tableimport: 'Table Data Import Wizard', dataimport: 'Server › Data Import', script: 'File › Run SQL Script' };
+      op.wb = op.wb.filter(k => SUB[k] && (!/import|script/.test(k) || S.wbTableImport));
+      const ambImport = op.wb.some(k => /import|script/.test(k));
+      p.innerHTML = '<div class="wb"><div class="wb-top"><span class="wb-logo">🐬 MySQL Workbench</span><span class="wb-con">' + esc(st.wb.usuari) + '@' + S.SRV + ':3306</span>' + (ambImport ? '<span class="xl-esp"></span><button type="button" class="wb-cfg" title="Database › Manage Connections…">⚙ Connexió</button>' : '') + '</div>' +
         '<div class="wb-cos"><nav class="wb-nav" aria-label="Navigator"><div class="wb-h">SCHEMAS</div><ul class="wb-tree"></ul><div class="wb-h">MANAGEMENT</div><ul class="wb-man"></ul></nav>' +
         '<div class="wb-main"><div class="wb-tabs" role="tablist">' + op.wb.map(k => '<button type="button" role="tab" data-w="' + k + '">' + SUB[k] + '</button>').join('') + '</div><div class="wb-pane"></div></div></div></div>';
       const pane = p.querySelector('.wb-pane');
@@ -107,18 +111,20 @@
         tree.innerHTML = dbs().map(d => '<li><details' + (d === 'cadena' ? ' open' : '') + '><summary>🛢 ' + esc(d) + '</summary><ul>' + Object.keys(st.dbs[d].taules).sort().map(t => '<li><button type="button" class="wb-t" data-db="' + esc(d) + '" data-t="' + esc(t) + '" title="Clic: menú de la taula">▦ ' + esc(t) + '</button></li>').join('') + '</ul></details></li>').join('');
         tree.querySelectorAll('.wb-t').forEach(b => b.onclick = ev => menuTaula(b, ev));
       };
-      p.querySelector('.wb-man').innerHTML = op.wb.includes('dataexport') ? '<li><button type="button" class="wb-m" data-w="dataexport">⇩ Data Export</button></li>' : '';
-      p.querySelectorAll('.wb-m').forEach(b => b.onclick = () => obre('dataexport'));
+      p.querySelector('.wb-man').innerHTML = (op.wb.includes('dataexport') ? '<li><button type="button" class="wb-m" data-w="dataexport">⇩ Data Export</button></li>' : '') + (op.wb.includes('dataimport') ? '<li><button type="button" class="wb-m" data-w="dataimport">⇧ Data Import/Restore</button></li>' : '');
+      p.querySelectorAll('.wb-m').forEach(b => b.onclick = () => obre(b.dataset.w));
+      const cfgB = p.querySelector('.wb-cfg'); if (cfgB) cfgB.onclick = () => dialegConnexio();
       function menuTaula(b, ev) {
         p.querySelectorAll('.wb-menu').forEach(m => m.remove());
-        const m = el('<div class="wb-menu" role="menu"><button type="button" role="menuitem" data-a="sel">Select Rows - Limit 1000</button>' + (op.wb.includes('tablewizard') ? '<button type="button" role="menuitem" data-a="tw">Table Data Export Wizard</button>' : '') + '<button type="button" role="menuitem" data-a="x">Tanca</button></div>');
+        const m = el('<div class="wb-menu" role="menu"><button type="button" role="menuitem" data-a="sel">Select Rows - Limit 1000</button>' + (op.wb.includes('tablewizard') ? '<button type="button" role="menuitem" data-a="tw">Table Data Export Wizard</button>' : '') + (op.wb.includes('tableimport') ? '<button type="button" role="menuitem" data-a="ti">Table Data Import Wizard</button>' : '') + '<button type="button" role="menuitem" data-a="x">Tanca</button></div>');
         b.after(m);
         m.querySelector('[data-a="sel"]').onclick = () => { m.remove(); if (op.wb.includes('sql')) { obre('sql'); pane.querySelector('textarea').value = 'SELECT * FROM ' + b.dataset.db + '.' + b.dataset.t + ';'; executaSql(); } };
         const tw = m.querySelector('[data-a="tw"]'); if (tw) tw.onclick = () => { m.remove(); wizard = { db: b.dataset.db, taula: b.dataset.t, pas: 1 }; obre('tablewizard'); };
+        const ti = m.querySelector('[data-a="ti"]'); if (ti) ti.onclick = () => { m.remove(); imp = novaImp({ db: b.dataset.db, taula: b.dataset.t, desti: 'existent' }); obre('tableimport'); };
         m.querySelector('[data-a="x"]').onclick = () => m.remove();
         m.querySelector('button').focus();
       }
-      const obre = k => { actual = k; p.querySelectorAll('.wb-tabs [data-w]').forEach(b => { const on = b.dataset.w === k; b.classList.toggle('on', on); b.setAttribute('aria-selected', String(on)); }); ({ sql: pintaSql, dataexport: pintaDE, tablewizard: pintaTW })[k](); if (bloc) bloquejaPane(); };
+      const obre = k => { actual = k; p.querySelectorAll('.wb-tabs [data-w]').forEach(b => { const on = b.dataset.w === k; b.classList.toggle('on', on); b.setAttribute('aria-selected', String(on)); }); ({ sql: pintaSql, dataexport: pintaDE, tablewizard: pintaTW, tableimport: pintaTI, dataimport: pintaDI, script: pintaRS })[k](); if (bloc) bloquejaPane(); };
       p.querySelectorAll('.wb-tabs [data-w]').forEach(b => b.onclick = () => obre(b.dataset.w));
       /* --- editor SQL --- */
       let sqlText = op.sqlInicial || '', sortides = [];
@@ -141,7 +147,7 @@
         if (!res) { g.innerHTML = '<p class="wb-buit">Executa una consulta per veure el resultat.</p>'; b.disabled = true; pane.querySelector('.wb-nres').textContent = ''; return; }
         b.disabled = bloc;
         pane.querySelector('.wb-nres').textContent = res.rows.length + ' files' + (res.limitat ? ' (amb el límit de ' + st.wb.limit + ')' : '');
-        const dreta = i => res.kinds[i] && (res.kinds[i].k === 'int' || res.kinds[i].k === 'dec');
+        const dreta = i => res.kinds[i] && (res.kinds[i].k === 'int' || res.kinds[i].k === 'dec' || res.kinds[i].k === 'real');
         g.innerHTML = '<table><thead><tr>' + res.cols.map(c => '<th>' + esc(c) + '</th>').join('') + '</tr></thead><tbody>' + res.rows.slice(0, 300).map(r => '<tr>' + r.map((v, i) => '<td' + (v === null ? ' class="nul"' : dreta(i) ? ' class="n"' : '') + '>' + (v === null ? 'NULL' : esc(v)) + '</td>').join('') + '</tr>').join('') + '</tbody></table>';
       }
       function pintaLog() {
@@ -158,7 +164,7 @@
         const ara = new Date().toTimeString().slice(0, 8);
         r.sortides.forEach(s => sortides.push(Object.assign({ n: sortides.length + 1, t: ara }, s)));
         if (r.res) res = r.res;
-        pintaRes(); pintaLog(); avisa();
+        pintaRes(); pintaLog(); pintaTree(); avisa();
       }
       function dialegExport() {
         if (!res || bloc) return;
@@ -231,10 +237,132 @@
           pane.querySelector('.tw-fin').onclick = () => { wizard = null; pintaTW(); };
         }
       }
+      /* --- connexió: Advanced › Others (OPT_LOCAL_INFILE=1) --- */
+      function dialegConnexio() {
+        if (bloc) return;
+        const d = el('<div class="wb-dlg" role="dialog" aria-modal="true" aria-label="Manage Server Connections"><div class="wb-dlgbox"><h4>Manage Server Connections · Laboratori</h4>' +
+          '<div class="wb-cfgtabs"><b>Parameters</b></div><label>Hostname <input value="' + S.SRV + '" readonly></label><label>Port <input value="3306" readonly size="6"></label><label>Username <select class="wb-cu">' + Object.keys(st.users).map(u => '<option' + (u === st.wb.usuari ? ' selected' : '') + '>' + esc(u) + '</option>') .join('') + '</select></label>' +
+          '<div class="wb-cfgtabs"><b>Advanced</b></div><label class="wb-others">Others: <textarea class="wb-co" rows="3" spellcheck="false" placeholder="una opció per línia">' + esc(st.wb.others || '') + '</textarea></label>' +
+          '<p class="xl-nota">Aquí s\'hi escriuen opcions de la connexió, una per línia (per exemple <code>OPT_LOCAL_INFILE=1</code>). En desar, Workbench es torna a connectar.</p><div class="wb-dlgb"><button type="button" class="wb-cancel">Cancel·la</button><button type="button" class="wb-save prim">Close &amp; reconnect</button></div></div></div>');
+        p.querySelector('.wb').appendChild(d);
+        d.querySelector('.wb-cancel').onclick = () => d.remove();
+        d.querySelector('.wb-save').onclick = () => {
+          st.wb.others = d.querySelector('.wb-co').value;
+          st.wb.localInfile = /^\s*OPT_LOCAL_INFILE\s*=\s*1\s*$/im.test(st.wb.others);
+          st.wb.usuari = d.querySelector('.wb-cu').value;
+          if (S._ext && S._ext.tanca && st.wb.sessio) S._ext.tanca(st, st.wb.sessio);
+          st.wb.sessio = null;
+          S._.registra(st, { tipus: 'wbconnexio', localInfile: st.wb.localInfile, others: st.wb.others, usuari: st.wb.usuari });
+          p.querySelector('.wb-con').textContent = st.wb.usuari + '@' + S.SRV + ':3306' + (st.wb.localInfile ? ' · OPT_LOCAL_INFILE=1' : '');
+          d.remove(); sortides.push({ n: sortides.length + 1, t: new Date().toTimeString().slice(0, 8), ok: true, sql: 'Reconnect', msg: 'Connected to ' + S.SRV + ' as ' + st.wb.usuari + (st.wb.localInfile ? ' (OPT_LOCAL_INFILE=1)' : ''), dur: '0.010 sec' }); if (actual === 'sql') pintaLog(); avisa();
+        };
+        d.querySelector('.wb-co').focus();
+      }
+      /* --- Table Data Import Wizard --- */
+      let imp = null;
+      const fitxersClient = filtre => Object.keys(st.client.fs).filter(x => !x.endsWith('/.my.cnf') && (!filtre || filtre.test(x))).sort();
+      function novaImp(x) { return Object.assign({ pas: 1, path: '', desti: 'existent', db: st.wb.db || 'cadena', taula: '', truncar: false, esborrar: false, encoding: 'utf-8', nullKw: true, mapa: null, tipus: null }, x || {}); }
+      function pintaTI() {
+        if (!imp) imp = novaImp();
+        const q = s => pane.querySelector(s);
+        const fx = fitxersClient(/\.(csv|tsv|txt|json)$/i);
+        if (imp.pas === 1) {
+          pane.innerHTML = '<div class="wb-tw"><h4>Table Data Import · Select File to Import</h4><p>Tria el fitxer CSV o JSON <b>del teu ordinador</b> (' + S.CLI + ') que vols importar.</p>' +
+            '<label class="wb-path">File Path <input class="ti-path" list="ti-fx" spellcheck="false" value="' + esc(imp.path) + '" placeholder="~/Baixades/fitxer.csv"></label><datalist id="ti-fx">' + fx.map(f => '<option value="' + esc(f.replace(S.HOME, '~')) + '">').join('') + '</datalist>' +
+            (fx.length ? '<div class="ti-fx">' + fx.map(f => '<button type="button" data-p="' + esc(f.replace(S.HOME, '~')) + '">📄 ' + esc(f.replace(S.HOME, '~')) + '</button>').join('') + '</div>' : '<p class="xl-nota">No hi ha cap fitxer CSV ni JSON al portàtil.</p>') +
+            '<p class="wb-dmsg" role="status">' + esc(imp.msg || '') + '</p><div class="wb-row"><button type="button" class="prim ti-next">Next ›</button></div></div>';
+          q('.ti-path').oninput = e => { imp.path = e.target.value; };
+          pane.querySelectorAll('.ti-fx button').forEach(b => b.onclick = () => { imp.path = b.dataset.p; q('.ti-path').value = imp.path; });
+          q('.ti-next').onclick = () => { if (!imp.path.trim()) return; const L = S.wbLlegeix(st, { path: imp.path.trim(), encoding: imp.encoding }); if (L.err) { imp.msg = L.err; pintaTI(); return; } imp.msg = ''; imp.pas = 2; pintaTI(); };
+        } else if (imp.pas === 2) {
+          const tdb = Object.keys((st.dbs[imp.db] || st.dbs.cadena).taules).filter(t => !/^__jt/.test(t)).sort();
+          if (!imp.nomNova) imp.nomNova = imp.path.split('/').pop().replace(/\.\w+$/, '').replace(/\W+/g, '_');
+          pane.innerHTML = '<div class="wb-tw"><h4>Table Data Import · Select Destination</h4><p>Fitxer: <code>' + esc(imp.path) + '</code></p>' +
+            '<fieldset><legend><label><input type="radio" name="tid" value="existent"' + (imp.desti === 'existent' ? ' checked' : '') + '> Use existing table</label></legend><label>Esquema <select class="ti-db">' + dbs().map(d => '<option' + (d === imp.db ? ' selected' : '') + '>' + esc(d) + '</option>').join('') + '</select></label> <label>Taula <select class="ti-t"><option value="">(tria)</option>' + tdb.map(t => '<option' + (t === imp.taula ? ' selected' : '') + '>' + esc(t) + '</option>').join('') + '</select></label><label><input type="checkbox" class="ti-trunc"' + (imp.truncar ? ' checked' : '') + '> Truncate table before import</label></fieldset>' +
+            '<fieldset><legend><label><input type="radio" name="tid" value="nova"' + (imp.desti === 'nova' ? ' checked' : '') + '> Create new table</label></legend><label>Esquema <select class="ti-db2">' + dbs().map(d => '<option' + (d === imp.db ? ' selected' : '') + '>' + esc(d) + '</option>').join('') + '</select></label> <label>Nom <input class="ti-nova" spellcheck="false" value="' + esc(imp.nomNova) + '"></label><label><input type="checkbox" class="ti-drop"' + (imp.esborrar ? ' checked' : '') + '> Drop table if exists</label></fieldset>' +
+            '<p class="wb-dmsg" role="status">' + esc(imp.msg || '') + '</p><div class="wb-row"><button type="button" class="ti-back">‹ Back</button> <button type="button" class="prim ti-next">Next ›</button></div></div>';
+          pane.querySelectorAll('input[name="tid"]').forEach(r => r.onchange = () => { imp.desti = r.value; });
+          q('.ti-db').onchange = e => { imp.db = e.target.value; imp.taula = ''; pintaTI(); }; q('.ti-db2').onchange = e => { imp.db = e.target.value; };
+          q('.ti-t').onchange = e => { imp.taula = e.target.value; imp.desti = 'existent'; pane.querySelector('input[name="tid"][value="existent"]').checked = true; };
+          q('.ti-trunc').onchange = e => { imp.truncar = e.target.checked; }; q('.ti-nova').oninput = e => { imp.nomNova = e.target.value; }; q('.ti-drop').onchange = e => { imp.esborrar = e.target.checked; };
+          q('.ti-back').onclick = () => { imp.pas = 1; imp.msg = ''; pintaTI(); };
+          q('.ti-next').onclick = () => { if (imp.desti === 'existent' && !imp.taula) { imp.msg = 'Tria la taula de destinació.'; pintaTI(); return; } if (imp.desti === 'nova' && !/^\w+$/.test(imp.nomNova || '')) { imp.msg = 'Escriu un nom de taula vàlid (lletres, xifres i _).'; pintaTI(); return; } imp.msg = ''; imp.mapa = null; imp.tipus = null; imp.pas = 3; pintaTI(); };
+        } else if (imp.pas === 3) {
+          const L = S.wbLlegeix(st, { path: imp.path, encoding: imp.encoding });
+          if (L.err) { pane.innerHTML = '<div class="wb-tw"><p class="ko">✖ ' + esc(L.err) + '</p><button type="button" class="ti-back">‹ Back</button></div>'; q('.ti-back').onclick = () => { imp.pas = 2; pintaTI(); }; return; }
+          const T = imp.desti === 'existent' ? st.dbs[imp.db].taules[imp.taula] : null;
+          if (!imp.mapa) imp.mapa = L.cols.map(c => T ? ((T.cols.find(x => x.c.toLowerCase() === c.toLowerCase()) || {}).c || null) : c);
+          if (!imp.tipus) imp.tipus = L.cols.map((c, i) => S.imp.tipusWb(L.rows.map(r => r[i])));
+          const TIPUS = ['int', 'double', 'text', 'json', 'datetime'];
+          pane.innerHTML = '<div class="wb-tw"><h4>Table Data Import · Configure Import Settings</h4>' +
+            '<div class="wb-row"><label>Encoding <select class="ti-enc"><option value="utf-8">utf-8</option><option value="latin1">latin1 (Windows-1252)</option></select></label></div>' +
+            (L.json ? '<p class="xl-nota">Format detectat: JSON (llista d\'objectes).</p>' : '<p class="xl-nota">Format detectat: CSV · Field Separator <code>' + esc(L.sep === '\t' ? 'TAB' : L.sep) + '</code> · Line Separator <code>' + (/\r\n/.test(L.text || '') ? 'CR LF' : 'LF') + '</code> · Enclose Strings in <code>"</code></p>') +
+            '<table class="ti-map"><thead><tr><th>Source Column</th><th>Dest Column</th>' + (T ? '' : '<th>Field Type</th>') + '</tr></thead><tbody>' + L.cols.map((c, i) => '<tr><td>' + esc(c) + '</td><td>' + (T ? '<select class="ti-m" data-i="' + i + '"><option value="">(no importar)</option>' + T.cols.map(x => '<option' + (imp.mapa[i] === x.c ? ' selected' : '') + '>' + esc(x.c) + '</option>').join('') + '</select>' : '<code>' + esc(c) + '</code>') + '</td>' + (T ? '' : '<td><select class="ti-ty" data-i="' + i + '">' + TIPUS.map(t => '<option' + (imp.tipus[i] === t ? ' selected' : '') + '>' + t + '</option>').join('') + '</select></td>') + '</tr>').join('') + '</tbody></table>' +
+            '<div class="wb-resbar"><b>Previsualització</b> (primeres files, tal com les llegeix l\'assistent)</div><div class="wb-grid"><table><thead><tr>' + L.cols.map(c => '<th>' + esc(c) + '</th>').join('') + '</tr></thead><tbody>' + L.rows.slice(0, 8).map(r => '<tr>' + L.cols.map((c, i) => '<td>' + (r[i] === null || r[i] === undefined ? '<i>NULL</i>' : esc(r[i])) + '</td>').join('') + '</tr>').join('') + '</tbody></table></div>' +
+            '<div class="wb-row"><button type="button" class="ti-back">‹ Back</button> <button type="button" class="prim ti-next">Next ›</button></div></div>';
+          q('.ti-enc').value = imp.encoding; q('.ti-enc').onchange = e => { imp.encoding = e.target.value; pintaTI(); };
+          pane.querySelectorAll('.ti-m').forEach(x => x.onchange = () => { imp.mapa[+x.dataset.i] = x.value || null; });
+          pane.querySelectorAll('.ti-ty').forEach(x => x.onchange = () => { imp.tipus[+x.dataset.i] = x.value; });
+          q('.ti-back').onclick = () => { imp.pas = 2; pintaTI(); };
+          q('.ti-next').onclick = () => {
+            if (bloc) return;
+            const r = S.wbTableImport(st, { path: imp.path, encoding: imp.encoding, desti: imp.desti, db: imp.db, taula: imp.desti === 'nova' ? imp.nomNova : imp.taula, truncar: imp.truncar, esborrarSiExisteix: imp.esborrar, mapa: imp.desti === 'nova' ? null : imp.mapa, tipus: imp.desti === 'nova' ? imp.tipus : null });
+            imp.r = r; imp.pas = 4; pintaTI(); pintaTree(); avisa();
+          };
+        } else {
+          const r = imp.r || {};
+          const errs = (r.errors || []);
+          pane.innerHTML = '<div class="wb-tw"><h4>Table Data Import · Import Results</h4>' + (r.err ? '<p class="ko">✖ ' + esc(r.err) + '</p>' :
+            '<p class="' + (errs.length ? 'ko' : 'ok') + '">' + (errs.length ? '⚠ ' : '✔ ') + 'File ' + esc(imp.path) + ' was imported. Table ' + esc(imp.db + '.' + r.taula) + ' has been used. <b>' + r.importades + ' records imported</b>' + (errs.length ? ' (de ' + r.total + ' files del fitxer)' : '') + '.</p>' +
+            (errs.length ? '<details open><summary>' + errs.length + ' files no s\'han importat (Show Logs)</summary><pre class="wb-plog">' + esc(errs.slice(0, 40).map(e => 'Row import failed with error: ("' + e.msg + '") · fila ' + e.fila).join('\n')) + (errs.length > 40 ? '\n…' : '') + '</pre></details>' : '')) +
+            '<div class="wb-row"><button type="button" class="ti-again">Torna a començar</button> <button type="button" class="ti-fin">Finish</button></div></div>';
+          q('.ti-again').onclick = () => { imp = novaImp({ path: imp.path, db: imp.db }); pintaTI(); };
+          q('.ti-fin').onclick = () => { imp = null; pintaTI(); };
+        }
+      }
+      /* --- Server › Data Import/Restore --- */
+      const di = { path: '', db: '', nova: '', log: [] };
+      function pintaDI() {
+        const fx = fitxersClient(/\.sql$/i);
+        pane.innerHTML = '<div class="wb-de"><h4>Data Import</h4><fieldset><legend>Import Options</legend><label><input type="radio" disabled> Import from Dump Project Folder</label><label><input type="radio" checked> Import from Self-Contained File</label><label class="wb-path">Fitxer <input class="di-path" list="di-fx" spellcheck="false" value="' + esc(di.path) + '" placeholder="~/copies/fitxer.sql"></label><datalist id="di-fx">' + fx.map(f => '<option value="' + esc(f.replace(S.HOME, '~')) + '">').join('') + '</datalist>' +
+          '<label>Default Target Schema <select class="di-db"><option value="">(el que digui el fitxer)</option>' + dbs().map(d => '<option' + (d === di.db ? ' selected' : '') + '>' + esc(d) + '</option>').join('') + '</select></label> <label>o New… <input class="di-nova" size="14" spellcheck="false" value="' + esc(di.nova) + '" placeholder="nom de l\'esquema nou"></label></fieldset>' +
+          '<p class="xl-nota">Si el fitxer porta <code>CREATE DATABASE</code> i <code>USE</code> (opció <i>Include Create Schema</i>), l\'esquema de destinació no té cap efecte: mana el fitxer.</p><div class="wb-row"><button type="button" class="prim di-go">Start Import</button></div><div class="wb-resbar"><b>Import Progress</b></div><pre class="wb-plog">' + esc(di.log.join('\n')) + '</pre></div>';
+        const q = s => pane.querySelector(s);
+        q('.di-path').oninput = e => { di.path = e.target.value; }; q('.di-db').onchange = e => { di.db = e.target.value; }; q('.di-nova').oninput = e => { di.nova = e.target.value; };
+        q('.di-go').onclick = () => {
+          if (bloc || !di.path.trim()) return;
+          const ara = new Date().toTimeString().slice(0, 8);
+          const r = S.wbScript(st, { path: di.path.trim(), db: di.nova.trim() ? null : di.db || null, novaDb: di.nova.trim() || null, tipus: 'restore' });
+          di.log = [ara + ' Restoring ' + di.path.trim(), ara + ' Running: mysql.exe --defaults-file="…" --host=' + S.SRV + ' --user=' + st.wb.usuari + ' --port=3306 --default-character-set=utf8 --comments' + (di.nova.trim() || di.db ? ' --database=' + (di.nova.trim() || di.db) : '') + ' < "' + di.path.trim() + '"'];
+          if (r.err) di.log.push('ERROR: ' + r.err, ara + ' Operation failed with exitcode 1');
+          else di.log.push(ara + ' Import of ' + di.path.trim() + ' has finished' + (r.n ? ' (' + r.n.taules + ' taules, ' + r.n.files + ' files' + (r.db ? ', esquema ' + r.db : '') + ')' : ''));
+          pintaDI(); pintaTree(); avisa();
+        };
+      }
+      /* --- File › Run SQL Script --- */
+      const rs = { path: '', db: '', log: [] };
+      function pintaRS() {
+        const fx = fitxersClient(/\.sql$/i);
+        pane.innerHTML = '<div class="wb-de"><h4>Run SQL Script</h4><label class="wb-path">SQL script file <input class="rs-path" list="rs-fx" spellcheck="false" value="' + esc(rs.path) + '" placeholder="~/Baixades/script.sql"></label><datalist id="rs-fx">' + fx.map(f => '<option value="' + esc(f.replace(S.HOME, '~')) + '">').join('') + '</datalist>' +
+          '<div class="wb-row"><label>Default Schema Name <select class="rs-db"><option value="">(cap)</option>' + dbs().map(d => '<option' + (d === rs.db ? ' selected' : '') + '>' + esc(d) + '</option>').join('') + '</select></label> <label>Default Character Set <select disabled><option>utf8</option></select></label></div>' +
+          '<div class="wb-row"><button type="button" class="prim rs-go">Run</button></div><div class="wb-resbar"><b>Output</b></div><pre class="wb-plog">' + esc(rs.log.join('\n')) + '</pre></div>';
+        const q = s => pane.querySelector(s);
+        q('.rs-path').oninput = e => { rs.path = e.target.value; }; q('.rs-db').onchange = e => { rs.db = e.target.value; };
+        q('.rs-go').onclick = () => {
+          if (bloc || !rs.path.trim()) return;
+          const r = S.wbScript(st, { path: rs.path.trim(), db: rs.db || null, tipus: 'script' });
+          rs.log = ['Preparing...', 'Executing ' + rs.path.trim() + '...'];
+          if (r.err) rs.log.push(r.err, 'Operation failed with exitcode 1'); else rs.log.push('Finished executing script' + (r.n ? ' (' + ((r.n.altres || 0) + r.n.taules + (r.n.files ? 1 : 0)) + ' sentències)' : ''), 'Operation completed successfully');
+          pintaRS(); pintaTree(); avisa();
+        };
+      }
       function bloquejaPane() { pane.querySelectorAll('button,input,select,textarea').forEach(x => { x.disabled = true; }); }
       pintaTree();
       obre(op.wbInici && op.wb.includes(op.wbInici) ? op.wbInici : op.wb[0]);
-      return { bloqueja() { bloc = true; bloquejaPane(); p.querySelectorAll('.wb-nav button').forEach(x => { x.disabled = true; }); }, refresca: () => { pintaTree(); }, obre, executa: (text) => { obre('sql'); pane.querySelector('.wb-ed').value = sqlText = text; executaSql(); }, de, setWizard: w => { wizard = Object.assign({ pas: 1 }, w); obre('tablewizard'); }, wizard: () => wizard, res: () => res };
+      return { bloqueja() { bloc = true; bloquejaPane(); p.querySelectorAll('.wb-nav button, .wb-cfg').forEach(x => { x.disabled = true; }); }, refresca: () => { pintaTree(); }, obre, executa: (text) => { obre('sql'); pane.querySelector('.wb-ed').value = sqlText = text; executaSql(); }, de, setWizard: w => { wizard = Object.assign({ pas: 1 }, w); obre('tablewizard'); }, wizard: () => wizard, res: () => res,
+        importa: cfg => { const r = S.wbTableImport(st, cfg); imp = novaImp(Object.assign({}, cfg, { pas: 4, r, nomNova: cfg.taula })); obre('tableimport'); pintaTree(); return r; },
+        connexio: others => { st.wb.others = others; st.wb.localInfile = /^\s*OPT_LOCAL_INFILE\s*=\s*1\s*$/im.test(others); st.wb.sessio = null; S._.registra(st, { tipus: 'wbconnexio', localInfile: st.wb.localInfile, others, usuari: st.wb.usuari }); p.querySelector('.wb-con').textContent = st.wb.usuari + '@' + S.SRV + ':3306' + (st.wb.localInfile ? ' · OPT_LOCAL_INFILE=1' : ''); },
+        restaura: cfg => { const r = S.wbScript(st, cfg); pintaTree(); return r; } };
     })();
 
     /* ---------------- explorador de fitxers ---------------- */
@@ -248,7 +376,7 @@
         const fsC = st.client.fs, fsS = st.server.fs;
         const item = (m, path, f) => '<li><button type="button" data-m="' + m + '" data-p="' + esc(path) + '"' + (sel && sel.m === m && sel.p === path ? ' class="on"' : '') + '>' + (f.gz ? '🗜' : /\.(csv|tsv|txt)$/.test(path) ? '📄' : /\.sql$/.test(path) ? '📜' : /\.json$/.test(path) ? '🧾' : '📄') + ' <span>' + esc(path.replace(S.HOME, '~')) + '</span><small>' + S.midaFitxer(f).toLocaleString('ca') + ' B</small></button></li>';
         const lc = Object.keys(fsC).filter(x => !x.endsWith('/.my.cnf')).sort(), ls = Object.keys(fsS).sort();
-        p.querySelector('[data-m="client"]').innerHTML = lc.length ? lc.map(x => item('client', x, fsC[x])).join('') : '<li class="fx-buit">Encara no hi ha cap fitxer exportat.</li>';
+        p.querySelector('[data-m="client"]').innerHTML = lc.length ? lc.map(x => item('client', x, fsC[x])).join('') : '<li class="fx-buit">' + (S.imp ? 'Cap fitxer.' : 'Encara no hi ha cap fitxer exportat.') + '</li>';
         p.querySelector('[data-m="server"]').innerHTML = '<li class="fx-dir">📁 ' + esc(st.server.secure || '(secure_file_priv: ' + (st.server.secure === null ? 'NULL' : 'buit') + ')') + '</li>' + (ls.length ? ls.map(x => item('server', x, fsS[x])).join('') : '<li class="fx-buit">Cap fitxer.</li>');
         p.querySelectorAll('.fx-l button').forEach(b => b.onclick = () => { sel = { m: b.dataset.m, p: b.dataset.p }; mode = 'text'; refresca(); });
         mostraSel();
@@ -286,7 +414,7 @@
     return {
       estat: st, term, wb, fitxers, mostra,
       bloqueja() { term.bloqueja(); wb.bloqueja(); L.classList.add('bloc'); },
-      refresca() { fitxers.refresca(); if (wb.refresca) wb.refresca(); }
+      refresca() { fitxers.refresca(); if (wb.refresca) wb.refresca(); const li = L.querySelector('.xl-li'); if (li) li.textContent = st.server.localInfile ? 'ON' : 'OFF'; }
     };
   }
 

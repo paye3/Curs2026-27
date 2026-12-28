@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Laboratori d'exportació · Tema 6</title>
+<title>Laboratori d'exportació i importació · Tema 6</title>
 <meta name="robots" content="noindex">
 <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
 <script>document.write('<link rel="stylesheet" href="../../motor.css?v=' + Date.now() + '"><link rel="stylesheet" href="../../export/lab.css?v=' + Date.now() + '">')</script>
@@ -19,12 +19,12 @@
 <body>
 <header class="top"><div class="in">
   <div class="crumbs"><a href="../../../">← Curs</a> · Tema 6 · Normalització i importació / exportació · Activitats</div>
-  <div class="tit"><h1>Laboratori d'exportació</h1><div class="sub">Practica lliurement les eines de l'apartat 6.5: MySQL Workbench, mysqldump, el client mysql i SELECT ... INTO OUTFILE.</div></div>
+  <div class="tit"><h1>Laboratori d'exportació i importació</h1><div class="sub">Practica lliurement les eines dels apartats 6.5 i 6.6: MySQL Workbench, mysqldump, el client mysql, SELECT ... INTO OUTFILE, LOAD DATA i JSON_TABLE.</div></div>
 </div></header>
 <main class="lab-pag">
   <div id="banners"></div>
   <div id="cos" hidden>
-    <p class="intro">Tens un portàtil (<code>portatil</code>) amb un terminal i MySQL Workbench, connectat a un servidor MySQL (<code>srv-bd</code>) amb una mostra de la base de dades <code>cadena</code> (taules <code>Hotels</code>, <code>Serveis</code>, <code>Clients</code> i <code>Reserves</code>, amb un disparador, un procediment i un esdeveniment). Tot és simulat dins del teu navegador: pots fer totes les proves que vulguis, no es modifica cap base de dades real i cada company té el seu propi servidor. Si ho vols deixar com al principi, prem <b>Reinicia el laboratori</b>.</p>
+    <p class="intro">Tens un portàtil (<code>portatil</code>) amb un terminal i MySQL Workbench, connectat a un servidor MySQL (<code>srv-bd</code>) amb una mostra de la base de dades <code>cadena</code> (taules <code>Hotels</code>, <code>Serveis</code>, <code>Clients</code> i <code>Reserves</code>, amb un disparador, un procediment i un esdeveniment). A la carpeta <code>~/Baixades</code> del portàtil i a <code>/var/lib/mysql-files</code> del servidor hi ha els fitxers d'exemple dels apunts per importar (CSV, JSON i JSON Lines). Tot és simulat dins del teu navegador: pots crear taules, carregar, esborrar i equivocar-te tant com vulguis, no es modifica cap base de dades real i cada company té el seu propi servidor. Si ho vols deixar com al principi, prem <b>Reinicia el laboratori</b>.</p>
     <details class="lab-reptes"><summary>Idees per practicar</summary><ul>
       <li>Fes una còpia de seguretat completa de <code>cadena</code> amb <code>mysqldump</code>, comprimida i amb la data al nom.</li>
       <li>Exporta només l'estructura de <code>Hotels</code> i <code>Reserves</code>, i compara-la amb una còpia de només dades.</li>
@@ -32,6 +32,11 @@
       <li>Exporta els serveis premium amb <code>SELECT ... INTO OUTFILE</code> i busca on ha quedat el fitxer.</li>
       <li>Prova què passa si escrius fora de <code>secure_file_priv</code>, si el fitxer ja existeix o si ho fas amb l'usuari <code>app</code>.</li>
       <li>Obre un CSV amb la vista de full de càlcul i compara un fitxer amb coma decimal i un amb punt.</li>
+      <li><b>Importació.</b> Activa <code>local_infile</code> (<code>SET GLOBAL local_infile = 1</code>) i carrega <code>~/Baixades/serveis_nous.csv</code> a <code>Serveis</code> amb <code>mysql --local-infile=1</code> i <code>LOAD DATA LOCAL</code>.</li>
+      <li>Importa el mateix fitxer amb el <i>Table Data Import Wizard</i> de Workbench i compara els tipus de la taula que crea.</li>
+      <li>Carrega <code>clients_crm.csv</code> sense transformar, mira <code>SHOW WARNINGS</code> i torna-ho a fer amb variables i <code>SET</code>.</li>
+      <li>Prova <code>clients_crm_latin1.csv</code> amb <code>CHARACTER SET utf8mb4</code> i amb <code>latin1</code>, i <code>promocions.txt</code> amb <code>HEX()</code> i <code>LENGTH()</code>.</li>
+      <li>Llegeix <code>/var/lib/mysql-files/reserves_agencia.json</code> amb <code>LOAD_FILE</code> i converteix-lo en files amb <code>JSON_TABLE</code>.</li>
     </ul></details>
     <div class="lab-acc"><button class="btn" id="reinicia" type="button">Reinicia el laboratori</button></div>
     <div id="lab"><p>Engegant el servidor simulat…</p></div>
@@ -43,7 +48,7 @@
 <script src="../../../hotel-sql/sqlwasm.js"></script>
 <script src="../../../hotel-sql/sql-wasm.js"></script>
 <script src="../../../hotel-sql/compat.js"></script>
-<script>document.write('<script src="../../export/mostra.js?v=' + Date.now() + '"><\/script><script src="../../export/sim.js?v=' + Date.now() + '"><\/script><script src="../../export/lab.js?v=' + Date.now() + '"><\/script>')</script>
+<script>document.write('<script src="../../export/mostra.js?v=' + Date.now() + '"><\/script><script src="../../export/sim.js?v=' + Date.now() + '"><\/script><script src="../../export/sim-import.js?v=' + Date.now() + '"><\/script><script src="../../export/fitxers-import.js?v=' + Date.now() + '"><\/script><script src="../../export/lab.js?v=' + Date.now() + '"><\/script>')</script>
 <script>
 (async function () {
   const API = self.HOTEL_API || (self.CONFIG && self.CONFIG.api) || null;
@@ -63,10 +68,13 @@
   }
   document.getElementById('cos').hidden = false;
   await self.ExportSim.prepara();
-  let st = self.ExportSim.nouEstat({});
+  const FX = self.IMPORT_FITXERS || {};
+  const escenari = () => ({ client: Object.keys(FX).map(n => ({ path: '~/Baixades/' + n, text: FX[n].text, enc: FX[n].enc })), server: Object.keys(FX).map(n => ({ path: '/var/lib/mysql-files/' + n, text: FX[n].text, enc: FX[n].enc })) });
+  const OP = { wb: ['sql', 'dataexport', 'tablewizard', 'tableimport', 'dataimport', 'script'] };
+  let st = self.ExportSim.nouEstat(escenari());
   const host = document.getElementById('lab');
-  let lab = self.ExportLab.munta(host, st, {});
-  document.getElementById('reinicia').onclick = () => { if (!confirm('Es perdran els fitxers i les bases de dades que hagis creat al laboratori. Vols reiniciar-lo?')) return; st = self.ExportSim.nouEstat({}); lab = self.ExportLab.munta(host, st, {}); };
+  let lab = self.ExportLab.munta(host, st, OP);
+  document.getElementById('reinicia').onclick = () => { if (!confirm('Es perdran els fitxers i les bases de dades que hagis creat al laboratori. Vols reiniciar-lo?')) return; st = self.ExportSim.nouEstat(escenari()); lab = self.ExportLab.munta(host, st, OP); };
 })();
 </script>
 </body>
