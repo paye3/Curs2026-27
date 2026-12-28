@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="ca">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Laboratori d'exportació · Tema 6</title>
+<meta name="robots" content="noindex">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<script>document.write('<link rel="stylesheet" href="../../motor.css?v=' + Date.now() + '"><link rel="stylesheet" href="../../export/lab.css?v=' + Date.now() + '">')</script>
+<style>
+.lab-pag{max-width:1180px;margin:0 auto;padding:0 16px 40px}
+.lab-pag .intro{margin:0 0 12px;text-align:justify}
+.lab-reptes{border:1px solid var(--line);border-radius:12px;background:var(--card);padding:10px 16px;margin:0 0 14px}
+.lab-reptes summary{cursor:pointer;font-weight:700}
+.lab-reptes li{margin:4px 0}
+.lab-acc{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 10px}
+</style>
+</head>
+<body>
+<header class="top"><div class="in">
+  <div class="crumbs"><a href="../../../">← Curs</a> · Tema 6 · Normalització i importació / exportació · Activitats</div>
+  <div class="tit"><h1>Laboratori d'exportació</h1><div class="sub">Practica lliurement les eines de l'apartat 6.5: MySQL Workbench, mysqldump, el client mysql i SELECT ... INTO OUTFILE.</div></div>
+</div></header>
+<main class="lab-pag">
+  <div id="banners"></div>
+  <div id="cos" hidden>
+    <p class="intro">Tens un portàtil (<code>portatil</code>) amb un terminal i MySQL Workbench, connectat a un servidor MySQL (<code>srv-bd</code>) amb una mostra de la base de dades <code>cadena</code> (taules <code>Hotels</code>, <code>Serveis</code>, <code>Clients</code> i <code>Reserves</code>, amb un disparador, un procediment i un esdeveniment). Tot és simulat dins del teu navegador: pots fer totes les proves que vulguis, no es modifica cap base de dades real i cada company té el seu propi servidor. Si ho vols deixar com al principi, prem <b>Reinicia el laboratori</b>.</p>
+    <details class="lab-reptes"><summary>Idees per practicar</summary><ul>
+      <li>Fes una còpia de seguretat completa de <code>cadena</code> amb <code>mysqldump</code>, comprimida i amb la data al nom.</li>
+      <li>Exporta només l'estructura de <code>Hotels</code> i <code>Reserves</code>, i compara-la amb una còpia de només dades.</li>
+      <li>Crea la base de dades <code>cadena_copia</code> i restaura-hi la còpia. Comprova que hi ha les 52 reserves.</li>
+      <li>Exporta els serveis premium amb <code>SELECT ... INTO OUTFILE</code> i busca on ha quedat el fitxer.</li>
+      <li>Prova què passa si escrius fora de <code>secure_file_priv</code>, si el fitxer ja existeix o si ho fas amb l'usuari <code>app</code>.</li>
+      <li>Obre un CSV amb la vista de full de càlcul i compara un fitxer amb coma decimal i un amb punt.</li>
+    </ul></details>
+    <div class="lab-acc"><button class="btn" id="reinicia" type="button">Reinicia el laboratori</button></div>
+    <div id="lab"><p>Engegant el servidor simulat…</p></div>
+  </div>
+</main>
+<div class="toasts" id="toasts" aria-live="polite"></div>
+<script src="../../../hotel-sql/config.js"></script>
+<script>document.write('<script src="../../../curs.js?v=' + Date.now() + '"><\/script>')</script>
+<script src="../../../hotel-sql/sqlwasm.js"></script>
+<script src="../../../hotel-sql/sql-wasm.js"></script>
+<script src="../../../hotel-sql/compat.js"></script>
+<script>document.write('<script src="../../export/mostra.js?v=' + Date.now() + '"><\/script><script src="../../export/sim.js?v=' + Date.now() + '"><\/script><script src="../../export/lab.js?v=' + Date.now() + '"><\/script>')</script>
+<script>
+(async function () {
+  const API = self.HOTEL_API || (self.CONFIG && self.CONFIG.api) || null;
+  let SES = null, PROF = null;
+  try { SES = JSON.parse(localStorage.getItem('hotelsql.sessio') || 'null'); } catch (e) { /* res */ }
+  try { PROF = sessionStorage.getItem('hotelsql.prof'); } catch (e) { /* res */ }
+  const ban = h => { const d = document.createElement('div'); d.className = 'banner'; d.innerHTML = h; document.getElementById('banners').appendChild(d); };
+  const gate = (t, m) => { document.getElementById('banners').innerHTML = '<div class="gate"><div><h2>' + t + '</h2><p>' + m + '</p><p><a class="btn pri" href="../../../">Ves al portal del curs</a></p></div></div>'; };
+  if (API && !(SES && SES.token) && !PROF) { gate('Cal entrar al curs', 'Entra al portal del curs amb el teu usuari i després obre el laboratori des del portal.'); return; }
+  if (PROF && !(SES && SES.token)) ban('<b>Vista del professor.</b> El laboratori funciona igual per als alumnes.');
+  if (API && SES && SES.token) {
+    try {
+      const r = await fetch(API + '/api/curs', { headers: { Authorization: 'Bearer ' + SES.token } });
+      if (r.status === 401) { gate('Cal tornar a entrar', 'La sessió ha caducat. Entra de nou al portal del curs.'); return; }
+      if (r.ok) { const j = await r.json(); if (self.CURS_OBERT && !self.CURS_OBERT(j.obert, 'u6', 'activitats', 'laboratori-exportacio')) { gate('Encara no està obert', 'El professorat encara no ha obert el laboratori.'); return; } }
+    } catch (e) { /* sense connexió: no es bloqueja */ }
+  }
+  document.getElementById('cos').hidden = false;
+  await self.ExportSim.prepara();
+  let st = self.ExportSim.nouEstat({});
+  const host = document.getElementById('lab');
+  let lab = self.ExportLab.munta(host, st, {});
+  document.getElementById('reinicia').onclick = () => { if (!confirm('Es perdran els fitxers i les bases de dades que hagis creat al laboratori. Vols reiniciar-lo?')) return; st = self.ExportSim.nouEstat({}); lab = self.ExportLab.munta(host, st, {}); };
+})();
+</script>
+</body>
+</html>

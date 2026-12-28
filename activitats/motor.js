@@ -462,6 +462,34 @@ const PASSOS = {
       solucio() { p.taules.forEach((t, i) => { st[i] = new Map(t.at.map(x => [x, t.clau.includes(x) ? 2 : 1])); cards[i].classList.remove('mal'); cards[i].classList.add('bo'); pinta(i); }); },
       bloqueja() { el.querySelectorAll('.ch').forEach(b => { b.disabled = true; }); } };
   },
+  // laboratori d'exportació (activitats/export): terminal, Workbench i fitxers simulats al navegador.
+  // p.comprova(estat, ExportSim) -> true | { ok, msg, buit }; p.solucio: HTML amb la solució; p.fes(lab): l'executa.
+  // Tots els passos 'lab' d'una activitat comparteixen el mateix estat; el primer el crea de nou (p.escenari o a.escenari).
+  lab(p, a, n) {
+    const el = document.createElement('div');
+    el.innerHTML = visual(p) + '<div class="lab-host"><p class="xl-nota">Engegant el servidor simulat…</p></div><div class="lab-sol" hidden></div>';
+    const host = el.querySelector('.lab-host');
+    self.__labs = self.__labs || {};
+    const primer = a.passos.findIndex(x => x.tipus === 'lab') === n;
+    let api = null, st = null;
+    const munta = () => {
+      st = (!primer && !p.nou && self.__labs[a.id]) || self.ExportSim.nouEstat(p.escenari || a.escenari);
+      self.__labs[a.id] = st;
+      api = self.ExportLab.munta(host, st, Object.assign({}, a.lab || {}, p.lab || {}));
+      self.__labApi = api;
+      if (p.prepara) p.prepara(api, st);
+    };
+    if (!self.ExportSim) host.innerHTML = '<p>No s\'ha pogut carregar el laboratori.</p>';
+    else if (self.ExportSim.llest()) munta(); else self.ExportSim.prepara().then(munta).catch(e => { host.innerHTML = '<p>No s\'ha pogut engegar el laboratori: ' + esc(e.message || e) + '</p>'; });
+    return { el,
+      check() {
+        if (!api) return { buit: true, msg: 'Espera un moment: el laboratori encara s\'està engegant.' };
+        let r; try { r = p.comprova(st, self.ExportSim); } catch (e) { r = { ok: false, msg: 'No s\'ha pogut comprovar: ' + (e.message || e) }; }
+        return r === true ? { ok: true } : r;
+      },
+      solucio() { const b = el.querySelector('.lab-sol'); b.hidden = false; b.innerHTML = '<div class="lab-solbox"><b>Solució</b>' + (p.solucio || '') + '</div>'; if (p.fes && api) try { p.fes(api, st); api.refresca(); } catch (e) { /* res */ } },
+      bloqueja() { if (api) api.bloqueja(); } };
+  },
   // posar en ordre una llista (amb botons ↑ ↓ o arrossegant): ok és l'ordre correcte dels elements tal com estan escrits
   ordena(p, a, n) {
     const el = document.createElement('div'), N = p.elements.length;

@@ -219,3 +219,10 @@ td.ed s{opacity:.7}td.ed b{color:inherit}
 .doc table{width:100%;border-collapse:collapse;font-size:13px}.doc th{background:#0a2540;color:#fff;text-align:left;padding:5px 7px}.doc td{border-bottom:1px solid #d9e2ec;padding:5px 7px}
 .doc td,.doc th{font-family:Inter,sans-serif;white-space:normal}.doc td.n,.doc th.n{text-align:right;white-space:nowrap}
 .doc .tot{margin:8px 0 0 auto;width:min(260px,100%)}.doc .tot td{border:0;padding:2px 7px}.doc .tot tr:last-child td{font-weight:700;border-top:2px solid #0a2540}
+
+/* laboratori dins d'un pas */
+.lab-solbox{border:1px solid var(--line);border-left:4px solid var(--gold);border-radius:10px;padding:10px 14px;margin:0 0 12px;background:var(--goldbg)}
+.lab-solbox pre{background:#0c1117;color:#d7e0ea;padding:8px 10px;border-radius:8px;white-space:pre-wrap;word-break:break-word;font:13px/1.5 "JetBrains Mono",monospace;margin:6px 0}
+.lab-solbox ul{margin:6px 0;padding-left:20px}
+.lab-csv{background:#0c1117;color:#d7e0ea;padding:10px 12px;border-radius:10px;font:13px/1.5 "JetBrains Mono",monospace;white-space:pre;overflow:auto;margin:0 0 12px;text-align:left}
+.lab-csv .inv{color:#b9a8ff}
