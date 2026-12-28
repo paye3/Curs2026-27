@@ -107,7 +107,9 @@ Les pàgines de teoria del tema 6 ja no tenen exercicis resolts: tenen preguntes
 
 `activitats/u6/dependencies/` són les **Activitats 2 · Dependències funcionals** (apartat 6.2): tretze activitats de dificultat creixent, des de saber si una dependència es compleix en unes dades fins al recobriment mínim, passant per contraexemples, diagrames, regles del negoci, axiomes d'Armstrong, el càlcul del tancament, les claus i la comprovació amb SQL. També surten tancades i són independents de les Activitats 1. Anàlisi: `activitats/u6/dependencies/professor.html`.
 
-Totes dues sèries fan servir el mateix motor (`activitats/motor.js`, `motor.css` i `professor.js`); cada sèrie només té el seu `activitats.js` amb les dades, els passos i les insígnies. Cada alumne veu en un ordre propi els elements a classificar, les opcions dels desplegables, les targetes i les dependències del simulador de tancament, i les respostes correctes mai no segueixen l'ordre de la llista.
+`activitats/u6/formes-normals/` són les **Activitats 3 · Formes normals** (apartat 6.3): vint activitats de dificultat creixent (1FN, 2FN, 3FN, la prova de Zaniolo, FNBC, una idea de la 4FN i dues normalitzacions completes). Inclouen un constructor d'esquemes on l'alumne decideix quins atributs van a cada taula i quins en formen la clau. També surten tancades i són independents. Anàlisi: `activitats/u6/formes-normals/professor.html`.
+
+Totes les sèries fan servir el mateix motor (`activitats/motor.js`, `motor.css` i `professor.js`); cada sèrie només té el seu `activitats.js` amb les dades, els passos i les insígnies. Cada alumne veu en un ordre propi els elements a classificar, les opcions dels desplegables, les targetes i les dependències del simulador de tancament, i les respostes correctes mai no segueixen l'ordre de la llista.
 
 ## Experiència i rangs comuns
 

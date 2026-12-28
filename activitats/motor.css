@@ -180,3 +180,20 @@ td.ed s{opacity:.7}td.ed b{color:inherit}
 .buits{font-family:"JetBrains Mono",monospace;font-size:15px;line-height:2.4;background:#0a1a2c;color:#e6edf5;border-radius:12px;padding:12px 16px;margin-bottom:12px;overflow-x:auto;white-space:pre-wrap}
 .buits select{font-family:"JetBrains Mono",monospace;font-size:14px;min-height:36px;border-radius:8px;border:2px solid #8fd3ff;background:#13304d;color:#fff;padding:0 6px}
 .buits select.mal{border-color:#ff7aa2}.buits select.bo{border-color:#5fd39a}
+.tria .seg{flex-wrap:wrap}
+
+/* esquema: construir taules (atributs i clau) */
+.esq-ajuda{font-size:14px;color:var(--mute);margin:0 0 10px}
+.esq-ajuda b.k{color:light-dark(#8a5a00,#ffc94d)}
+.esqs{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:12px;margin-bottom:12px}
+.esqt{border:2px solid var(--line);border-radius:14px;background:var(--card);padding:10px 12px}
+.esqt h4{margin:0 0 8px;font:700 16px "Space Grotesk",Inter,sans-serif}
+.esqt .chips{display:flex;flex-wrap:wrap;gap:6px}
+.esqt .ch{font-family:"JetBrains Mono",monospace;font-size:12.5px;border:1px dashed var(--line);border-radius:8px;padding:5px 8px;background:transparent;color:var(--mute);cursor:pointer;min-height:32px}
+.esqt .ch.in{border-style:solid;border-color:var(--violet);background:var(--violetbg);color:var(--ink);font-weight:600}
+.esqt .ch.key{border-style:solid;border-color:#d18b00;background:var(--goldbg);color:var(--ink);font-weight:700;text-decoration:underline}
+.esqt .ch.key::before{content:"🔑 "}
+.esqt .res{margin-top:8px;font-family:"JetBrains Mono",monospace;font-size:13px;background:var(--tint);border-radius:8px;padding:6px 8px;overflow-x:auto;white-space:nowrap}
+.esqt .res u{text-decoration-thickness:2px}
+.esqt.mal{border-color:var(--pink)}.esqt.bo{border-color:var(--green)}
+.tria .df{white-space:normal;overflow-wrap:anywhere}

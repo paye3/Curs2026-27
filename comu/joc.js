@@ -8,7 +8,7 @@
     [7500, 'Director/a regional'], [9000, 'Director/a general'], [11000, 'Conseller/a delegat/da'], [13000, 'Propietari/ària de la cadena'],
     [15000, 'Magnat/ssa de l\'hoteleria'], [17500, 'Llegenda de l\'hoteleria']
   ];
-  const NOMS = { 'hotel-sql': 'Hotel SQL', 'u6-normalitzar': 'Tema 6 · Activitats 1', 'u6-dependencies': 'Tema 6 · Activitats 2' };
+  const NOMS = { 'hotel-sql': 'Hotel SQL', 'u6-normalitzar': 'Tema 6 · Activitats 1', 'u6-dependencies': 'Tema 6 · Activitats 2', 'u6-formes-normals': 'Tema 6 · Activitats 3' };
   function rankOf(xp) { let i = 0; RANKS.forEach((r, k) => { if (xp >= r[0]) i = k; }); return i; }
   function info(xp) {
     const i = rankOf(xp), next = RANKS[i + 1], lo = RANKS[i][0], hi = next ? next[0] : lo;

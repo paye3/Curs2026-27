@@ -346,8 +346,10 @@ const PASSOS = {
   tria(p, a, n) {
     const el = document.createElement('div'), tria = p.elements.map(() => -1);
     const eo = p.fixa ? p.elements.map((e, i) => i) : barreja(p.elements.map((e, i) => i), llavor(a, n, 't'));
+    // amb més de dues opcions (i si no tenen un ordre natural), també es barregen perquè les respostes no facin seqüència
+    const oo = p.opcions.length > 2 && !p.fixaOpcions ? ordreOpcions(p.opcions.length, eo.map(i => p.ok[i]), llavor(a, n, 'p')) : p.opcions.map((o, j) => j);
     el.innerHTML = visual(p) + '<div class="tria">' + eo.map(i => '<div class="t" data-i="' + i + '"><span class="df">' + p.elements[i] + '</span><span class="seg" role="group">' +
-      p.opcions.map((o, j) => '<button type="button" aria-pressed="false" data-j="' + j + '">' + esc(o) + '</button>').join('') + '</span></div>').join('') + '</div>';
+      oo.map(j => [p.opcions[j], j]).map(([o, j]) => '<button type="button" aria-pressed="false" data-j="' + j + '">' + esc(o) + '</button>').join('') + '</span></div>').join('') + '</div>';
     const files = [];
     el.querySelectorAll('.t').forEach(f => { files[+f.dataset.i] = f; });
     files.forEach((f, i) => f.querySelectorAll('button').forEach(b => b.onclick = () => { tria[i] = +b.dataset.j; f.classList.remove('mal'); f.querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', x === b)); }));
@@ -426,6 +428,39 @@ const PASSOS = {
       },
       solucio() { sels.forEach(s => { s.value = p.ok[+s.dataset.i]; s.classList.remove('mal'); s.classList.add('bo'); }); },
       bloqueja() { sels.forEach(s => { s.disabled = true; }); } };
+  },
+  // construir un esquema: per a cada taula, quins atributs hi van i quins en formen la clau
+  esquema(p, a, n) {
+    const el = document.createElement('div'), st = p.taules.map(() => new Map());   // atribut -> 1 (hi és) o 2 (clau)
+    el.innerHTML = visual(p) + '<p class="esq-ajuda">Clica un atribut <b>una vegada</b> per posar-lo a la taula i <b class="k">dues vegades</b> per fer-lo part de la clau primària (🔑). Una tercera vegada el treu.</p><div class="esqs">' +
+      p.taules.map((t, i) => '<div class="esqt" data-t="' + i + '"><h4>' + esc(t.nom) + '</h4><div class="chips">' + p.atributs.map(x => '<button type="button" class="ch" data-a="' + esc(x) + '" aria-label="' + esc(x) + ' a ' + esc(t.nom) + ': fora">' + esc(x) + '</button>').join('') + '</div><div class="res" aria-live="polite"></div></div>').join('') + '</div>';
+    const cards = [...el.querySelectorAll('.esqt')];
+    const pinta = i => {
+      const c = cards[i], m = st[i];
+      c.querySelectorAll('.ch').forEach(b => { const v = m.get(b.dataset.a) || 0; b.className = 'ch' + (v === 1 ? ' in' : v === 2 ? ' key' : ''); b.setAttribute('aria-label', b.dataset.a + ' a ' + p.taules[i].nom + ': ' + ['fora', 'hi és', 'clau'][v]); });
+      const ks = p.atributs.filter(x => m.get(x) === 2), rs = p.atributs.filter(x => m.get(x) === 1);
+      c.querySelector('.res').innerHTML = ks.length || rs.length ? esc(p.taules[i].nom) + '(' + ks.map(x => '<u>' + esc(x) + '</u>').concat(rs.map(esc)).join(', ') + ')' : '<span style="color:var(--mute)">Encara buida</span>';
+    };
+    cards.forEach((c, i) => { pinta(i); c.querySelectorAll('.ch').forEach(b => b.onclick = () => { const m = st[i], v = ((m.get(b.dataset.a) || 0) + 1) % 3; if (v) m.set(b.dataset.a, v); else m.delete(b.dataset.a); c.classList.remove('mal'); pinta(i); }); });
+    const igual = (x, y) => x.length === y.length && x.every(v => y.includes(v));
+    return { el,
+      check() {
+        if (st.some(m => !m.size)) return { buit: true, msg: 'Totes les taules han de tenir algun atribut.' };
+        if (st.some(m => ![...m.values()].includes(2))) return { buit: true, msg: 'Cada taula ha de tenir una clau primària: clica dues vegades els atributs que la formen.' };
+        let malAt = 0, malClau = 0;
+        p.taules.forEach((t, i) => {
+          const tots = [...st[i].keys()], clau = tots.filter(x => st[i].get(x) === 2);
+          const okAt = igual(tots, t.at), okClau = okAt && igual(clau, t.clau);
+          cards[i].classList.toggle('mal', !okClau); if (!okAt) malAt++; else if (!okClau) malClau++;
+        });
+        if (!malAt && !malClau) return { ok: true };
+        const parts = [];
+        if (malAt) parts.push(malAt + (malAt === 1 ? ' taula té atributs que no hi van o n\'hi falten' : ' taules tenen atributs que no hi van o n\'hi falten'));
+        if (malClau) parts.push(malClau + (malClau === 1 ? ' taula té els atributs bé però la clau no' : ' taules tenen els atributs bé però la clau no'));
+        return { ok: false, msg: parts.join('; ') + ' (en vermell).' };
+      },
+      solucio() { p.taules.forEach((t, i) => { st[i] = new Map(t.at.map(x => [x, t.clau.includes(x) ? 2 : 1])); cards[i].classList.remove('mal'); cards[i].classList.add('bo'); pinta(i); }); },
+      bloqueja() { el.querySelectorAll('.ch').forEach(b => { b.disabled = true; }); } };
   },
   match(p, a, n) {
     const el = document.createElement('div');

@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="ca">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Anàlisi de les activitats</title>
+<meta name="robots" content="noindex">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f4f7fb,#0b1622);--ink:light-dark(#0a2540,#e6edf5);--mute:light-dark(#53657a,#9db0c4);--line:light-dark(#d9e2ec,#22374d);--card:light-dark(#fff,#0f1e2e);--tint:light-dark(#eef3f9,#122436);--navy:#0a2540;--sky:#8fd3ff;--gold:#ffc94d;--pink:#e0336a;--green:#14845a;--violet:#6b5bd6}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 Inter,system-ui,sans-serif}
+h1,h2{font-family:"Space Grotesk",Inter,sans-serif;margin:0}
+button,input{font:inherit;color:inherit}
+a{color:inherit}
+:focus-visible{outline:3px solid var(--sky);outline-offset:2px}
+[hidden]{display:none!important}
+.btn{min-height:40px;padding:0 14px;border-radius:10px;border:1px solid var(--line);background:var(--card);font-weight:600;cursor:pointer}
+.btn.pri{background:var(--navy);color:#fff;border-color:var(--navy)}
+.top{background:var(--navy);color:#fff;padding:18px 16px}
+.top .in{max-width:1300px;margin:0 auto;display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.top h1{font-size:24px;margin-right:auto}.top a{color:var(--sky);font-weight:600}
+.top .btn{background:#ffffff14;border-color:#ffffff40;color:#fff}
+main{max-width:1300px;margin:0 auto;padding:16px}
+.stats{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:14px}
+.stat{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 14px}.stat b{font:700 22px "Space Grotesk",Inter,sans-serif;display:block}.stat small{color:var(--mute)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:16px}
+.card h2{font-size:19px;margin-bottom:8px}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{padding:6px 8px;border-bottom:1px solid var(--line);text-align:left;white-space:nowrap}
+th{background:var(--tint);font-weight:600}
+td.num,th.num{text-align:right}
+td.a{text-align:center;font-weight:700}
+.st-perf{color:light-dark(#8a5a00,#ffc94d)}.st-fet{color:var(--green)}.st-sol{color:var(--violet)}.st-curs{color:var(--pink)}
+.mute{color:var(--mute)}
+.login{min-height:100vh;display:grid;place-items:center;background:var(--navy)}
+.login form{background:var(--bg);border-radius:16px;padding:22px;width:min(380px,92vw)}
+.login input{width:100%;padding:10px;border:1px solid var(--line);border-radius:10px;margin:8px 0;background:var(--card)}
+.msg{color:var(--pink);font-weight:600;min-height:20px}
+.llegenda{display:flex;flex-wrap:wrap;gap:14px;font-size:13px;color:var(--mute);margin:6px 0 0}
+</style>
+</head>
+<body>
+<section class="login" id="loginView" hidden>
+  <form id="loginForm"><h1>Anàlisi de les activitats</h1><p class="mute" id="lnom"></p>
+    <label for="pw"><b>Contrasenya del professor</b></label><input type="password" id="pw" autocomplete="current-password" required>
+    <button class="btn pri" style="width:100%">Entra</button><div class="msg" id="loginMsg" role="alert"></div></form>
+</section>
+<div id="app" hidden>
+<header class="top"><div class="in"><h1 id="ptit">Anàlisi dels alumnes</h1><a href="../../../professor.html">Panell del curs</a><a href="./">Veure les activitats</a><button class="btn" id="refresh">Actualitza</button><button class="btn" id="csv">Descarrega CSV</button></div></header>
+<main>
+  <div class="stats" id="stats"></div>
+  <div class="card"><h2>Per activitat</h2><div class="scroll"><table><thead><tr><th>Activitat</th><th class="num">Fetes</th><th class="num">Perfectes</th><th class="num">Amb solució</th><th class="num">Errades (mitjana)</th><th class="num">Temps (mitjana)</th><th class="num">Començades sense acabar</th></tr></thead><tbody id="perAct"></tbody></table></div></div>
+  <div class="card"><h2>Per alumne</h2>
+    <p class="llegenda"><span><b class="st-perf">★</b> sense errades</span><span><b class="st-fet">✓</b> feta (nombre d'errades al costat)</span><span><b class="st-sol">S</b> ha mirat alguna solució</span><span><b class="st-curs">…</b> començada sense acabar</span></p>
+    <div class="scroll"><table><thead><tr id="headAl"></tr></thead><tbody id="perAl"></tbody></table></div></div>
+</main>
+</div>
+<script src="../../../hotel-sql/config.js"></script>
+<script src="activitats.js"></script>
+<script src="../../professor.js"></script>
+</body>
+</html>
