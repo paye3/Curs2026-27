@@ -135,12 +135,12 @@ FROM stg_excursions;</pre>
 
 <p>Aquests números ja anticipen el disseny. Les dades de 12 excursions estan escrites 125 vegades (factor de repetició superior a 10); les de 6 guies, també 125 vegades; les de 49 clients, 125 vegades. Hi ha molta redundància, que la normalització eliminarà.</p>
 
-<div class="test" data-k="0">
+<div class="test" data-k="2">
 <p class="q">Per què el CSV es carrega primer en una taula provisional amb columnes de text?</p>
 <ol class="op">
-<li>Per no perdre ni alterar cap valor abans d'analitzar-lo</li>
 <li>Perquè LOAD DATA només pot carregar columnes de text</li>
 <li>Perquè les taules provisionals no ocupen gens d'espai al disc</li>
+<li>Per no perdre ni alterar cap valor abans d'analitzar-lo</li>
 <li>Perquè així ja queda normalitzat sense fer res més</li>
 </ol>
 <div class="exp"><p>Si es carrega directament a columnes amb tipus, els valors estranys es poden convertir o truncar sense avís. A la taula provisional es poden inspeccionar i netejar abans de repartir-los.</p></div>
@@ -185,13 +185,13 @@ HAVING COUNT(*) &gt; 1;</pre>
 <figcaption>Dependències de la taula plana, simplificades: data_reserva es comporta com dni_client; email_client com nom_client; zona i durada_h com nom_excursio; telefon_guia com nom_guia; places i preu_placa com codi_excursio (depenen de tota la clau). Hi ha una dependència parcial i quatre transitives.</figcaption>
 </figure>
 
-<div class="test" data-k="a">
+<div class="test" data-k="8">
 <p class="q">Com es troba la clau de la taula plana del cas pràctic?</p>
 <ol class="op">
 <li>Triant sempre la primera columna que apareix al fitxer CSV</li>
+<li>A partir de les dependències de les regles del negoci</li>
 <li>Afegint sempre una columna AUTO_INCREMENT nova</li>
 <li>Agafant la columna que té els valors més llargs de totes</li>
-<li>A partir de les dependències de les regles del negoci</li>
 </ol>
 <div class="exp"><p>La clau surt de les dependències: és el conjunt mínim d'atributs que, pel tancament, determina tots els altres. Després es comprova amb les dades.</p></div>
 </div>
@@ -323,13 +323,13 @@ WHERE dni_client = '35555495W';</pre>
 <p>Com dèiem a l'apartat 3.2, la normalització fa aflorar les incoherències. És molt millor trobar-les aquí que no pas descobrir-les mesos després en un informe.</p>
 </div>
 
-<div class="test" data-tipus="practica" data-k="g">
+<div class="test" data-tipus="practica" data-k="h">
 <p class="q">Al CSV, el mateix client surt com «Pau Serra» i «PAU SERRA » amb el mateix DNI. Què cal fer abans de repartir les dades?</p>
 <ol class="op">
 <li>Crear dos clients diferents amb el mateix DNI</li>
 <li>Descartar totes les files d'aquest client</li>
-<li>Unificar els noms a la taula provisional</li>
 <li>Canviar el DNI d'una de les dues versions</li>
+<li>Unificar els noms a la taula provisional</li>
 </ol>
 <div class="exp"><p>És un problema de qualitat: el perfil de dependències el detecta com a contraexemple de <code>dni → nom</code>. Es neteja a la taula provisional (per exemple, amb <code>TRIM</code> i majúscules coherents) i després es reparteix.</p></div>
 </div>
@@ -530,13 +530,13 @@ UNION ALL SELECT 'Linia_Reserva', COUNT(*) FROM Linia_Reserva;</pre>
 
 <p>Els recomptes coincideixen exactament amb els <code>COUNT(DISTINCT ...)</code> que vam fer en carregar el fitxer (apartat 7.1). És la primera senyal que el repartiment és correcte.</p>
 
-<div class="test" data-tipus="practica" data-k="t">
+<div class="test" data-tipus="practica" data-k="v">
 <p class="q">Quina sentència omple la taula <code>Client</code> a partir de la taula provisional <code>tmp</code>?</p>
 <ol class="op">
 <li><code>INSERT INTO Client SELECT dni, nom FROM tmp GROUP BY nom</code></li>
-<li><code>INSERT INTO Client SELECT DISTINCT dni, nom FROM tmp</code></li>
 <li><code>INSERT INTO tmp SELECT DISTINCT dni, nom FROM Client</code></li>
 <li><code>UPDATE Client SET dni = tmp.dni, nom = tmp.nom FROM tmp</code></li>
+<li><code>INSERT INTO Client SELECT DISTINCT dni, nom FROM tmp</code></li>
 </ol>
 <div class="exp"><p><code>SELECT DISTINCT</code> treu les repeticions de la taula plana, de manera que cada client s'insereix una sola vegada. Si un mateix DNI encara surt amb dos noms, la clau primària ho rebutjarà: senyal que falta netejar.</p></div>
 </div>

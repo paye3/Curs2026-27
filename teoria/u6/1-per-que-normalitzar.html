@@ -81,13 +81,13 @@
 
 <p>Observeu la darrera fila: la nota és l'únic fet que apareix exactament una vegada. No és casualitat. La nota depèn <em>alhora</em> de l'alumne i del mòdul, que és precisament el que identifica cada fila. La resta de fets depenen només d'una part de la fila (l'alumne, o el mòdul) o d'alguna cosa que no és cap identificador (el professor), i per això es copien tantes vegades com files hi ha amb aquella part. Aquesta observació, que aquí fem a ull, és el nucli de tota la teoria: a l'apartat 2 la formalitzarem amb el concepte de <strong>dependència funcional</strong>.</p>
 
-<div class="test" data-k="0">
+<div class="test" data-k="3">
 <p class="q">A la taula <code>MATRICULES</code>, quin «fet» representa la columna <code>despatx</code>?</p>
 <ol class="op">
-<li>On té el despatx el professor del mòdul</li>
 <li>On fa classe l'alumne d'aquell mòdul i grup</li>
 <li>On es guarda la nota de cada matrícula</li>
 <li>On s'imparteix el cicle de l'alumne</li>
+<li>On té el despatx el professor del mòdul</li>
 </ol>
 <div class="exp"><p>El despatx és una dada del <strong>professor</strong>, no de la matrícula ni de l'alumne. Per això es repeteix a cada fila on surt aquell professor: és el primer senyal que la taula barreja fets de temes diferents.</p></div>
 </div>
@@ -179,13 +179,13 @@ FROM (SELECT nota1 AS nota FROM ALUMNES_FULL WHERE modul1 = '0484'
 <tr><td>Consultes senzilles necessiten <code>DISTINCT</code>, <code>LIKE '%…%'</code> o <code>UNION</code></td><td>Llistar mòduls sense repetits</td><td>L'estructura no s'ajusta al que es vol guardar</td><td>Tot el tema</td></tr>
 </tbody></table></div>
 
-<div class="test" data-k="a">
+<div class="test" data-k="8">
 <p class="q">Per què una taula com <code>MATRICULES</code> és tan habitual quan es comença a guardar dades?</p>
 <ol class="op">
 <li>Perquè ocupa menys espai que diverses taules</li>
+<li>Perquè tot és a mà i no cal fer cap JOIN</li>
 <li>Perquè impedeix escriure dades contradictòries</li>
 <li>Perquè el SGBD obliga a fer-ho d'aquesta manera</li>
-<li>Perquè tot és a mà i no cal fer cap JOIN</li>
 </ol>
 <div class="exp"><p>El full únic és còmode per consultar: tot està a la mateixa fila. El preu és la redundància, que ocupa <em>més</em> espai i permet contradiccions.</p></div>
 </div>
@@ -258,13 +258,13 @@ VALUES (NULL, NULL, 'DAW', '0612', 'Desenvolupament web en entorn client', 165, 
 
 <pre class="sql" data-t="SQL">SELECT COUNT(DISTINCT dni) AS alumnes FROM MATRICULES;   -- compta també l'alumne fictici</pre>
 
-<div class="test" data-tipus="practica" data-k="f">
+<div class="test" data-tipus="practica" data-k="h">
 <p class="q">Volem donar d'alta el mòdul nou «Ciberseguretat», que encara no té cap alumne. Què passa amb la taula <code>MATRICULES</code>, que té la clau (<code>dni</code>, <code>codi_modul</code>)?</p>
 <ol class="op">
 <li>Es pot, deixant buides les dades del professor</li>
-<li>No es pot, perquè el dni és part de la clau</li>
 <li>Es pot, però cal repetir el mòdul a cada fila</li>
 <li>No es pot, perquè el mòdul ja ha de tenir nota</li>
+<li>No es pot, perquè el dni és part de la clau</li>
 </ol>
 <div class="exp"><p>És una <strong>anomalia d'inserció</strong>: per guardar un fet (el mòdul existeix) cal inventar-se'n un altre (una matrícula), perquè cap part de la clau primària pot ser <code>NULL</code>.</p></div>
 </div>
@@ -315,12 +315,12 @@ HAVING COUNT(DISTINCT despatx) &gt; 1;</pre>
 <p>L'anomalia de modificació és la més perillosa de les tres, perquè no produeix cap error. La base de dades accepta l'operació, l'aplicació continua funcionant i la incoherència pot passar desapercebuda durant mesos, fins que algú compara dos informes i troba que no quadren.</p>
 </div>
 
-<div class="test" data-tipus="practica" data-k="n">
+<div class="test" data-tipus="practica" data-k="m">
 <p class="q">La Marta Vidal canvia de despatx i algú executa <code>UPDATE MATRICULES SET despatx = 'D-11' WHERE dni = '43111222A';</code>. Què en resulta?</p>
 <ol class="op">
 <li>Es canvia el despatx a totes les seves files</li>
-<li>Es produeix un error de clau primària duplicada</li>
 <li>La Marta queda amb dos despatxos diferents</li>
+<li>Es produeix un error de clau primària duplicada</li>
 <li>S'esborren les matrícules de l'alumne Pau Serra</li>
 </ol>
 <div class="exp"><p>El <code>WHERE</code> només toca les files del Pau. A les files d'altres alumnes, la Marta continua al D-04: és una <strong>anomalia de modificació</strong>, la taula queda inconsistent.</p></div>
@@ -694,13 +694,13 @@ JOIN (SELECT codi_hotel, COUNT(*) AS n FROM Habitacions GROUP BY codi_hotel) x
 
 <p>Avui tot quadra. Però res de l'esquema no impedeix que demà algú modifiqui el cognom d'un client sense actualitzar <code>nom_complet</code>, o que esborri una habitació sense descomptar-la de l'hotel. A l'apartat 4.4 veurem com es protegeixen aquestes columnes (columnes generades, disparadors, vistes) i quan té sentit mantenir-les.</p>
 
-<div class="test" data-k="19">
+<div class="test" data-k="18">
 <p class="q">Si dissenyem amb el model E-R i el passem bé a taules, per què encara cal saber normalitzar?</p>
 <ol class="op">
 <li>Perquè el model E-R no permet definir claus primàries</li>
 <li>Perquè les taules d'un E-R sempre tenen redundància</li>
-<li>Perquè la normalització substitueix el model E-R</li>
 <li>Per validar el disseny i les dades que ja existeixen</li>
+<li>Perquè la normalització substitueix el model E-R</li>
 </ol>
 <div class="exp"><p>La normalització és el control de qualitat del disseny: detecta errors del model E-R i és l'eina principal quan es parteix de dades existents (fulls, CSV), és a dir, en el disseny ascendent.</p></div>
 </div>

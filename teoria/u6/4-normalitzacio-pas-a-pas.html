@@ -468,12 +468,12 @@ SELECT (SELECT COUNT(*) FROM MATRICULES)                AS originals,
 <figcaption>Una descomposició sense pèrdua reprodueix exactament les files originals. Una amb pèrdua genera tuples espúries.</figcaption>
 </figure>
 
-<div class="test" data-tipus="practica" data-k="u">
+<div class="test" data-tipus="practica" data-k="t">
 <p class="q">Descomponem <code>R(A, B, C)</code>, amb <code>B → C</code>, en <code>R1(A, B)</code> i <code>R2(B, C)</code>. És sense pèrdua?</p>
 <ol class="op">
 <li>No, perquè R1 i R2 no tenen la mateixa clau</li>
-<li>Sí, perquè totes dues taules tenen dues columnes</li>
 <li>Sí, perquè B és comú i determina tot R2</li>
+<li>Sí, perquè totes dues taules tenen dues columnes</li>
 <li>No, perquè A no apareix a la taula R2</li>
 </ol>
 <div class="exp"><p>La regla per a dues relacions: els atributs comuns (aquí B) han de determinar tots els atributs d'una de les dues. Com que B → C, B és clau de R2 i la descomposició és sense pèrdua.</p></div>
@@ -511,12 +511,12 @@ Empty set (0.00 sec)</pre>
 
 <p>Recordem el cas TUTORIA de l'apartat 3.4: la descomposició en <code>Professor_Materia(professor, materia)</code> i <code>Tutoria(alumne, professor)</code> és sense pèrdua (el comú, <code>professor</code>, és clau de la primera), però no preserva <code>alumne, materia → professor</code>. Les descomposicions a 3FN que fem amb el mètode d'aquest apartat sempre preserven les dependències; és un dels motius pels quals la 3FN és l'objectiu habitual.</p>
 
-<div class="test" data-k="z">
+<div class="test" data-k="11">
 <p class="q">Què vol dir que una descomposició <strong>preserva les dependències</strong>?</p>
 <ol class="op">
-<li>Que cada dependència es pot comprovar dins d'una taula</li>
 <li>Que cap dependència no té més d'un atribut a l'esquerra</li>
 <li>Que totes les taules noves estan en forma normal FNBC</li>
+<li>Que cada dependència es pot comprovar dins d'una taula</li>
 <li>Que les claus foranes apunten sempre a la mateixa taula</li>
 </ol>
 <div class="exp"><p>Si una dependència queda repartida entre dues taules, només es pot garantir amb un <code>JOIN</code> o un disparador. És la segona propietat desitjable, al costat de no perdre informació.</p></div>
@@ -616,13 +616,13 @@ GROUP BY DATE_FORMAT(data_entrada, '%Y-%m'), codi_hotel;</pre>
 <li><strong>Preveu una comprovació</strong>: una consulta de coherència com les de l'apartat 1.3, que es pugui executar periòdicament per detectar desviacions.</li>
 </ol>
 
-<div class="test" data-k="19">
+<div class="test" data-k="17">
 <p class="q">Quan té sentit desnormalitzar?</p>
 <ol class="op">
 <li>Quan les taules normalitzades tenen massa columnes</li>
+<li>Quan una consulta crítica és lenta i s'ha mesurat</li>
 <li>Sempre que una consulta necessiti fer algun JOIN</li>
 <li>Quan encara no s'han definit les claus primàries</li>
-<li>Quan una consulta crítica és lenta i s'ha mesurat</li>
 </ol>
 <div class="exp"><p>La desnormalització és una decisió deliberada i documentada, normalment per rendiment, i amb un mecanisme (columna generada, disparador, taula de resum) que mantingui la coherència.</p></div>
 </div>

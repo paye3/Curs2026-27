@@ -341,22 +341,22 @@ mysql -u usuari -p bd_desti &lt; bd.sql</pre>
 
 <p>Aquestes preguntes repassen tot el tema. Moltes són casos pràctics: llegeix-les amb calma, decideix la resposta abans de mirar les opcions i, si t'equivoques, torna a l'apartat que trobaràs a l'explicació.</p>
 
-<div class="test" data-tipus="practica" data-k="0">
+<div class="test" data-tipus="practica" data-k="2">
 <p class="q"><code>Empleat(<u>codi</u>, nom, codi_dept, nom_dept)</code>, on cada departament té un sol nom. En quina forma normal és, com a màxim?</p>
 <ol class="op">
-<li>2FN</li>
 <li>1FN</li>
 <li>3FN</li>
+<li>2FN</li>
 <li>FNBC</li>
 </ol>
 <div class="exp"><p>La clau té una sola columna, per tant és en 2FN. Però <code>codi → codi_dept → nom_dept</code> és transitiva: no és en 3FN.</p></div>
 </div>
 
-<div class="test" data-tipus="practica" data-k="8">
+<div class="test" data-tipus="practica" data-k="7">
 <p class="q"><code>Nota(<u>dni, codi_modul</u>, nota, nom_modul)</code>. Quina dependència impedeix que sigui en 2FN?</p>
 <ol class="op">
-<li><code>dni, codi_modul → nota</code></li>
 <li><code>codi_modul → nom_modul</code></li>
+<li><code>dni, codi_modul → nota</code></li>
 <li><code>nom_modul → nota</code></li>
 <li><code>dni → codi_modul</code></li>
 </ol>
@@ -374,57 +374,57 @@ mysql -u usuari -p bd_desti &lt; bd.sql</pre>
 <div class="exp"><p>Les formes normals formen una jerarquia: FNBC ⊂ 3FN ⊂ 2FN ⊂ 1FN. El camí invers no es compleix en general.</p></div>
 </div>
 
-<div class="test" data-tipus="practica" data-k="o">
+<div class="test" data-tipus="practica" data-k="l">
 <p class="q">Una taula té una sola clau candidata, d'una sola columna, i cap dependència transitiva. Què en podem dir?</p>
 <ol class="op">
+<li>Que és en 3FN si també és en 1FN</li>
 <li>Que no pot estar en 2FN mai</li>
 <li>Que no és en 1FN de cap manera</li>
 <li>Que cal afegir-hi una clau artificial</li>
-<li>Que és en 3FN si també és en 1FN</li>
 </ol>
 <div class="exp"><p>Amb una clau d'una sola columna no hi pot haver dependències parcials (2FN), i sense transitives és en 3FN, sempre que els valors siguin atòmics (1FN).</p></div>
 </div>
 
-<div class="test" data-k="t">
+<div class="test" data-k="v">
 <p class="q">Quin és el problema principal de la redundància incontrolada?</p>
 <ol class="op">
 <li>Que obliga a fer servir massa claus primàries</li>
-<li>Que permet que les dades es contradiguin</li>
 <li>Que impedeix fer consultes amb GROUP BY</li>
 <li>Que només es pot fer servir amb MyISAM</li>
+<li>Que permet que les dades es contradiguin</li>
 </ol>
 <div class="exp"><p>L'espai és un cost menor; el greu són les anomalies, que acaben deixant el mateix fet amb valors diferents.</p></div>
 </div>
 
-<div class="test" data-tipus="practica" data-k="12">
+<div class="test" data-tipus="practica" data-k="10">
 <p class="q">Volem una còpia de seguretat de <code>escola</code> amb estructura i dades, sense aturar l'aplicació (taules InnoDB). Què fem servir?</p>
 <ol class="op">
 <li><code>mysqldump --no-data --all-databases</code></li>
+<li><code>mysqldump --single-transaction escola</code></li>
 <li><code>SELECT * INTO OUTFILE</code> de cada una de les taules</li>
 <li><code>LOAD DATA INFILE</code> per a cada taula</li>
-<li><code>mysqldump --single-transaction escola</code></li>
 </ol>
 <div class="exp"><p>mysqldump fa la còpia lògica completa i <code>--single-transaction</code> la fa consistent sense bloquejar. <code>INTO OUTFILE</code> només exporta dades, taula per taula.</p></div>
 </div>
 
-<div class="test" data-tipus="practica" data-k="18">
+<div class="test" data-tipus="practica" data-k="19">
 <p class="q">Importem un CSV de Windows i totes les files acaben amb un caràcter estrany a l'última columna. Què hi falta?</p>
 <ol class="op">
 <li><code>LINES TERMINATED BY '\n\r'</code></li>
 <li><code>CHARACTER SET latin1</code></li>
-<li><code>LINES TERMINATED BY '\r\n'</code></li>
 <li><code>FIELDS ENCLOSED BY '"'</code></li>
+<li><code>LINES TERMINATED BY '\r\n'</code></li>
 </ol>
 <div class="exp"><p>Els fitxers de Windows acaben les línies amb <code>\r\n</code>. Si només s'indica <code>\n</code>, el <code>\r</code> queda enganxat a l'últim camp.</p></div>
 </div>
 
-<div class="test" data-k="1g">
+<div class="test" data-k="1e">
 <p class="q">Què fa una vista com <code>CREATE VIEW Matricules AS SELECT … FROM Alumne JOIN Matricula JOIN Modul …</code>?</p>
 <ol class="op">
 <li>Copia les dades i les guarda en una taula nova del tot</li>
+<li>Mostra la taula original sense guardar-la repetida</li>
 <li>Desnormalitza les taules de manera permanent i fixa</li>
 <li>Elimina les claus foranes que hi ha entre les taules</li>
-<li>Mostra la taula original sense guardar-la repetida</li>
 </ol>
 <div class="exp"><p>Una vista és una consulta desada: reconstrueix la «taula plana» per consultar-la còmodament, però les dades continuen guardades una sola vegada a les taules normalitzades.</p></div>
 </div>

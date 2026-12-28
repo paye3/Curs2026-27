@@ -12,7 +12,7 @@
 <header class="top"><div class="in">
   <div class="crumbs"><a href="../../">← Curs</a><span>Tema 6 · Normalització i importació / exportació</span><span>Apartat 6 de 8</span></div>
   <h1>6. Importació de dades</h1>
-  <p class="lead">Carregar dades en una base de dades sembla fàcil fins que el fitxer té dates en format local, decimals amb coma, accents trencats o salts de línia de Windows. En aquest apartat aprendràs a restaurar scripts SQL, a importar CSV amb Workbench i amb <code>LOAD DATA</code>, a transformar les dades mentre es carreguen i a diagnosticar els problemes més habituals.</p>
+  <p class="lead">Carregar dades en una base de dades sembla fàcil fins que el fitxer té dates en format local, decimals amb coma, accents trencats o salts de línia de Windows. En aquest apartat aprendràs a restaurar scripts SQL, a importar CSV amb Workbench i amb <code>LOAD DATA</code>, a transformar les dades mentre es carreguen, a diagnosticar els problemes més habituals i a importar fitxers JSON.</p>
 </div></header>
 
 <div class="wrap">
@@ -27,6 +27,7 @@
     <li>Fer servir <code>LOAD DATA INFILE</code> i <code>LOAD DATA LOCAL INFILE</code>, entendre'n les diferències i configurar-ne els permisos.</li>
     <li>Transformar les dades durant la càrrega: ordre de columnes, dates, decimals, <code>NULL</code>, textos i booleans.</li>
     <li>Diagnosticar i resoldre problemes de codificació, separadors, fins de línia, permisos, ordre de càrrega i claus foranes.</li>
+    <li>Importar fitxers JSON i JSON Lines: llegir-los amb <code>JSON_TABLE</code> i repartir-ne objectes i arrays imbricats en taules normalitzades.</li>
   </ul>
 </section>
 
@@ -38,6 +39,7 @@
 <li><a href="fitxers/serveis_nous.csv" download><code>serveis_nous.csv</code></a>: serveis nous per a l'hotel. Fitxer «net»: UTF-8, punt i coma, textos entre cometes, punt decimal, salts de línia Unix.</li>
 <li><a href="fitxers/clients_crm.csv" download><code>clients_crm.csv</code></a>: clients exportats d'un programa de gestió comercial. Fitxer «real»: dates <code>dd/mm/aaaa</code>, imports amb coma decimal i punt de milers, cel·les buides i «NULL», «Sí»/«No», salts de línia de Windows.</li>
 <li><a href="fitxers/clients_crm_latin1.csv" download><code>clients_crm_latin1.csv</code></a>: el mateix fitxer, codificat en ISO-8859-1 (Latin-1).</li>
+<li><a href="fitxers/reserves_agencia.json" download><code>reserves_agencia.json</code></a> i <a href="fitxers/reserves_agencia.jsonl" download><code>reserves_agencia.jsonl</code></a>: reserves enviades per una agència de viatges, en JSON (un document) i en JSON Lines (una reserva per línia). Tenen objectes i arrays imbricats, un preu escrit com a text i observacions nul·les o absents.</li>
 </ul>
 </div>
 
@@ -120,11 +122,11 @@ CHECKSUM TABLE cadena.Hotels, cadena_copia.Hotels;</pre>
 <li>Workbench no és la millor eina per a fitxers de centenars de MB: el client de línia d'ordres és més ràpid i fiable.</li>
 </ul>
 
-<div class="test" data-k="1">
+<div class="test" data-k="0">
 <p class="q">Quina diferència hi ha entre <code>mysql escola &lt; copia.sql</code> i <code>SOURCE copia.sql</code>?</p>
 <ol class="op">
-<li>La primera només serveix per a fitxers CSV i SOURCE per a SQL</li>
 <li>La primera es fa des del terminal i SOURCE dins del client</li>
+<li>La primera només serveix per a fitxers CSV i SOURCE per a SQL</li>
 <li>La primera esborra la base de dades i SOURCE no la toca mai</li>
 <li>La primera necessita Workbench i SOURCE el terminal del sistema</li>
 </ol>
@@ -193,11 +195,11 @@ CHECKSUM TABLE cadena.Hotels, cadena_copia.Hotels;</pre>
 <p>Quan el fitxer no és perfecte, importa'l a una <strong>taula provisional</strong> on totes les columnes siguin <code>VARCHAR</code> (o <code>TEXT</code>). Així no es perd cap fila per incompatibilitat de tipus. Després, amb SQL, transforma i copia les dades a la taula definitiva amb <code>INSERT ... SELECT</code> (ho veurem a l'apartat 6.4 i ho aplicarem a l'apartat 7).</p>
 </div>
 
-<div class="test" data-k="7">
+<div class="test" data-k="8">
 <p class="q">Quina és una limitació de l'assistent d'importació de CSV de Workbench?</p>
 <ol class="op">
-<li>És lent amb fitxers grans i transforma poc les dades</li>
 <li>No pot importar cap fitxer CSV que tingui capçalera</li>
+<li>És lent amb fitxers grans i transforma poc les dades</li>
 <li>Només pot importar dades a taules que siguin buides</li>
 <li>Només funciona amb fitxers que estiguin separats per tabulador</li>
 </ol>
@@ -308,13 +310,13 @@ SET GLOBAL local_infile = 1;       -- fins que es reiniciï el servidor; per fer
 <pre class="err">ERROR 3948 (42000): Loading local data is disabled; this must be enabled on both the client and server sides
 ERROR 2068 (HY000): LOAD DATA LOCAL INFILE file request rejected due to restrictions on access.</pre>
 
-<div class="test" data-k="g">
+<div class="test" data-k="h">
 <p class="q">Què ha de passar perquè funcioni <code>LOAD DATA LOCAL INFILE</code>?</p>
 <ol class="op">
 <li>Copiar el fitxer a la carpeta de dades del servidor</li>
 <li>Executar la sentència amb l'usuari root del sistema</li>
-<li>Activar local_infile al servidor i al client</li>
 <li>Convertir abans el fitxer CSV a format SQL</li>
+<li>Activar local_infile al servidor i al client</li>
 </ol>
 <div class="exp"><p>Amb <code>LOCAL</code> el fitxer el llegeix el client i l'envia al servidor. Per seguretat, cal permetre-ho als dos costats (<code>local_infile</code>).</p></div>
 </div>
@@ -331,11 +333,11 @@ ERROR 2068 (HY000): LOAD DATA LOCAL INFILE file request rejected due to restrict
 
 <p>Per fer actualitzacions més fines («si existeix, actualitza només el preu»), la tècnica és carregar a una taula provisional i després fer <code>INSERT ... SELECT ... ON DUPLICATE KEY UPDATE</code>.</p>
 
-<div class="test" data-tipus="practica" data-k="l">
+<div class="test" data-tipus="practica" data-k="m">
 <p class="q">Carreguem un CSV amb clients que potser ja existeixen. Volem que les files noves substitueixin les antigues amb la mateixa clau. Què hi afegim?</p>
 <ol class="op">
-<li><code>REPLACE</code> just abans de <code>INTO TABLE</code></li>
 <li><code>IGNORE</code> just abans de <code>INTO TABLE</code></li>
+<li><code>REPLACE</code> just abans de <code>INTO TABLE</code></li>
 <li><code>IGNORE 1 LINES</code> al final de tot</li>
 <li><code>LOCAL</code> just a continuació de <code>LOAD DATA</code></li>
 </ol>
@@ -502,12 +504,12 @@ FROM stg_clients;</pre>
 
 <p>La solució és desar el fitxer sense BOM (opció «UTF-8» en lloc de «UTF-8 with BOM» a l'editor) o netejar-lo a la càrrega: <code>SET codi = TRIM(LEADING 0xEFBBBF FROM @codi)</code>.</p>
 
-<div class="test" data-k="10">
+<div class="test" data-k="11">
 <p class="q">Després d'importar, el primer client es diu «ï»¿Pau». Què ha passat?</p>
 <ol class="op">
 <li>El separador del fitxer era el punt i coma, no la coma</li>
-<li>El fitxer portava BOM i s'ha llegit com a text</li>
 <li>La taula tenia la columna del nom amb tipus INT</li>
+<li>El fitxer portava BOM i s'ha llegit com a text</li>
 <li>Les línies acabaven en \r\n i no en \n</li>
 </ol>
 <div class="exp"><p>Són els bytes del <strong>BOM</strong> d'UTF-8, que alguns programes posen a l'inici del fitxer. Cal treure'ls abans o tractar la primera columna.</p></div>
@@ -587,15 +589,415 @@ WHERE c.codi_client IS NULL;      -- reserves que apunten a clients inexistents<
 <tr><td>Hi ha claus foranes?</td><td>Esquema de la base de dades</td><td>Ordre de càrrega</td></tr>
 </tbody></table></div>
 
-<div class="test" data-k="19">
+<div class="test" data-k="16">
 <p class="q">Hem d'importar els CSV de clients, de comandes i de línies de comanda. En quin ordre?</p>
 <ol class="op">
+<li>Clients, comandes i línies, per les claus foranes</li>
 <li>Línies, comandes i clients, de més a menys files</li>
 <li>Comandes, línies i clients, per ordre alfabètic</li>
 <li>Qualsevol ordre, perquè LOAD DATA no comprova res</li>
-<li>Clients, comandes i línies, per les claus foranes</li>
 </ol>
 <div class="exp"><p>Primer les taules «pare» i després les que hi fan referència. Si no, les claus foranes rebutgen les files (o caldria desactivar-les temporalment amb molt de compte).</p></div>
+</div>
+
+<h2 id="s6-6">6.6. Importar dades en format JSON</h2>
+
+<p>Cada vegada més dades arriben en <strong>JSON</strong> (<em>JavaScript Object Notation</em>): les retornen les API web, les exporten els portals de reserves i les aplicacions mòbils, i és el format natural de JavaScript, que ja coneixes del mòdul de programació. Un fitxer JSON no és una taula: és un <strong>arbre</strong> de dades, amb objectes dins d'objectes i llistes dins d'objectes. Importar-lo vol dir, sobretot, decidir com es reparteix aquest arbre en taules relacionals ben normalitzades.</p>
+
+<p>En aquest apartat treballarem amb un cas real: una agència de viatges en línia envia a la cadena hotelera les reserves que ha venut, en dos fitxers amb el mateix contingut: <a href="fitxers/reserves_agencia.json" download><code>reserves_agencia.json</code></a> (un sol document) i <a href="fitxers/reserves_agencia.jsonl" download><code>reserves_agencia.jsonl</code></a> (una reserva per línia). Tots els exemples s'han provat amb MySQL 8.0.</p>
+
+<h3 id="s6-6-format">El format JSON, amb detall</h3>
+
+<p>Un document JSON es construeix amb només sis tipus de valors:</p>
+
+<div class="tw"><table>
+<thead><tr><th>Tipus</th><th>Com s'escriu</th><th>Exemple</th><th>A MySQL</th></tr></thead>
+<tbody>
+<tr><td>Objecte</td><td>Parelles <code>"clau": valor</code> entre claus <code>{ }</code></td><td><code>{"nom": "Emma", "pais": "DE"}</code></td><td>Una fila, o una part d'una fila</td></tr>
+<tr><td>Array</td><td>Valors separats per comes entre claudàtors <code>[ ]</code></td><td><code>[{"tipus": "doble"}, {"tipus": "suite"}]</code></td><td>Diverses files (sovint d'una taula filla)</td></tr>
+<tr><td>Cadena</td><td>Entre cometes dobles; caràcters especials escapats amb <code>\</code></td><td><code>"Vol el pack \"Benvinguda\""</code></td><td><code>VARCHAR</code>, <code>DATE</code> si té format ISO…</td></tr>
+<tr><td>Número</td><td>Sense cometes, amb punt decimal</td><td><code>1386.00</code>, <code>2</code></td><td><code>DECIMAL</code>, <code>INT</code>…</td></tr>
+<tr><td>Booleà</td><td><code>true</code> o <code>false</code>, sense cometes</td><td><code>"pagat": true</code></td><td><code>BOOLEAN</code> (1 o 0)</td></tr>
+<tr><td>Nul</td><td><code>null</code>, sense cometes</td><td><code>"observacions": null</code></td><td><code>NULL</code></td></tr>
+</tbody></table></div>
+
+<p>Aquesta és la primera reserva del fitxer. Fixa't en l'objecte <code>client</code> dins de la reserva i en l'array <code>habitacions</code>, que pot tenir una o diverses habitacions:</p>
+
+<pre data-t="JSON · primer element de reserves_agencia.json">{
+  "localitzador": "BK-7F3A21",
+  "client": {
+    "nom": "Emma Schulz",
+    "email": "emma.schulz@example.de",
+    "pais": "DE"
+  },
+  "hotel": "PMI01",
+  "entrada": "2027-06-14",
+  "sortida": "2027-06-21",
+  "habitacions": [
+    { "tipus": "doble", "adults": 2, "nens": 1 }
+  ],
+  "preu_total": 1386.00,
+  "pagat": true,
+  "observacions": null
+}</pre>
+
+<p>Comparat amb el CSV, el JSON resol alguns problemes i en crea d'altres:</p>
+
+<div class="tw"><table>
+<thead><tr><th>Aspecte</th><th>CSV</th><th>JSON</th></tr></thead>
+<tbody>
+<tr><td>Estructura</td><td>Pla: files i columnes</td><td>Jeràrquic: objectes i arrays imbricats</td></tr>
+<tr><td>Tipus</td><td>Tot és text</td><td>Distingeix text, número, booleà i nul</td></tr>
+<tr><td>Valors nuls</td><td>Ambigus (cel·la buida, <code>\N</code>, «NULL»)</td><td><code>null</code> explícit, o la clau no hi és</td></tr>
+<tr><td>Noms de camp</td><td>Una capçalera (si n'hi ha)</td><td>A cada objecte: ocupa més, però s'autodescriu</td></tr>
+<tr><td>Separadors i decimals</td><td>Depenen de qui l'ha escrit</td><td>Fixats per l'estàndard: comes i punt decimal</td></tr>
+<tr><td>Codificació</td><td>Qualsevol (cal esbrinar-la)</td><td>UTF-8 segons l'estàndard (RFC 8259)</td></tr>
+<tr><td>Dates</td><td>Text en qualsevol format</td><td>També text: JSON no té tipus data</td></tr>
+</tbody></table></div>
+
+<p>Els fitxers JSON arriben en dues formes. Un <strong>document</strong> és un sol valor JSON, normalment un array amb tots els registres, i sovint està formatat en moltes línies. Un fitxer <strong>JSON Lines</strong> (<code>.jsonl</code> o <code>.ndjson</code>) té un objecte complet a cada línia, sense coma entre línies i sense l'array que els envolta. El segon és més còmode per a fitxers grans, perquè es pot llegir línia a línia com un CSV d'una sola columna.</p>
+
+<pre data-t="JSON Lines · reserves_agencia.jsonl (dues primeres línies, retallades)">{"localitzador": "BK-7F3A21", "client": {"nom": "Emma Schulz", …}, "habitacions": […], …}
+{"localitzador": "BK-7F3A22", "client": {"nom": "Liam O'Brien", …}, "habitacions": […], …}</pre>
+
+<h3 id="s6-6-mapa">De l'arbre a les taules</h3>
+
+<p>Abans d'escriure cap sentència, cal decidir on anirà cada part de l'arbre. Les regles són les de la normalització (apartats 3 i 4), aplicades a l'estructura del document:</p>
+
+<ul>
+<li>Els <strong>valors simples</strong> de l'objecte principal (localitzador, dates, preu) són columnes de la taula principal.</li>
+<li>Un <strong>objecte imbricat</strong> que descriu una altra entitat (el client) va a la seva pròpia taula, identificat per una clau. Si el mateix client surt en diverses reserves, s'hi ha d'inserir una sola vegada: l'Emma Schulz té dues reserves al fitxer.</li>
+<li>Un <strong>array</strong> (les habitacions) és un atribut multivalor: no compleix la 1FN i es converteix en una taula filla, amb la clau de la mare i un número d'ordre.</li>
+</ul>
+
+<figure>
+<svg viewBox="0 0 780 300" width="780" role="img" aria-label="Correspondència entre el document JSON i tres taules: els camps simples de la reserva van a Reserva, l'objecte client va a Client (clau email) i l'array habitacions va a Reserva_Habitacio (clau localitzador i número).">
+  <defs><marker id="arj" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10Z" style="fill:var(--ink)"/></marker></defs>
+  <g font-size="12" font-family="JetBrains Mono, monospace" style="fill:var(--ink)">
+    <text x="20" y="20" font-family="Inter" font-weight="700" font-size="13">Document JSON (una reserva)</text>
+    <text x="470" y="20" font-family="Inter" font-weight="700" font-size="13">Taules normalitzades</text>
+    <rect x="20" y="34" width="300" height="252" rx="10" style="fill:var(--tint);stroke:var(--line)"/>
+    <text x="34" y="58">{ localitzador, hotel,</text><text x="34" y="76">  entrada, sortida,</text><text x="34" y="94">  preu_total, pagat, observacions</text>
+    <rect x="34" y="110" width="270" height="62" rx="8" style="fill:var(--skybg);stroke:#2b8fd0"/>
+    <text x="46" y="132">client: { nom, email, pais }</text><text x="46" y="154" font-family="Inter" font-size="11.5" style="fill:var(--mute)">objecte imbricat · una altra entitat</text>
+    <rect x="34" y="186" width="270" height="84" rx="8" style="fill:var(--goldbg);stroke:#d18b00"/>
+    <text x="46" y="208">habitacions: [</text><text x="58" y="226">{ tipus, adults, nens }, …</text><text x="46" y="244">]</text><text x="46" y="262" font-family="Inter" font-size="11.5" style="fill:var(--mute)">array · atribut multivalor</text>
+    <rect x="470" y="40" width="290" height="70" rx="8" style="fill:var(--card);stroke:var(--ink)"/>
+    <text x="482" y="62" font-weight="700">Reserva</text><text x="482" y="82"><tspan text-decoration="underline">localitzador</tspan>, email, hotel, entrada,</text><text x="482" y="100">sortida, preu_total, pagat, obs.</text>
+    <rect x="470" y="124" width="290" height="52" rx="8" style="fill:var(--card);stroke:var(--ink)"/>
+    <text x="482" y="146" font-weight="700">Client</text><text x="482" y="166"><tspan text-decoration="underline">email</tspan>, nom, pais</text>
+    <rect x="470" y="196" width="290" height="70" rx="8" style="fill:var(--card);stroke:var(--ink)"/>
+    <text x="482" y="218" font-weight="700">Reserva_Habitacio</text><text x="482" y="238"><tspan text-decoration="underline">localitzador, num</tspan>, tipus,</text><text x="482" y="256">adults, nens</text>
+    <path d="M320 70H465" style="stroke:var(--ink);stroke-width:1.6;fill:none" marker-end="url(#arj)"/>
+    <path d="M304 141C390 141 390 150 465 150" style="stroke:#2b8fd0;stroke-width:1.6;fill:none" marker-end="url(#arj)"/>
+    <path d="M304 228C390 228 390 231 465 231" style="stroke:#d18b00;stroke-width:1.6;fill:none" marker-end="url(#arj)"/>
+  </g>
+</svg>
+<figcaption>Cada part de l'arbre JSON va a una taula: els camps simples, a <code>Reserva</code>; l'objecte <code>client</code>, a <code>Client</code> (sense repeticions); l'array <code>habitacions</code>, a una taula filla amb un número d'ordre.</figcaption>
+</figure>
+
+<h3 id="s6-6-funcions">Llegir JSON amb SQL: camins i funcions</h3>
+
+<p>MySQL té un tipus de dades <code>JSON</code> (que valida el contingut en desar-lo) i un conjunt de funcions per consultar-lo. Per indicar quina part del document es vol, es fa servir un <strong>camí</strong> (<em>path</em>): <code>$</code> és el document sencer, <code>.clau</code> entra en un objecte, <code>[n]</code> tria l'element <em>n</em> d'un array (començant per 0) i <code>[*]</code> els tria tots.</p>
+
+<div class="tw"><table>
+<thead><tr><th>Camí</th><th>Sobre reserves_agencia.json, retorna</th></tr></thead>
+<tbody>
+<tr><td><code>$[0].client.nom</code></td><td><code>"Emma Schulz"</code></td></tr>
+<tr><td><code>$[2].habitacions[1].tipus</code></td><td><code>"familiar"</code> (segona habitació de la tercera reserva)</td></tr>
+<tr><td><code>$[*].localitzador</code></td><td>Un array amb els cinc localitzadors</td></tr>
+<tr><td><code>$.habitacions[*]</code></td><td>(sobre una sola reserva) totes les seves habitacions</td></tr>
+</tbody></table></div>
+
+<div class="tw"><table>
+<thead><tr><th>Funció</th><th>Per a què serveix</th></tr></thead>
+<tbody>
+<tr><td><code>JSON_VALID(x)</code></td><td>1 si el text és JSON vàlid. La primera comprovació de qualsevol importació.</td></tr>
+<tr><td><code>JSON_TYPE(x)</code></td><td><code>OBJECT</code>, <code>ARRAY</code>, <code>STRING</code>, <code>INTEGER</code>, <code>DOUBLE</code>, <code>BOOLEAN</code>, <code>NULL</code>…</td></tr>
+<tr><td><code>JSON_LENGTH(x[, camí])</code></td><td>Nombre d'elements d'un array (o de claus d'un objecte). Serveix per comptar registres.</td></tr>
+<tr><td><code>JSON_EXTRACT(x, camí)</code> o <code>col-&gt;camí</code></td><td>El valor, encara en JSON: les cadenes conserven les cometes.</td></tr>
+<tr><td><code>JSON_UNQUOTE(JSON_EXTRACT(…))</code> o <code>col-&gt;&gt;camí</code></td><td>El valor com a text, sense cometes.</td></tr>
+<tr><td><code>JSON_VALUE(x, camí)</code></td><td>(MySQL 8.0.21 o posterior) el valor convertit a SQL; un <code>null</code> de JSON dona <code>NULL</code>.</td></tr>
+<tr><td><code>JSON_TABLE(x, camí COLUMNS (…))</code></td><td>Converteix el JSON en files i columnes. És l'eina principal per importar.</td></tr>
+</tbody></table></div>
+
+<div class="box compte"><b>Compte amb -&gt;&gt; i el null de JSON</b>
+<p>Si una clau val <code>null</code>, <code>doc-&gt;&gt;'$.observacions'</code> no retorna <code>NULL</code> sinó el <strong>text</strong> <code>'null'</code>. Si la clau no hi és, sí que retorna <code>NULL</code>. A les dades importades, això crearia observacions que diuen «null». <code>JSON_VALUE</code> i <code>JSON_TABLE</code> converteixen correctament el <code>null</code> de JSON en <code>NULL</code>. Els operadors <code>-&gt;</code> i <code>-&gt;&gt;</code> només es poden fer servir sobre columnes, no sobre variables d'usuari.</p>
+</div>
+
+<h3 id="s6-6-carrega">Portar el fitxer a MySQL</h3>
+
+<p>Abans de convertir el JSON en taules, cal tenir-lo dins de MySQL. Hi ha quatre camins, segons la forma del fitxer i d'on es llegeix:</p>
+
+<div class="tw"><table>
+<thead><tr><th>Camí</th><th>Forma del fitxer</th><th>On es llegeix</th><th>Quan fer-lo servir</th></tr></thead>
+<tbody>
+<tr><td><code>LOAD_FILE()</code> a una variable</td><td>Document</td><td>Servidor (<code>FILE</code>, <code>secure_file_priv</code>)</td><td>Fitxers petits o mitjans que ja són al servidor</td></tr>
+<tr><td><code>LOAD DATA LOCAL</code> d'una sola fila</td><td>Document</td><td>Client</td><td>El fitxer és al teu ordinador</td></tr>
+<tr><td><code>LOAD DATA</code> línia a línia</td><td>JSON Lines</td><td>Servidor o client</td><td>Fitxers grans: una fila per registre</td></tr>
+<tr><td>Assistent de Workbench</td><td>Array d'objectes plans</td><td>Client</td><td>Fitxers petits sense objectes ni arrays imbricats</td></tr>
+</tbody></table></div>
+
+<p><strong>1. Un document al servidor amb LOAD_FILE.</strong> <code>LOAD_FILE</code> llegeix un fitxer del servidor i el retorna com a cadena binària, que cal convertir a <code>utf8mb4</code> abans de tractar-la com a JSON:</p>
+
+<pre class="sql" data-t="SQL · llegir el document a una variable">SET @doc = CONVERT(LOAD_FILE('/var/lib/mysql-files/reserves_agencia.json') USING utf8mb4);
+
+SELECT JSON_VALID(@doc) AS valid, JSON_TYPE(@doc) AS tipus, JSON_LENGTH(@doc) AS reserves;</pre>
+<pre class="out">+-------+-------+----------+
+| valid | tipus | reserves |
++-------+-------+----------+
+|     1 | ARRAY |        5 |
++-------+-------+----------+</pre>
+
+<p>Sense el <code>CONVERT</code>, qualsevol funció JSON falla amb l'error 3144 (<em>Cannot create a JSON value from a string with CHARACTER SET 'binary'</em>). I si el fitxer no existeix, no és a la carpeta de <code>secure_file_priv</code>, no es pot llegir o supera <code>max_allowed_packet</code>, <code>LOAD_FILE</code> <strong>no dona cap error</strong>: retorna <code>NULL</code>. Comprova sempre <code>JSON_VALID(@doc)</code> abans de continuar.</p>
+
+<p><strong>2. Un document des del client, en una sola fila.</strong> Si el fitxer és al teu ordinador, es pot carregar sencer a una taula provisional d'una columna <code>JSON</code> amb <code>LOAD DATA LOCAL</code>. El truc és fer servir com a separador de camps i de línies un caràcter que no hi és mai (el caràcter nul, <code>'\0'</code>) i desactivar l'escapament, de manera que tot el fitxer entra en una fila:</p>
+
+<pre class="sql" data-t="SQL · tot el document en una fila">CREATE TABLE stg_doc (doc JSON NOT NULL);
+
+LOAD DATA LOCAL INFILE 'C:/dades/reserves_agencia.json'
+INTO TABLE stg_doc
+CHARACTER SET utf8mb4
+FIELDS TERMINATED BY '\0' ESCAPED BY ''
+LINES TERMINATED BY '\0'
+(doc);
+
+SELECT COUNT(*) AS files, JSON_LENGTH(doc) AS reserves FROM stg_doc;
+-- 1 fila amb 5 reserves</pre>
+
+<p><strong>3. Un fitxer JSON Lines, línia a línia.</strong> Cada línia és un objecte complet, i va a una fila de la taula provisional. Aquí hi ha un parany important: per defecte, <code>LOAD DATA</code> interpreta la barra inversa com a caràcter d'escapament, i converteix <code>\"</code> en <code>"</code>. Això trenca les cadenes JSON que tenen cometes escapades:</p>
+
+<pre class="sql" data-t="SQL · sense desactivar l'escapament">LOAD DATA INFILE '/var/lib/mysql-files/reserves_agencia.jsonl'
+INTO TABLE stg_reserves CHARACTER SET utf8mb4
+LINES TERMINATED BY '\n' (doc);</pre>
+<pre class="err">ERROR 3140 (22032): Invalid JSON text: "Missing a comma or '}' after an object member."
+at position 353 in value for column 'stg_reserves.doc'.</pre>
+
+<p>La segona reserva té l'observació <code>Vol el pack \"Benvinguda\"</code>, i <code>LOAD DATA</code> n'ha tret les barres. La solució és <code>ESCAPED BY ''</code>:</p>
+
+<pre class="sql" data-t="SQL · JSON Lines a una taula provisional">CREATE TABLE stg_reserves (
+  id  INT AUTO_INCREMENT PRIMARY KEY,
+  doc JSON NOT NULL
+);
+
+LOAD DATA INFILE '/var/lib/mysql-files/reserves_agencia.jsonl'
+INTO TABLE stg_reserves
+CHARACTER SET utf8mb4
+FIELDS TERMINATED BY '\t' ESCAPED BY ''
+LINES TERMINATED BY '\n'
+(doc);
+
+SELECT COUNT(*) AS files, SUM(JSON_VALID(doc)) AS valides,
+       SUM(JSON_LENGTH(doc, '$.habitacions')) AS habitacions
+FROM stg_reserves;</pre>
+<pre class="out">+-------+---------+-------------+
+| files | valides | habitacions |
++-------+---------+-------------+
+|     5 |       5 |           6 |
++-------+---------+-------------+</pre>
+
+<p>El tabulador com a separador de camps no molesta: dins d'una cadena JSON un tabulador sempre s'escriu escapat (<code>\t</code>), mai com a caràcter real. Si el fitxer ve de Windows, recorda <code>LINES TERMINATED BY '\r\n'</code> (apartat 6.5). Com que la columna és de tipus <code>JSON</code>, una línia mal formada atura la càrrega amb un error que indica la posició: és una validació gratuïta.</p>
+
+<p><strong>4. Altres eines.</strong> L'assistent <em>Table Data Import Wizard</em> de Workbench accepta fitxers JSON que són un array d'objectes plans (cada objecte, una fila; cada clau, una columna). No reparteix objectes ni arrays imbricats en taules, de manera que per a fitxers com el de l'agència cal SQL. MySQL Shell té també la utilitat <code>util.importJson()</code>, pensada per carregar molts documents JSON en una taula o en una col·lecció.</p>
+
+<div class="test" data-k="1f">
+<p class="q">Carreguem un fitxer JSON Lines a una columna <code>JSON</code> amb <code>LOAD DATA</code> i falla amb <em>Invalid JSON text</em> a la línia d'un text amb <code>\"</code>. Per què?</p>
+<ol class="op">
+<li>La columna JSON no admet cometes dobles dins dels textos</li>
+<li>El fitxer JSON Lines s'ha de carregar amb LOAD_FILE()</li>
+<li>LOAD DATA ha tret les barres: cal ESCAPED BY ''</li>
+<li>Cal posar FIELDS ENCLOSED BY '"' perquè hi ha cometes</li>
+</ol>
+<div class="exp"><p>Per defecte, <code>LOAD DATA</code> fa servir la barra inversa com a caràcter d'escapament i converteix <code>\"</code> en <code>"</code>, de manera que la cadena JSON queda tallada. Amb <code>ESCAPED BY ''</code> la línia arriba intacta a la columna.</p></div>
+</div>
+
+<h3 id="s6-6-jsontable">JSON_TABLE: del document a files i columnes</h3>
+
+<p><code>JSON_TABLE</code> (MySQL 8.0.4 o posterior) és una funció que es fa servir al <code>FROM</code> com si fos una taula. Rep el document, un camí que diu quins elements són les files, i una llista de columnes amb el tipus SQL i el camí de cada una (relatiu a l'element):</p>
+
+<pre class="sql" data-t="SQL · una fila per reserva">SELECT r.*
+FROM JSON_TABLE(@doc, '$[*]' COLUMNS (
+  fila         FOR ORDINALITY,
+  localitzador VARCHAR(12)  PATH '$.localitzador',
+  nom          VARCHAR(100) PATH '$.client.nom',
+  entrada      DATE         PATH '$.entrada',
+  preu_total   DECIMAL(8,2) PATH '$.preu_total',
+  observacions VARCHAR(200) PATH '$.observacions' DEFAULT '"(cap)"' ON EMPTY,
+  te_obs       INT EXISTS   PATH '$.observacions'
+)) AS r;</pre>
+<pre class="out" data-t="Resultat (observacions retallades)">+------+--------------+--------------+------------+------------+----------------+--------+
+| fila | localitzador | nom          | entrada    | preu_total | observacions   | te_obs |
++------+--------------+--------------+------------+------------+----------------+--------+
+|    1 | BK-7F3A21    | Emma Schulz  | 2027-06-14 |    1386.00 | NULL           |      1 |
+|    2 | BK-7F3A22    | Liam O'Brien | 2027-06-15 |     297.50 | Arribada ta... |      1 |
+|    3 | BK-7F3A23    | Martí Ferrer | 2027-07-01 |    3150.00 | (cap)          |      0 |
+|    4 | BK-7F3A24    | Chloé Dubois | 2027-07-03 |    2240.00 | Celebració ... |      1 |
+|    5 | BK-7F3A25    | Emma Schulz  | 2027-08-02 |     540.00 | NULL           |      1 |
++------+--------------+--------------+------------+------------+----------------+--------+</pre>
+
+<p>Hi ha molta informació en aquest resultat:</p>
+<ul>
+<li><code>FOR ORDINALITY</code> numera les files (1, 2, 3…): és útil per saber de quin element ve cada fila i per numerar les habitacions d'una reserva.</li>
+<li>El camí pot entrar en objectes imbricats: <code>$.client.nom</code>.</li>
+<li>La conversió de tipus és automàtica: la data ISO es converteix en <code>DATE</code> (i un <code>true</code> en una columna <code>BOOLEAN</code> donaria 1), i el preu de la cinquena reserva, que l'agència ha enviat com a cadena (<code>"540.00"</code>), en <code>DECIMAL</code>.</li>
+<li>La primera i la cinquena reserva tenen <code>"observacions": null</code> i donen <code>NULL</code>. La tercera no té la clau: llavors s'aplica <code>DEFAULT … ON EMPTY</code> (el valor per defecte s'escriu com a JSON, per això <code>'"(cap)"'</code> porta cometes dobles a dins).</li>
+<li><code>EXISTS PATH</code> retorna 1 si la clau hi és (encara que valgui <code>null</code>) i 0 si no hi és.</li>
+</ul>
+
+<p>Quan un valor no es pot convertir al tipus de la columna (per exemple, una data <code>"03/07/2027"</code> en una columna <code>DATE</code>), <code>JSON_TABLE</code> posa <code>NULL</code> per defecte. Amb <code>ERROR ON ERROR</code> s'atura: <code>d DATE PATH '$.d' ERROR ON ERROR</code> dona l'error 3669. En una importació és millor aturar-se que carregar dates nul·les sense adonar-se'n; o bé llegir-la com a <code>VARCHAR</code> i convertir-la amb <code>STR_TO_DATE</code>, com amb els CSV.</p>
+
+<p>Per als <strong>arrays imbricats</strong> hi ha <code>NESTED PATH</code>: per a cada reserva, genera una fila per a cada habitació, amb les columnes de la reserva repetides:</p>
+
+<pre class="sql" data-t="SQL · una fila per habitació">SELECT r.*
+FROM JSON_TABLE(@doc, '$[*]' COLUMNS (
+  localitzador VARCHAR(12) PATH '$.localitzador',
+  NESTED PATH '$.habitacions[*]' COLUMNS (
+    num    FOR ORDINALITY,
+    tipus  VARCHAR(20) PATH '$.tipus',
+    adults TINYINT     PATH '$.adults',
+    nens   TINYINT     PATH '$.nens'))) AS r;</pre>
+<pre class="out">+--------------+------+------------+--------+------+
+| localitzador | num  | tipus      | adults | nens |
++--------------+------+------------+--------+------+
+| BK-7F3A21    |    1 | doble      |      2 |    1 |
+| BK-7F3A22    |    1 | individual |      1 |    0 |
+| BK-7F3A23    |    1 | doble      |      2 |    0 |
+| BK-7F3A23    |    2 | familiar   |      2 |    2 |
+| BK-7F3A24    |    1 | suite      |      2 |    0 |
+| BK-7F3A25    |    1 | doble      |      2 |    0 |
++--------------+------+------------+--------+------+</pre>
+
+<p>Quan el JSON és en una taula (una fila per document, com a <code>stg_reserves</code>), <code>JSON_TABLE</code> s'escriu al <code>FROM</code> després de la taula i fa referència a la seva columna. Per a cada fila de la taula, genera les files que surten del seu document:</p>
+
+<pre class="sql" data-t="SQL · JSON_TABLE sobre una columna">SELECT s.id, h.*
+FROM stg_reserves s,
+     JSON_TABLE(s.doc, '$.habitacions[*]' COLUMNS (
+       num   FOR ORDINALITY,
+       tipus VARCHAR(20) PATH '$.tipus')) AS h;</pre>
+
+<h3 id="s6-6-cas">Cas pràctic: les reserves de l'agència, normalitzades</h3>
+
+<p>Ja tenim totes les peces. A partir de <code>stg_reserves</code> (camí 3), creem l'esquema normalitzat del mapa anterior i hi repartim les dades dins d'una transacció, en l'ordre de les claus foranes: primer els clients, després les reserves i, finalment, les habitacions.</p>
+
+<pre class="sql" data-t="SQL · esquema de destinació">CREATE TABLE Client (
+  email VARCHAR(100) PRIMARY KEY,
+  nom   VARCHAR(100) NOT NULL,
+  pais  CHAR(2)      NOT NULL
+);
+
+CREATE TABLE Reserva (
+  localitzador VARCHAR(12)  PRIMARY KEY,
+  email        VARCHAR(100) NOT NULL,
+  hotel        CHAR(5)      NOT NULL,
+  entrada      DATE         NOT NULL,
+  sortida      DATE         NOT NULL,
+  preu_total   DECIMAL(8,2) NOT NULL,
+  pagat        BOOLEAN      NOT NULL,
+  observacions VARCHAR(200) NULL,
+  FOREIGN KEY (email) REFERENCES Client(email),
+  CHECK (sortida &gt; entrada)
+);
+
+CREATE TABLE Reserva_Habitacio (
+  localitzador VARCHAR(12),
+  num          TINYINT,
+  tipus        VARCHAR(20) NOT NULL,
+  adults       TINYINT     NOT NULL,
+  nens         TINYINT     NOT NULL DEFAULT 0,
+  PRIMARY KEY (localitzador, num),
+  FOREIGN KEY (localitzador) REFERENCES Reserva(localitzador)
+);</pre>
+
+<pre class="sql" data-t="SQL · repartir les dades">START TRANSACTION;
+
+-- 1. Clients, sense repeticions (l'Emma Schulz surt en dues reserves)
+INSERT INTO Client (email, nom, pais)
+SELECT DISTINCT c.email, c.nom, c.pais
+FROM stg_reserves s,
+     JSON_TABLE(s.doc, '$.client' COLUMNS (
+       email VARCHAR(100) PATH '$.email',
+       nom   VARCHAR(100) PATH '$.nom',
+       pais  CHAR(2)      PATH '$.pais')) AS c;
+
+-- 2. Reserves: un objecte per fila, camí '$'
+INSERT INTO Reserva (localitzador, email, hotel, entrada, sortida,
+                     preu_total, pagat, observacions)
+SELECT r.*
+FROM stg_reserves s,
+     JSON_TABLE(s.doc, '$' COLUMNS (
+       localitzador VARCHAR(12)  PATH '$.localitzador',
+       email        VARCHAR(100) PATH '$.client.email',
+       hotel        CHAR(5)      PATH '$.hotel',
+       entrada      DATE         PATH '$.entrada',
+       sortida      DATE         PATH '$.sortida',
+       preu_total   DECIMAL(8,2) PATH '$.preu_total',
+       pagat        BOOLEAN      PATH '$.pagat',
+       observacions VARCHAR(200) PATH '$.observacions')) AS r;
+
+-- 3. Habitacions: l'array, numerat dins de cada reserva
+INSERT INTO Reserva_Habitacio (localitzador, num, tipus, adults, nens)
+SELECT s.doc-&gt;&gt;'$.localitzador', h.num, h.tipus, h.adults, h.nens
+FROM stg_reserves s,
+     JSON_TABLE(s.doc, '$.habitacions[*]' COLUMNS (
+       num    FOR ORDINALITY,
+       tipus  VARCHAR(20) PATH '$.tipus',
+       adults TINYINT     PATH '$.adults',
+       nens   TINYINT     PATH '$.nens' DEFAULT '0' ON EMPTY)) AS h;
+
+COMMIT;</pre>
+
+<p>Per acabar, es comprova que no s'ha perdut ni duplicat res, comparant els recomptes del fitxer amb els de les taules:</p>
+
+<pre class="sql" data-t="SQL · verificació">SELECT (SELECT COUNT(*) FROM stg_reserves)                        AS al_fitxer,
+       (SELECT COUNT(*) FROM Reserva)                             AS carregades,
+       (SELECT SUM(JSON_LENGTH(doc, '$.habitacions')) FROM stg_reserves) AS hab_fitxer,
+       (SELECT COUNT(*) FROM Reserva_Habitacio)                   AS hab_carregades,
+       (SELECT COUNT(*) FROM Client)                              AS clients;</pre>
+<pre class="out">+-----------+------------+------------+----------------+---------+
+| al_fitxer | carregades | hab_fitxer | hab_carregades | clients |
++-----------+------------+------------+----------------+---------+
+|         5 |          5 |          6 |              6 |       4 |
++-----------+------------+------------+----------------+---------+</pre>
+
+<p>Cinc reserves, sis habitacions i quatre clients diferents: tot quadra. Si el client de dues reserves hagués arribat amb noms diferents (per exemple, «Emma Schulz» i «EMMA SCHULZ»), el <code>DISTINCT</code> hauria intentat inserir dues files amb el mateix correu i la clau primària ho hauria aturat: és el mateix problema de qualitat de dades del cas pràctic de l'apartat 7, i es resol igual, netejant a la taula provisional.</p>
+
+<div class="box idea"><b>I el camí invers?</b>
+<p>Per tornar a generar JSON a partir de les taules (per exemple, per enviar-li a l'agència la confirmació), es fan servir <code>JSON_OBJECT</code> i <code>JSON_ARRAYAGG</code>, que ja vas veure a l'apartat 5: <code>SELECT JSON_OBJECT('localitzador', r.localitzador, 'habitacions', JSON_ARRAYAGG(JSON_OBJECT('tipus', h.tipus, 'adults', h.adults))) FROM Reserva r JOIN Reserva_Habitacio h USING (localitzador) GROUP BY r.localitzador;</code>. Reconstruir el document i comparar-lo amb l'original és una altra manera de verificar la importació.</p>
+</div>
+
+<h3 id="s6-6-problemes">Problemes típics en importar JSON</h3>
+
+<div class="tw"><table>
+<thead><tr><th>Símptoma</th><th>Causa</th><th>Solució</th></tr></thead>
+<tbody>
+<tr><td>Error 3140 <em>Invalid JSON text</em> en carregar a una columna <code>JSON</code></td><td>Fitxer mal format, o <code>LOAD DATA</code> n'ha tret les barres inverses</td><td><code>ESCAPED BY ''</code>; comprova el fitxer amb un validador i mira la posició que indica l'error</td></tr>
+<tr><td>Error 3144 <em>CHARACTER SET 'binary'</em></td><td><code>LOAD_FILE</code> retorna una cadena binària</td><td><code>CONVERT(LOAD_FILE(…) USING utf8mb4)</code></td></tr>
+<tr><td><code>LOAD_FILE</code> retorna <code>NULL</code></td><td>Fitxer fora de <code>secure_file_priv</code>, sense permís de lectura, sense privilegi <code>FILE</code> o més gran que <code>max_allowed_packet</code></td><td>Copia el fitxer a la carpeta permesa o fes servir <code>LOAD DATA LOCAL</code></td></tr>
+<tr><td>Observacions que diuen «null»</td><td><code>-&gt;&gt;</code> sobre un <code>null</code> de JSON</td><td><code>JSON_TABLE</code> o <code>JSON_VALUE</code></td></tr>
+<tr><td>Columnes plenes de <code>NULL</code></td><td>El camí no coincideix (majúscules, clau reanomenada, nivell equivocat): un camí que no troba res no dona error</td><td>Compta les claus que falten amb <code>EXISTS PATH</code> o <code>JSON_CONTAINS_PATH</code> abans d'inserir</td></tr>
+<tr><td>Dates nul·les o error 3669</td><td>Dates en format local dins d'una cadena</td><td>Llegir-les com a <code>VARCHAR</code> i convertir amb <code>STR_TO_DATE</code>; fer servir <code>ERROR ON ERROR</code> per no carregar-les nul·les</td></tr>
+<tr><td>Números amb coma decimal (<code>"540,00"</code>)</td><td>El remitent ha enviat el número com a text local</td><td>Llegir com a <code>VARCHAR</code> i aplicar <code>REPLACE</code> abans de convertir (apartat 6.4)</td></tr>
+<tr><td>Clau primària duplicada</td><td>Un mateix objecte (client, producte) es repeteix dins del document</td><td><code>SELECT DISTINCT</code> i, si les versions no coincideixen, netejar abans</td></tr>
+<tr><td>El document no cap en memòria</td><td>Fitxers de centenars de MB en un sol array</td><td>Demanar-lo en JSON Lines i carregar-lo línia a línia</td></tr>
+</tbody></table></div>
+
+<div class="box nota"><b>I amb MariaDB?</b>
+<p>Si treballes amb MariaDB (per exemple, la de XAMPP), <code>JSON_TABLE</code> hi és a partir de la versió 10.6, amb la mateixa sintaxi. En canvi, MariaDB no té els operadors <code>-&gt;</code> i <code>-&gt;&gt;</code>: cal fer servir <code>JSON_VALUE(doc, '$.localitzador')</code> o <code>JSON_UNQUOTE(JSON_EXTRACT(…))</code>. El tipus <code>JSON</code> de MariaDB és un àlies de <code>LONGTEXT</code> amb una comprovació <code>JSON_VALID</code>.</p>
+</div>
+
+<div class="box idea"><b>Idea clau</b>
+<p>Importar JSON és normalitzar: els objectes que descriuen una altra entitat passen a la seva taula, els arrays passen a taules filles i els valors simples són columnes. El procés és el mateix que amb un CSV (taula provisional, transformació amb <code>INSERT ... SELECT</code>, verificació), però l'eina que converteix l'arbre en files és <code>JSON_TABLE</code>.</p>
+</div>
+
+<div class="test" data-tipus="practica" data-k="1k">
+<p class="q">Una reserva té <code>"habitacions": [{"tipus": "doble"}, {"tipus": "familiar"}]</code>. Si la llegim amb <code>JSON_TABLE(doc, '$' COLUMNS (loc VARCHAR(12) PATH '$.localitzador', NESTED PATH '$.habitacions[*]' COLUMNS (num FOR ORDINALITY, tipus VARCHAR(20) PATH '$.tipus')))</code>, què obtenim?</p>
+<ol class="op">
+<li>Dues files amb el mateix loc, amb num 1 i 2</li>
+<li>Una fila, amb els dos tipus separats per comes</li>
+<li>Una fila, amb tipus NULL perquè és un array</li>
+<li>Dues files, amb loc NULL a la segona fila</li>
+</ol>
+<div class="exp"><p><code>NESTED PATH</code> genera una fila per a cada element de l'array i hi repeteix les columnes de fora (<code>loc</code>). <code>FOR ORDINALITY</code> numera les habitacions dins de la reserva: és la clau (<code>localitzador</code>, <code>num</code>) de la taula filla.</p></div>
 </div>
 
 <h2 id="s6-resum">Resum de l'apartat</h2>
@@ -609,6 +1011,7 @@ WHERE c.codi_client IS NULL;      -- reserves que apunten a clients inexistents<
 <li>Variables <code>@x</code> + <code>SET</code> per transformar: <code>STR_TO_DATE</code>, <code>REPLACE</code> (primer el punt, després la coma), <code>NULLIF</code>, <code>TRIM</code>, <code>LOWER</code>.</li>
 <li>Per a dades brutes: taula provisional tota de text, inspecció i <code>INSERT ... SELECT</code>.</li>
 <li>Problemes clàssics: codificació (utf8mb4), BOM, <code>\r</code> de Windows, separadors dins de textos, permisos i ordre de les claus foranes.</li>
+<li>JSON: es porta a MySQL amb <code>LOAD_FILE</code> (i <code>CONVERT … USING utf8mb4</code>) o amb <code>LOAD DATA … ESCAPED BY ''</code> a una columna <code>JSON</code>; <code>JSON_TABLE</code> el converteix en files (<code>NESTED PATH</code> per als arrays, <code>FOR ORDINALITY</code> per numerar), i els objectes i arrays imbricats van a taules pròpies.</li>
 </ul>
 </div>
 

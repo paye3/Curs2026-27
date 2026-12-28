@@ -1,0 +1,111 @@
+[
+  {
+    "localitzador": "BK-7F3A21",
+    "client": {
+      "nom": "Emma Schulz",
+      "email": "emma.schulz@example.de",
+      "pais": "DE"
+    },
+    "hotel": "PMI01",
+    "entrada": "2027-06-14",
+    "sortida": "2027-06-21",
+    "habitacions": [
+      {
+        "tipus": "doble",
+        "adults": 2,
+        "nens": 1
+      }
+    ],
+    "preu_total": 1386.00,
+    "pagat": true,
+    "observacions": null
+  },
+  {
+    "localitzador": "BK-7F3A22",
+    "client": {
+      "nom": "Liam O'Brien",
+      "email": "liam.obrien@example.ie",
+      "pais": "IE"
+    },
+    "hotel": "PMI01",
+    "entrada": "2027-06-15",
+    "sortida": "2027-06-18",
+    "habitacions": [
+      {
+        "tipus": "individual",
+        "adults": 1,
+        "nens": 0
+      }
+    ],
+    "preu_total": 297.5,
+    "pagat": false,
+    "observacions": "Arribada tard (després de les 23 h). Vol el pack \"Benvinguda\""
+  },
+  {
+    "localitzador": "BK-7F3A23",
+    "client": {
+      "nom": "Martí Ferrer",
+      "email": "marti.ferrer@example.cat",
+      "pais": "ES"
+    },
+    "hotel": "CAL02",
+    "entrada": "2027-07-01",
+    "sortida": "2027-07-08",
+    "habitacions": [
+      {
+        "tipus": "doble",
+        "adults": 2,
+        "nens": 0
+      },
+      {
+        "tipus": "familiar",
+        "adults": 2,
+        "nens": 2
+      }
+    ],
+    "preu_total": 3150.00,
+    "pagat": true
+  },
+  {
+    "localitzador": "BK-7F3A24",
+    "client": {
+      "nom": "Chloé Dubois",
+      "email": "chloe.dubois@example.fr",
+      "pais": "FR"
+    },
+    "hotel": "PMI01",
+    "entrada": "2027-07-03",
+    "sortida": "2027-07-10",
+    "habitacions": [
+      {
+        "tipus": "suite",
+        "adults": 2,
+        "nens": 0
+      }
+    ],
+    "preu_total": 2240.00,
+    "pagat": true,
+    "observacions": "Celebració d'aniversari: cava a l'habitació"
+  },
+  {
+    "localitzador": "BK-7F3A25",
+    "client": {
+      "nom": "Emma Schulz",
+      "email": "emma.schulz@example.de",
+      "pais": "DE"
+    },
+    "hotel": "CAL02",
+    "entrada": "2027-08-02",
+    "sortida": "2027-08-05",
+    "habitacions": [
+      {
+        "tipus": "doble",
+        "adults": 2,
+        "nens": 0
+      }
+    ],
+    "preu_total": "540.00",
+    "pagat": false,
+    "observacions": null
+  }
+]

@@ -99,13 +99,13 @@
 <p>Una sola parella de files que coincideixi en <code>X</code> i difereixi en <code>Y</code> demostra que <code>X → Y</code> <em>no</em> es compleix. En canvi, que les dades actuals compleixin <code>X → Y</code> no demostra que la dependència existeixi: pot ser una coincidència de les dades d'avui. Que a la taula ara mateix no hi hagi dos alumnes amb el mateix nom no fa que <code>alumne → dni</code> sigui una dependència de l'esquema. Les dependències funcionals surten del <strong>significat</strong> de les dades i de les <strong>regles del negoci</strong>; les dades només serveixen per detectar errors o per confirmar sospites (ho farem a l'apartat 2.4).</p>
 </div>
 
-<div class="test" data-tipus="practica" data-k="2">
+<div class="test" data-tipus="practica" data-k="1">
 <p class="q">En aquesta extensió de dades, quina dependència queda <strong>desmentida</strong>?</p>
 <div class="tw"><table class="d"><thead><tr><th>codi_modul</th><th>modul</th><th>professor</th><th>hores</th></tr></thead><tbody><tr><td>0484</td><td>Bases de dades</td><td>Marta Vidal</td><td>198</td></tr><tr><td>0485</td><td>Programació</td><td>Joan Ferrer</td><td>264</td></tr><tr><td>0484</td><td>Bases de dades</td><td>Aina Roig</td><td>198</td></tr><tr><td>0483</td><td>Sistemes informàtics</td><td>Biel Mas</td><td>198</td></tr></tbody></table></div>
 <ol class="op">
 <li><code>modul → hores, codi_modul</code></li>
-<li><code>codi_modul → hores, modul</code></li>
 <li><code>codi_modul → professor</code></li>
+<li><code>codi_modul → hores, modul</code></li>
 <li><code>modul → codi_modul</code></li>
 </ol>
 <div class="exp"><p>El mòdul 0484 surt amb dos professors diferents: n'hi ha prou amb un contraexemple per desmentir una dependència. Les altres es compleixen en aquestes files (cosa que no les demostra: les dades només poden desmentir).</p></div>
@@ -175,12 +175,12 @@
 
 <p>Fer aquestes deduccions a mà és pesat. A la pràctica, en lloc d'aplicar axiomes un per un, es fa servir un algorisme molt més eficient: el càlcul del tancament.</p>
 
-<div class="test" data-k="8">
+<div class="test" data-k="9">
 <p class="q">Si sabem que <code>A → B</code> i <code>B → C</code>, quin axioma d'Armstrong ens permet afirmar <code>A → C</code>?</p>
 <ol class="op">
 <li>Augmentació</li>
-<li>Transitivitat</li>
 <li>Reflexivitat</li>
+<li>Transitivitat</li>
 <li>Descomposició</li>
 </ol>
 <div class="exp"><p>La <strong>transitivitat</strong> encadena dependències. La reflexivitat dona les trivials (si Y ⊆ X, X → Y) i l'augmentació afegeix el mateix atribut als dos costats.</p></div>
@@ -237,12 +237,12 @@
 
 <p>Per treballar còmodament es busca un <dfn>recobriment mínim</dfn> (o canònic): un conjunt equivalent en què (1) cada part dreta té un sol atribut, (2) cap determinant té atributs sobrers (<em>atributs estranys</em>) i (3) no hi ha cap dependència que es pugui deduir de les altres. Per exemple, si ens donen <code>{ AB → C, A → C }</code>, l'atribut <code>B</code> és estrany a la primera dependència (ja n'hi ha prou amb <code>A</code>), i el recobriment mínim és simplement <code>{ A → C }</code>. No cal que domineu l'algorisme complet per a aquest curs, però sí la idea: abans de normalitzar convé eliminar dependències redundants i determinants massa grans, perquè altrament podríeu crear taules innecessàries.</p>
 
-<div class="test" data-tipus="practica" data-k="g">
+<div class="test" data-tipus="practica" data-k="e">
 <p class="q">A <code>R(A, B, C, D, E, F)</code>, amb les dependències <code>A → B</code>, <code>B → C</code> i <code>C, D → E</code>, quin és el tancament <code>{A, D}⁺</code>?</p>
 <ol class="op">
+<li><code>{A, B, C, D, E}</code></li>
 <li><code>{A, B, D, E, F}</code></li>
 <li><code>{A, B, C, D, F}</code></li>
-<li><code>{A, B, C, D, E}</code></li>
 <li><code>{A, B, C, D, E, F}</code></li>
 </ol>
 <div class="exp"><p>Partim de {A, D}. Amb A → B afegim B; amb B → C afegim C; ara tenim C i D, i C, D → E afegeix E. Cap dependència no dona F, per tant {A, D} <strong>no</strong> és superclau de R: caldria afegir-hi F.</p></div>
@@ -296,12 +296,12 @@
 <figcaption>Una relació de mòduls que conservés el despatx. El despatx depèn de la clau només a través del professor (dependència transitiva, en rosa).</figcaption>
 </figure>
 
-<div class="test" data-k="l">
+<div class="test" data-k="n">
 <p class="q">A <code>MATRICULES(<u>dni, codi_modul</u>, alumne, modul, nota)</code>, com és la dependència <code>dni, codi_modul → alumne</code>?</p>
 <ol class="op">
-<li>Parcial, perquè n'hi ha prou amb el dni</li>
 <li>Completa, perquè necessita tota la clau</li>
 <li>Transitiva, perquè passa pel codi_modul</li>
+<li>Parcial, perquè n'hi ha prou amb el dni</li>
 <li>Trivial, perquè alumne forma part de la clau</li>
 </ol>
 <div class="exp"><p>El nom de l'alumne depèn només del <code>dni</code>, que és una part de la clau. Per tant, la dependència respecte de la clau completa és <strong>parcial</strong>. En canvi, <code>nota</code> sí que depèn de forma completa de tota la clau.</p></div>
@@ -330,11 +330,11 @@
 <tr><td><strong>Transitiva</strong></td><td>Depèn de la clau a través d'un atribut no clau</td><td><code>codi_modul → despatx</code></td><td>Repetició per cada fila que comparteix l'atribut intermedi</td><td>3FN</td></tr>
 </tbody></table></div>
 
-<div class="test" data-k="t">
+<div class="test" data-k="s">
 <p class="q">Quan diem que una dependència <code>A → C</code> és <strong>transitiva</strong>?</p>
 <ol class="op">
-<li>Quan el determinant és una part de la clau</li>
 <li>Quan es dedueix d'A → B i B → C amb B no clau</li>
+<li>Quan el determinant és una part de la clau</li>
 <li>Quan l'atribut de la dreta també és a l'esquerra</li>
 <li>Quan depèn de dos atributs alhora de la taula</li>
 </ol>
@@ -455,13 +455,13 @@ FROM Clients;</pre>
 
 <p>HORARI té tres claus candidates: <code>(grup, dia, hora)</code>, <code>(aula, dia, hora)</code> i <code>(professor, dia, hora)</code>. Els atributs principals són <code>grup</code>, <code>dia</code>, <code>hora</code>, <code>aula</code> i <code>professor</code>; l'únic no principal és <code>modul</code>. Guardeu aquest exemple: a l'apartat 3.4 veurem que la dependència <code>grup, modul → professor</code> fa que HORARI compleixi la 3FN però no la forma normal de Boyce-Codd.</p>
 
-<div class="test" data-k="12">
+<div class="test" data-k="11">
 <p class="q">Què és un atribut <strong>principal</strong>?</p>
 <ol class="op">
 <li>El que forma part només de la clau primària</li>
 <li>El que té una restricció de tipus NOT NULL</li>
-<li>El que apareix com a clau forana en una taula</li>
 <li>El que forma part d'alguna clau candidata</li>
+<li>El que apareix com a clau forana en una taula</li>
 </ol>
 <div class="exp"><p>Un atribut és principal si pertany a <em>alguna</em> clau candidata, sigui o no la primària. La distinció és important per a la 3FN.</p></div>
 </div>

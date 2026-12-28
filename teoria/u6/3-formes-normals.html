@@ -358,13 +358,13 @@ SELECT dni, codi_modul, nota FROM MATRICULES;</pre>
 
 <p>La definició diu «cada clau candidata», no només la primària. Imaginem <code>PARTICIPACIO(codi_projecte, dni_empleat, num_empleat, nom_empleat, hores)</code>, on <code>dni_empleat</code> i <code>num_empleat</code> identifiquen tots dos l'empleat. Les claus candidates són <code>(codi_projecte, dni_empleat)</code> i <code>(codi_projecte, num_empleat)</code>. <code>nom_empleat</code> depèn de <code>dni_empleat</code> (part d'una clau) i també de <code>num_empleat</code> (part de l'altra): és una dependència parcial i viola la 2FN, independentment de quina clau s'hagi triat com a primària.</p>
 
-<div class="test" data-tipus="practica" data-k="g">
+<div class="test" data-tipus="practica" data-k="h">
 <p class="q"><code>MATRICULES(<u>dni, codi_modul</u>, alumne, modul, hores, nota)</code>. Quina descomposició la porta a 2FN?</p>
 <ol class="op">
 <li>Alumne(dni, alumne, nota), Modul(codi_modul, modul, hores), Matricula(dni, codi_modul)</li>
 <li>Alumne(dni, alumne, modul), Modul(codi_modul, hores), Matricula(dni, codi_modul, nota)</li>
-<li>Alumne(dni, alumne), Modul(codi_modul, modul, hores), Matricula(dni, codi_modul, nota)</li>
 <li>Alumne(dni, alumne), Modul(codi_modul, modul), Matricula(dni, codi_modul, hores, nota)</li>
+<li>Alumne(dni, alumne), Modul(codi_modul, modul, hores), Matricula(dni, codi_modul, nota)</li>
 </ol>
 <div class="exp"><p>Cada grup d'atributs va amb el seu determinant: <code>alumne</code> amb el dni, <code>modul</code> i <code>hores</code> amb el codi del mòdul, i la <code>nota</code>, que depèn de tota la clau, es queda a la matrícula.</p></div>
 </div>
@@ -452,13 +452,13 @@ ALTER TABLE Modul
 <tr><td>«…i de res més que de la clau.»</td><td>no hi ha dependències transitives</td><td>3FN</td></tr>
 </tbody></table></div>
 
-<div class="test" data-k="o">
+<div class="test" data-k="n">
 <p class="q">La taula <code>Modul(<u>codi_modul</u>, modul, professor, despatx)</code>, on el despatx és del professor, per què no és en 3FN?</p>
 <ol class="op">
 <li>Perquè modul depèn d'una part de la clau primària</li>
 <li>Perquè la clau primària té una sola columna</li>
-<li>Perquè un professor pot impartir diversos mòduls</li>
 <li>Perquè despatx depèn de professor, que no és clau</li>
+<li>Perquè un professor pot impartir diversos mòduls</li>
 </ol>
 <div class="exp"><p>Hi ha la cadena <code>codi_modul → professor → despatx</code>: una dependència transitiva. La solució és treure <code>Professor(professor, despatx)</code> a una taula pròpia.</p></div>
 </div>
@@ -480,13 +480,13 @@ ALTER TABLE Modul
   MODIFY import_total DECIMAL(10,2)
   GENERATED ALWAYS AS (quantitat * preu_unitari) STORED;</pre>
 
-<div class="test" data-tipus="practica" data-k="s">
+<div class="test" data-tipus="practica" data-k="v">
 <p class="q">Segons la comprovació de Zaniolo, una dependència <code>X → A</code> no trenca la 3FN si…</p>
 <ol class="op">
-<li>X és superclau o bé A és un atribut principal</li>
 <li>X és un atribut principal o bé A és superclau</li>
 <li>X i A formen part de la mateixa clau primària</li>
 <li>A no és clau i X té una sola columna a la taula</li>
+<li>X és superclau o bé A és un atribut principal</li>
 </ol>
 <div class="exp"><p>Per a cada dependència no trivial: si el determinant és superclau, cap problema; si no ho és però l'atribut de la dreta és principal, tampoc. Si no passa cap de les dues coses, la taula no és en 3FN.</p></div>
 </div>
@@ -576,13 +576,13 @@ ALTER TABLE Modul
   UNIQUE (professor, dia, hora)
 );</pre>
 
-<div class="test" data-k="12">
+<div class="test" data-k="z">
 <p class="q">Què afegeix la forma normal de Boyce-Codd respecte de la 3FN?</p>
 <ol class="op">
+<li>Exigeix que tot determinant sigui superclau</li>
 <li>Exigeix que no hi hagi cap atribut multivalor</li>
 <li>Exigeix que la clau tingui una sola columna</li>
 <li>Exigeix que no hi hagi cap clau forana repetida</li>
-<li>Exigeix que tot determinant sigui superclau</li>
 </ol>
 <div class="exp"><p>La FNBC treu l'excepció de la 3FN per als atributs principals: qualsevol determinant ha de ser superclau. A l'exemple de les tutories, <code>professor → assignatura</code> trenca la FNBC perquè el professor no és superclau.</p></div>
 </div>
@@ -624,13 +624,13 @@ ALTER TABLE Modul
 
 <p>Aquests casos són rars a la pràctica, i la 5FN té sobretot interès teòric. El missatge important és que <strong>la descomposició ha de reflectir les regles del negoci</strong>: no tota relació de tres atributs es pot partir en relacions de dos.</p>
 
-<div class="test" data-k="16">
+<div class="test" data-k="19">
 <p class="q">Un professor imparteix diverses assignatures i parla diversos idiomes, independents entre si. Si ho guardem tot en una taula (professor, assignatura, idioma), quina forma normal hi té a veure?</p>
 <ol class="op">
-<li>La 4FN, per les dependències multivalorades</li>
 <li>La 2FN, per les dependències parcials de clau</li>
 <li>La 3FN, per les dependències transitives</li>
 <li>La 1FN, perquè hi ha valors que no són atòmics</li>
+<li>La 4FN, per les dependències multivalorades</li>
 </ol>
 <div class="exp"><p>Assignatures i idiomes són dues llistes independents del professor (dependències multivalorades). Barrejar-les obliga a combinar-les totes. La 4FN les separa en dues taules.</p></div>
 </div>
