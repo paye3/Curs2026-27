@@ -115,8 +115,8 @@ a.item:hover{border-color:var(--gold);box-shadow:0 0 0 2px var(--gold)}
 </div>
 
 <script src="hotel-sql/config.js"></script>
-<script src="curs.js"></script>
-<script src="comu/joc.js"></script>
+<script>document.write('<script src="curs.js?v=' + Date.now() + '"><\/script>')</script>
+<script>document.write('<script src="comu/joc.js?v=' + Date.now() + '"><\/script>')</script>
 <script>
 {
 const API = String(self.HOTEL_API || '').replace(/\/+$/, '');

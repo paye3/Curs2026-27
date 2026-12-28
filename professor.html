@@ -105,7 +105,7 @@ main{max-width:1100px;margin:0 auto;padding:16px 16px 120px}
 </div>
 
 <script src="hotel-sql/config.js"></script>
-<script src="curs.js"></script>
+<script>document.write('<script src="curs.js?v=' + Date.now() + '"><\/script>')</script>
 <script>
 {
 const API = String(self.HOTEL_API || '').replace(/\/+$/, '');
