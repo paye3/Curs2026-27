@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Anàlisi · Tema 6 · Activitats 1</title>
+<title>Anàlisi de les activitats</title>
 <meta name="robots" content="noindex">
 <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
@@ -43,12 +43,12 @@ td.a{text-align:center;font-weight:700}
 </head>
 <body>
 <section class="login" id="loginView" hidden>
-  <form id="loginForm"><h1>Anàlisi de les activitats</h1><p class="mute">Tema 6 · Activitats 1 · Per què normalitzar</p>
+  <form id="loginForm"><h1>Anàlisi de les activitats</h1><p class="mute" id="lnom"></p>
     <label for="pw"><b>Contrasenya del professor</b></label><input type="password" id="pw" autocomplete="current-password" required>
     <button class="btn pri" style="width:100%">Entra</button><div class="msg" id="loginMsg" role="alert"></div></form>
 </section>
 <div id="app" hidden>
-<header class="top"><div class="in"><h1>Tema 6 · Activitats 1 · Anàlisi dels alumnes</h1><a href="../../../professor.html">Panell del curs</a><a href="./">Veure les activitats</a><button class="btn" id="refresh">Actualitza</button><button class="btn" id="csv">Descarrega CSV</button></div></header>
+<header class="top"><div class="in"><h1 id="ptit">Anàlisi dels alumnes</h1><a href="../../../professor.html">Panell del curs</a><a href="./">Veure les activitats</a><button class="btn" id="refresh">Actualitza</button><button class="btn" id="csv">Descarrega CSV</button></div></header>
 <main>
   <div class="stats" id="stats"></div>
   <div class="card"><h2>Per activitat</h2><div class="scroll"><table><thead><tr><th>Activitat</th><th class="num">Fetes</th><th class="num">Perfectes</th><th class="num">Amb solució</th><th class="num">Errades (mitjana)</th><th class="num">Temps (mitjana)</th><th class="num">Començades sense acabar</th></tr></thead><tbody id="perAct"></tbody></table></div></div>
@@ -59,70 +59,6 @@ td.a{text-align:center;font-weight:700}
 </div>
 <script src="../../../hotel-sql/config.js"></script>
 <script src="activitats.js"></script>
-<script>
-{
-const D = self.ACTIVITATS, A = D.A;
-const API = String(self.HOTEL_API || '').replace(/\/+$/, '');
-const $ = id => document.getElementById(id);
-const esc = v => String(v == null ? '' : v).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-let TOKEN = sessionStorage.getItem('hotelsql.prof'), CLASSE = [];
-const fmtS = s => !s ? '—' : s < 60 ? Math.round(s) + ' s' : Math.round(s / 60) + ' min';
-const fmtD = s => { if (!s) return '—'; const d = new Date(s); return d.toLocaleDateString('ca', { day: '2-digit', month: '2-digit' }) + ' ' + d.toLocaleTimeString('ca', { hour: '2-digit', minute: '2-digit' }); };
-async function api(path, opts) {
-  const r = await fetch(API + path, Object.assign({}, opts, { headers: { 'Content-Type': 'application/json', ...(TOKEN ? { Authorization: 'Bearer ' + TOKEN } : {}) } }));
-  let j = {}; try { j = await r.json(); } catch (e) { /* res */ }
-  if (r.status === 401 && path !== '/api/admin/login') { TOKEN = null; sessionStorage.removeItem('hotelsql.prof'); mostraLogin('La sessió ha caducat.'); }
-  if (!r.ok) throw new Error(j.error || 'Error ' + r.status);
-  return j;
-}
-function mostraLogin(m) { $('app').hidden = true; $('loginView').hidden = false; $('loginMsg').textContent = m || ''; }
-$('loginForm').onsubmit = async e => {
-  e.preventDefault();
-  try { TOKEN = (await api('/api/admin/login', { method: 'POST', body: JSON.stringify({ contrasenya: $('pw').value }) })).token; sessionStorage.setItem('hotelsql.prof', TOKEN); inici(); }
-  catch (x) { $('loginMsg').textContent = x.message; }
-};
-async function carrega() {
-  try { CLASSE = (await api('/api/admin/act/' + D.id + '/classe')).usuaris.filter(u => u.actiu); render(); }
-  catch (e) { $('perAl').innerHTML = '<tr><td class="msg">' + esc(/Ruta desconeguda/.test(e.message) ? 'El servidor és la versió anterior: actualitza el Worker (servidor/worker.js, versió 1.2).' : e.message) + '</td></tr>'; }
-}
-function render() {
-  const amb = CLASSE.filter(u => u.resum);
-  const R = u => u.resum || { act: {} };
-  $('stats').innerHTML = [[CLASSE.length, 'alumnes actius'], [amb.length, 'han començat'], [CLASSE.filter(u => R(u).fets === 10).length, 'les han acabat totes'],
-    [amb.length ? (amb.reduce((s, u) => s + (R(u).fets || 0), 0) / amb.length).toFixed(1).replace('.', ',') : '—', 'activitats fetes de mitjana (dels que han començat)']]
-    .map(([v, t]) => '<div class="stat"><b>' + v + '</b><small>' + t + '</small></div>').join('');
-  $('perAct').innerHTML = A.map((a, i) => {
-    const xs = amb.map(u => (R(u).act || {})[a.id]).filter(Boolean), fets = xs.filter(x => x[0]);
-    const mitj = (arr, k) => arr.length ? arr.reduce((s, x) => s + x[k], 0) / arr.length : null;
-    return '<tr><td><b>' + (i + 1) + '. ' + esc(a.titol) + '</b></td><td class="num">' + fets.length + '</td><td class="num">' + fets.filter(x => x[4]).length + '</td><td class="num">' + fets.filter(x => x[3]).length + '</td>' +
-      '<td class="num">' + (fets.length ? mitj(fets, 1).toFixed(1).replace('.', ',') : '—') + '</td><td class="num">' + fmtS(mitj(fets, 2)) + '</td><td class="num">' + (xs.length - fets.length) + '</td></tr>';
-  }).join('');
-  $('headAl').innerHTML = '<th>Alumne</th><th class="num">Fetes</th><th class="num">XP</th><th class="num">Insígnies</th><th class="num">Temps</th>' + A.map((a, i) => '<th title="' + esc(a.titol) + '">' + (i + 1) + '</th>').join('') + '<th>Última activitat</th>';
-  const rows = CLASSE.slice().sort((a, b) => a.nom.localeCompare(b.nom, 'ca'));
-  $('perAl').innerHTML = rows.map(u => {
-    const r = R(u), act = r.act || {};
-    return '<tr><td><b>' + esc(u.nom) + '</b></td><td class="num">' + (r.fets || 0) + '</td><td class="num">' + (r.xp || 0) + '</td><td class="num">' + (r.insignies || 0) + '</td><td class="num">' + fmtS(r.temps) + '</td>' +
-      A.map(a => { const x = act[a.id]; if (!x) return '<td class="a mute">·</td>';
-        const t = 'Errades: ' + x[1] + ' · temps: ' + fmtS(x[2]);
-        if (!x[0]) return '<td class="a st-curs" title="Començada. ' + t + '">…</td>';
-        if (x[4]) return '<td class="a st-perf" title="Sense errades. ' + t + '">★</td>';
-        if (x[3]) return '<td class="a st-sol" title="Amb solució. ' + t + '">S' + x[1] + '</td>';
-        return '<td class="a st-fet" title="' + t + '">✓' + x[1] + '</td>'; }).join('') +
-      '<td>' + fmtD(r.actualitzat) + '</td></tr>';
-  }).join('') || '<tr><td class="mute">Encara no hi ha alumnes.</td></tr>';
-}
-$('refresh').onclick = carrega;
-$('csv').onclick = () => {
-  const cell = v => { const s = String(v == null ? '' : v); return /[;"\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
-  const head = ['usuari', 'nom', 'fetes', 'perfectes', 'xp', 'insignies', 'temps_min'].concat(A.flatMap((a, i) => ['a' + (i + 1) + '_estat', 'a' + (i + 1) + '_errades']));
-  const lines = CLASSE.map(u => { const r = u.resum || {}, act = r.act || {};
-    return [u.usuari, u.nom, r.fets || 0, r.perfectes || 0, r.xp || 0, r.insignies || 0, Math.round((r.temps || 0) / 60)].concat(A.flatMap(a => { const x = act[a.id]; return x ? [x[0] ? (x[4] ? 'perfecta' : x[3] ? 'amb solució' : 'feta') : 'començada', x[1]] : ['', '']; })).map(cell).join(';'); });
-  const blob = new Blob(['\ufeff' + [head.join(';')].concat(lines).join('\r\n')], { type: 'text/csv;charset=utf-8' });
-  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'tema6-activitats1.csv'; a.click();
-};
-function inici() { $('loginView').hidden = true; $('app').hidden = false; carrega(); }
-if (!API) mostraLogin('Falta l\'adreça del servidor a hotel-sql/config.js.'); else if (TOKEN) inici(); else mostraLogin();
-}
-</script>
+<script src="../../professor.js"></script>
 </body>
 </html>

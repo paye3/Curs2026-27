@@ -105,9 +105,13 @@ Les pàgines de teoria del tema 6 ja no tenen exercicis resolts: tenen preguntes
 
 `activitats/u6/normalitzar/` són les **Activitats 1** del tema 6: deu activitats visuals sobre l'apartat 6.1 (taules on es clica, targetes que s'arrosseguen, un formulari, un diagrama E-R…). Surten tancades: les obres al panell (Tema 6 → Activitats → Activitats 1). Es desbloquegen en ordre; cada pas té una pista quan es falla i, després de tres errades, l'opció de veure la solució (amb la meitat d'XP). Donen experiència i deu insígnies pròpies. L'anàlisi per alumne i per activitat és a `activitats/u6/normalitzar/professor.html` (també enllaçada des del panell).
 
+`activitats/u6/dependencies/` són les **Activitats 2 · Dependències funcionals** (apartat 6.2): tretze activitats de dificultat creixent, des de saber si una dependència es compleix en unes dades fins al recobriment mínim, passant per contraexemples, diagrames, regles del negoci, axiomes d'Armstrong, el càlcul del tancament, les claus i la comprovació amb SQL. També surten tancades i són independents de les Activitats 1. Anàlisi: `activitats/u6/dependencies/professor.html`.
+
+Totes dues sèries fan servir el mateix motor (`activitats/motor.js`, `motor.css` i `professor.js`); cada sèrie només té el seu `activitats.js` amb les dades, els passos i les insígnies.
+
 ## Experiència i rangs comuns
 
-L'experiència de totes les activitats es suma en un sol rang per a tot el curs (`comu/joc.js`, 13 rangs). El portal mostra a cada alumne el seu rang i l'XP de cada activitat; Hotel SQL i les activitats del tema 6 mostren el rang amb l'XP total.
+L'experiència de totes les activitats es suma en un sol rang per a tot el curs (`comu/joc.js`, 15 rangs). El portal mostra a cada alumne el seu rang i l'XP de cada activitat; Hotel SQL i les activitats del tema 6 mostren el rang amb l'XP total.
 
 ## Esborrar alumnes
 

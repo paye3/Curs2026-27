@@ -37,7 +37,8 @@ self.CURS = {
         { id: 'repas', titol: '8. Repàs i avaluació', desc: 'Resum de les formes normals, esquemes de consulta ràpida i preguntes de repàs de tot el tema.', url: 'teoria/u6/8-repas-i-avaluacio.html' }
       ],
       activitats: [
-        { id: 'normalitzar', titol: 'Activitats 1 · Per què normalitzar', desc: '10 activitats visuals sobre la redundància i les anomalies (apartat 6.1), amb experiència i insígnies.', url: 'activitats/u6/normalitzar/', analisi: 'activitats/u6/normalitzar/professor.html' }
+        { id: 'normalitzar', titol: 'Activitats 1 · Per què normalitzar', desc: '10 activitats visuals sobre la redundància i les anomalies (apartat 6.1), amb experiència i insígnies.', url: 'activitats/u6/normalitzar/', analisi: 'activitats/u6/normalitzar/professor.html' },
+        { id: 'dependencies', titol: 'Activitats 2 · Dependències funcionals', desc: '13 activitats visuals, de dificultat creixent, sobre les dependències funcionals (apartat 6.2), amb experiència i insígnies.', url: 'activitats/u6/dependencies/', analisi: 'activitats/u6/dependencies/professor.html' }
       ]
     },
     { id: 'u7', titol: 'Programació de bases de dades relacionals', teoria: [], activitats: [] },

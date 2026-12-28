@@ -5,9 +5,10 @@
   const RANKS = [
     [0, 'Becari/ària'], [100, 'Mosso/a d\'equipatges'], [300, 'Recepcionista'], [700, 'Conserge'], [1200, 'Cap de recepció'],
     [2000, 'Governant/a'], [3000, 'Sotsdirector/a'], [4500, 'Director/a d\'hotel'], [6000, 'Director/a de cadena'],
-    [7500, 'Director/a regional'], [9000, 'Director/a general'], [11000, 'Conseller/a delegat/da'], [13000, 'Propietari/ària de la cadena']
+    [7500, 'Director/a regional'], [9000, 'Director/a general'], [11000, 'Conseller/a delegat/da'], [13000, 'Propietari/ària de la cadena'],
+    [15000, 'Magnat/ssa de l\'hoteleria'], [17500, 'Llegenda de l\'hoteleria']
   ];
-  const NOMS = { 'hotel-sql': 'Hotel SQL', 'u6-normalitzar': 'Tema 6 · Activitats 1' };
+  const NOMS = { 'hotel-sql': 'Hotel SQL', 'u6-normalitzar': 'Tema 6 · Activitats 1', 'u6-dependencies': 'Tema 6 · Activitats 2' };
   function rankOf(xp) { let i = 0; RANKS.forEach((r, k) => { if (xp >= r[0]) i = k; }); return i; }
   function info(xp) {
     const i = rankOf(xp), next = RANKS[i + 1], lo = RANKS[i][0], hi = next ? next[0] : lo;

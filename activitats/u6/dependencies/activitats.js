@@ -1,0 +1,363 @@
+/* Tema 6 · Activitats 2 · Dependències funcionals (apartat 6.2)
+ * Tretze activitats de dificultat creixent: del significat d'A → B fins al recobriment mínim.
+ * Tipus de pas: vegeu activitats/motor.js. En els passos choice, la primera opció és la correcta (es barregen en pantalla).
+ * Totes les dades són inventades. */
+(function () {
+  const EXCURSIONS = {
+    nom: 'EXCURSIONS', clau: [0],
+    cols: ['codi_exc', 'data', 'codi_ruta', 'ruta', 'durada_h', 'codi_guia', 'guia', 'idioma'],
+    rows: [
+      ['E1', '2026-07-01', 'R1', 'Serra de Tramuntana', '6', 'G1', 'Aina Bauçà', 'català'],
+      ['E2', '2026-07-02', 'R2', 'Coves del Drac', '3', 'G2', 'Tom Weber', 'alemany'],
+      ['E3', '2026-07-03', 'R1', 'Serra de Tramuntana', '6', 'G2', 'Tom Weber', 'anglès'],
+      ['E4', '2026-07-03', 'R3', 'Cap de Formentor', '4', 'G1', 'Aina Bauçà', 'anglès'],
+      ['E5', '2026-07-05', 'R2', 'Coves del Drac', '3', 'G3', 'Joana Sastre', 'català'],
+      ['E6', '2026-07-06', 'R3', 'Cap de Formentor', '4', 'G3', 'Joana Sastre', 'francès'],
+      ['E7', '2026-07-07', 'R1', 'Serra de Tramuntana', '6', 'G1', 'Aina Bauçà', 'català'],
+      ['E8', '2026-07-08', 'R2', 'Coves del Drac', '3', 'G2', 'Tom Weber', 'alemany']
+    ]
+  };
+  const MATRICULES_DF = { at: ['dni', 'codi_modul', 'alumne', 'telefon', 'modul', 'hores', 'professor', 'despatx', 'nota'], k: ['dni', 'codi_modul'],
+    df: 'dni>alumne,telefon;codi_modul>modul,hores,professor;professor>despatx;dni,codi_modul>nota' };
+  const PRESTECS = {
+    nom: 'PRESTECS', clau: [],
+    cols: ['num_soci', 'soci', 'codi_llibre', 'titol', 'data_prestec', 'data_retorn'],
+    rows: [
+      ['S01', 'Sílvia Ramis', 'L10', 'Bearn', '2026-10-02', '2026-10-16'],
+      ['S01', 'Sílvia Ramis', 'L10', 'Bearn', '2026-11-20', '2026-12-04'],
+      ['S02', 'Toni Mir', 'L10', 'Bearn', '2026-10-20', '2026-11-03'],
+      ['S02', 'Toni Mir', 'L22', 'Solitud', '2026-10-20', '2026-11-10'],
+      ['S03', 'Joana Pons', 'L22', 'Solitud', '2026-11-12', '2026-11-26']
+    ]
+  };
+  const RESERVA = ['codi_reserva', 'dni', 'nom', 'codi_hotel', 'ciutat', 'categoria', 'pais', 'data_entrada', 'nits', 'preu_nit', 'import'];
+  const RESERVA_DF = ['codi_reserva > dni, codi_hotel, data_entrada, nits', 'dni > nom', 'codi_hotel > ciutat, categoria', 'ciutat > pais', 'codi_hotel, data_entrada > preu_nit', 'preu_nit, nits > import'];
+  const SI_NO = ['Es compleix', 'No es compleix'];
+
+  const A = [
+    /* 1 ------------------------------------------------------------------ */
+    { id: 'd1', titol: 'Què vol dir A → B', icona: '➡️', xp: 30, resum: 'Mira unes dades i decideix quines dependències es compleixen.',
+      intro: '<code>A → B</code> vol dir que, si dues files tenen el mateix valor d\'A, també han de tenir el mateix valor de B. Aquesta taula recull les excursions que organitza un hotel.',
+      passos: [
+        { tipus: 'tria', taula: EXCURSIONS, opcions: SI_NO,
+          enunciat: 'Per a cada dependència, digues si es compleix en aquestes dades.',
+          elements: ['codi_ruta → ruta', 'codi_ruta → durada_h', 'codi_guia → idioma', 'ruta → codi_ruta', 'data → codi_ruta', 'codi_guia → guia'],
+          ok: [0, 0, 1, 0, 1, 0],
+          pista: 'Agafa el valor de l\'esquerra (per exemple, G1) i mira totes les seves files: el valor de la dreta és sempre el mateix?',
+          explica: 'La guia G1 fa excursions en català i en anglès, i el dia 3 de juliol hi ha dues rutes diferents. La resta de dependències no tenen cap contraexemple en aquestes files.' },
+        { tipus: 'choice', pos: 2,
+          enunciat: 'En aquestes vuit files, <code>durada_h → ruta</code> també es compleix. Vol dir que és una dependència del negoci?',
+          ops: ['No necessàriament: dues rutes podrien durar igual',
+                'Sí, perquè no hi ha cap fila de la taula que la contradigui',
+                'Sí, perquè la durada és un número i la ruta no',
+                'No, perquè la durada no forma part de la clau'],
+          pista: 'Les dades poden desmentir una dependència, però poden demostrar-la?',
+          explica: 'Les dades d\'un moment concret només poden <b>desmentir</b> una dependència. Si demà s\'afegeix una ruta nova de 3 hores, deixarà de complir-se: no és una regla del negoci.' }
+      ] },
+    /* 2 ------------------------------------------------------------------ */
+    { id: 'd2', titol: 'Caça el contraexemple', icona: '🎯', xp: 30, resum: 'Troba les dues files que demostren que una dependència no es compleix.',
+      intro: 'Un <b>contraexemple</b> d\'<code>X → Y</code> són dues files amb el mateix valor d\'X i valors diferents d\'Y. N\'hi ha prou amb un per desmentir la dependència.',
+      passos: [
+        { tipus: 'contra', taula: EXCURSIONS, x: ['codi_guia'], y: ['idioma'],
+          enunciat: 'Fes clic a dues files que demostrin que <code>codi_guia → idioma</code> no es compleix.',
+          pista: 'Busca una guia que surti en dues files amb idiomes diferents.',
+          explica: 'Per exemple, E1 i E4: la mateixa guia (G1) i dos idiomes. La guia no determina l\'idioma de l\'excursió.' },
+        { tipus: 'contra', taula: EXCURSIONS, x: ['data'], y: ['codi_ruta'],
+          enunciat: 'Ara fes clic a dues files que demostrin que <code>data → codi_ruta</code> no es compleix.',
+          pista: 'Hi ha un dia amb dues excursions.',
+          explica: 'El 3 de juliol hi ha dues excursions de rutes diferents (E3 i E4): un dia no determina la ruta.' },
+        { tipus: 'choice', pos: 0,
+          enunciat: 'Quantes files calen, com a mínim, per desmentir una dependència?',
+          ops: ['Dues files diferents', 'Una fila qualsevol', 'Totes les de la taula', 'Cap, no es pot fer mai'],
+          pista: 'Un contraexemple compara files entre si.',
+          explica: 'Dues files que coincideixen a l\'esquerra i difereixen a la dreta. Amb una sola fila no hi ha res a comparar.' }
+      ] },
+    /* 3 ------------------------------------------------------------------ */
+    { id: 'd3', titol: 'Llegeix el diagrama', icona: '🗺️', xp: 35, resum: 'Interpreta un diagrama de dependències i la seva notació.',
+      intro: 'Al diagrama, cada fletxa surt dels atributs que determinen (el determinant) i arriba als que en depenen. Els atributs de la clau són en daurat.',
+      passos: [
+        { tipus: 'tria', dfd: MATRICULES_DF, opcions: ['Hi és', 'No hi és'],
+          enunciat: 'Aquest és el diagrama de la taula MATRICULES. Digues quines dependències hi apareixen.',
+          elements: ['dni → telefon', 'codi_modul → professor', 'dni → nota', 'professor → despatx', 'despatx → professor', 'dni, codi_modul → nota'],
+          ok: [0, 0, 1, 0, 1, 0],
+          pista: 'Segueix cada fletxa des d\'on surt fins on arriba. La que va a nota surt de dos atributs alhora.',
+          explica: 'La nota depèn de <code>dni</code> i <code>codi_modul</code> junts, no del dni sol. I la fletxa entre professor i despatx va en un sol sentit.' },
+        { tipus: 'choice', pos: 3, dfd: MATRICULES_DF,
+          enunciat: 'Què vol dir la fletxa que surt alhora de dni i de codi_modul i arriba a nota?',
+          ops: ['Que cal saber l\'alumne i el mòdul per saber la nota',
+                'Que el dni determina la nota, i el mòdul també la determina',
+                'Que la nota determina l\'alumne i el mòdul alhora',
+                'Que la nota és un atribut de la clau de la taula'],
+          pista: 'Un alumne té moltes notes i un mòdul també.',
+          explica: 'El determinant és el conjunt {dni, codi_modul}: només amb tots dos queda fixada la nota.' },
+        { tipus: 'choice', pos: 1,
+          enunciat: 'Com s\'escriu que el codi del mòdul determina el nom del mòdul i les hores?',
+          ops: ['<code>codi_modul → modul, hores</code>', '<code>modul, hores → codi_modul</code>', '<code>codi_modul, modul → hores</code>', '<code>modul → codi_modul, hores</code>'],
+          pista: 'A l\'esquerra de la fletxa hi va el que determina.',
+          explica: 'El determinant va a l\'esquerra i el que en depèn, a la dreta. Les comes agrupen atributs a cada costat.' }
+      ] },
+    /* 4 ------------------------------------------------------------------ */
+    { id: 'd4', titol: 'De la regla a la dependència', icona: '📜', xp: 35, resum: 'Tradueix les regles del negoci d\'un hotel a dependències.',
+      intro: 'Les dependències no surten de les dades sinó de les <b>regles del negoci</b>: el que diu la gent que coneix l\'organització.',
+      passos: [
+        { tipus: 'match',
+          enunciat: 'Tria la dependència que expressa cada regla de la cadena hotelera.',
+          elements: ['Cada habitació pertany a un sol hotel.', 'Un hotel té moltes habitacions.', 'El preu per nit depèn del tipus d\'habitació i de la temporada.', 'Cada client té un sol país de residència.', 'Dins d\'un hotel, el número d\'habitació no es repeteix.'],
+          opcions: ['codi_habitacio → codi_hotel', 'codi_hotel → codi_habitacio', 'tipus, temporada → preu', 'codi_client → pais', 'codi_hotel, numero → codi_habitacio', 'Cap: diu que una dependència NO es compleix'],
+          ok: [0, 5, 2, 3, 4],
+          pista: 'Busca a cada frase quin atribut fixa l\'altre («un sol», «depèn de», «no es repeteix»).',
+          explica: '«Moltes habitacions» vol dir que codi_hotel <b>no</b> determina codi_habitacio. I «el número no es repeteix dins d\'un hotel» vol dir que hotel i número junts identifiquen l\'habitació.' },
+        { tipus: 'choice', pos: 2,
+          enunciat: 'La regla «un professor pot fer diversos mòduls» genera alguna dependència?',
+          ops: ['No: diu que professor → codi_modul no es compleix',
+                'Sí: professor → codi_modul, perquè el professor tria',
+                'Sí: codi_modul → professor, perquè hi ha diversos mòduls',
+                'No: les regles dels professors no generen dependències'],
+          pista: 'Si un professor té diversos mòduls, saber el professor fixa el mòdul?',
+          explica: 'És una regla que <b>descarta</b> una dependència. Saber-ho també és important: evita afegir al disseny una restricció falsa.' }
+      ] },
+    /* 5 ------------------------------------------------------------------ */
+    { id: 'd5', titol: 'Construeix la dependència', icona: '🧱', xp: 40, resum: 'Col·loca cada atribut a l\'esquerra o a la dreta de la fletxa.',
+      intro: 'Una dependència té dues bandes: el <b>determinant</b> (a l\'esquerra de la fletxa) i el <b>determinat</b> (a la dreta). Els atributs que no hi intervenen no hi van.',
+      passos: [
+        { tipus: 'buckets',
+          enunciat: 'Regla: «A cada matrícula, la nota la determinen l\'alumne i el mòdul». Construeix la dependència.',
+          grups: ['Determinant (esquerra)', 'Determinat (dreta)', 'No hi intervé'],
+          cartes: [['dni', 0], ['codi_modul', 0], ['nota', 1], ['alumne', 2], ['professor', 2]],
+          pista: 'Quins atributs has de conèixer per saber una nota?',
+          explica: 'La dependència és <code>dni, codi_modul → nota</code>.' },
+        { tipus: 'buckets',
+          enunciat: 'Regla: «L\'import d\'un servei d\'una reserva és la quantitat per el preu unitari». Construeix la dependència que expressa el càlcul.',
+          grups: ['Determinant (esquerra)', 'Determinat (dreta)', 'No hi intervé'],
+          cartes: [['quantitat', 0], ['preu_unitari', 0], ['import', 1], ['codi_reserva', 2], ['codi_servei', 2]],
+          pista: 'Amb quins dos valors pots calcular l\'import sense mirar res més?',
+          explica: 'La dependència és <code>quantitat, preu_unitari → import</code>. És una dependència entre atributs que no són clau: tornarà a sortir quan vegem la 3FN.' },
+        { tipus: 'choice', pos: 3,
+          enunciat: 'Si es compleix <code>X → Y</code>, ha de complir-se també <code>Y → X</code>?',
+          ops: ['No, la fletxa té un sentit', 'Sí, sempre van per parelles', 'Només si X i Y són claus', 'Només si Y és un número'],
+          pista: 'Pensa en dni → alumne: dues persones es poden dir igual?',
+          explica: 'Les dependències tenen direcció. <code>dni → alumne</code> es compleix, però dos alumnes amb el mateix nom tindrien dni diferents.' }
+      ] },
+    /* 6 ------------------------------------------------------------------ */
+    { id: 'd6', titol: 'Trivials o no', icona: '🪞', xp: 40, resum: 'Distingeix les dependències que no diuen res de les que importen.',
+      intro: 'Una dependència <code>X → Y</code> és <b>trivial</b> si Y ja és dins d\'X. Es compleix sempre, en qualsevol taula.',
+      passos: [
+        { tipus: 'tria', opcions: ['Trivial', 'No trivial'],
+          enunciat: 'Classifica aquestes dependències de la taula MATRICULES.',
+          elements: ['dni, codi_modul → dni', 'dni → alumne', 'dni → dni', 'codi_modul, modul → modul', 'dni, codi_modul → nota', 'professor, despatx → despatx, professor', 'dni, alumne → telefon'],
+          ok: [0, 1, 0, 0, 1, 0, 1],
+          pista: 'Mira si tots els atributs de la dreta ja surten a l\'esquerra.',
+          explica: 'Les trivials tenen la dreta inclosa a l\'esquerra. <code>dni, alumne → telefon</code> no ho és: telefon no surt a l\'esquerra.' },
+        { tipus: 'choice', pos: 0,
+          enunciat: 'Per què les dependències trivials no ens ajuden a dissenyar les taules?',
+          ops: ['Perquè es compleixen sempre en qualsevol taula',
+                'Perquè no es poden escriure amb la notació X → Y',
+                'Perquè només apareixen a les taules sense clau',
+                'Perquè les prohibeix la primera forma normal'],
+          pista: 'Una regla que es compleix en totes les taules, distingeix un bon disseny d\'un de dolent?',
+          explica: 'No aporten informació sobre el món real. Quan parlem de les dependències d\'una taula, ens referim a les no trivials.' }
+      ] },
+    /* 7 ------------------------------------------------------------------ */
+    { id: 'd7', titol: 'Els axiomes d\'Armstrong', icona: '🧮', xp: 45, resum: 'Reconeix quina regla s\'aplica a cada pas d\'una deducció.',
+      intro: 'Amb tres axiomes (reflexivitat, augmentació i transitivitat) i les regles que se\'n deriven (unió, descomposició i pseudotransitivitat) es poden deduir totes les dependències d\'un conjunt.',
+      passos: [
+        { tipus: 'match',
+          enunciat: 'Tria la regla que justifica cada deducció.',
+          elements: ['De codi_hotel → ciutat i ciutat → pais deduïm codi_hotel → pais', 'codi_hotel, numero → numero', 'De codi_hotel → ciutat deduïm codi_hotel, numero → ciutat, numero', 'De dni → nom i dni → telefon deduïm dni → nom, telefon', 'De dni → nom, telefon deduïm dni → telefon', 'De codi_modul → professor i dni, professor → tutor deduïm dni, codi_modul → tutor'],
+          opcions: ['Transitivitat', 'Reflexivitat', 'Augmentació', 'Unió', 'Descomposició', 'Pseudotransitivitat'],
+          ok: [0, 1, 2, 3, 4, 5],
+          pista: 'Reflexivitat: la dreta és dins l\'esquerra. Augmentació: s\'afegeix el mateix a les dues bandes. Pseudotransitivitat: se substitueix un atribut del determinant pel que el determina.',
+          explica: 'Són les sis regles de l\'apartat 2.1. La unió agrupa la dreta i la descomposició la parteix.' },
+        { tipus: 'choice', pos: 1,
+          enunciat: 'De <code>dni, codi_modul → nota</code>, podem deduir <code>dni → nota</code>?',
+          ops: ['No: el determinant no es pot partir',
+                'Sí: és la regla de la descomposició',
+                'Sí: és la regla de la reflexivitat',
+                'No: perquè nota no és un atribut clau'],
+          pista: 'Un alumne té una sola nota, o en té moltes?',
+          explica: 'La descomposició només parteix la <b>dreta</b>. Un alumne té moltes notes, una per mòdul: el dni sol no determina la nota.' }
+      ] },
+    /* 8 ------------------------------------------------------------------ */
+    { id: 'd8', titol: 'Calcula el tancament', icona: '🔐', xp: 50, resum: 'Aplica dependències pas a pas per saber tot el que determina un conjunt.',
+      intro: 'El <b>tancament</b> X⁺ són tots els atributs que X determina. Es calcula començant per X i afegint la dreta de cada dependència que tingui tota l\'esquerra dins del conjunt, fins que no se n\'hi pugui afegir cap més.',
+      passos: [
+        { tipus: 'tancament', atributs: RESERVA, dfs: RESERVA_DF, inici: ['codi_reserva'],
+          enunciat: 'Calcula <code>{codi_reserva}⁺</code>: clica, una a una, les dependències que puguis aplicar. Quan ja no en puguis aplicar cap més, prem «Comprova». Clicar-ne una que encara no es pot aplicar compta com a errada.',
+          pista: 'Només pots aplicar una dependència si tots els atributs de la seva esquerra ja són lila.',
+          explica: 'Des de codi_reserva arribes a tots els atributs: {codi_reserva}⁺ conté tota la relació.' },
+        { tipus: 'tancament', atributs: RESERVA, dfs: RESERVA_DF, inici: ['codi_hotel', 'data_entrada'],
+          enunciat: 'Ara calcula <code>{codi_hotel, data_entrada}⁺</code>. Prem «Comprova» quan no puguis aplicar-ne cap més.',
+          pista: 'Per arribar a import et caldria saber també les nits.',
+          explica: '{codi_hotel, data_entrada}⁺ = {codi_hotel, data_entrada, ciutat, categoria, pais, preu_nit}. Hi falten el client, les nits i l\'import.' },
+        { tipus: 'choice', pos: 3,
+          enunciat: 'Quin dels dos conjunts és superclau de la relació?',
+          ops: ['{codi_reserva}, perquè el seu tancament ho conté tot',
+                '{codi_hotel, data_entrada}, perquè té dos atributs',
+                'Tots dos, perquè els dos tenen algun tancament',
+                'Cap dels dos, perquè cap no inclou el dni del client que reserva'],
+          pista: 'Una superclau és un conjunt el tancament del qual són tots els atributs.',
+          explica: 'Si X⁺ conté tots els atributs, X és superclau. El tancament és l\'eina que farem servir per trobar les claus.' }
+      ] },
+    /* 9 ------------------------------------------------------------------ */
+    { id: 'd9', titol: 'Completa, parcial o transitiva', icona: '🧭', xp: 50, resum: 'Classifica dependències segons com depenen de la clau.',
+      intro: 'Respecte de la clau, una dependència és <b>completa</b> si cal tota la clau, <b>parcial</b> si n\'hi ha prou amb una part, i <b>transitiva</b> si passa per un atribut que no és clau.',
+      passos: [
+        { tipus: 'buckets', dfd: { at: ['dni', 'codi_modul', 'alumne', 'telefon', 'modul', 'nota'], k: ['dni', 'codi_modul'], df: 'dni>alumne,telefon;codi_modul>modul;dni,codi_modul>nota' },
+          enunciat: 'Arrossega cada dependència (o clica-la i després el grup) cap al tipus que és. Cada targeta indica la taula i la seva clau.',
+          grups: ['Completa', 'Parcial', 'Transitiva'],
+          cartes: [
+            ['MATRICULES (clau dni, codi_modul): dni, codi_modul → nota', 0],
+            ['MATRICULES: dni, codi_modul → telefon', 1],
+            ['MATRICULES: dni, codi_modul → modul', 1],
+            ['Modul (clau codi_modul), amb codi_modul → professor → despatx: codi_modul → despatx', 2],
+            ['Modul (clau codi_modul): codi_modul → professor', 0],
+            ['Empleat (clau codi), amb codi → codi_dept → nom_dept: codi → nom_dept', 2],
+            ['Linia (clau num_factura, num_linia): num_factura, num_linia → quantitat', 0],
+            ['Linia: num_factura, num_linia → data_factura', 1]
+          ],
+          pista: 'Parcial: n\'hi ha prou amb una part de la clau. Transitiva: hi ha un atribut intermedi que no és clau.',
+          explica: 'El telèfon depèn només del dni, el nom del mòdul només del codi i la data de la factura només del número de factura: són parcials. Les transitives passen per professor o per codi_dept.' },
+        { tipus: 'choice', pos: 2,
+          enunciat: 'Una taula amb una clau d\'una sola columna pot tenir dependències parcials?',
+          ops: ['No, perquè la clau no té cap part més petita',
+                'Sí, si la clau és un número AUTO_INCREMENT',
+                'Sí, sempre que tingui més de dues columnes',
+                'No, perquè totes les seves dependències són trivials'],
+          pista: 'Una dependència parcial necessita una part pròpia de la clau.',
+          explica: 'Amb una clau d\'una sola columna no hi ha parts més petites: totes les dependències de la clau són completes. Per això aquestes taules sempre són en 2FN si són en 1FN.' }
+      ] },
+    /* 10 ----------------------------------------------------------------- */
+    { id: 'd10', titol: 'Troba la clau', icona: '🗝️', xp: 55, resum: 'Fes servir el tancament per trobar la clau candidata d\'una taula.',
+      intro: 'La biblioteca guarda els préstecs. Regles: cada soci té un nom, cada llibre té un títol, un soci pot demanar el mateix llibre més d\'una vegada (en dates diferents) i cada préstec té una data de retorn.',
+      passos: [
+        { tipus: 'tancament', esquema: 'PRESTECS(num_soci, soci, codi_llibre, titol, data_prestec, data_retorn)',
+          atributs: PRESTECS.cols, dfs: ['num_soci > soci', 'codi_llibre > titol', 'num_soci, codi_llibre, data_prestec > data_retorn'], inici: ['num_soci', 'codi_llibre'],
+          enunciat: 'Calcula <code>{num_soci, codi_llibre}⁺</code> i prem «Comprova» quan no puguis aplicar-ne cap més.',
+          pista: 'La tercera dependència necessita també data_prestec.',
+          explica: '{num_soci, codi_llibre}⁺ = {num_soci, soci, codi_llibre, titol}. Hi falten les dates.' },
+        { tipus: 'choice', pos: 0,
+          enunciat: 'Per què {num_soci, codi_llibre} no és clau de PRESTECS?',
+          ops: ['Perquè el seu tancament no inclou les dues dates',
+                'Perquè una clau no pot tenir mai més d\'una columna de la taula',
+                'Perquè num_soci i codi_llibre no són números',
+                'Perquè una clau ha d\'incloure també el títol'],
+          pista: 'Mira el resultat del pas anterior. A la taula, la Sílvia (S01) ha demanat el llibre L10 dues vegades.',
+          explica: 'El mateix soci pot demanar el mateix llibre dues vegades: les files 1 i 2 tenen el mateix num_soci i codi_llibre.' },
+        { tipus: 'cells', taula: PRESTECS, mode: 'col',
+          enunciat: 'Marca les columnes que formen la clau candidata de PRESTECS.',
+          ok: [0, 2, 4],
+          pista: 'Afegeix al conjunt anterior l\'atribut que li falta per determinar les dates. Una clau és mínima: no hi posis res que se\'n pugui deduir.',
+          explica: '{num_soci, codi_llibre, data_prestec}⁺ conté tots els atributs, i si en treus qualsevol ja no: és una <b>clau candidata</b>. Si hi afegissis titol, seria superclau però no clau.' }
+      ] },
+    /* 11 ----------------------------------------------------------------- */
+    { id: 'd11', titol: 'Atributs principals', icona: '👑', xp: 60, resum: 'Distingeix claus candidates, superclaus i atributs principals.',
+      intro: 'La taula Habitacions de la cadena és <code>Habitacions(codi_habitacio, codi_hotel, numero, tipus, preu)</code>. Cada habitació té un codi únic, i dins d\'un hotel el número tampoc no es repeteix.',
+      passos: [
+        { tipus: 'choice', pos: 1, dfd: { at: ['codi_habitacio', 'codi_hotel', 'numero', 'tipus', 'preu'], k: ['codi_habitacio'], df: 'codi_habitacio>codi_hotel,numero,tipus,preu;codi_hotel,numero>codi_habitacio' },
+          enunciat: 'Quines són les claus candidates d\'Habitacions?',
+          ops: ['{codi_habitacio} i {codi_hotel, numero}',
+                'Només {codi_habitacio}, la clau primària',
+                '{codi_hotel} i {numero}, cada una per separat',
+                '{codi_habitacio, codi_hotel, numero} junts'],
+          pista: 'Calcula mentalment el tancament de {codi_hotel, numero}.',
+          explica: 'Totes dues determinen tots els atributs i són mínimes. La primària és la que s\'ha triat; l\'altra és una clau alternativa (es declara amb <code>UNIQUE</code>).' },
+        { tipus: 'buckets',
+          enunciat: 'Classifica cada atribut d\'Habitacions.',
+          grups: ['Principal', 'No principal'],
+          cartes: [['codi_habitacio', 0], ['codi_hotel', 0], ['numero', 0], ['tipus', 1], ['preu', 1]],
+          pista: 'Un atribut és principal si forma part d\'alguna clau candidata, no només de la primària.',
+          explica: 'codi_hotel i numero són principals perquè formen part de la clau candidata (codi_hotel, numero), encara que la primària sigui codi_habitacio.' },
+        { tipus: 'choice', pos: 3,
+          enunciat: 'Què és <code>{codi_habitacio, tipus}</code>?',
+          ops: ['Una superclau, però no una clau candidata',
+                'Una clau candidata, perquè ho determina tot',
+                'Ni superclau ni clau, perquè hi ha el tipus',
+                'La clau primària, perquè té la columna codi'],
+          pista: 'Determina tots els atributs? És mínim?',
+          explica: 'Determina tots els atributs (és superclau), però no és mínim: sense tipus continua determinant-los. Una clau candidata és una superclau mínima.' }
+      ] },
+    /* 12 ----------------------------------------------------------------- */
+    { id: 'd12', titol: 'Comprova-ho amb SQL', icona: '🧪', xp: 65, resum: 'Escriu la consulta que busca contraexemples i interpreta\'n el resultat.',
+      intro: 'Amb <code>GROUP BY</code> i <code>HAVING</code> es pot comprovar una dependència en unes dades: s\'agrupa pel determinant i es busquen els grups amb més d\'un valor a la dreta. La taula és EXCURSIONS.',
+      passos: [
+        { tipus: 'buits', taula: EXCURSIONS,
+          enunciat: 'Completa la consulta que retorna els contraexemples de <code>codi_guia → idioma</code>.',
+          plantilla: 'SELECT {0}, COUNT(DISTINCT {1}) AS valors\nFROM Excursions\nGROUP BY {2}\nHAVING COUNT(DISTINCT {3}) > 1;',
+          opcions: [['codi_guia', 'idioma', 'codi_ruta', '*'], ['codi_guia', 'idioma', 'codi_ruta', '*'], ['codi_guia', 'idioma', 'codi_ruta', 'data'], ['codi_guia', 'idioma', 'codi_ruta', '*']],
+          ok: [0, 1, 0, 1],
+          pista: 'S\'agrupa pel determinant (l\'esquerra) i es compten els valors diferents del determinat (la dreta).',
+          explica: 'Cada grup és una guia; si una guia té més d\'un idioma diferent, és un contraexemple.' },
+        { tipus: 'number', taula: EXCURSIONS,
+          enunciat: 'Quantes files retornaria aquesta consulta amb les dades de la taula?',
+          ok: 3, unitat: 'files',
+          pista: 'Mira quants idiomes diferents té cada guia.',
+          explica: 'Les tres guies fan excursions en més d\'un idioma: G1 (català i anglès), G2 (alemany i anglès) i G3 (català i francès).' },
+        { tipus: 'number', taula: EXCURSIONS,
+          enunciat: 'I si fem la mateixa consulta per a <code>codi_ruta → durada_h</code>, quantes files retorna?',
+          ok: 0, unitat: 'files',
+          pista: 'Cada ruta té sempre la mateixa durada?',
+          explica: 'Cap: cada ruta té sempre la mateixa durada. Zero files vol dir que les dades no desmenteixen la dependència (que no és el mateix que demostrar-la).' },
+        { tipus: 'choice', pos: 0,
+          enunciat: 'Fem la consulta per a <code>nacionalitat → pais</code> sobre els clients i surt un sol grup: el de nacionalitat <code>NULL</code>, amb 9 països. Què en concloem?',
+          ops: ['Que no és cap contraexemple: cal excloure els NULL',
+                'Que la nacionalitat determina el país de residència',
+                'Que hi ha nou contraexemples de la dependència',
+                'Que la consulta és incorrecta i s\'ha de refer'],
+          pista: 'NULL vol dir «desconegut», no és un valor.',
+          explica: 'GROUP BY posa tots els NULL junts, però clients de nacionalitat desconeguda no contradiuen res. Cal afegir <code>WHERE nacionalitat IS NOT NULL</code> (i, en aquest cas, la dependència tampoc no és una regla del negoci).' }
+      ] },
+    /* 13 ----------------------------------------------------------------- */
+    { id: 'd13', titol: 'El recobriment mínim', icona: '💎', xp: 70, resum: 'Simplifica un conjunt de dependències sense perdre res.',
+      intro: 'Un <b>recobriment mínim</b> és un conjunt equivalent on cada dreta té un sol atribut, cap determinant té atributs sobrers i cap dependència es dedueix de les altres. Partim de F = { codi_hotel → nom, ciutat ; ciutat → pais ; codi_hotel → pais ; codi_hotel, categoria → ciutat }.',
+      passos: [
+        { tipus: 'tria', opcions: ['Cal partir-la', 'No cal'],
+          enunciat: 'Primer pas: cada part dreta ha de tenir un sol atribut. Digues quines dependències de F cal partir.',
+          elements: ['codi_hotel → nom, ciutat', 'ciutat → pais', 'codi_hotel → pais', 'codi_hotel, categoria → ciutat'],
+          ok: [0, 1, 1, 1],
+          pista: 'Busca la que té més d\'un atribut a la dreta de la fletxa.',
+          explica: 'Per descomposició queda <code>codi_hotel → nom</code> i <code>codi_hotel → ciutat</code>.' },
+        { tipus: 'choice', pos: 2, esquema: 'codi_hotel, categoria → ciutat',
+          enunciat: 'Segon pas: en <code>codi_hotel, categoria → ciutat</code>, hi ha algun atribut sobrer (estrany) a l\'esquerra?',
+          ops: ['Sí, categoria: codi_hotel ja determina la ciutat',
+                'Sí, codi_hotel: categoria ja determina la ciutat',
+                'No, perquè el determinant té dos atributs',
+                'No, perquè ciutat no és dins del determinant'],
+          pista: 'Treu un atribut del determinant i mira si, amb les altres dependències, encara es dedueix ciutat.',
+          explica: 'Com que ja tenim <code>codi_hotel → ciutat</code>, categoria hi és de més. La dependència queda <code>codi_hotel → ciutat</code>, que ja hi era.' },
+        { tipus: 'tria', esquema: '{ codi_hotel → nom ;  codi_hotel → ciutat ;  ciutat → pais ;  codi_hotel → pais }', opcions: ['Es queda', 'És redundant'],
+          enunciat: 'Tercer pas: per a cada dependència, digues si es queda o si és redundant (es dedueix de les altres).',
+          elements: ['codi_hotel → nom', 'codi_hotel → ciutat', 'ciutat → pais', 'codi_hotel → pais'],
+          ok: [0, 0, 0, 1],
+          pista: 'Tapa cada dependència i mira si encara la pots deduir amb les altres (per transitivitat, per exemple).',
+          explica: '<code>codi_hotel → pais</code> es dedueix de <code>codi_hotel → ciutat</code> i <code>ciutat → pais</code> per transitivitat.' },
+        { tipus: 'choice', pos: 1,
+          enunciat: 'Quin és el recobriment mínim de F?',
+          ops: ['{ codi_hotel → nom ; codi_hotel → ciutat ; ciutat → pais }',
+                '{ codi_hotel → nom ; codi_hotel → pais ; ciutat → pais }',
+                '{ codi_hotel → nom, ciutat ; codi_hotel → pais }',
+                '{ codi_hotel → nom ; codi_hotel, categoria → ciutat ; ciutat → pais }'],
+          pista: 'Ajunta el resultat dels tres passos.',
+          explica: 'És equivalent a F (s\'hi dedueix tot el que s\'hi deduïa) i no té res de sobrer. Abans de normalitzar, convé treballar amb un recobriment mínim per no crear taules innecessàries.' }
+      ] }
+  ];
+
+  const INSIGNIES = [
+    { id: 'primera', ab: '→', nom: 'Primera fletxa', desc: 'Completa la primera activitat', p: s => [s.n, 1] },
+    { id: 'meitat', ab: '7', nom: 'Ben encaminat/da', desc: 'Completa 7 activitats', p: s => [s.n, 7] },
+    { id: 'totes', ab: '13', nom: 'Mestre/a de les dependències', desc: 'Completa les 13 activitats', p: s => [s.n, 13] },
+    { id: 'contra', ab: '🎯', nom: 'Caçador/a de contraexemples', desc: 'L\'activitat 2 sense cap errada', p: s => [s.perfecta('d2') ? 1 : 0, 1] },
+    { id: 'armstrong', ab: 'AX', nom: 'Deixeble d\'Armstrong', desc: 'L\'activitat 7 sense cap errada', p: s => [s.perfecta('d7') ? 1 : 0, 1] },
+    { id: 'tancament', ab: 'X⁺', nom: 'Tancament perfecte', desc: 'L\'activitat 8 sense cap errada', p: s => [s.perfecta('d8') ? 1 : 0, 1] },
+    { id: 'clau', ab: '🗝', nom: 'Clau mestra', desc: 'Completa les activitats 10 i 11', p: s => [['d10', 'd11'].filter(x => s.fet(x)).length, 2] },
+    { id: 'sql', ab: 'SQL', nom: 'Detectiu SQL', desc: 'Completa l\'activitat 12', p: s => [s.fet('d12') ? 1 : 0, 1] },
+    { id: 'minim', ab: '💎', nom: 'Minimalista', desc: 'Completa l\'activitat 13', p: s => [s.fet('d13') ? 1 : 0, 1] },
+    { id: 'ull', ab: '👁', nom: 'Ull de falcó', desc: '4 activitats sense cap errada', p: s => [s.perfectes, 4] },
+    { id: 'impecable', ab: '★', nom: 'Impecable', desc: 'Les 13 activitats sense cap errada', p: s => [s.perfectes, 13] },
+    { id: 'llamp', ab: '⚡', nom: 'Llamp', desc: 'Una activitat sense errades en menys de 90 segons', p: s => [s.llamp ? 1 : 0, 1] },
+    { id: 'tenacitat', ab: '💪', nom: 'Tenacitat', desc: 'Acaba una activitat després de 3 errades, sense mirar la solució', p: s => [s.tenac ? 1 : 0, 1] }
+  ];
+
+  self.ACTIVITATS = { id: 'u6-dependencies', titol: 'Tema 6 · Activitats 2 · Dependències funcionals', nom: 'Activitats 2 · Dependències funcionals',
+    subtitol: 'Tretze activitats, de més fàcil a més difícil, per entendre i fer servir les dependències funcionals (apartat 6.2).', tema: 'Tema 6 · Normalització i importació / exportació · Activitats',
+    curs: ['u6', 'activitats', 'dependencies'], A, INSIGNIES, XP_INSIGNIA: 20 };
+})();
