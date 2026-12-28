@@ -33,11 +33,17 @@ label{font-weight:600;font-size:14px;display:block;margin:10px 0 4px}
 main{max-width:1000px;margin:-40px auto 0;padding:0 16px 48px}
 .banner{background:var(--card);border:1px solid var(--line);border-left:4px solid var(--gold);border-radius:12px;padding:12px 14px;margin-bottom:14px;box-shadow:0 8px 24px #0a254014}
 .banner.err{border-left-color:var(--pink)}
+.prog{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px 18px;margin-bottom:14px;box-shadow:0 8px 24px #0a254012;display:grid;grid-template-columns:56px minmax(0,1fr);gap:14px;align-items:center}
+.prog .rk{width:56px;height:56px;border-radius:50%;background:var(--gold);color:var(--navy);display:grid;place-items:center;font:700 22px "Space Grotesk",Inter,sans-serif}
+.prog h2{font-size:20px}.prog .xp{color:var(--mute);font-size:14px;margin:2px 0 8px}
+.prog .bar{height:10px;border-radius:99px;background:var(--tint);overflow:hidden}.prog .bar i{display:block;height:100%;background:linear-gradient(90deg,var(--gold),#ff9f43);border-radius:99px}
+.prog .det{display:flex;flex-wrap:wrap;gap:6px 14px;margin-top:8px;font-size:14px;color:var(--mute)}.prog .det b{color:var(--ink)}
+.item small,.banner,.prog .xp{text-align:justify;hyphens:auto}
 
 /* apartats */
 .unit{background:var(--card);border:1px solid var(--line);border-radius:16px;margin-bottom:14px;box-shadow:0 8px 24px #0a254012;overflow:hidden}
 .unit>header{display:grid;grid-template-columns:52px minmax(0,1fr) auto;gap:14px;align-items:center;padding:16px 18px}
-.num{width:52px;height:52px;border-radius:14px;background:var(--gold);color:var(--navy);display:grid;place-items:center;font:700 26px "Space Grotesk"}
+.num{width:52px;height:52px;border-radius:14px;background:var(--gold);color:var(--navy);display:grid;place-items:center;font:700 26px "Space Grotesk",Inter,sans-serif}
 .unit h2{font-size:20px}
 .badge{font-size:13px;font-weight:600;border-radius:999px;padding:4px 10px;white-space:nowrap;display:inline-flex;align-items:center;gap:6px}
 .badge.on{background:light-dark(#e3f5ec,#0f2e22);color:var(--green)}
@@ -92,6 +98,7 @@ a.item:hover{border-color:var(--gold);box-shadow:0 0 0 2px var(--gold)}
 </div></header>
 <main>
   <div id="banners"></div>
+  <section class="prog" id="prog" hidden aria-label="El meu progrés"></section>
   <div id="units"></div>
 </main>
 </div>
@@ -109,6 +116,7 @@ a.item:hover{border-color:var(--gold);box-shadow:0 0 0 2px var(--gold)}
 
 <script src="hotel-sql/config.js"></script>
 <script src="curs.js"></script>
+<script src="comu/joc.js"></script>
 <script>
 {
 const API = String(self.HOTEL_API || '').replace(/\/+$/, '');
@@ -175,6 +183,19 @@ function render() {
   $('loginView').hidden = true; $('app').hidden = false;
 }
 
+/* ---------- progrés comú (XP i rang de totes les activitats) ---------- */
+async function renderProg() {
+  const box = $('prog');
+  if (!SES || !self.JOC) { box.hidden = true; return; }
+  const x = await self.JOC.xpCurs(API, SES.token);
+  if (!x) { box.hidden = true; return; }
+  const tot = self.JOC.suma(x), r = self.JOC.info(tot);
+  box.innerHTML = '<div class="rk" aria-hidden="true">' + (r.i + 1) + '</div><div><h2>' + esc(r.nom) + '</h2><div class="xp">' + tot + ' XP' + (r.seguent ? ' · ' + r.falten + ' XP per a ' + esc(r.seguent) : ' · rang màxim') + '</div>' +
+    '<div class="bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' + Math.round(r.pct) + '" aria-label="Progrés cap al rang següent"><i style="width:' + r.pct + '%"></i></div>' +
+    '<div class="det">' + Object.entries(x).map(([k, v]) => '<span>' + esc(self.JOC.NOMS[k] || k) + ': <b>' + v + ' XP</b></span>').join('') + '</div></div>';
+  box.hidden = false;
+}
+
 /* ---------- càrrega ---------- */
 async function load() {
   $('banners').innerHTML = '';
@@ -183,6 +204,7 @@ async function load() {
   try {
     const j = await api('/api/curs', {}, SES ? SES.token : PROF);
     OBERT = j.obert || {}; ls.set('curs.obert', JSON.stringify(OBERT));
+    renderProg();
   } catch (e) {
     if (e.status === 401 || e.status === 403) {
       if (SES) { const u = SES.usuari; SES = null; ls.del('hotelsql.sessio'); showLogin('La sessió ha caducat. Torna a entrar, si us plau.', u); return; }

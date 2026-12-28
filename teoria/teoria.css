@@ -50,7 +50,7 @@ dfn{font-style:normal;font-weight:700}
 
 /* blocs destacats */
 .box{border-radius:12px;padding:14px 16px 2px;margin:18px 0 20px;border-left:5px solid}
-.box>b:first-child,.box>strong:first-child{display:block;font-family:"Space Grotesk";font-size:15px;text-transform:uppercase;letter-spacing:.05em;margin-bottom:4px}
+.box>b:first-child,.box>strong:first-child{display:block;font-family:"Space Grotesk",Inter,sans-serif;font-size:15px;text-transform:uppercase;letter-spacing:.05em;margin-bottom:4px}
 .def{background:var(--skybg);border-color:#2b8fd0}
 .nota{background:var(--tint);border-color:var(--mute)}
 .idea{background:var(--goldbg);border-color:var(--gold)}
@@ -73,7 +73,7 @@ th{background:var(--tint);font-weight:600;white-space:nowrap}
 tr:last-child td{border-bottom:0}
 table.d td{font-family:"JetBrains Mono",ui-monospace,monospace;font-size:13px;white-space:nowrap}
 td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
-.tcap{font-family:"Space Grotesk";font-weight:700;font-size:15px;margin:0 0 6px;display:flex;gap:8px;align-items:baseline;flex-wrap:wrap}
+.tcap{font-family:"Space Grotesk",Inter,sans-serif;font-weight:700;font-size:15px;margin:0 0 6px;display:flex;gap:8px;align-items:baseline;flex-wrap:wrap}
 .tcap small{font-family:Inter;font-weight:400;color:var(--mute);font-size:13px}
 td.r,span.r{background:var(--pinkbg);color:light-dark(#9c1640,#ff9ec0)}   /* valor repetit o problemàtic */
 td.g,span.g{background:var(--goldbg)}                                    /* valor destacat */
@@ -87,7 +87,7 @@ th.fk::after{content:" ↗";color:var(--mute);font-style:normal}
 /* esquema relacional en línia: R(<u>a</u>, b, <i>c</i>) */
 .esq{font-family:"JetBrains Mono",ui-monospace,monospace;font-size:14.5px;background:var(--tint);border-radius:10px;padding:12px 16px;margin:0 0 16px;line-height:1.9;overflow-x:auto}
 .esq div{white-space:nowrap}
-.esq b{font-family:"Space Grotesk";font-size:15.5px}
+.esq b{font-family:"Space Grotesk",Inter,sans-serif;font-size:15.5px}
 .esq u{text-decoration-thickness:2px;text-underline-offset:3px}
 .esq i{font-style:normal;border-bottom:2px dashed var(--goldink)}
 .esq .ref{color:var(--mute);font-size:13px}
@@ -120,7 +120,7 @@ body{counter-reset:fig}
 /* passos numerats */
 .passos{counter-reset:pas;list-style:none;padding:0!important}
 .passos>li{counter-increment:pas;position:relative;padding-left:46px;margin-bottom:14px}
-.passos>li::before{content:counter(pas);position:absolute;left:0;top:0;width:32px;height:32px;border-radius:10px;background:var(--gold);color:var(--navy);display:grid;place-items:center;font:700 16px "Space Grotesk"}
+.passos>li::before{content:counter(pas);position:absolute;left:0;top:0;width:32px;height:32px;border-radius:10px;background:var(--gold);color:var(--navy);display:grid;place-items:center;font:700 16px "Space Grotesk",Inter,sans-serif}
 
 /* exercicis */
 .ex{border:1px solid var(--line);border-radius:12px;padding:14px 16px 4px;margin:0 0 16px;background:var(--card)}
@@ -160,3 +160,32 @@ details.sol[open] summary{margin-bottom:8px}
   figure,.box,.tw,.esq{break-inside:avoid}
   table{font-size:9pt}table.d td{font-size:8.5pt}
 }
+
+/* text justificat (les cel·les de taula, el codi i els títols no) */
+article p,article li,.box p,.top .lead,figcaption{text-align:justify;hyphens:auto;-webkit-hyphens:auto;overflow-wrap:break-word}
+td p,td li,th p{text-align:left;hyphens:manual}
+
+/* preguntes tipus test */
+.test{border:1px solid var(--line);border-left:5px solid #6b5bd6;border-radius:12px;padding:14px 16px 12px;margin:22px 0 24px;background:light-dark(#f6f4ff,#17162c)}
+.test>.tq-h{display:flex;gap:8px;align-items:baseline;flex-wrap:wrap;font-family:"Space Grotesk",Inter,sans-serif;font-size:14px;text-transform:uppercase;letter-spacing:.05em;color:light-dark(#4a3db0,#b9b0ff);margin-bottom:6px}
+.test>.tq-h .tq-t{font-weight:700}.test>.tq-h .tq-k{font-family:Inter;text-transform:none;letter-spacing:0;font-size:13px;color:var(--mute)}
+.test .q{margin:0 0 10px;font-weight:600}
+.test .q+pre,.test .q+.tw,.test .q+.esq{margin-bottom:12px}
+.test fieldset{border:0;margin:0;padding:0}
+.test legend{position:absolute;left:-9999px}
+.test label{display:flex;gap:10px;align-items:flex-start;padding:9px 12px;margin:0 0 7px;border:1px solid var(--line);border-radius:10px;background:var(--card);cursor:pointer;text-align:left;line-height:1.45;min-height:44px}
+.test label:hover{border-color:#6b5bd6}
+.test label input{margin:3px 0 0;flex:none;width:18px;height:18px;accent-color:#6b5bd6}
+.test label .ll{font-weight:700;flex:none;width:18px}
+.test label.sel{border-color:#6b5bd6;box-shadow:0 0 0 1px #6b5bd6}
+.test label.bo{border-color:var(--green);background:var(--greenbg);box-shadow:0 0 0 1px var(--green)}
+.test label.mal{border-color:var(--pink);background:var(--pinkbg)}
+.test .tq-b{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:4px}
+.test button{font:600 15px Inter,sans-serif;min-height:44px;padding:0 16px;border-radius:10px;border:1px solid #6b5bd6;background:#6b5bd6;color:#fff;cursor:pointer}
+.test button.sec{background:transparent;color:inherit;border-color:var(--line)}
+.test button:disabled{opacity:.5;cursor:default}
+.test .tq-r{font-weight:600}.test .tq-r.bo{color:var(--green)}.test .tq-r.mal{color:var(--pink)}
+.test .exp{margin-top:10px;padding:10px 12px;border-radius:10px;background:var(--card);border:1px dashed var(--line)}
+.test .exp p:last-child{margin-bottom:0}
+.test .esq{margin:0 0 12px}
+@media print{.test button,.test .tq-b{display:none}.test .exp{display:none!important}}

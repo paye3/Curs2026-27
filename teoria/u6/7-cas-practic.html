@@ -135,6 +135,17 @@ FROM stg_excursions;</pre>
 
 <p>Aquests números ja anticipen el disseny. Les dades de 12 excursions estan escrites 125 vegades (factor de repetició superior a 10); les de 6 guies, també 125 vegades; les de 49 clients, 125 vegades. Hi ha molta redundància, que la normalització eliminarà.</p>
 
+<div class="test" data-k="0">
+<p class="q">Per què el CSV es carrega primer en una taula provisional amb columnes de text?</p>
+<ol class="op">
+<li>Per no perdre ni alterar cap valor abans d'analitzar-lo</li>
+<li>Perquè LOAD DATA només pot carregar columnes de text</li>
+<li>Perquè les taules provisionals no ocupen gens d'espai al disc</li>
+<li>Perquè així ja queda normalitzat sense fer res més</li>
+</ol>
+<div class="exp"><p>Si es carrega directament a columnes amb tipus, els valors estranys es poden convertir o truncar sense avís. A la taula provisional es poden inspeccionar i netejar abans de repartir-los.</p></div>
+</div>
+
 <h2 id="s7-2">7.2. Analitzar-ne les dependències i dissenyar l'esquema en 3FN</h2>
 
 <h3 id="s7-2-df">Dependències a partir de les regles del negoci</h3>
@@ -173,6 +184,17 @@ HAVING COUNT(*) &gt; 1;</pre>
 </div>
 <figcaption>Dependències de la taula plana, simplificades: data_reserva es comporta com dni_client; email_client com nom_client; zona i durada_h com nom_excursio; telefon_guia com nom_guia; places i preu_placa com codi_excursio (depenen de tota la clau). Hi ha una dependència parcial i quatre transitives.</figcaption>
 </figure>
+
+<div class="test" data-k="a">
+<p class="q">Com es troba la clau de la taula plana del cas pràctic?</p>
+<ol class="op">
+<li>Triant sempre la primera columna que apareix al fitxer CSV</li>
+<li>Afegint sempre una columna AUTO_INCREMENT nova</li>
+<li>Agafant la columna que té els valors més llargs de totes</li>
+<li>A partir de les dependències de les regles del negoci</li>
+</ol>
+<div class="exp"><p>La clau surt de les dependències: és el conjunt mínim d'atributs que, pel tancament, determina tots els altres. Després es comprova amb les dades.</p></div>
+</div>
 
 <h3 id="s7-2-perfil">Contrastar les dependències amb les dades</h3>
 
@@ -301,6 +323,17 @@ WHERE dni_client = '35555495W';</pre>
 <p>Com dèiem a l'apartat 3.2, la normalització fa aflorar les incoherències. És molt millor trobar-les aquí que no pas descobrir-les mesos després en un informe.</p>
 </div>
 
+<div class="test" data-tipus="practica" data-k="g">
+<p class="q">Al CSV, el mateix client surt com «Pau Serra» i «PAU SERRA » amb el mateix DNI. Què cal fer abans de repartir les dades?</p>
+<ol class="op">
+<li>Crear dos clients diferents amb el mateix DNI</li>
+<li>Descartar totes les files d'aquest client</li>
+<li>Unificar els noms a la taula provisional</li>
+<li>Canviar el DNI d'una de les dues versions</li>
+</ol>
+<div class="exp"><p>És un problema de qualitat: el perfil de dependències el detecta com a contraexemple de <code>dni → nom</code>. Es neteja a la taula provisional (per exemple, amb <code>TRIM</code> i majúscules coherents) i després es reparteix.</p></div>
+</div>
+
 <h3 id="s7-2-disseny">Disseny de l'esquema en 3FN</h3>
 
 <p>Apliquem el mètode de l'apartat 4.1 sobre les dependències confirmades:</p>
@@ -357,6 +390,17 @@ WHERE dni_client = '35555495W';</pre>
 </figure>
 
 <p>Hi ha un detall de disseny que val la pena comentar: <code>Linia_Reserva</code> té la parella <code>(codi_excursio, data_excursio)</code> com a <strong>clau forana composta</strong> cap a <code>Sortida</code>. No apunta a <code>Excursio</code> directament, perquè el que es reserva no és «una excursió» sinó «una sortida concreta». Gràcies a això, l'SGBD impedirà reservar una excursió un dia que no surt, i el guia de cada línia s'obté sempre de la sortida (no es pot contradir).</p>
+
+<div class="test" data-k="l">
+<p class="q">En l'esquema final en 3FN, on va cada dada?</p>
+<ol class="op">
+<li>A la taula del tema del qual depèn</li>
+<li>A la taula que té més columnes de text</li>
+<li>A la taula on s'hagi de consultar més</li>
+<li>A totes les taules on pugui ser útil</li>
+</ol>
+<div class="exp"><p>Cada fet es guarda una sola vegada, a la taula de la seva clau («la clau, tota la clau i res més que la clau»).</p></div>
+</div>
 
 <h2 id="s7-3">7.3. Crear les taules i repartir les dades amb INSERT ... SELECT DISTINCT i JOIN</h2>
 
@@ -486,6 +530,17 @@ UNION ALL SELECT 'Linia_Reserva', COUNT(*) FROM Linia_Reserva;</pre>
 
 <p>Els recomptes coincideixen exactament amb els <code>COUNT(DISTINCT ...)</code> que vam fer en carregar el fitxer (apartat 7.1). És la primera senyal que el repartiment és correcte.</p>
 
+<div class="test" data-tipus="practica" data-k="t">
+<p class="q">Quina sentència omple la taula <code>Client</code> a partir de la taula provisional <code>tmp</code>?</p>
+<ol class="op">
+<li><code>INSERT INTO Client SELECT dni, nom FROM tmp GROUP BY nom</code></li>
+<li><code>INSERT INTO Client SELECT DISTINCT dni, nom FROM tmp</code></li>
+<li><code>INSERT INTO tmp SELECT DISTINCT dni, nom FROM Client</code></li>
+<li><code>UPDATE Client SET dni = tmp.dni, nom = tmp.nom FROM tmp</code></li>
+</ol>
+<div class="exp"><p><code>SELECT DISTINCT</code> treu les repeticions de la taula plana, de manera que cada client s'insereix una sola vegada. Si un mateix DNI encara surt amb dos noms, la clau primària ho rebutjarà: senyal que falta netejar.</p></div>
+</div>
+
 <h3 id="s7-3-variant">Variant: claus artificials i UPDATE ... JOIN</h3>
 
 <p>En aquest cas, totes les entitats ja tenien un codi natural al fitxer (DNI, codi d'excursió, codi de guia). Quan no és així (per exemple, si el fitxer només tingués el nom de la zona i volguéssim una taula <code>Zona</code> amb una clau numèrica), el patró és el de l'apartat 3.3: crear la taula amb <code>AUTO_INCREMENT</code>, omplir-la amb <code>SELECT DISTINCT</code> i obtenir la clau per a les altres taules amb un <code>JOIN</code> pel valor natural:</p>
@@ -581,6 +636,17 @@ ORDER BY persones DESC;</pre>
 
 <p>(La columna <code>sortides</code> compta les sortides que han tingut almenys una reserva.) A més, si l'empresa també necessita el full pla de sempre, es pot crear una vista amb el <code>JOIN</code> de la verificació i l'import calculat (<code>l.places * l.preu_placa AS import</code>), tal com vam fer a l'apartat 1.3.</p>
 
+<div class="test" data-tipus="practica" data-k="11">
+<p class="q">Com es comprova que repartir les dades no n'ha perdut ni n'ha afegit cap?</p>
+<ol class="op">
+<li>Comptant que cada taula nova tingui les mateixes files que la plana</li>
+<li>Mirant que cap taula nova tingui cap valor NULL a cap columna</li>
+<li>Reconstruint la taula amb JOIN i comparant-la amb la provisional</li>
+<li>Comprovant que les claus primàries siguin totes AUTO_INCREMENT</li>
+</ol>
+<div class="exp"><p>La reconstrucció amb <code>JOIN</code> ha de donar exactament les mateixes files que la taula provisional (per exemple, comparant recomptes i fent un <code>EXCEPT</code> o <code>NOT EXISTS</code> en tots dos sentits).</p></div>
+</div>
+
 <h3 id="s7-4-exportar">Exportar el resultat amb mysqldump</h3>
 
 <p>Finalment, generem la còpia en SQL per al servidor de l'empresa. No hi volem la taula provisional, que era una eina de treball; l'opció <code>--ignore-table</code> l'exclou (també es podria esborrar abans amb <code>DROP TABLE stg_excursions</code>):</p>
@@ -646,6 +712,17 @@ DROP TABLE stg_excursions;</pre>
 <tr><td>No verificar</td><td>Tuples espúries o files perdudes que ningú no detecta</td><td><code>EXCEPT</code> en els dos sentits i totals de control</td></tr>
 </tbody></table></div>
 
+<div class="test" data-k="19">
+<p class="q">Per què és bona idea deixar tota la migració en un sol script SQL?</p>
+<ol class="op">
+<li>Perquè els scripts SQL s'executen més ràpid que les ordres</li>
+<li>Perquè així no cal fer cap còpia de seguretat del resultat</li>
+<li>Perquè MySQL només accepta migracions escrites en un fitxer</li>
+<li>Perquè es pot tornar a executar si arriben dades noves</li>
+</ol>
+<div class="exp"><p>Un script reproduïble documenta el procés i permet repetir-lo de principi a fi, per exemple quan l'empresa envia una versió nova del fitxer.</p></div>
+</div>
+
 <h2 id="s7-resum">Resum del procés</h2>
 
 <div class="tw"><table>
@@ -657,55 +734,7 @@ DROP TABLE stg_excursions;</pre>
 <tr><td>7.4 Verificar i exportar</td><td>Comprovar sense pèrdua; quadrar totals; provar restriccions; exportar sense taules de treball</td><td><code>EXCEPT</code>, <code>SUM</code>, <code>mysqldump --ignore-table</code></td></tr>
 </tbody></table></div>
 
-<h2 id="s7-exercicis">Exercicis</h2>
-
-<div class="ex">
-<h4><span>Exercici 7.1</span><span class="lv">Ampliar el cas</span></h4>
-<p>L'empresa ens diu que també vol guardar l'hotel on s'allotja el client en cada reserva (pot ser diferent en cada reserva) i la ciutat de l'hotel. Si el fitxer tingués les columnes <code>hotel</code> i <code>ciutat_hotel</code>, com canviaria l'esquema?</p>
-<details class="sol"><summary>Mostra la solució</summary>
-<p>Dependències noves: <code>num_reserva → hotel</code> (l'hotel depèn de la reserva, no del client) i <code>hotel → ciutat_hotel</code>. Es crea <code>Hotel(codi_hotel, nom, ciutat)</code> i s'afegeix <code>codi_hotel</code> com a clau forana a <code>Reserva</code>. Si el fitxer només porta el nom de l'hotel, es fa servir el patró de clau artificial i <code>JOIN</code> pel nom. Si els hotels són els de la cadena hotelera, encara millor: la clau forana apuntaria a la taula <code>Hotels</code> existent.</p>
-</details>
-</div>
-
-<div class="ex">
-<h4><span>Exercici 7.2</span><span class="lv">Una vista per a l'empresa</span></h4>
-<p>Crea una vista <code>v_reserves</code> que torni a mostrar el full pla original, amb l'import calculat i les dates en format <code>dd/mm/aaaa</code>.</p>
-<details class="sol"><summary>Mostra la solució</summary>
-<pre class="sql">CREATE VIEW v_reserves AS
-SELECT l.num_reserva, DATE_FORMAT(r.data_reserva, '%d/%m/%Y') AS data_reserva,
-       c.dni AS dni_client, c.nom AS nom_client, c.email AS email_client,
-       l.num_linia, e.codi_excursio, e.nom AS nom_excursio, e.zona, e.durada_h,
-       g.codi_guia, g.nom AS nom_guia, g.telefon AS telefon_guia,
-       DATE_FORMAT(l.data_excursio, '%d/%m/%Y') AS data_excursio,
-       l.places, l.preu_placa, l.places * l.preu_placa AS import
-FROM Linia_Reserva l
-JOIN Reserva  r ON r.num_reserva   = l.num_reserva
-JOIN Client   c ON c.dni           = r.dni_client
-JOIN Excursio e ON e.codi_excursio = l.codi_excursio
-JOIN Sortida  s ON s.codi_excursio = l.codi_excursio AND s.data_excursio = l.data_excursio
-JOIN Guia     g ON g.codi_guia     = s.codi_guia;</pre>
-</details>
-</div>
-
-<div class="ex">
-<h4><span>Exercici 7.3</span><span class="lv">Exportar un informe</span></h4>
-<p>Exporta a CSV, amb punt i coma i capçalera, la facturació per zona i mes (zona, any-mes, nombre de línies, places i import), per obrir-la amb un full de càlcul.</p>
-<details class="sol"><summary>Mostra la solució</summary>
-<pre class="sql">SELECT 'zona', 'mes', 'linies', 'places', 'import'
-UNION ALL
-(SELECT e.zona, DATE_FORMAT(l.data_excursio, '%Y-%m'), COUNT(*), SUM(l.places),
-        REPLACE(SUM(l.places * l.preu_placa), '.', ',')
- FROM Linia_Reserva l JOIN Excursio e ON e.codi_excursio = l.codi_excursio
- GROUP BY e.zona, DATE_FORMAT(l.data_excursio, '%Y-%m')
- ORDER BY e.zona, 2)
-INTO OUTFILE '/var/lib/mysql-files/facturacio_zones.csv'
-  CHARACTER SET utf8mb4
-  FIELDS TERMINATED BY ';' OPTIONALLY ENCLOSED BY '"'
-  LINES TERMINATED BY '\n';</pre>
-</details>
-</div>
-
-<p>Amb aquest cas pràctic hem recorregut tot el tema. L'apartat 8 en fa un resum, proposa exercicis de consolidació i planteja la pràctica avaluable.</p>
+<p>Amb aquest cas pràctic hem recorregut tot el tema. L'apartat 8 en fa un resum i proposa preguntes de repàs de tot el tema.</p>
 
 <nav class="pager" id="pager" aria-label="Apartats del tema"></nav>
 </article>

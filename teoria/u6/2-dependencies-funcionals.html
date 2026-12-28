@@ -99,6 +99,18 @@
 <p>Una sola parella de files que coincideixi en <code>X</code> i difereixi en <code>Y</code> demostra que <code>X → Y</code> <em>no</em> es compleix. En canvi, que les dades actuals compleixin <code>X → Y</code> no demostra que la dependència existeixi: pot ser una coincidència de les dades d'avui. Que a la taula ara mateix no hi hagi dos alumnes amb el mateix nom no fa que <code>alumne → dni</code> sigui una dependència de l'esquema. Les dependències funcionals surten del <strong>significat</strong> de les dades i de les <strong>regles del negoci</strong>; les dades només serveixen per detectar errors o per confirmar sospites (ho farem a l'apartat 2.4).</p>
 </div>
 
+<div class="test" data-tipus="practica" data-k="2">
+<p class="q">En aquesta extensió de dades, quina dependència queda <strong>desmentida</strong>?</p>
+<div class="tw"><table class="d"><thead><tr><th>codi_modul</th><th>modul</th><th>professor</th><th>hores</th></tr></thead><tbody><tr><td>0484</td><td>Bases de dades</td><td>Marta Vidal</td><td>198</td></tr><tr><td>0485</td><td>Programació</td><td>Joan Ferrer</td><td>264</td></tr><tr><td>0484</td><td>Bases de dades</td><td>Aina Roig</td><td>198</td></tr><tr><td>0483</td><td>Sistemes informàtics</td><td>Biel Mas</td><td>198</td></tr></tbody></table></div>
+<ol class="op">
+<li><code>modul → hores, codi_modul</code></li>
+<li><code>codi_modul → hores, modul</code></li>
+<li><code>codi_modul → professor</code></li>
+<li><code>modul → codi_modul</code></li>
+</ol>
+<div class="exp"><p>El mòdul 0484 surt amb dos professors diferents: n'hi ha prou amb un contraexemple per desmentir una dependència. Les altres es compleixen en aquestes files (cosa que no les demostra: les dades només poden desmentir).</p></div>
+</div>
+
 <h3 id="s2-1-notacio">Convencions de notació</h3>
 
 <p>En la literatura i en aquest tema farem servir aquestes convencions:</p>
@@ -163,6 +175,17 @@
 
 <p>Fer aquestes deduccions a mà és pesat. A la pràctica, en lloc d'aplicar axiomes un per un, es fa servir un algorisme molt més eficient: el càlcul del tancament.</p>
 
+<div class="test" data-k="8">
+<p class="q">Si sabem que <code>A → B</code> i <code>B → C</code>, quin axioma d'Armstrong ens permet afirmar <code>A → C</code>?</p>
+<ol class="op">
+<li>Augmentació</li>
+<li>Transitivitat</li>
+<li>Reflexivitat</li>
+<li>Descomposició</li>
+</ol>
+<div class="exp"><p>La <strong>transitivitat</strong> encadena dependències. La reflexivitat dona les trivials (si Y ⊆ X, X → Y) i l'augmentació afegeix el mateix atribut als dos costats.</p></div>
+</div>
+
 <h3 id="s2-1-tancament">El tancament d'un conjunt d'atributs</h3>
 
 <div class="box def"><b>Definició</b>
@@ -214,6 +237,17 @@
 
 <p>Per treballar còmodament es busca un <dfn>recobriment mínim</dfn> (o canònic): un conjunt equivalent en què (1) cada part dreta té un sol atribut, (2) cap determinant té atributs sobrers (<em>atributs estranys</em>) i (3) no hi ha cap dependència que es pugui deduir de les altres. Per exemple, si ens donen <code>{ AB → C, A → C }</code>, l'atribut <code>B</code> és estrany a la primera dependència (ja n'hi ha prou amb <code>A</code>), i el recobriment mínim és simplement <code>{ A → C }</code>. No cal que domineu l'algorisme complet per a aquest curs, però sí la idea: abans de normalitzar convé eliminar dependències redundants i determinants massa grans, perquè altrament podríeu crear taules innecessàries.</p>
 
+<div class="test" data-tipus="practica" data-k="g">
+<p class="q">A <code>R(A, B, C, D, E, F)</code>, amb les dependències <code>A → B</code>, <code>B → C</code> i <code>C, D → E</code>, quin és el tancament <code>{A, D}⁺</code>?</p>
+<ol class="op">
+<li><code>{A, B, D, E, F}</code></li>
+<li><code>{A, B, C, D, F}</code></li>
+<li><code>{A, B, C, D, E}</code></li>
+<li><code>{A, B, C, D, E, F}</code></li>
+</ol>
+<div class="exp"><p>Partim de {A, D}. Amb A → B afegim B; amb B → C afegim C; ara tenim C i D, i C, D → E afegeix E. Cap dependència no dona F, per tant {A, D} <strong>no</strong> és superclau de R: caldria afegir-hi F.</p></div>
+</div>
+
 <h2 id="s2-2">2.2. Dependència completa, parcial i transitiva</h2>
 
 <p>No totes les dependències funcionals són igual de problemàtiques. Les formes normals classifiquen les dependències segons la relació que tenen amb la clau, i distingeixen tres tipus que cal saber reconèixer a simple vista.</p>
@@ -262,6 +296,17 @@
 <figcaption>Una relació de mòduls que conservés el despatx. El despatx depèn de la clau només a través del professor (dependència transitiva, en rosa).</figcaption>
 </figure>
 
+<div class="test" data-k="l">
+<p class="q">A <code>MATRICULES(<u>dni, codi_modul</u>, alumne, modul, nota)</code>, com és la dependència <code>dni, codi_modul → alumne</code>?</p>
+<ol class="op">
+<li>Parcial, perquè n'hi ha prou amb el dni</li>
+<li>Completa, perquè necessita tota la clau</li>
+<li>Transitiva, perquè passa pel codi_modul</li>
+<li>Trivial, perquè alumne forma part de la clau</li>
+</ol>
+<div class="exp"><p>El nom de l'alumne depèn només del <code>dni</code>, que és una part de la clau. Per tant, la dependència respecte de la clau completa és <strong>parcial</strong>. En canvi, <code>nota</code> sí que depèn de forma completa de tota la clau.</p></div>
+</div>
+
 <h3 id="s2-2-hotel">Exemples a la base de dades de l'hotel</h3>
 
 <p>Fem el mateix exercici amb taules reals de la cadena hotelera. Considerem la taula <code>Reserves_Serveis(codi_reserva, codi_servei, quantitat, preu_unitari, import_total)</code>, amb clau primària <code>(codi_reserva, codi_servei)</code>:</p>
@@ -284,6 +329,17 @@
 <tr><td><strong>Parcial</strong></td><td>Depèn d'una part de la clau</td><td><code>dni, codi_modul → alumne</code></td><td>Repetició per cada valor de l'altra part de la clau</td><td>2FN</td></tr>
 <tr><td><strong>Transitiva</strong></td><td>Depèn de la clau a través d'un atribut no clau</td><td><code>codi_modul → despatx</code></td><td>Repetició per cada fila que comparteix l'atribut intermedi</td><td>3FN</td></tr>
 </tbody></table></div>
+
+<div class="test" data-k="t">
+<p class="q">Quan diem que una dependència <code>A → C</code> és <strong>transitiva</strong>?</p>
+<ol class="op">
+<li>Quan el determinant és una part de la clau</li>
+<li>Quan es dedueix d'A → B i B → C amb B no clau</li>
+<li>Quan l'atribut de la dreta també és a l'esquerra</li>
+<li>Quan depèn de dos atributs alhora de la taula</li>
+</ol>
+<div class="exp"><p>Una dependència transitiva passa per un atribut intermedi B que no és clau (ni la determina): A → B → C. És el tipus de dependència que elimina la 3FN.</p></div>
+</div>
 
 <h2 id="s2-3">2.3. Repàs de claus: candidata, primària i forana; atributs principals i no principals</h2>
 
@@ -398,6 +454,17 @@ FROM Clients;</pre>
 </tbody></table></div>
 
 <p>HORARI té tres claus candidates: <code>(grup, dia, hora)</code>, <code>(aula, dia, hora)</code> i <code>(professor, dia, hora)</code>. Els atributs principals són <code>grup</code>, <code>dia</code>, <code>hora</code>, <code>aula</code> i <code>professor</code>; l'únic no principal és <code>modul</code>. Guardeu aquest exemple: a l'apartat 3.4 veurem que la dependència <code>grup, modul → professor</code> fa que HORARI compleixi la 3FN però no la forma normal de Boyce-Codd.</p>
+
+<div class="test" data-k="12">
+<p class="q">Què és un atribut <strong>principal</strong>?</p>
+<ol class="op">
+<li>El que forma part només de la clau primària</li>
+<li>El que té una restricció de tipus NOT NULL</li>
+<li>El que apareix com a clau forana en una taula</li>
+<li>El que forma part d'alguna clau candidata</li>
+</ol>
+<div class="exp"><p>Un atribut és principal si pertany a <em>alguna</em> clau candidata, sigui o no la primària. La distinció és important per a la 3FN.</p></div>
+</div>
 
 <h2 id="s2-4">2.4. Com detectar dependències a partir de les regles del negoci, i comprovar-les amb GROUP BY i HAVING</h2>
 
@@ -565,6 +632,17 @@ WHERE a.table_schema = DATABASE() AND a.table_name = 'MATRICULES';</pre>
 <li><strong>Classifica les dependències</strong> (completes, parcials, transitives) i passa a l'apartat 3.</li>
 </ol>
 
+<div class="test" data-tipus="practica" data-k="17">
+<p class="q">Volem comprovar amb SQL si a la taula <code>T</code> es compleix <code>codi_modul → professor</code>. Quina consulta retorna els contraexemples?</p>
+<ol class="op">
+<li><code>GROUP BY professor HAVING COUNT(DISTINCT codi_modul) &gt; 1</code></li>
+<li><code>GROUP BY codi_modul HAVING COUNT(DISTINCT professor) &gt; 1</code></li>
+<li><code>GROUP BY codi_modul HAVING COUNT(professor) &gt; 1</code></li>
+<li><code>GROUP BY codi_modul, professor HAVING COUNT(*) &gt; 1</code></li>
+</ol>
+<div class="exp"><p>Agrupem pel determinant i comptem quants valors <em>diferents</em> té l'atribut de la dreta. Si algun grup en té més d'un, la dependència no es compleix. Compte: <code>COUNT(DISTINCT)</code> no compta els <code>NULL</code>.</p></div>
+</div>
+
 <h2 id="s2-resum">Resum de l'apartat</h2>
 
 <div class="box ok"><b>Recorda</b>
@@ -577,70 +655,6 @@ WHERE a.table_schema = DATABASE() AND a.table_name = 'MATRICULES';</pre>
 <li>Atribut <strong>principal</strong>: forma part d'alguna clau candidata. Les claus alternatives es declaren amb <code>UNIQUE</code>. Una clau artificial no elimina cap dependència.</li>
 <li>Comprovació amb SQL: <code>GROUP BY X HAVING COUNT(DISTINCT Y) &gt; 1</code>, o bé <code>COUNT(DISTINCT X) = COUNT(DISTINCT X, Y)</code>. Compte amb els <code>NULL</code>.</li>
 </ul>
-</div>
-
-<h2 id="s2-exercicis">Exercicis</h2>
-
-<div class="ex">
-<h4><span>Exercici 2.1</span><span class="lv">Llegir dependències</span></h4>
-<p>Donada aquesta extensió de la relació <code>R(A, B, C, D)</code>, digues quines d'aquestes dependències <em>no</em> es compleixen segur: <code>A → B</code>, <code>B → A</code>, <code>C → D</code>, <code>AB → D</code>, <code>D → C</code>.</p>
-<div class="tw"><table class="d"><thead><tr><th>A</th><th>B</th><th>C</th><th>D</th></tr></thead><tbody>
-<tr><td>a1</td><td>b1</td><td>c1</td><td>d1</td></tr><tr><td>a1</td><td>b1</td><td>c2</td><td>d2</td></tr>
-<tr><td>a2</td><td>b1</td><td>c1</td><td>d1</td></tr><tr><td>a3</td><td>b2</td><td>c3</td><td>d1</td></tr>
-</tbody></table></div>
-<details class="sol"><summary>Mostra la solució</summary>
-<p><code>A → B</code>: les dues files amb a1 tenen b1; <strong>no es refuta</strong>. <code>B → A</code>: b1 apareix amb a1 i a2; <strong>no es compleix</strong>. <code>C → D</code>: c1 apareix dues vegades, sempre amb d1; <strong>no es refuta</strong>. <code>AB → D</code>: (a1, b1) apareix amb d1 i d2; <strong>no es compleix</strong>. <code>D → C</code>: d1 apareix amb c1 i c3; <strong>no es compleix</strong>. Les que «no es refuten» no queden demostrades: només sabem que aquestes quatre files no les contradiuen.</p>
-</details>
-</div>
-
-<div class="ex">
-<h4><span>Exercici 2.2</span><span class="lv">Tancament i claus</span></h4>
-<p>Sigui <code>R(A, B, C, D, E, G)</code> amb <code>F = { A → B, BC → D, D → E, E → A, AG → C }</code>. Calcula <code>{A, G}⁺</code> i <code>{C, E}⁺</code>, i troba totes les claus candidates.</p>
-<details class="sol"><summary>Mostra la solució</summary>
-<p><code>{A, G}⁺</code>: A, G → (A → B) B → (AG → C) C → (BC → D) D → (D → E) E. Resultat: <code>{A, B, C, D, E, G}</code>; <strong>AG és superclau</strong>, i és mínima perquè <code>{A}⁺ = {A, B}</code> i <code>{G}⁺ = {G}</code>.</p>
-<p><code>{C, E}⁺</code>: C, E → (E → A) A → (A → B) B → (BC → D) D. Resultat: <code>{A, B, C, D, E}</code>; falta G.</p>
-<p>Claus: <code>G</code> no apareix mai a la dreta, per tant és a totes les claus. Provem G amb cada atribut: <code>AG</code> sí (vist). <code>EG</code>: E → A, A → B, AG → C, BC → D: tots → <strong>clau</strong>. <code>DG</code>: D → E → A → B, AG → C: tots → <strong>clau</strong>. <code>BG</code>: {B, G}, no s'aplica res → no. <code>CG</code>: {C, G}, no s'aplica res → no. Combinacions de tres amb G que no continguin cap de les anteriors: <code>BCG</code>: BC → D → E → A: tots → <strong>clau</strong>. Claus candidates: <code>AG</code>, <code>DG</code>, <code>EG</code>, <code>BCG</code>.</p>
-</details>
-</div>
-
-<div class="ex">
-<h4><span>Exercici 2.3</span><span class="lv">Classificar dependències</span></h4>
-<p>La relació <code>LINIA_COMANDA(num_comanda, num_linia, data_comanda, codi_client, nom_client, codi_producte, descripcio, quantitat)</code> té clau <code>(num_comanda, num_linia)</code>. Escriu les dependències que creus que es compleixen i classifica-les respecte de la clau.</p>
-<details class="sol"><summary>Mostra la solució</summary>
-<ul>
-<li><code>num_comanda, num_linia → codi_producte, quantitat</code>: completes (cada línia té un producte i una quantitat).</li>
-<li><code>num_comanda → data_comanda, codi_client</code>: parcials (depenen només del número de comanda).</li>
-<li><code>codi_client → nom_client</code>: amb <code>num_comanda → codi_client</code>, fa que <code>nom_client</code> depengui de la clau parcialment <em>i</em> transitivament (a través de <code>num_comanda</code> i de <code>codi_client</code>).</li>
-<li><code>codi_producte → descripcio</code>: transitiva (clau → codi_producte → descripcio).</li>
-</ul>
-</details>
-</div>
-
-<div class="ex">
-<h4><span>Exercici 2.4</span><span class="lv">Regles del negoci</span></h4>
-<p>Una empresa de lloguer de cotxes explica: «Cada cotxe té una matrícula i un número de bastidor únics. Cada cotxe és d'un model, i el model determina la marca i el nombre de places. Un client pot llogar diversos cotxes, però un cotxe només el pot tenir un client en una data concreta. El preu del lloguer depèn del model i de la temporada.» Escriu les dependències funcionals i indica les claus candidates de <code>Cotxe(matricula, bastidor, model, marca, places)</code>.</p>
-<details class="sol"><summary>Mostra la solució</summary>
-<p><code>matricula → bastidor, model</code>; <code>bastidor → matricula</code>; <code>model → marca, places</code>; <code>matricula, data → client</code>; <code>model, temporada → preu</code>. A <code>Cotxe</code>, les claus candidates són <code>matricula</code> i <code>bastidor</code> (es determinen mútuament). <code>marca</code> i <code>places</code> depenen transitivament de la clau a través de <code>model</code>: caldrà una taula <code>Model(model, marca, places)</code>.</p>
-</details>
-</div>
-
-<div class="ex">
-<h4><span>Exercici 2.5</span><span class="lv">SQL sobre l'hotel</span></h4>
-<p>Escriu les consultes per comprovar, a la base de dades de l'hotel, si es compleixen aquestes dependències: (a) a <code>Empleats</code>, <code>dni → codi_empleat</code>; (b) a <code>Hotels</code>, <code>ciutat → provincia</code>; (c) a <code>Tarifes</code>, <code>codi_hotel, codi_tipus_habitacio, temporada → preu</code>. Interpreta què significaria trobar contraexemples en el cas (c).</p>
-<details class="sol"><summary>Mostra la solució</summary>
-<pre class="sql">-- (a)
-SELECT dni, COUNT(DISTINCT codi_empleat) FROM Empleats
-GROUP BY dni HAVING COUNT(DISTINCT codi_empleat) &gt; 1;
--- (b)
-SELECT ciutat, COUNT(DISTINCT provincia) FROM Hotels
-GROUP BY ciutat HAVING COUNT(DISTINCT provincia) &gt; 1;
--- (c)
-SELECT codi_hotel, codi_tipus_habitacio, temporada, COUNT(DISTINCT preu) AS preus
-FROM Tarifes
-GROUP BY codi_hotel, codi_tipus_habitacio, temporada
-HAVING COUNT(DISTINCT preu) &gt; 1;</pre>
-<p>Si (c) retorna files, vol dir que el preu no depèn només de l'hotel, el tipus i la temporada: la taula té tarifes per a intervals de dates (<code>data_inici</code>, <code>data_fi</code>) i per a dies de la setmana, i el preu pot variar dins d'una mateixa temporada. Per tant, el determinant real inclou les dates. És un bon exemple de com les dades ajuden a descobrir que una regla és més complexa del que semblava.</p>
-</details>
 </div>
 
 <p>Amb les dependències funcionals i les claus ben identificades, ja tenim tot el que cal per definir amb precisió les formes normals. A l'apartat 3 veurem com cada forma normal prohibeix un tipus de dependència problemàtica i com es descompon una relació per complir-la.</p>

@@ -34,9 +34,11 @@ self.CURS = {
         { id: 'exportacio', titol: '5. Exportació de dades', desc: 'Còpia lògica o CSV, MySQL Workbench, mysqldump i SELECT ... INTO OUTFILE.', url: 'teoria/u6/5-exportacio.html' },
         { id: 'importacio', titol: '6. Importació de dades', desc: 'SOURCE, assistent de Workbench, LOAD DATA i problemes típics.', url: 'teoria/u6/6-importacio.html' },
         { id: 'cas-practic', titol: '7. Cas pràctic integrador: del CSV a la 3FN', desc: 'Importar, analitzar, normalitzar, repartir les dades i exportar el resultat.', url: 'teoria/u6/7-cas-practic.html' },
-        { id: 'repas', titol: '8. Repàs i avaluació', desc: 'Resum de les formes normals, exercicis de consolidació i pràctica avaluable.', url: 'teoria/u6/8-repas-i-avaluacio.html' }
+        { id: 'repas', titol: '8. Repàs i avaluació', desc: 'Resum de les formes normals, esquemes de consulta ràpida i preguntes de repàs de tot el tema.', url: 'teoria/u6/8-repas-i-avaluacio.html' }
       ],
-      activitats: []
+      activitats: [
+        { id: 'normalitzar', titol: 'Activitats 1 · Per què normalitzar', desc: '10 activitats visuals sobre la redundància i les anomalies (apartat 6.1), amb experiència i insígnies.', url: 'activitats/u6/normalitzar/', analisi: 'activitats/u6/normalitzar/professor.html' }
+      ]
     },
     { id: 'u7', titol: 'Programació de bases de dades relacionals', teoria: [], activitats: [] },
     { id: 'u8', titol: 'Bases de dades no relacionals', teoria: [], activitats: [] }

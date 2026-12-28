@@ -144,6 +144,7 @@ textarea.raw{width:100%;height:240px;border:0;background:#0a1a2c;color:#e6edf5;f
 .fb.good{background:light-dark(#e3f6ec,#0f3324);border:1px solid var(--green)}
 .fb .xp{font-family:"Space Grotesk";font-size:30px;color:var(--goldink);font-weight:700}
 .fb details{margin-top:10px}.fb summary{cursor:pointer;font-weight:600;min-height:32px}
+#exText,#exNota,.dmlbar span,.fb p,.pista p,#drawerBody p,#drawerBody li{text-align:justify;hyphens:auto}
 .fb pre,.sol pre{background:#0a1a2c;color:#e6edf5;padding:12px;border-radius:10px;font-size:14px;margin:8px 0 0}
 .newbadges{display:flex;flex-wrap:wrap;gap:10px;margin-top:10px}
 .pop{animation:pop .5s ease-out}@keyframes pop{0%{transform:scale(.96);opacity:.4}60%{transform:scale(1.02)}100%{transform:none;opacity:1}}
@@ -295,6 +296,7 @@ textarea.box{min-height:110px;font-family:"JetBrains Mono";font-size:13px}
 
 <script src="config.js"></script>
 <script src="../curs.js"></script>
+<script src="../comu/joc.js"></script>
 <script src="cm.min.js"></script>
 <script src="esquema_info.js"></script>
 <script src="exercicis.js"></script>
@@ -312,10 +314,13 @@ const PLANTES = [
 ];
 const XP_LVL = l => PLANTES[l - 1].xp;
 const XP_TOTAL = EXS.reduce((s, e) => s + XP_LVL(e.lvl), 0);
-const RANKS = [
+// rangs comuns a tot el curs (comu/joc.js): compten l'XP de Hotel SQL i la de les altres activitats
+const RANKS = self.JOC ? self.JOC.RANKS : [
   [0, 'Becari/ària'], [100, 'Mosso/a d\'equipatges'], [300, 'Recepcionista'], [700, 'Conserge'], [1200, 'Cap de recepció'],
   [2000, 'Governant/a'], [3000, 'Sotsdirector/a'], [4500, 'Director/a d\'hotel'], [6000, 'Director/a de cadena']
 ];
+let XP_ALTRES = 0, XP_DETALL = null;   // XP de les altres activitats del curs (es llegeix del servidor en entrar)
+const xpCurs = () => xpOf(S) + XP_ALTRES;
 const countTag = (s, tag) => solvedList(s).filter(e => e.tags.includes(tag)).length;
 const countDml = s => solvedList(s).filter(e => e.tipus === 'dml').length;
 const countOp = (s, op) => solvedList(s).filter(e => e.op === op).length;
@@ -515,10 +520,10 @@ function setBusy(b) { $('runBtn').disabled = b; $('checkBtn').disabled = b; }
 
 /* ================= Render ================= */
 function renderTop() {
-  const xp = xpOf(S), ri = rankOf(xp), next = RANKS[ri + 1];
+  const xp = xpCurs(), ri = rankOf(xp), next = RANKS[ri + 1];
   $('rankName').textContent = RANKS[ri][1];
-  $('xpText').textContent = next ? xp + ' XP · ' + (next[0] - xp) + ' per a ' + next[1] : xp + ' XP · rang màxim';
-  const lo = RANKS[ri][0], hi = next ? next[0] : XP_TOTAL;
+  $('xpText').textContent = (next ? xp + ' XP · ' + (next[0] - xp) + ' per a ' + next[1] : xp + ' XP · rang màxim') + (XP_ALTRES ? ' (amb ' + XP_ALTRES + ' d\'altres activitats)' : '');
+  const lo = RANKS[ri][0], hi = next ? next[0] : lo + 1;
   $('xpFill').style.width = Math.min(100, 100 * (xp - lo) / Math.max(1, hi - lo)) + '%';
   $('rankIcon').innerHTML = '<circle cx="20" cy="20" r="18" fill="#ffc94d"/><text x="20" y="26" text-anchor="middle" font-family="Space Grotesk,sans-serif" font-weight="700" font-size="16" fill="#0a2540">' + (ri + 1) + '</text>';
   $('hello').textContent = S.nom ? 'Hola, ' + S.nom : 'Playground de consultes';
@@ -657,10 +662,10 @@ async function doCheck() {
   if (m.check.ok) {
     addHist(e.id, { t: Date.now(), sql, k: 'check', ok: true, msg: 'Correcte' });
     if (S.solved[e.id]) { showFb('good', 'Correcte!', '<p>Aquesta solució també és vàlida. L\'exercici ja estava resolt.</p>' + solHtml(e)); save(); return; }
-    const xpBefore = xpOf(S), rBefore = rankOf(xpBefore);
+    const xpBefore = xpCurs(), rBefore = rankOf(xpBefore);
     S.solved[e.id] = { t: Date.now(), tries: S.checks[e.id], first: S.checks[e.id] === 1, pistes: pistesVistes(e), secs: (S.temps || {})[e.id] || 0 };
     delete S.skipped[e.id]; S.days[today()] = 1; markDirty(true);
-    const xpAfter = xpOf(S), rAfter = rankOf(xpAfter);
+    const xpAfter = xpCurs(), rAfter = rankOf(xpAfter);
     const nous = BADGES.filter(b => !S.badges[b.id] && b.ok(S));
     nous.forEach(b => { S.badges[b.id] = Date.now(); });
     const nextEx = EXS.find(x => x.n > e.n && !S.solved[x.id]);
@@ -768,15 +773,15 @@ const PANELS = {
     body.querySelectorAll('[data-load]').forEach(b => b.onclick = () => { const [x, h] = list[+b.dataset.load]; closePanel(); if (x.id !== cur().id) { S.cur = x.id; renderEx(); } setSQL(h.sql, true); saveDraft(); });
   }],
   insignies: ['Insígnies i rangs', () => {
-    const xp = xpOf(S), ri = rankOf(xp);
-    return '<div class="stats"><div class="stat"><b>' + Object.keys(S.badges).length + '/' + BADGES.length + '</b><small>insígnies</small></div><div class="stat"><b>' + xp + '</b><small>XP de ' + XP_TOTAL + '</small></div><div class="stat"><b>' + nSolved(S) + '</b><small>resolts de ' + EXS.length + '</small></div></div>' +
+    const xp = xpOf(S), ri = rankOf(xpCurs());
+    return '<div class="stats"><div class="stat"><b>' + Object.keys(S.badges).length + '/' + BADGES.length + '</b><small>insígnies</small></div><div class="stat"><b>' + xp + '</b><small>XP de Hotel SQL (de ' + XP_TOTAL + ')</small></div><div class="stat"><b>' + xpCurs() + '</b><small>XP de tot el curs</small></div><div class="stat"><b>' + nSolved(S) + '</b><small>resolts de ' + EXS.length + '</small></div></div>' +
       '<h3>Insígnies</h3><div class="badges">' + BADGES.map(b => {
         const got = !!S.badges[b.id], [c0, t] = b.p(S), c = got ? t : Math.min(c0, t);
         return '<div class="badge' + (got ? ' got' : ' off') + '">' + badgeSvg(b) + '<b>' + esc(b.nom) + '</b><small>' + esc(b.desc) + '</small>' +
           '<div class="prog" role="progressbar" aria-valuemin="0" aria-valuemax="' + t + '" aria-valuenow="' + c + '" aria-label="' + esc(b.nom) + '"><i style="width:' + (100 * c / t) + '%"></i></div>' +
           '<div class="cnt">' + (got ? 'Aconseguida · ' + esc(when(S.badges[b.id])) : c + '/' + t) + '</div></div>';
       }).join('') + '</div>' +
-      '<h3>Rangs de la carrera hotelera</h3><div class="ranks">' + RANKS.map((r, i) => '<div class="rk' + (i === ri ? ' on' : '') + '"><span>' + (i + 1) + '. ' + esc(r[1]) + '</span><span>' + r[0] + ' XP</span></div>').join('') + '</div>' +
+      '<h3>Rangs del curs</h3><p>El rang es calcula amb l\'experiència de totes les activitats del curs' + (XP_DETALL ? ': ' + Object.entries(XP_DETALL).map(([k, v]) => esc((self.JOC && self.JOC.NOMS[k]) || k) + ' ' + (k === 'hotel-sql' ? xpOf(S) : v) + ' XP').join(' · ') : '') + '.</p><div class="ranks">' + RANKS.map((r, i) => '<div class="rk' + (i === ri ? ' on' : '') + '"><span>' + (i + 1) + '. ' + esc(r[1]) + '</span><span>' + r[0] + ' XP</span></div>').join('') + '</div>' +
       '<h3>Experiència per planta</h3><p>' + PLANTES.map(p => 'Planta ' + p.n + ' (' + esc(p.nom) + '): ' + p.xp + ' XP per exercici').join('<br>') + '</p>';
   }, () => {}],
   progres: ['El teu progrés', () => {
@@ -1001,6 +1006,7 @@ async function openAccount() {
   S.nom = SES.nom || S.nom;
   acctReady = true; writeLocal(); hideLogin(); renderEx();
   sync.lastResum = '';
+  if (self.JOC) self.JOC.xpCurs(API, SES.token).then(x => { if (!x) return; XP_DETALL = x; XP_ALTRES = self.JOC.suma(x, 'hotel-sql'); renderTop(); });
   if (useLocal || !remote) markDirty(true); else { sync.dirty = false; setSync('ok', 'Progrés desat al teu compte'); }
   if (offline) { setSync('err', 'Sense connexió: es desarà més tard'); toast('Sense connexió', 'Treballes amb la còpia d\'aquest ordinador; es desarà al teu compte quan torni la connexió.'); }
   else toast('Hola, ' + (SES.nom || SES.usuari), nSolved(S) + ' exercicis resolts');

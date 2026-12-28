@@ -99,13 +99,27 @@ Una modificació no es desa mai: el navegador l'executa dins una transacció, mi
 
 `hotel-sql/professor.html` té dues vistes: **Per alumne** (el detall inclou, per a cada exercici, l'estat, les comprovacions, el temps actiu i les pistes) i **Per exercici** (estadístiques de la classe: quants hi han treballat, % resolt, mitjanes de comprovacions, temps i pistes, a la primera, encallats i saltats; filtrable per tipus i planta, i amb el detall de cada alumne en fer-hi clic). El temps només compta mentre l'alumne té la pestanya visible i hi ha activitat. Les estadístiques per exercici apareixen quan cada alumne torna a entrar al playground.
 
+## Tema 6: teoria amb preguntes i Activitats 1
+
+Les pàgines de teoria del tema 6 ja no tenen exercicis resolts: tenen preguntes tipus test intercalades (57 en total, moltes de caire pràctic) que es corregeixen al moment i no desen res. La pràctica avaluable no és a la web.
+
+`activitats/u6/normalitzar/` són les **Activitats 1** del tema 6: deu activitats visuals sobre l'apartat 6.1 (taules on es clica, targetes que s'arrosseguen, un formulari, un diagrama E-R…). Surten tancades: les obres al panell (Tema 6 → Activitats → Activitats 1). Es desbloquegen en ordre; cada pas té una pista quan es falla i, després de tres errades, l'opció de veure la solució (amb la meitat d'XP). Donen experiència i deu insígnies pròpies. L'anàlisi per alumne i per activitat és a `activitats/u6/normalitzar/professor.html` (també enllaçada des del panell).
+
+## Experiència i rangs comuns
+
+L'experiència de totes les activitats es suma en un sol rang per a tot el curs (`comu/joc.js`, 13 rangs). El portal mostra a cada alumne el seu rang i l'XP de cada activitat; Hotel SQL i les activitats del tema 6 mostren el rang amb l'XP total.
+
+## Esborrar alumnes
+
+A `hotel-sql/professor.html`, el botó **Esborra** d'un alumne elimina el compte i tots els seus fitxers del repositori privat (progrés i resums de Hotel SQL i de totes les activitats). Demana confirmació i no es pot desfer. Si només vols impedir-li l'entrada, fes servir **Desactiva**. Compte: el repositori privat guarda l'historial de commits, de manera que les versions antigues dels fitxers esborrats hi continuen sent. Si cal eliminar-les del tot, s'ha de netejar l'historial del repositori (o crear-ne un de nou a final de curs).
+
 ## Afegir teoria i activitats
 
 El contingut es declara a `curs.js`: cada element de `teoria` o `activitats` és `{ id, titol, desc, url }`, amb `url` relativa a l'arrel (per exemple `teoria/u1/`). Un element nou surt **tancat** fins que l'obris al panell. No canviïs l'`id` d'un element un cop obert, perquè el panell el reconeix per l'`id`.
 
 ## Actualitzar el servidor
 
-Quan canviï `servidor/worker.js`, a Cloudflare: Worker → *Edit code*, enganxa-hi el contingut de `https://raw.githubusercontent.com/paye3/Curs2026-27/main/servidor/worker.js` i prem **Deploy**. Les variables es mantenen. `…/api/ping` mostra la versió (ara `1.1`).
+Quan canviï `servidor/worker.js`, a Cloudflare: Worker → *Edit code*, enganxa-hi el contingut de `https://raw.githubusercontent.com/paye3/Curs2026-27/main/servidor/worker.js` i prem **Deploy**. Les variables es mantenen. `…/api/ping` mostra la versió (ara `1.2`: afegeix el progrés de les activitats noves, l'experiència comuna i l'opció d'esborrar alumnes).
 
 ## Per a l'alumnat
 

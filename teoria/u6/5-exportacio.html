@@ -114,6 +114,17 @@ INSERT INTO `Serveis` VALUES
 
 <p>Gairebé tots els problemes d'importació de l'apartat 6 vénen d'algun d'aquests elements mal acordats entre qui exporta i qui importa. Una bona exportació és la que <strong>deixa per escrit</strong> totes aquestes decisions.</p>
 
+<div class="test" data-tipus="practica" data-k="2">
+<p class="q">Exportem a CSV, separat per comes, el client <code>Serra, Pau</code>. Com ha d'aparèixer el camp perquè es pugui tornar a llegir bé?</p>
+<ol class="op">
+<li>Sense res especial al camp: <code>Serra, Pau</code></li>
+<li>Amb la coma doblada: <code>Serra,, Pau</code></li>
+<li>Entre cometes dobles: <code>"Serra, Pau"</code></li>
+<li>Amb un guió baix al mig: <code>Serra_ Pau</code></li>
+</ol>
+<div class="exp"><p>Si un camp conté el separador, cal delimitar-lo (normalment amb cometes dobles). Sense delimitador, en tornar-lo a llegir sortiria partit en dues columnes.</p></div>
+</div>
+
 <h3 id="s5-1-altres">Altres formats</h3>
 
 <ul>
@@ -126,6 +137,17 @@ INSERT INTO `Serveis` VALUES
 <pre class="sql" data-t="SQL · generar JSON amb una consulta">SELECT JSON_ARRAYAGG(JSON_OBJECT('codi', codi_servei, 'nom', nom, 'preu', preu)) AS serveis
 FROM Serveis
 WHERE tipus = 'premium';</pre>
+
+<div class="test" data-k="8">
+<p class="q">Volem traslladar una base de dades sencera a un altre servidor MySQL, amb les taules, les claus i les dades. Què és més adequat?</p>
+<ol class="op">
+<li>Un fitxer CSV per a cada taula de la base de dades</li>
+<li>Una còpia lògica en SQL feta amb mysqldump</li>
+<li>Una captura de pantalla de cada taula</li>
+<li>Un full de càlcul amb totes les dades</li>
+</ol>
+<div class="exp"><p>La còpia lògica (SQL) conté l'estructura i les dades, i es pot tornar a executar tal qual. El CSV només porta dades d'una taula, sense tipus, claus ni restriccions.</p></div>
+</div>
 
 <h2 id="s5-2">5.2. Exportar amb MySQL Workbench</h2>
 
@@ -202,6 +224,17 @@ ORDER BY ingressos DESC;</pre>
 
 <div class="box nota"><b>Compte amb el límit de files</b>
 <p>Per defecte, Workbench afegeix <code>LIMIT 1000</code> a les consultes de l'editor (opció <em>Limit Rows</em> de la barra d'eines). Si exportes el resultat sense desactivar-lo, el fitxer només tindrà les primeres mil files. Per a exportacions grans, desactiva el límit o fes servir <code>INTO OUTFILE</code> o el client de línia d'ordres.</p>
+</div>
+
+<div class="test" data-k="g">
+<p class="q">A MySQL Workbench, quina eina exporta el resultat d'una consulta a un fitxer?</p>
+<ol class="op">
+<li>L'assistent Data Import dels menús de Server</li>
+<li>La pestanya de Users and Privileges del servidor</li>
+<li>El botó d'exportar de la graella de resultats</li>
+<li>L'opció de Reverse Engineer del menú Database</li>
+</ol>
+<div class="exp"><p>La graella de resultats té un botó per exportar el que mostra (CSV, JSON, SQL…). Data Export serveix per fer còpies de bases de dades o taules senceres.</p></div>
 </div>
 
 <h2 id="s5-3">5.3. mysqldump: base de dades completa, taules concretes, només estructura o només dades</h2>
@@ -283,6 +316,17 @@ UNLOCK TABLES;
 <tr><td>Restauració final</td><td>Torna a deixar les variables com estaven.</td></tr>
 </tbody></table></div>
 
+<div class="test" data-tipus="practica" data-k="l">
+<p class="q">Volem un fitxer amb només l'estructura de la base de dades <code>escola</code> (els <code>CREATE TABLE</code>), sense cap fila. Quina ordre fem servir?</p>
+<ol class="op">
+<li><code>mysqldump --no-data escola &gt; e.sql</code></li>
+<li><code>mysqldump --no-create-info escola &gt; e.sql</code></li>
+<li><code>mysqldump --all-databases &gt; e.sql</code></li>
+<li><code>mysqldump --single-transaction &gt; e.sql</code></li>
+</ol>
+<div class="exp"><p><code>--no-data</code> omet els <code>INSERT</code>. <code>--no-create-info</code> fa el contrari: només dades, sense <code>CREATE TABLE</code>.</p></div>
+</div>
+
 <h3 id="s5-3-opcions">Opcions importants</h3>
 
 <div class="tw"><table>
@@ -326,6 +370,17 @@ INSERT INTO `Serveis` (`codi_servei`, `nom`, `descripcio`, `preu`, ...) VALUES (
 
 <div class="box idea"><b>Una còpia que no s'ha restaurat mai no és una còpia</b>
 <p>L'única manera de saber que una còpia de seguretat funciona és restaurar-la en un altre servidor (o en una base de dades amb un altre nom) i comprovar que les dades hi són. Moltes empreses han descobert el dia que la necessitaven que les seves còpies eren buides, incompletes o sense els procediments. A l'apartat 6.1 veurem com restaurar-les.</p>
+</div>
+
+<div class="test" data-k="t">
+<p class="q">Per a què serveix l'opció <code>--single-transaction</code> de mysqldump?</p>
+<ol class="op">
+<li>Per posar totes les dades en una sola sentència INSERT</li>
+<li>Per copiar InnoDB de forma consistent sense bloquejar</li>
+<li>Per desar tota la base de dades en un sol fitxer CSV</li>
+<li>Per fer la còpia de totes les bases de dades del servidor</li>
+</ol>
+<div class="exp"><p>Obre una transacció amb lectura consistent: la còpia reflecteix un únic instant i les aplicacions poden continuar treballant mentre es fa.</p></div>
 </div>
 
 <h2 id="s5-4">5.4. SELECT ... INTO OUTFILE</h2>
@@ -418,6 +473,17 @@ ORDER BY codi_servei;</pre>
 <p>A MariaDB, un valor buit de <code>secure_file_priv</code> vol dir que no hi ha restriccions de carpeta; a MySQL, <code>NULL</code> vol dir que la funció està desactivada. Consulteu sempre el valor real del vostre servidor abans d'intentar exportar.</p>
 </div>
 
+<div class="test" data-k="11">
+<p class="q">Fem <code>SELECT … INTO OUTFILE '/tmp/clients.csv'</code>. On es crea el fitxer?</p>
+<ol class="op">
+<li>A l'ordinador del client, a la carpeta de baixades</li>
+<li>A la carpeta on s'ha obert MySQL Workbench</li>
+<li>Al servidor MySQL, on permeti secure_file_priv</li>
+<li>Dins de la mateixa base de dades, com una taula</li>
+</ol>
+<div class="exp"><p><code>INTO OUTFILE</code> l'escriu el servidor, i només a la carpeta que permet <code>secure_file_priv</code>. Si vols el fitxer al teu ordinador, fes servir el client (Workbench o <code>mysql -e</code>).</p></div>
+</div>
+
 <h3 id="s5-4-capcalera">Afegir una fila de capçalera</h3>
 
 <p><code>INTO OUTFILE</code> no escriu els noms de les columnes. El truc habitual és afegir-los amb un <code>UNION ALL</code> d'una fila de text abans de les dades:</p>
@@ -483,6 +549,17 @@ LIMIT 3;</pre>
 
 <p>Existeix també <code>SELECT ... INTO DUMPFILE</code>, que escriu una sola fila sense cap separador ni escapament. Serveix per extreure el contingut d'una columna binària (una imatge guardada en un <code>BLOB</code>, per exemple) a un fitxer. No s'usa per exportar taules.</p>
 
+<div class="test" data-k="16">
+<p class="q">Amb les opcions per defecte, com escriu <code>INTO OUTFILE</code> un valor <code>NULL</code>?</p>
+<ol class="op">
+<li>Amb la seqüència <code>\N</code></li>
+<li>Amb una cel·la buida</li>
+<li>Amb el text <code>NULL</code></li>
+<li>Amb el número zero</li>
+</ol>
+<div class="exp"><p>Amb el caràcter d'escapament per defecte, els <code>NULL</code> s'escriuen com <code>\N</code>, i <code>LOAD DATA</code> els torna a llegir com a <code>NULL</code>. Una cel·la buida seria un text buit.</p></div>
+</div>
+
 <h2 id="s5-resum">Resum de l'apartat</h2>
 
 <div class="tw"><table>
@@ -504,53 +581,6 @@ LIMIT 3;</pre>
 <li><code>INTO OUTFILE</code> escriu al servidor, necessita el privilegi <code>FILE</code>, respecta <code>secure_file_priv</code> i no sobreescriu fitxers.</li>
 <li>Una còpia de seguretat només és vàlida si s'ha provat de restaurar.</li>
 </ul>
-</div>
-
-<h2 id="s5-exercicis">Exercicis</h2>
-
-<div class="ex">
-<h4><span>Exercici 5.1</span><span class="lv">Triar el format</span></h4>
-<p>Per a cada situació, indica el format i l'eina que faries servir i justifica-ho: (a) cada nit, còpia de seguretat de la base de dades d'una botiga en línia; (b) l'àrea comercial vol el llistat de clients VIP per obrir-lo amb Excel; (c) vols guardar al repositori Git l'estructura de les taules del projecte; (d) has de passar els hotels a una empresa que treballa amb PostgreSQL.</p>
-<details class="sol"><summary>Mostra la solució</summary>
-<p>(a) SQL amb <code>mysqldump --single-transaction --routines --triggers --events</code>, comprimit i programat (cron o el Programador de tasques). (b) CSV amb punt i coma, UTF-8 amb BOM o exportat des de la graella de Workbench, amb dates i decimals en format local. (c) SQL només estructura: <code>mysqldump --no-data --skip-dump-date</code> (l'opció evita que la data canviï el fitxer cada vegada i generi diferències inútils a Git). (d) CSV en format «de màquina» (coma o tabulador, UTF-8, ISO 8601, punt decimal, <code>NULL</code> acordat) més un document amb l'estructura; el SQL de <code>mysqldump</code> té sintaxi específica de MySQL.</p>
-</details>
-</div>
-
-<div class="ex">
-<h4><span>Exercici 5.2</span><span class="lv">mysqldump</span></h4>
-<p>Escriu les ordres per: (a) exportar només l'estructura de les taules <code>Hotels</code>, <code>Habitacions</code> i <code>Tipus_Habitacio</code>; (b) exportar les dades de les reserves de l'hotel 7, una fila per sentència; (c) fer una còpia completa de <code>cadena</code> que es restauri amb el mateix nom de base de dades, amb procediments i esdeveniments.</p>
-<details class="sol"><summary>Mostra la solució</summary>
-<pre class="sh">mysqldump -u root -p --no-data cadena Hotels Habitacions Tipus_Habitacio &gt; estructura_hotels.sql
-mysqldump -u root -p --no-create-info --skip-extended-insert --where="codi_hotel = 7" cadena Reserves &gt; reserves_h7.sql
-mysqldump -u root -p --single-transaction --routines --triggers --events --databases cadena &gt; cadena_completa.sql</pre>
-</details>
-</div>
-
-<div class="ex">
-<h4><span>Exercici 5.3</span><span class="lv">INTO OUTFILE</span></h4>
-<p>Exporta a <code>empleats_hotel1.csv</code> el codi, el nom, els cognoms, el càrrec i la data de contractació dels empleats de l'hotel 1, amb punt i coma com a separador, textos entre cometes dobles, capçalera i dates en format <code>dd/mm/aaaa</code>. Quina consulta faries abans per saber on pots desar el fitxer?</p>
-<details class="sol"><summary>Mostra la solució</summary>
-<pre class="sql">SELECT @@secure_file_priv;   -- carpeta permesa
-
-SELECT 'codi', 'nom', 'cognoms', 'carrec', 'data_contractacio'
-UNION ALL
-(SELECT codi, nom, cognoms, carrec, DATE_FORMAT(data_contractacio, '%d/%m/%Y')
- FROM Empleats
- WHERE codi_hotel = 1
- ORDER BY cognoms, nom)
-INTO OUTFILE '/var/lib/mysql-files/empleats_hotel1.csv'
-  CHARACTER SET utf8mb4
-  FIELDS TERMINATED BY ';' OPTIONALLY ENCLOSED BY '"'
-  LINES TERMINATED BY '\n';</pre>
-</details>
-</div>
-
-<div class="ex">
-<h4><span>Exercici 5.4</span><span class="lv">Diagnòstic</span></h4>
-<p>Explica la causa de cada error i com el solucionaries: (a) <code>ERROR 1290 (HY000): The MySQL server is running with the --secure-file-priv option so it cannot execute this statement</code>; (b) <code>ERROR 1086 (HY000): File 'clients.csv' already exists</code>; (c) l'ordre s'executa sense errors però el fitxer no apareix a l'ordinador; (d) el fitxer exportat amb Workbench només té 1.000 files.</p>
-<details class="sol"><summary>Mostra la solució</summary>
-<p>(a) La ruta indicada no és dins de la carpeta de <code>secure_file_priv</code> (o està desactivat): cal escriure a la carpeta permesa o exportar des del client. (b) <code>INTO OUTFILE</code> no sobreescriu: esborrar el fitxer o canviar el nom. (c) El fitxer s'ha escrit al disc del servidor, no al de l'ordinador client: buscar-lo al servidor o exportar amb Workbench o <code>mysql --batch</code>. (d) L'editor de Workbench limita les consultes a 1.000 files: desactivar <em>Limit Rows</em> abans d'executar-la.</p>
-</details>
 </div>
 
 <p>Ara que sabem treure les dades, a l'apartat 6 farem el camí invers: carregar-les en una base de dades, tant des d'un fitxer SQL com des d'un CSV, i resoldre els problemes que gairebé sempre apareixen.</p>

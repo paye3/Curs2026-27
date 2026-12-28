@@ -207,6 +207,17 @@ WHERE codi_modul IS NOT NULL;   -- les posicions buides no són matrícules</pre
 <li>Comprovar que la taula té <code>PRIMARY KEY</code> i que no hi ha files duplicades: <code>SELECT col1, col2, …, COUNT(*) FROM T GROUP BY col1, col2, … HAVING COUNT(*) &gt; 1;</code>.</li>
 </ul>
 
+<div class="test" data-k="0">
+<p class="q">Una taula té la columna <code>telefons</code> amb valors com «600111222, 971223344». Quina forma normal incompleix?</p>
+<ol class="op">
+<li>La 1FN, perquè el valor no és atòmic</li>
+<li>La 2FN, perquè té dependències parcials</li>
+<li>La 3FN, perquè té dependències transitives</li>
+<li>Cap, perquè el text és un sol valor VARCHAR</li>
+</ol>
+<div class="exp"><p>Una cel·la amb una llista de valors és un atribut multivalor: la taula no és en 1FN. La solució és una taula a part amb una fila per telèfon.</p></div>
+</div>
+
 <h2 id="s3-2">3.2. Segona forma normal (2FN): eliminar dependències parcials</h2>
 
 <div class="box def"><b>Definició</b>
@@ -332,9 +343,31 @@ SELECT dni, codi_modul, nota FROM MATRICULES;</pre>
 
 <p>La taula <code>Modul</code> ja té una fila per mòdul: hem passat de 12 files a 5 per a les dades dels mòduls, i de 12 a 4 per a les dels alumnes. Però encara hi ha una repetició: el despatx D-04 de la Marta Vidal apareix dues vegades, una per cada mòdul que imparteix. És el que resoldrà la 3FN.</p>
 
+<div class="test" data-k="8">
+<p class="q">Quina condició, a més de ser en 1FN, ha de complir una taula per ser en 2FN?</p>
+<ol class="op">
+<li>Cap atribut depèn d'un altre atribut que no és clau</li>
+<li>Cap atribut no principal depèn d'una part de la clau</li>
+<li>Tots els determinants són claus candidates de la taula</li>
+<li>La clau primària té una sola columna i és artificial</li>
+</ol>
+<div class="exp"><p>La 2FN prohibeix les dependències <strong>parcials</strong> dels atributs no principals. Si la clau té una sola columna, una taula en 1FN ja és en 2FN.</p></div>
+</div>
+
 <h3 id="s3-2-alternatives">Compte amb les claus candidates no primàries</h3>
 
 <p>La definició diu «cada clau candidata», no només la primària. Imaginem <code>PARTICIPACIO(codi_projecte, dni_empleat, num_empleat, nom_empleat, hores)</code>, on <code>dni_empleat</code> i <code>num_empleat</code> identifiquen tots dos l'empleat. Les claus candidates són <code>(codi_projecte, dni_empleat)</code> i <code>(codi_projecte, num_empleat)</code>. <code>nom_empleat</code> depèn de <code>dni_empleat</code> (part d'una clau) i també de <code>num_empleat</code> (part de l'altra): és una dependència parcial i viola la 2FN, independentment de quina clau s'hagi triat com a primària.</p>
+
+<div class="test" data-tipus="practica" data-k="g">
+<p class="q"><code>MATRICULES(<u>dni, codi_modul</u>, alumne, modul, hores, nota)</code>. Quina descomposició la porta a 2FN?</p>
+<ol class="op">
+<li>Alumne(dni, alumne, nota), Modul(codi_modul, modul, hores), Matricula(dni, codi_modul)</li>
+<li>Alumne(dni, alumne, modul), Modul(codi_modul, hores), Matricula(dni, codi_modul, nota)</li>
+<li>Alumne(dni, alumne), Modul(codi_modul, modul, hores), Matricula(dni, codi_modul, nota)</li>
+<li>Alumne(dni, alumne), Modul(codi_modul, modul), Matricula(dni, codi_modul, hores, nota)</li>
+</ol>
+<div class="exp"><p>Cada grup d'atributs va amb el seu determinant: <code>alumne</code> amb el dni, <code>modul</code> i <code>hores</code> amb el codi del mòdul, i la <code>nota</code>, que depèn de tota la clau, es queda a la matrícula.</p></div>
+</div>
 
 <h2 id="s3-3">3.3. Tercera forma normal (3FN): eliminar dependències transitives</h2>
 
@@ -419,6 +452,17 @@ ALTER TABLE Modul
 <tr><td>«…i de res més que de la clau.»</td><td>no hi ha dependències transitives</td><td>3FN</td></tr>
 </tbody></table></div>
 
+<div class="test" data-k="o">
+<p class="q">La taula <code>Modul(<u>codi_modul</u>, modul, professor, despatx)</code>, on el despatx és del professor, per què no és en 3FN?</p>
+<ol class="op">
+<li>Perquè modul depèn d'una part de la clau primària</li>
+<li>Perquè la clau primària té una sola columna</li>
+<li>Perquè un professor pot impartir diversos mòduls</li>
+<li>Perquè despatx depèn de professor, que no és clau</li>
+</ol>
+<div class="exp"><p>Hi ha la cadena <code>codi_modul → professor → despatx</code>: una dependència transitiva. La solució és treure <code>Professor(professor, despatx)</code> a una taula pròpia.</p></div>
+</div>
+
 <h3 id="s3-3-hotel">La 3FN a la base de dades de l'hotel</h3>
 
 <p>A l'apartat 2.4 vam comprovar que les dades de <code>Clients</code> són coherents amb <code>codi_postal → ciutat</code> i <code>ciutat → provincia</code>. Si aquestes regles es donen per bones, <code>Clients</code> no és en 3FN: <code>ciutat</code> i <code>provincia</code> depenen transitivament de <code>codi_client</code> a través de <code>codi_postal</code>. La descomposició «de llibre» seria:</p>
@@ -435,6 +479,17 @@ ALTER TABLE Modul
 <pre class="sql" data-t="SQL · dada derivada sempre coherent">ALTER TABLE Reserves_Serveis
   MODIFY import_total DECIMAL(10,2)
   GENERATED ALWAYS AS (quantitat * preu_unitari) STORED;</pre>
+
+<div class="test" data-tipus="practica" data-k="s">
+<p class="q">Segons la comprovació de Zaniolo, una dependència <code>X → A</code> no trenca la 3FN si…</p>
+<ol class="op">
+<li>X és superclau o bé A és un atribut principal</li>
+<li>X és un atribut principal o bé A és superclau</li>
+<li>X i A formen part de la mateixa clau primària</li>
+<li>A no és clau i X té una sola columna a la taula</li>
+</ol>
+<div class="exp"><p>Per a cada dependència no trivial: si el determinant és superclau, cap problema; si no ho és però l'atribut de la dreta és principal, tampoc. Si no passa cap de les dues coses, la taula no és en 3FN.</p></div>
+</div>
 
 <h2 id="s3-4">3.4. Forma normal de Boyce-Codd (FNBC)</h2>
 
@@ -521,6 +576,17 @@ ALTER TABLE Modul
   UNIQUE (professor, dia, hora)
 );</pre>
 
+<div class="test" data-k="12">
+<p class="q">Què afegeix la forma normal de Boyce-Codd respecte de la 3FN?</p>
+<ol class="op">
+<li>Exigeix que no hi hagi cap atribut multivalor</li>
+<li>Exigeix que la clau tingui una sola columna</li>
+<li>Exigeix que no hi hagi cap clau forana repetida</li>
+<li>Exigeix que tot determinant sigui superclau</li>
+</ol>
+<div class="exp"><p>La FNBC treu l'excepció de la 3FN per als atributs principals: qualsevol determinant ha de ser superclau. A l'exemple de les tutories, <code>professor → assignatura</code> trenca la FNBC perquè el professor no és superclau.</p></div>
+</div>
+
 <h2 id="s3-5">3.5. Ampliació: 4FN i 5FN, només la idea</h2>
 
 <p>Les dependències funcionals no són l'únic tipus de restricció que pot causar redundància. Hi ha relacions en FNBC que encara repeteixen informació, a causa de restriccions d'un altre tipus. No les treballarem a fons, però és important conèixer-ne la idea per reconèixer-les.</p>
@@ -558,6 +624,17 @@ ALTER TABLE Modul
 
 <p>Aquests casos són rars a la pràctica, i la 5FN té sobretot interès teòric. El missatge important és que <strong>la descomposició ha de reflectir les regles del negoci</strong>: no tota relació de tres atributs es pot partir en relacions de dos.</p>
 
+<div class="test" data-k="16">
+<p class="q">Un professor imparteix diverses assignatures i parla diversos idiomes, independents entre si. Si ho guardem tot en una taula (professor, assignatura, idioma), quina forma normal hi té a veure?</p>
+<ol class="op">
+<li>La 4FN, per les dependències multivalorades</li>
+<li>La 2FN, per les dependències parcials de clau</li>
+<li>La 3FN, per les dependències transitives</li>
+<li>La 1FN, perquè hi ha valors que no són atòmics</li>
+</ol>
+<div class="exp"><p>Assignatures i idiomes són dues llistes independents del professor (dependències multivalorades). Barrejar-les obliga a combinar-les totes. La 4FN les separa en dues taules.</p></div>
+</div>
+
 <h2 id="s3-resum">Resum de l'apartat</h2>
 
 <div class="tw"><table>
@@ -579,83 +656,6 @@ ALTER TABLE Modul
 <li>FNBC: tot determinant ha de ser clau. Pot obligar a renunciar a garantir alguna dependència dins d'una sola taula.</li>
 <li>En SQL, les taules noves s'omplen amb <code>SELECT DISTINCT</code>; si l'inserció falla per clau duplicada, les dades tenen incoherències que cal netejar.</li>
 </ul>
-</div>
-
-<h2 id="s3-exercicis">Exercicis</h2>
-
-<div class="ex">
-<h4><span>Exercici 3.1</span><span class="lv">1FN</span></h4>
-<p>La taula <code>LLIBRES(isbn, titol, autors, editorial, paraules_clau)</code> guarda a <code>autors</code> text com «Date, C. J.; Darwen, H.» i a <code>paraules_clau</code> text com «SQL, relacional, disseny». Proposa un esquema en 1FN i escriu la consulta que reparteix els autors en files.</p>
-<details class="sol"><summary>Mostra la solució</summary>
-<div class="esq">
-<div><b>Llibre</b>(<u>isbn</u>, titol, editorial)</div>
-<div><b>Autor_Llibre</b>(<u><i>isbn</i>, autor</u>, ordre)</div>
-<div><b>Paraula_Clau</b>(<u><i>isbn</i>, paraula</u>)</div>
-</div>
-<p>Hem afegit <code>ordre</code> perquè en una citació bibliogràfica l'ordre dels autors és significatiu (la cadena original el conservava implícitament). Encara millor seria una taula <code>Autor(codi_autor, nom)</code> i fer <code>Autor_Llibre(isbn, codi_autor, ordre)</code>, per no repetir el nom de cada autor a cada llibre.</p>
-<pre class="sql">WITH RECURSIVE parts AS (
-  SELECT isbn, 1 AS ordre,
-         TRIM(SUBSTRING_INDEX(autors, ';', 1)) AS autor,
-         IF(LOCATE(';', autors) &gt; 0, SUBSTRING(autors, LOCATE(';', autors) + 1), NULL) AS resta
-  FROM LLIBRES
-  UNION ALL
-  SELECT isbn, ordre + 1, TRIM(SUBSTRING_INDEX(resta, ';', 1)),
-         IF(LOCATE(';', resta) &gt; 0, SUBSTRING(resta, LOCATE(';', resta) + 1), NULL)
-  FROM parts WHERE resta IS NOT NULL
-)
-SELECT isbn, autor, ordre FROM parts;</pre>
-</details>
-</div>
-
-<div class="ex">
-<h4><span>Exercici 3.2</span><span class="lv">2FN i 3FN</span></h4>
-<p>Normalitza fins a 3FN la relació <code>LINIA_COMANDA(num_comanda, num_linia, data_comanda, codi_client, nom_client, codi_producte, descripcio, preu_cataleg, quantitat)</code>, amb clau <code>(num_comanda, num_linia)</code> i les dependències que vas trobar a l'exercici 2.3 (més <code>codi_producte → preu_cataleg</code>). Indica en quin pas surt cada taula.</p>
-<details class="sol"><summary>Mostra la solució</summary>
-<p><strong>2FN:</strong> la part <code>num_comanda</code> determina <code>data_comanda</code> i <code>codi_client</code> (i, a través d'aquest, <code>nom_client</code>). Surt <code>Comanda(num_comanda, data_comanda, codi_client, nom_client)</code> i queda <code>Linia(num_comanda, num_linia, codi_producte, descripcio, preu_cataleg, quantitat)</code>.</p>
-<p><strong>3FN:</strong> a <code>Comanda</code>, <code>codi_client → nom_client</code> és transitiva: surt <code>Client(codi_client, nom_client)</code>. A <code>Linia</code>, <code>codi_producte → descripcio, preu_cataleg</code> és transitiva: surt <code>Producte(codi_producte, descripcio, preu_cataleg)</code>.</p>
-<div class="esq">
-<div><b>Client</b>(<u>codi_client</u>, nom_client)</div>
-<div><b>Producte</b>(<u>codi_producte</u>, descripcio, preu_cataleg)</div>
-<div><b>Comanda</b>(<u>num_comanda</u>, data_comanda, <i>codi_client</i>)</div>
-<div><b>Linia</b>(<u><i>num_comanda</i>, num_linia</u>, <i>codi_producte</i>, quantitat)</div>
-</div>
-<p>Nota de disseny: en una botiga real, a <code>Linia</code> també hi aniria el <code>preu_venda</code> (el preu cobrat), que és una dada històrica de la línia i no depèn del producte.</p>
-</details>
-</div>
-
-<div class="ex">
-<h4><span>Exercici 3.3</span><span class="lv">Comprovar formes normals</span></h4>
-<p>Per a cada relació, digues en quina forma normal més alta és (entre 1FN, 2FN, 3FN i FNBC) i justifica-ho.</p>
-<ol type="a">
-<li><code>R(A, B, C, D)</code>, clau <code>AB</code>, <code>F = { AB → C, B → D }</code>.</li>
-<li><code>R(A, B, C)</code>, clau <code>A</code>, <code>F = { A → B, B → C }</code>.</li>
-<li><code>R(A, B, C)</code>, claus <code>AB</code> i <code>AC</code>, <code>F = { AB → C, C → B }</code>.</li>
-<li><code>R(A, B, C)</code>, clau <code>A</code>, <code>F = { A → B, A → C }</code>.</li>
-</ol>
-<details class="sol"><summary>Mostra la solució</summary>
-<ol type="a">
-<li><strong>1FN.</strong> <code>D</code> és no principal i depèn de <code>B</code>, part de la clau: dependència parcial.</li>
-<li><strong>2FN.</strong> La clau té un sol atribut (és 2FN), però <code>B → C</code> amb <code>B</code> no superclau i <code>C</code> no principal: transitiva.</li>
-<li><strong>3FN.</strong> <code>C → B</code>: <code>C</code> no és superclau, però <code>B</code> és principal (forma part de <code>AB</code>): compleix 3FN però no FNBC. És la mateixa estructura que TUTORIA.</li>
-<li><strong>FNBC.</strong> L'únic determinant és <code>A</code>, que és clau.</li>
-</ol>
-</details>
-</div>
-
-<div class="ex">
-<h4><span>Exercici 3.4</span><span class="lv">FNBC</span></h4>
-<p>Un hospital guarda <code>CITA(pacient, especialitat, metge)</code> amb aquestes regles: cada pacient té un sol metge per especialitat, i cada metge només té una especialitat. Troba les claus, digues si és en 3FN i en FNBC, i proposa una descomposició en FNBC indicant quina dependència es perd.</p>
-<details class="sol"><summary>Mostra la solució</summary>
-<p>Dependències: <code>pacient, especialitat → metge</code> i <code>metge → especialitat</code>. Claus candidates: <code>(pacient, especialitat)</code> i <code>(pacient, metge)</code>. Tots els atributs són principals: és en <strong>3FN</strong>. No és en <strong>FNBC</strong> perquè <code>metge</code> no és superclau. Descomposició: <code>Metge(metge, especialitat)</code> i <code>Cita(pacient, metge)</code>. Es perd <code>pacient, especialitat → metge</code>: res no impediria assignar a un pacient dos metges de la mateixa especialitat.</p>
-</details>
-</div>
-
-<div class="ex">
-<h4><span>Exercici 3.5</span><span class="lv">4FN</span></h4>
-<p>Un restaurant guarda <code>PLAT(plat, ingredient, al·lergen_de_la_carta)</code>, on cada plat té diversos ingredients i, a la carta, diversos símbols d'al·lèrgens que el cuiner hi posa manualment, sense relació amb cap ingredient concret. Explica quina redundància té i com es corregeix.</p>
-<details class="sol"><summary>Mostra la solució</summary>
-<p>Els ingredients i els símbols d'al·lèrgens d'un plat són conjunts independents: <code>plat ↠ ingredient | al·lergen</code>. La relació ha de contenir totes les combinacions ingredient × al·lergen de cada plat, i afegir un ingredient obliga a afegir tantes files com al·lèrgens tingui el plat. Es corregeix separant els fets: <code>Plat_Ingredient(plat, ingredient)</code> i <code>Plat_Alergen(plat, alergen)</code>. (En un disseny real, els al·lèrgens haurien de dependre dels ingredients; si fos així, la relació adequada seria <code>Ingredient_Alergen(ingredient, alergen)</code>.)</p>
-</details>
 </div>
 
 <p>Ja coneixem les regles. A l'apartat 4 les aplicarem de manera ordenada, amb un mètode de treball pas a pas, normalitzarem una factura real de principi a fi, i veurem com es demostra que no s'ha perdut informació i quan té sentit fer el camí invers.</p>

@@ -120,6 +120,17 @@ CHECKSUM TABLE cadena.Hotels, cadena_copia.Hotels;</pre>
 <li>Workbench no és la millor eina per a fitxers de centenars de MB: el client de línia d'ordres és més ràpid i fiable.</li>
 </ul>
 
+<div class="test" data-k="1">
+<p class="q">Quina diferència hi ha entre <code>mysql escola &lt; copia.sql</code> i <code>SOURCE copia.sql</code>?</p>
+<ol class="op">
+<li>La primera només serveix per a fitxers CSV i SOURCE per a SQL</li>
+<li>La primera es fa des del terminal i SOURCE dins del client</li>
+<li>La primera esborra la base de dades i SOURCE no la toca mai</li>
+<li>La primera necessita Workbench i SOURCE el terminal del sistema</li>
+</ol>
+<div class="exp"><p>Totes dues executen les sentències del fitxer. La redirecció <code>&lt;</code> es fa des de l'intèrpret d'ordres del sistema; <code>SOURCE</code>, des de dins del client <code>mysql</code>.</p></div>
+</div>
+
 <h2 id="s6-2">6.2. Importar CSV amb l'assistent de Workbench</h2>
 
 <p>Per carregar un CSV sense escriure SQL, Workbench té el <em>Table Data Import Wizard</em>. Importarem <code>serveis_nous.csv</code> a la taula <code>Serveis</code> de la cadena hotelera.</p>
@@ -180,6 +191,17 @@ CHECKSUM TABLE cadena.Hotels, cadena_copia.Hotels;</pre>
 
 <div class="box idea"><b>Estratègia segura amb l'assistent</b>
 <p>Quan el fitxer no és perfecte, importa'l a una <strong>taula provisional</strong> on totes les columnes siguin <code>VARCHAR</code> (o <code>TEXT</code>). Així no es perd cap fila per incompatibilitat de tipus. Després, amb SQL, transforma i copia les dades a la taula definitiva amb <code>INSERT ... SELECT</code> (ho veurem a l'apartat 6.4 i ho aplicarem a l'apartat 7).</p>
+</div>
+
+<div class="test" data-k="7">
+<p class="q">Quina és una limitació de l'assistent d'importació de CSV de Workbench?</p>
+<ol class="op">
+<li>És lent amb fitxers grans i transforma poc les dades</li>
+<li>No pot importar cap fitxer CSV que tingui capçalera</li>
+<li>Només pot importar dades a taules que siguin buides</li>
+<li>Només funciona amb fitxers que estiguin separats per tabulador</li>
+</ol>
+<div class="exp"><p>L'assistent va bé per a fitxers petits i nets. Per a fitxers grans o que cal transformar, <code>LOAD DATA</code> és molt més ràpid i flexible.</p></div>
 </div>
 
 <h2 id="s6-3">6.3. LOAD DATA INFILE i LOAD DATA LOCAL INFILE</h2>
@@ -286,6 +308,17 @@ SET GLOBAL local_infile = 1;       -- fins que es reiniciï el servidor; per fer
 <pre class="err">ERROR 3948 (42000): Loading local data is disabled; this must be enabled on both the client and server sides
 ERROR 2068 (HY000): LOAD DATA LOCAL INFILE file request rejected due to restrictions on access.</pre>
 
+<div class="test" data-k="g">
+<p class="q">Què ha de passar perquè funcioni <code>LOAD DATA LOCAL INFILE</code>?</p>
+<ol class="op">
+<li>Copiar el fitxer a la carpeta de dades del servidor</li>
+<li>Executar la sentència amb l'usuari root del sistema</li>
+<li>Activar local_infile al servidor i al client</li>
+<li>Convertir abans el fitxer CSV a format SQL</li>
+</ol>
+<div class="exp"><p>Amb <code>LOCAL</code> el fitxer el llegeix el client i l'envia al servidor. Per seguretat, cal permetre-ho als dos costats (<code>local_infile</code>).</p></div>
+</div>
+
 <h3 id="s6-3-duplicats">Files duplicades: REPLACE i IGNORE</h3>
 
 <p>Si una fila del fitxer té la mateixa clau primària (o <code>UNIQUE</code>) que una fila existent, el comportament depèn de la paraula clau que es posi abans de <code>INTO TABLE</code>:</p>
@@ -297,6 +330,17 @@ ERROR 2068 (HY000): LOAD DATA LOCAL INFILE file request rejected due to restrict
 </ul>
 
 <p>Per fer actualitzacions més fines («si existeix, actualitza només el preu»), la tècnica és carregar a una taula provisional i després fer <code>INSERT ... SELECT ... ON DUPLICATE KEY UPDATE</code>.</p>
+
+<div class="test" data-tipus="practica" data-k="l">
+<p class="q">Carreguem un CSV amb clients que potser ja existeixen. Volem que les files noves substitueixin les antigues amb la mateixa clau. Què hi afegim?</p>
+<ol class="op">
+<li><code>REPLACE</code> just abans de <code>INTO TABLE</code></li>
+<li><code>IGNORE</code> just abans de <code>INTO TABLE</code></li>
+<li><code>IGNORE 1 LINES</code> al final de tot</li>
+<li><code>LOCAL</code> just a continuació de <code>LOAD DATA</code></li>
+</ol>
+<div class="exp"><p><code>REPLACE</code> substitueix la fila existent; <code>IGNORE</code> manté l'antiga i descarta la nova. <code>IGNORE 1 LINES</code> no té res a veure: salta la capçalera.</p></div>
+</div>
 
 <h2 id="s6-4">6.4. Transformar les dades en carregar-les: columnes, dates, decimals i NULL</h2>
 
@@ -385,6 +429,17 @@ Records: 8  Deleted: 0  Skipped: 0  Warnings: 0</pre>
 <tr><td>Separar un camp en dos</td><td><code>SUBSTRING_INDEX(@nom_complet, ' ', 1)</code> i la resta</td></tr>
 </tbody></table></div>
 
+<div class="test" data-tipus="practica" data-k="v">
+<p class="q">El CSV porta dates com <code>25/12/2026</code>. Com les carreguem a una columna <code>DATE</code>?</p>
+<ol class="op">
+<li><code>(@d) SET data = DATE_FORMAT(@d, '%d/%m/%Y')</code></li>
+<li><code>(data) SET data = CAST(data AS CHAR)</code></li>
+<li><code>(@d) SET data = CONVERT(@d, '%Y-%m-%d')</code></li>
+<li><code>(@d) SET data = STR_TO_DATE(@d, '%d/%m/%Y')</code></li>
+</ol>
+<div class="exp"><p>Es llegeix el valor en una variable d'usuari i es transforma amb <code>STR_TO_DATE</code>, que interpreta un text segons un format. <code>DATE_FORMAT</code> fa el camí invers.</p></div>
+</div>
+
 <h3 id="s6-4-provisional">Alternativa: carregar primer i transformar després</h3>
 
 <p>Quan les transformacions són complexes, o quan no se sap del cert com és el fitxer, la tècnica més robusta és en dos passos. Primer, carregar el fitxer tal qual a una <dfn>taula provisional</dfn> (<em>staging table</em>) amb totes les columnes de text; després, inspeccionar-la amb SQL i copiar les dades netes a la taula definitiva:</p>
@@ -446,6 +501,17 @@ FROM stg_clients;</pre>
 +--------+----------------+</pre>
 
 <p>La solució és desar el fitxer sense BOM (opció «UTF-8» en lloc de «UTF-8 with BOM» a l'editor) o netejar-lo a la càrrega: <code>SET codi = TRIM(LEADING 0xEFBBBF FROM @codi)</code>.</p>
+
+<div class="test" data-k="10">
+<p class="q">Després d'importar, el primer client es diu «ï»¿Pau». Què ha passat?</p>
+<ol class="op">
+<li>El separador del fitxer era el punt i coma, no la coma</li>
+<li>El fitxer portava BOM i s'ha llegit com a text</li>
+<li>La taula tenia la columna del nom amb tipus INT</li>
+<li>Les línies acabaven en \r\n i no en \n</li>
+</ol>
+<div class="exp"><p>Són els bytes del <strong>BOM</strong> d'UTF-8, que alguns programes posen a l'inici del fitxer. Cal treure'ls abans o tractar la primera columna.</p></div>
+</div>
 
 <h3 id="s6-5-separadors">Separadors i delimitadors</h3>
 
@@ -521,6 +587,17 @@ WHERE c.codi_client IS NULL;      -- reserves que apunten a clients inexistents<
 <tr><td>Hi ha claus foranes?</td><td>Esquema de la base de dades</td><td>Ordre de càrrega</td></tr>
 </tbody></table></div>
 
+<div class="test" data-k="19">
+<p class="q">Hem d'importar els CSV de clients, de comandes i de línies de comanda. En quin ordre?</p>
+<ol class="op">
+<li>Línies, comandes i clients, de més a menys files</li>
+<li>Comandes, línies i clients, per ordre alfabètic</li>
+<li>Qualsevol ordre, perquè LOAD DATA no comprova res</li>
+<li>Clients, comandes i línies, per les claus foranes</li>
+</ol>
+<div class="exp"><p>Primer les taules «pare» i després les que hi fan referència. Si no, les claus foranes rebutgen les files (o caldria desactivar-les temporalment amb molt de compte).</p></div>
+</div>
+
 <h2 id="s6-resum">Resum de l'apartat</h2>
 
 <div class="box ok"><b>Recorda</b>
@@ -533,75 +610,6 @@ WHERE c.codi_client IS NULL;      -- reserves que apunten a clients inexistents<
 <li>Per a dades brutes: taula provisional tota de text, inspecció i <code>INSERT ... SELECT</code>.</li>
 <li>Problemes clàssics: codificació (utf8mb4), BOM, <code>\r</code> de Windows, separadors dins de textos, permisos i ordre de les claus foranes.</li>
 </ul>
-</div>
-
-<h2 id="s6-exercicis">Exercicis</h2>
-
-<div class="ex">
-<h4><span>Exercici 6.1</span><span class="lv">Restaurar</span></h4>
-<p>Tens el fitxer <code>cadena_2026-12-27.sql.gz</code>, generat amb <code>mysqldump --single-transaction --routines --triggers --events cadena</code> (sense <code>--databases</code>). Escriu les ordres per restaurar-lo en una base de dades nova anomenada <code>cadena_proves</code> i la consulta per comprovar que la taula <code>Reserves</code> té les mateixes files que l'original.</p>
-<details class="sol"><summary>Mostra la solució</summary>
-<pre class="sh">mysql -u root -p -e "CREATE DATABASE cadena_proves CHARACTER SET utf8mb4"
-gunzip &lt; cadena_2026-12-27.sql.gz | mysql -u root -p --default-character-set=utf8mb4 cadena_proves</pre>
-<pre class="sql">SELECT (SELECT COUNT(*) FROM cadena.Reserves) AS original,
-       (SELECT COUNT(*) FROM cadena_proves.Reserves) AS copia;
-CHECKSUM TABLE cadena.Reserves, cadena_proves.Reserves;</pre>
-<p>Com que el fitxer no conté <code>CREATE DATABASE</code> ni <code>USE</code>, es pot restaurar amb qualsevol nom indicant-lo al client.</p>
-</details>
-</div>
-
-<div class="ex">
-<h4><span>Exercici 6.2</span><span class="lv">Diagnòstic de codificació i línies</span></h4>
-<p>Després d'importar un fitxer, veus que els noms surten com «Ãngel Fàbregas» i que <code>SELECT * FROM t WHERE actiu = 'S'</code> no retorna cap fila, tot i que a la pantalla es veu «S» a la columna <code>actiu</code> (que és l'última). Explica les dues causes i corregeix la sentència <code>LOAD DATA</code>.</p>
-<details class="sol"><summary>Mostra la solució</summary>
-<p>«Ã» seguit d'un altre caràcter és la firma d'un fitxer UTF-8 llegit com a Latin-1: cal <code>CHARACTER SET utf8mb4</code>. La segona és el <code>\r</code> de Windows enganxat a l'última columna: cal <code>LINES TERMINATED BY '\r\n'</code>. Es pot confirmar amb <code>SELECT HEX(actiu) FROM t LIMIT 1;</code> (sortirà <code>530D</code>).</p>
-<pre class="sql">LOAD DATA LOCAL INFILE 'fitxer.csv' INTO TABLE t
-CHARACTER SET utf8mb4
-FIELDS TERMINATED BY ';' OPTIONALLY ENCLOSED BY '"'
-LINES TERMINATED BY '\r\n'
-IGNORE 1 LINES;</pre>
-</details>
-</div>
-
-<div class="ex">
-<h4><span>Exercici 6.3</span><span class="lv">Transformacions</span></h4>
-<p>Un proveïdor envia el fitxer <code>tarifes.csv</code> amb les columnes <code>hotel;tipus;inici;fi;preu;temporada</code>, on <code>inici</code> i <code>fi</code> són dates <code>dd-mm-aaaa</code>, <code>preu</code> té el format <code>"95,50 €"</code>, i <code>temporada</code> és <code>B</code>, <code>M</code> o <code>A</code> (baixa, mitjana, alta). Escriu el <code>LOAD DATA</code> per carregar-lo a una taula <code>Tarifes_Prov(codi_hotel, codi_tipus, data_inici, data_fi, preu, temporada)</code>.</p>
-<details class="sol"><summary>Mostra la solució</summary>
-<pre class="sql">LOAD DATA LOCAL INFILE 'tarifes.csv'
-INTO TABLE Tarifes_Prov
-CHARACTER SET utf8mb4
-FIELDS TERMINATED BY ';' OPTIONALLY ENCLOSED BY '"'
-LINES TERMINATED BY '\n'
-IGNORE 1 LINES
-(codi_hotel, codi_tipus, @inici, @fi, @preu, @temp)
-SET data_inici = STR_TO_DATE(@inici, '%d-%m-%Y'),
-    data_fi    = STR_TO_DATE(@fi, '%d-%m-%Y'),
-    preu       = REPLACE(REPLACE(TRIM(REPLACE(@preu, '€', '')), '.', ''), ',', '.'),
-    temporada  = CASE @temp WHEN 'B' THEN 'baixa' WHEN 'M' THEN 'mitjana' WHEN 'A' THEN 'alta' END;</pre>
-</details>
-</div>
-
-<div class="ex">
-<h4><span>Exercici 6.4</span><span class="lv">Ordre de càrrega</span></h4>
-<p>Has de carregar cinc CSV a la cadena hotelera: <code>reserves.csv</code>, <code>clients.csv</code>, <code>hotels.csv</code>, <code>reserves_serveis.csv</code> i <code>serveis.csv</code>. Indica un ordre de càrrega que no violi cap clau forana i explica què passaria si els carreguessis amb <code>FOREIGN_KEY_CHECKS = 0</code> i <code>reserves.csv</code> tingués un client que no és a <code>clients.csv</code>.</p>
-<details class="sol"><summary>Mostra la solució</summary>
-<p>Un ordre vàlid: <code>hotels.csv</code>, <code>clients.csv</code>, <code>serveis.csv</code> (aquestes tres no depenen entre elles), després <code>reserves.csv</code> (depèn d'hotels i clients) i finalment <code>reserves_serveis.csv</code> (depèn de reserves i serveis). Amb les comprovacions desactivades, la reserva del client inexistent es carregaria igualment i, en reactivar-les, MySQL no ho detectaria: quedaria una referència trencada. Caldria buscar-la amb un <code>LEFT JOIN ... WHERE c.codi_client IS NULL</code> i decidir si s'esborra la reserva o es dona d'alta el client.</p>
-</details>
-</div>
-
-<div class="ex">
-<h4><span>Exercici 6.5</span><span class="lv">Taula provisional</span></h4>
-<p>Carrega <code>clients_crm.csv</code> en una taula provisional tota de text i escriu les consultes que et permetrien descobrir, abans de transformar res: (a) quins valors diferents té la columna <code>vip</code>; (b) quines files tenen una data que no segueix el format <code>dd/mm/aaaa</code>; (c) quines files tenen el correu amb espais o majúscules.</p>
-<details class="sol"><summary>Mostra la solució</summary>
-<pre class="sql">SELECT vip, COUNT(*) FROM stg_clients GROUP BY vip;
-
-SELECT codi, data_alta FROM stg_clients
-WHERE data_alta &lt;&gt; '' AND STR_TO_DATE(data_alta, '%d/%m/%Y') IS NULL;
-
-SELECT codi, CONCAT('[', email, ']') AS email_marcat FROM stg_clients
-WHERE email &lt;&gt; TRIM(email) OR BINARY email &lt;&gt; LOWER(email);</pre>
-<p>A (c), <code>CONCAT('[', ..., ']')</code> fa visibles els espais, i <code>BINARY</code> força una comparació que distingeix majúscules i minúscules (amb la col·lació per defecte, <code>'A' = 'a'</code> és cert).</p>
-</details>
 </div>
 
 <p>Ja tenim totes les peces: sabem normalitzar (apartats 1 a 4), exportar (apartat 5) i importar (apartat 6). A l'apartat 7 les farem servir juntes en un cas pràctic complet: rebrem un CSV desnormalitzat, el carregarem, n'analitzarem les dependències, el portarem a la 3FN i exportarem el resultat.</p>

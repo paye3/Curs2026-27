@@ -6,6 +6,8 @@
  *   progres/<usuari>.json estat complet de cada alumne
  *   resum/<usuari>.json   resum petit per al panell del professor
  *   curs.json             apartats, subapartats i activitats que el professor ha obert
+ *   activitats/<id>/progres/<usuari>.json  i  activitats/<id>/resum/<usuari>.json
+ *                         progrés i resum de les altres activitats del curs (per exemple, les del tema 6)
  *
  * Variables i secrets del Worker (Settings → Variables and Secrets):
  *   GITHUB_TOKEN    secret · token "fine-grained" amb Contents: Read and write només sobre el repo privat
@@ -15,12 +17,13 @@
  *   BRANCH          text   · opcional, per defecte main
  */
 
-const VERSION = '1.1';
+const VERSION = '1.2';
 const SESSION_DAYS = 30;
 const PBKDF2_ITER = 5000;
 const MAX_STATE = 900000; // bytes de JSON per alumne
 // el que està obert mentre el professor no hagi desat res: només Hotel SQL (apartat 5, Activitats)
 const OBERT_PER_DEFECTE = { 'u5': true, 'u5/activitats': true, 'u5/activitats/hotel-sql': true };
+const ACT_ID = /^[a-z0-9][a-z0-9-]{1,40}$/;
 const CLAU_CURS = /^u\d{1,2}(\/(teoria|activitats)(\/[a-z0-9][a-z0-9-]{0,59})?)?$/;
 
 export default {
@@ -82,6 +85,41 @@ async function route(req, env) {
     return json(env, { ok: true });
   }
 
+  /* ---- altres activitats del curs: progrés per alumne i activitat ---- */
+  let ma = p.match(/^\/api\/act\/([^/]+)$/);
+  if (ma) {
+    const id = actId(ma[1]);
+    const s = await auth(req, env, 'alumne');
+    if (m === 'GET') {
+      const f = await ghGetFile(env, `activitats/${id}/progres/${s.u}.json`);
+      return json(env, { estat: f ? JSON.parse(f.text) : null, sha: f ? f.sha : null });
+    }
+    if (m === 'PUT') {
+      const raw = await req.text();
+      if (raw.length > MAX_STATE + 20000) throw err(413, 'El progrés és massa gran per desar-lo.');
+      const { estat, resum, sha } = JSON.parse(raw || '{}');
+      if (!estat || typeof estat !== 'object') throw err(400, 'Falta l\'estat.');
+      const nouSha = await ghPutFile(env, `activitats/${id}/progres/${s.u}.json`, JSON.stringify(estat), sha, `${id}: ${s.u}`);
+      if (resum && typeof resum === 'object') {
+        const prev = await ghGetFile(env, `activitats/${id}/resum/${s.u}.json`);
+        await ghPutFile(env, `activitats/${id}/resum/${s.u}.json`, JSON.stringify(Object.assign({}, resum, { actualitzat: new Date().toISOString() })), prev && prev.sha, `${id} resum: ${s.u}`);
+      }
+      return json(env, { ok: true, sha: nouSha });
+    }
+  }
+  // experiència de l'alumne a cada activitat (per al rang comú del curs)
+  if (p === '/api/xp' && m === 'GET') {
+    const s = await auth(req, env, 'alumne');
+    const out = { 'hotel-sql': 0 };
+    const h = await ghGetFile(env, `resum/${s.u}.json`);
+    if (h) { try { out['hotel-sql'] = +JSON.parse(h.text).xp || 0; } catch (e) { /* res */ } }
+    for (const id of await llistaActivitats(env)) {
+      const f = await ghGetFile(env, `activitats/${id}/resum/${s.u}.json`);
+      if (f) { try { out[id] = +JSON.parse(f.text).xp || 0; } catch (e) { /* res */ } }
+    }
+    return json(env, { xp: out });
+  }
+
   /* ---- portal del curs: què està obert (alumnes i professor) ---- */
   if (p === '/api/curs' && m === 'GET') {
     await auth(req, env, ['alumne', 'admin']);
@@ -139,6 +177,34 @@ async function route(req, env) {
     }
     await ghPutFile(env, 'usuaris.json', JSON.stringify(data, null, 2), sha, `usuaris: ${fets.join(', ')}`.slice(0, 200));
     return json(env, { ok: true, usuaris: fets });
+  }
+  ma = p.match(/^\/api\/admin\/act\/([^/]+)\/(classe|progres)$/);
+  if (ma && m === 'GET') {
+    await auth(req, env, 'admin');
+    const id = actId(ma[1]);
+    if (ma[2] === 'progres') {
+      const u = normUser(url.searchParams.get('usuari'));
+      const f = await ghGetFile(env, `activitats/${id}/progres/${u}.json`);
+      return json(env, { estat: f ? JSON.parse(f.text) : null });
+    }
+    const { data } = await readUsers(env);
+    const resums = await readResums(env, `activitats/${id}/resum`);
+    const usuaris = Object.entries(data.usuaris).map(([usuari, r]) => ({ usuari, nom: r.nom, actiu: r.actiu, creat: r.creat, resum: resums[usuari] || null }));
+    return json(env, { usuaris });
+  }
+  // esborra un alumne i totes les seves dades (compte, progrés i resums de totes les activitats)
+  if (p === '/api/admin/usuaris/esborra' && m === 'POST') {
+    await auth(req, env, 'admin');
+    const u = normUser((await body(req)).usuari);
+    const { data, sha } = await readUsers(env);
+    if (!data.usuaris[u]) throw err(404, `No hi ha cap alumne ${u}.`);
+    const fitxers = [`progres/${u}.json`, `resum/${u}.json`];
+    for (const id of await llistaActivitats(env)) fitxers.push(`activitats/${id}/progres/${u}.json`, `activitats/${id}/resum/${u}.json`);
+    const esborrats = [];
+    for (const f of fitxers) if (await ghDeleteFile(env, f, `esborra alumne: ${u}`)) esborrats.push(f);
+    delete data.usuaris[u];
+    await ghPutFile(env, 'usuaris.json', JSON.stringify(data, null, 2), sha, `esborra alumne: ${u}`);
+    return json(env, { ok: true, usuari: u, fitxers: esborrats });
   }
   if (p === '/api/admin/progres' && m === 'GET') {
     await auth(req, env, 'admin');
@@ -273,10 +339,34 @@ async function readUsers(env) {
   data.usuaris = data.usuaris || {};
   return { data, sha: f.sha };
 }
-async function readResums(env) {
+function actId(x) {
+  const id = String(x || '').toLowerCase();
+  if (!ACT_ID.test(id) || id === 'hotel-sql') throw err(400, 'Activitat no vàlida.');
+  return id;
+}
+async function llistaActivitats(env) {
+  const r = await gh(env, `${repoPath(env)}/contents/activitats?ref=${encodeURIComponent(branch(env))}`);
+  if (r.status === 404) return [];
+  if (!r.ok) throw await ghError(r, 'llegir la llista d\'activitats');
+  return (await r.json()).filter(e => e.type === 'dir' && ACT_ID.test(e.name)).map(e => e.name);
+}
+async function ghDeleteFile(env, path, message) {
+  const r0 = await gh(env, `${repoPath(env)}/contents/${path}?ref=${encodeURIComponent(branch(env))}`);
+  if (r0.status === 404) return false;
+  if (!r0.ok) throw await ghError(r0, 'llegir ' + path);
+  const { sha } = await r0.json();
+  const r = await gh(env, `${repoPath(env)}/contents/${path}`, {
+    method: 'DELETE', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ message, sha, branch: branch(env) })
+  });
+  if (r.status === 404) return false;
+  if (!r.ok) throw await ghError(r, 'esborrar ' + path);
+  return true;
+}
+async function readResums(env, dir = 'resum') {
   const [owner, name] = env.REPO.split('/');
   const q = 'query($o:String!,$n:String!,$e:String!){repository(owner:$o,name:$n){object(expression:$e){... on Tree{entries{name object{... on Blob{text}}}}}}}';
-  const r = await gh(env, '/graphql', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ query: q, variables: { o: owner, n: name, e: branch(env) + ':resum' } }) });
+  const r = await gh(env, '/graphql', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ query: q, variables: { o: owner, n: name, e: branch(env) + ':' + dir } }) });
   if (!r.ok) throw await ghError(r, 'llegir els resums');
   const j = await r.json();
   const out = {};

@@ -12,7 +12,7 @@
 <header class="top"><div class="in">
   <div class="crumbs"><a href="../../">← Curs</a><span>Tema 6 · Normalització i importació / exportació</span><span>Apartat 8 de 8</span></div>
   <h1>8. Repàs i avaluació</h1>
-  <p class="lead">Aquest últim apartat recull tot el tema en esquemes i taules de consulta ràpida, proposa exercicis de consolidació resolts per comprovar que ho domines i planteja la pràctica avaluable, en què aplicaràs tot el procés a un conjunt de dades nou.</p>
+  <p class="lead">Aquest últim apartat recull tot el tema en esquemes i taules de consulta ràpida, proposa preguntes de repàs per comprovar que domines tot el procés.</p>
 </div></header>
 
 <div class="wrap">
@@ -25,8 +25,7 @@
     <li>Tenir una visió global i ordenada dels conceptes del tema.</li>
     <li>Disposar d'un procediment de decisió per determinar la forma normal d'una relació.</li>
     <li>Tenir a mà els patrons SQL més útils de normalització, importació i exportació.</li>
-    <li>Comprovar el teu nivell amb exercicis de consolidació.</li>
-    <li>Conèixer l'enunciat, els lliurables i els criteris de la pràctica avaluable.</li>
+    <li>Comprovar el teu nivell amb preguntes de repàs de tot el tema.</li>
   </ul>
 </section>
 
@@ -186,7 +185,7 @@
 
 <h3 id="s8-1-autoavaluacio">Llista d'autoavaluació</h3>
 
-<p>Abans de començar la pràctica avaluable, comprova que pots fer cadascuna d'aquestes coses sense mirar els apunts. Si en alguna dubtes, l'apartat entre parèntesis t'indica on repassar.</p>
+<p>Abans de donar el tema per acabat, comprova que pots fer cadascuna d'aquestes coses sense mirar els apunts. Si en alguna dubtes, l'apartat entre parèntesis t'indica on repassar.</p>
 
 <div class="tw"><table>
 <thead><tr><th>Sé…</th><th>Apartat</th></tr></thead>
@@ -272,304 +271,162 @@ mysqldump -u usuari -p --no-data bd &gt; estructura.sql
 mysqldump -u usuari -p --no-create-info --where="condició" bd taula &gt; dades.sql
 mysql -u usuari -p bd_desti &lt; bd.sql</pre>
 
-<h2 id="s8-2">8.2. Exercicis de consolidació i pràctica avaluable</h2>
+<h3 id="s8-1-cataleg">Catàleg de dissenys problemàtics</h3>
 
-<h3 id="s8-2-consolidacio">Exercicis de consolidació</h3>
+<p>A la pràctica, els problemes de normalització es repeteixen amb poques variacions. Aquest catàleg recull els patrons que trobaràs més sovint quan revisis un disseny o un fitxer heretat. Per a cadascun s'indica com es reconeix, quina dependència hi ha al darrere, quina forma normal incompleix i quina és la correcció habitual. Fes-lo servir com a llista de comprovació: si reconeixes el símptoma, ja saps per on començar.</p>
 
-<p>Intenta resoldre cada exercici abans de mirar-ne la solució. Si en falles algun, torna a l'apartat indicat.</p>
+<div class="box nota"><b>1. La llista dins d'una cel·la</b>
+<p><strong>Símptoma:</strong> una columna conté diversos valors separats per comes, punts i comes o barres: <code>telefons = '600111222, 971223344'</code>, <code>etiquetes = 'oferta;estiu;famílies'</code>. Per cercar-hi cal fer servir <code>LIKE '%…%'</code> o <code>FIND_IN_SET</code>.</p>
+<p><strong>Diagnosi:</strong> atribut multivalor; la taula no és en 1FN. Cap índex no ajuda a cercar-hi i no es pot posar cap clau forana sobre els valors.</p>
+<p><strong>Correcció:</strong> una taula nova amb la clau de l'entitat i un valor per fila, per exemple <code>Telefon_Client(<u>codi_client, telefon</u>)</code> (apartat 3.1).</p>
+</div>
 
-<div class="ex">
-<h4><span>Exercici 8.1</span><span class="lv">Vertader o fals · tot el tema</span></h4>
-<p>Digues si cada afirmació és vertadera o falsa i justifica-ho en una frase.</p>
-<ol type="a">
-<li>Si una taula té una clau primària d'un sol atribut i és en 1FN, és en 2FN.</li>
-<li>Si les dades actuals compleixen <code>X → Y</code>, la dependència forma part de l'esquema.</li>
-<li>Afegir una columna <code>id AUTO_INCREMENT</code> com a clau primària normalitza una taula.</li>
-<li>Tota relació en 3FN és en FNBC.</li>
-<li>Una descomposició amb pèrdua fa que el <code>JOIN</code> retorni menys files que l'original.</li>
-<li>El preu d'un producte en una línia de factura és redundant amb el preu del producte al catàleg.</li>
-<li><code>SELECT ... INTO OUTFILE</code> desa el fitxer a l'ordinador de l'usuari que executa la consulta.</li>
-<li>Amb <code>LOAD DATA LOCAL</code>, una data mal formatada atura la càrrega en mode estricte.</li>
-<li><code>mysqldump</code> exporta per defecte els procediments emmagatzemats.</li>
-<li>Una còpia de seguretat feta amb <code>mysqldump nom_bd</code> (sense <code>--databases</code>) es pot restaurar en una base de dades amb un altre nom.</li>
+<div class="box nota"><b>2. Les columnes numerades</b>
+<p><strong>Símptoma:</strong> <code>telefon1</code>, <code>telefon2</code>, <code>telefon3</code>, o <code>producte1</code>, <code>quantitat1</code>, <code>producte2</code>, <code>quantitat2</code>… Moltes cel·les són <code>NULL</code> i, quan algú en necessita una més, cal fer un <code>ALTER TABLE</code>.</p>
+<p><strong>Diagnosi:</strong> grup repetitiu; és el mateix problema que la llista dins d'una cel·la, repartit en columnes. No compleix l'esperit de la 1FN.</p>
+<p><strong>Correcció:</strong> una taula de detall amb una fila per element (les línies d'una comanda, els telèfons d'un client), amb un número d'ordre si l'ordre importa.</p>
+</div>
+
+<div class="box nota"><b>3. El nom al costat del codi</b>
+<p><strong>Símptoma:</strong> una taula guarda un codi d'una altra cosa i, al costat, el seu nom o altres dades: <code>Empleat(codi, nom, codi_dept, nom_dept)</code>, <code>Reserva(codi, codi_hotel, nom_hotel, ciutat_hotel)</code>.</p>
+<p><strong>Diagnosi:</strong> dependència transitiva <code>codi → codi_dept → nom_dept</code>; la taula no és en 3FN. És el patró més freqüent de tots.</p>
+<p><strong>Correcció:</strong> el nom (i la resta de dades de l'altre tema) va a la seva taula; aquí només queda el codi com a clau forana.</p>
+</div>
+
+<div class="box nota"><b>4. Dades d'una part de la clau</b>
+<p><strong>Símptoma:</strong> la clau té dues o més columnes i algunes dades només depenen d'una d'elles: a <code>Linia(<u>num_factura, codi_producte</u>, quantitat, descripcio_producte)</code>, la descripció només depèn del producte.</p>
+<p><strong>Diagnosi:</strong> dependència parcial; la taula no és en 2FN.</p>
+<p><strong>Correcció:</strong> les dades que depenen d'una part de la clau van a la taula d'aquella part (<code>Producte</code>); a la taula original només queden les que depenen de tota la clau.</p>
+</div>
+
+<div class="box nota"><b>5. El full de càlcul de tota la vida</b>
+<p><strong>Símptoma:</strong> una sola taula amb desenes de columnes que barreja persones, objectes i esdeveniments; cada fila és un esdeveniment (una matrícula, un préstec, una venda) i les dades de les persones i dels objectes es repeteixen a cada fila.</p>
+<p><strong>Diagnosi:</strong> sol tenir alhora dependències parcials i transitives. Pateix les tres anomalies (apartat 1.2).</p>
+<p><strong>Correcció:</strong> seguir el mètode de l'apartat 4.1: establir les dependències, trobar la clau i descompondre pas a pas fins a la 3FN, comprovant que la descomposició és sense pèrdua.</p>
+</div>
+
+<div class="box nota"><b>6. El valor que es pot calcular</b>
+<p><strong>Símptoma:</strong> columnes com <code>edat</code> al costat de <code>data_naixement</code>, <code>import_total</code> al costat de les línies que el sumen, o <code>nombre_reserves</code> en una taula de clients.</p>
+<p><strong>Diagnosi:</strong> redundància derivada: el valor es pot obtenir amb una consulta. Si no hi ha cap mecanisme que el mantingui, tard o d'hora no quadrarà. L'edat, a més, canvia sola amb el pas del temps.</p>
+<p><strong>Correcció:</strong> calcular-lo a la consulta o en una vista. Si cal guardar-lo per rendiment, fer-ho com a desnormalització controlada: columna generada, disparador o taula de resum (apartat 4.4).</p>
+</div>
+
+<div class="box nota"><b>7. Dues columnes que diuen el mateix</b>
+<p><strong>Símptoma:</strong> <code>nom_complet</code> al costat de <code>nom</code> i <code>cognoms</code>; <code>provincia</code> al costat de <code>codi_postal</code>; <code>es_vip</code> al costat de <code>nivell_fidelitat</code>.</p>
+<p><strong>Diagnosi:</strong> una columna depèn de les altres de la mateixa fila (o d'una regla fixa). Si no és una columna generada, les dues es poden contradir.</p>
+<p><strong>Correcció:</strong> eliminar la columna derivada o declarar-la com a columna generada (<code>GENERATED ALWAYS AS</code>), perquè la base de dades la mantingui.</p>
+</div>
+
+<div class="box nota"><b>8. El determinant que no és clau, però té clau a la dreta</b>
+<p><strong>Símptoma:</strong> la taula és en 3FN i, tot i així, hi ha repeticions: a <code>Tutoria(<u>alumne, assignatura</u>, professor)</code>, on cada professor fa una sola assignatura, la parella professor–assignatura es repeteix per a cada alumne.</p>
+<p><strong>Diagnosi:</strong> <code>professor → assignatura</code>, amb un determinant que no és superclau; la taula no és en FNBC (apartat 3.4).</p>
+<p><strong>Correcció:</strong> descompondre en <code>Professor_Assignatura(<u>professor</u>, assignatura)</code> i <code>Tutoria(<u>alumne, professor</u>)</code>, sabent que la regla «un alumne té un sol professor per assignatura» deixa de comprovar-se dins d'una sola taula.</p>
+</div>
+
+<div class="box nota"><b>9. Dues llistes independents a la mateixa taula</b>
+<p><strong>Símptoma:</strong> per guardar els idiomes i les especialitats d'un guia turístic, la taula conté totes les combinacions: si parla 3 idiomes i té 2 especialitats, hi ha 6 files.</p>
+<p><strong>Diagnosi:</strong> dues dependències multivalorades independents; la taula no és en 4FN (apartat 3.5).</p>
+<p><strong>Correcció:</strong> una taula per a cada llista: <code>Guia_Idioma</code> i <code>Guia_Especialitat</code>.</p>
+</div>
+
+<div class="box nota"><b>10. La dada històrica confosa amb la dada actual</b>
+<p><strong>Símptoma:</strong> en normalitzar, s'elimina el preu de la línia de factura «perquè ja és a Producte», o l'adreça de l'enviament «perquè ja és a Client».</p>
+<p><strong>Diagnosi:</strong> no era redundància: el preu cobrat o l'adreça d'enviament són fets de l'operació, que no han de canviar si canvia el catàleg o el client. Treure'ls fa perdre informació.</p>
+<p><strong>Correcció:</strong> abans d'eliminar una dada «repetida», fes-te la pregunta de l'apartat 1.2: si canvia en un lloc, ha de canviar a l'altre? Si la resposta és no, són dos fets diferents i es queden tots dos.</p>
+</div>
+
+<p>Observa que els patrons 1 a 5 són problemes de disseny que la normalització corregeix, el 6 i el 7 són redundàncies que es poden acceptar si es controlen, el 8 i el 9 són casos menys freqüents que van més enllà de la 3FN, i el 10 és l'error contrari: normalitzar de més. Un bon dissenyador no aplica les regles a cegues; les fa servir per entendre què vol dir cada dada.</p>
+
+<h2 id="s8-2">8.2. Preguntes de repàs</h2>
+
+<p>Aquestes preguntes repassen tot el tema. Moltes són casos pràctics: llegeix-les amb calma, decideix la resposta abans de mirar les opcions i, si t'equivoques, torna a l'apartat que trobaràs a l'explicació.</p>
+
+<div class="test" data-tipus="practica" data-k="0">
+<p class="q"><code>Empleat(<u>codi</u>, nom, codi_dept, nom_dept)</code>, on cada departament té un sol nom. En quina forma normal és, com a màxim?</p>
+<ol class="op">
+<li>2FN</li>
+<li>1FN</li>
+<li>3FN</li>
+<li>FNBC</li>
 </ol>
-<details class="sol"><summary>Mostra la solució</summary>
-<ol type="a">
-<li><strong>V</strong>, si aquella és l'única clau candidata (sense claus compostes no hi pot haver dependències parcials). Si hi ha una altra clau candidata composta, cal revisar-la.</li>
-<li><strong>F</strong>. Les dades poden refutar una dependència, però no demostrar-la; ha de sortir de les regles del negoci (2.1).</li>
-<li><strong>F</strong>. Les dependències continuen igual; a més, cal protegir la clau natural amb <code>UNIQUE</code> (2.3).</li>
-<li><strong>F</strong>. La 3FN admet <code>X → A</code> amb <code>A</code> principal i <code>X</code> no superclau; la FNBC no (3.4).</li>
-<li><strong>F</strong>. En retorna <em>més</em>: genera tuples espúries (4.3).</li>
-<li><strong>F</strong>. És una dada històrica: el preu cobrat no ha de canviar si canvia el de catàleg (4.2).</li>
-<li><strong>F</strong>. L'escriu el servidor al seu disc, dins de <code>secure_file_priv</code> (5.4).</li>
-<li><strong>F</strong>. Amb <code>LOCAL</code> els errors de dades es converteixen en avisos i la càrrega continua (6.3).</li>
-<li><strong>F</strong>. Cal <code>--routines</code> (i <code>--events</code> per als esdeveniments); els disparadors sí que s'inclouen per defecte (5.3).</li>
-<li><strong>V</strong>. El fitxer no conté <code>CREATE DATABASE</code> ni <code>USE</code>; s'indica la base de dades al client (6.1).</li>
+<div class="exp"><p>La clau té una sola columna, per tant és en 2FN. Però <code>codi → codi_dept → nom_dept</code> és transitiva: no és en 3FN.</p></div>
+</div>
+
+<div class="test" data-tipus="practica" data-k="8">
+<p class="q"><code>Nota(<u>dni, codi_modul</u>, nota, nom_modul)</code>. Quina dependència impedeix que sigui en 2FN?</p>
+<ol class="op">
+<li><code>dni, codi_modul → nota</code></li>
+<li><code>codi_modul → nom_modul</code></li>
+<li><code>nom_modul → nota</code></li>
+<li><code>dni → codi_modul</code></li>
 </ol>
-</details>
+<div class="exp"><p>El nom del mòdul depèn d'una part de la clau: és una dependència parcial. La nota, en canvi, depèn de tota la clau.</p></div>
 </div>
 
-<div class="ex">
-<h4><span>Exercici 8.2</span><span class="lv">Tancament i claus</span></h4>
-<p>Sigui <code>R(A, B, C, D, E, F)</code> amb <code>F = { A → BC, CD → E, E → F, B → D }</code>. (a) Calcula <code>{A}⁺</code>. (b) Troba totes les claus candidates. (c) En quina forma normal és <code>R</code>?</p>
-<details class="sol"><summary>Mostra la solució</summary>
-<p>(a) <code>{A}⁺</code>: A → B, C; B → D; CD → E; E → F. Resultat: <code>{A, B, C, D, E, F}</code>. (b) <code>A</code> no apareix a cap part dreta, per tant és a totes les claus; com que <code>A</code> sol ja ho determina tot, <code>A</code> és l'única clau candidata. (c) La clau té un sol atribut: és 2FN. Però <code>B → D</code>, <code>CD → E</code> i <code>E → F</code> tenen determinants que no són superclau i implicats no principals: dependències transitives. És en <strong>2FN</strong>, no en 3FN. Una descomposició en 3FN: <code>R1(A, B, C)</code>, <code>R2(B, D)</code>, <code>R3(C, D, E)</code>, <code>R4(E, F)</code>.</p>
-</details>
-</div>
-
-<div class="ex">
-<h4><span>Exercici 8.3</span><span class="lv">Normalització completa · biblioteca</span></h4>
-<p>La biblioteca de l'institut porta els préstecs en aquesta taula: <code>PRESTEC(codi_exemplar, isbn, titol, autor, editorial, any_edicio, num_carnet, nom_lector, grup, tutor_grup, data_prestec, data_retorn)</code>. Regles: un llibre (ISBN) té un títol, un autor principal, una editorial i un any; la biblioteca té diversos exemplars de cada llibre; cada lector té un carnet i és d'un grup; cada grup té un tutor; un exemplar es pot prestar moltes vegades, però no dues vegades el mateix dia; mentre no s'ha retornat, <code>data_retorn</code> és buida. Normalitza fins a 3FN.</p>
-<details class="sol"><summary>Mostra la solució</summary>
-<p><strong>Dependències:</strong> <code>codi_exemplar → isbn</code>; <code>isbn → titol, autor, editorial, any_edicio</code>; <code>num_carnet → nom_lector, grup</code>; <code>grup → tutor_grup</code>; <code>codi_exemplar, data_prestec → num_carnet, data_retorn</code>. <strong>Clau:</strong> <code>(codi_exemplar, data_prestec)</code>.</p>
-<p><strong>2FN:</strong> <code>codi_exemplar</code> (part de la clau) determina <code>isbn</code> i, a través seu, les dades del llibre: surt <code>Exemplar(codi_exemplar, isbn, titol, autor, editorial, any_edicio)</code>; queda <code>Prestec(codi_exemplar, data_prestec, num_carnet, nom_lector, grup, tutor_grup, data_retorn)</code>.</p>
-<p><strong>3FN:</strong> de <code>Exemplar</code> surt <code>Llibre(isbn, titol, autor, editorial, any_edicio)</code>; de <code>Prestec</code> surten <code>Lector(num_carnet, nom, grup)</code> i, d'aquesta, <code>Grup(grup, tutor)</code>.</p>
-<div class="esq">
-<div><b>Llibre</b>(<u>isbn</u>, titol, autor, editorial, any_edicio)</div>
-<div><b>Exemplar</b>(<u>codi_exemplar</u>, <i>isbn</i>)</div>
-<div><b>Grup</b>(<u>grup</u>, tutor)</div>
-<div><b>Lector</b>(<u>num_carnet</u>, nom, <i>grup</i>)</div>
-<div><b>Prestec</b>(<u><i>codi_exemplar</i>, data_prestec</u>, <i>num_carnet</i>, data_retorn)</div>
-</div>
-<p>Si un llibre pogués tenir diversos autors, <code>autor</code> seria multivalor i caldria <code>Autor_Llibre(isbn, autor, ordre)</code> (1FN).</p>
-</details>
-</div>
-
-<div class="ex">
-<h4><span>Exercici 8.4</span><span class="lv">Forma normal i correcció</span></h4>
-<p>Una acadèmia de música assigna professors amb <code>CLASSE(alumne, instrument, professor)</code>: cada alumne té un sol professor per instrument, i cada professor ensenya un sol instrument. (a) Claus candidates? (b) Forma normal? (c) Quina anomalia concreta té? (d) Descomposició en FNBC i dependència perduda.</p>
-<details class="sol"><summary>Mostra la solució</summary>
-<p>(a) <code>(alumne, instrument)</code> i <code>(alumne, professor)</code>. (b) <strong>3FN</strong>, no FNBC: <code>professor → instrument</code> té un determinant no superclau, però <code>instrument</code> és principal. (c) Per exemple, d'inserció: no es pot registrar que un professor nou ensenya violí fins que no tingui cap alumne. (d) <code>Professor(professor, instrument)</code> i <code>Classe(alumne, professor)</code>; es perd <code>alumne, instrument → professor</code> (un alumne podria acabar amb dos professors de piano).</p>
-</details>
-</div>
-
-<div class="ex">
-<h4><span>Exercici 8.5</span><span class="lv">Sense pèrdua</span></h4>
-<p>Per a <code>R(A, B, C, D)</code> amb clau <code>A</code> i <code>F = { A → B, A → C, C → D }</code>, digues si és sense pèrdua cada descomposició: (a) <code>(A, B, C)</code> i <code>(C, D)</code>; (b) <code>(A, B)</code> i <code>(B, C, D)</code>; (c) <code>(A, B, D)</code> i <code>(A, C)</code>.</p>
-<details class="sol"><summary>Mostra la solució</summary>
-<p>(a) Comú <code>C</code>; <code>C → D</code>, és a dir <code>C</code> és clau de <code>(C, D)</code>: <strong>sense pèrdua</strong> (i és la descomposició correcta a 3FN). (b) Comú <code>B</code>; <code>B</code> no determina res: <strong>amb pèrdua</strong>. (c) Comú <code>A</code>, clau de totes dues: <strong>sense pèrdua</strong>, però <code>(A, B, D)</code> conté <code>D</code>, que depèn de <code>A</code> només a través de <code>C</code>; la dependència <code>C → D</code> no es pot comprovar dins de cap taula (no es preserva).</p>
-</details>
-</div>
-
-<div class="ex">
-<h4><span>Exercici 8.6</span><span class="lv">SQL sobre l'hotel</span></h4>
-<p>A la base de dades de la cadena hotelera, escriu i executa les consultes per comprovar: (a) si a <code>Empleats</code> el <code>dni</code> és una clau alternativa; (b) si a <code>Hotels</code> <code>codi_postal → ciutat</code>; (c) si <code>Reserves_Habitacions</code> té alguna habitació reservada dues vegades per a la mateixa data d'entrada.</p>
-<details class="sol"><summary>Mostra la solució</summary>
-<pre class="sql">-- (a) 0 files i cap NULL: és clau alternativa
-SELECT dni, COUNT(*) FROM Empleats GROUP BY dni HAVING COUNT(*) &gt; 1;
-SELECT COUNT(*) FROM Empleats WHERE dni IS NULL;
--- (b)
-SELECT codi_postal, COUNT(DISTINCT ciutat) FROM Hotels
-GROUP BY codi_postal HAVING COUNT(DISTINCT ciutat) &gt; 1;
--- (c)
-SELECT codi_habitacio, data_entrada, COUNT(*) FROM Reserves_Habitacions
-GROUP BY codi_habitacio, data_entrada HAVING COUNT(*) &gt; 1;</pre>
-<p>Si (c) retorna files, cal mirar si són reserves cancel·lades (columna <code>estat</code> de <code>Reserves</code>) abans de concloure que hi ha un error.</p>
-</details>
-</div>
-
-<div class="ex">
-<h4><span>Exercici 8.7</span><span class="lv">Importació</span></h4>
-<p>Has de carregar a la taula <code>Proveidors_nous(cif, nom, data_alta, credit, actiu)</code> un fitxer <code>proveidors.txt</code> en Latin-1, separat per tabuladors, sense cometes, amb fins de línia de Windows, sense capçalera, amb les dates en format <code>aaaa/mm/dd</code>, el crèdit amb coma decimal i l'actiu com a <code>S</code> o <code>N</code>. El fitxer té una columna més al final, <code>observacions</code>, que no volem. Escriu la sentència.</p>
-<details class="sol"><summary>Mostra la solució</summary>
-<pre class="sql">LOAD DATA LOCAL INFILE 'proveidors.txt'
-INTO TABLE Proveidors_nous
-CHARACTER SET latin1
-FIELDS TERMINATED BY '\t'
-LINES TERMINATED BY '\r\n'
-(cif, nom, @data, @credit, @actiu, @descartat)
-SET data_alta = STR_TO_DATE(@data, '%Y/%m/%d'),
-    credit    = REPLACE(@credit, ',', '.'),
-    actiu     = (@actiu = 'S');
-SHOW WARNINGS;</pre>
-</details>
-</div>
-
-<div class="ex">
-<h4><span>Exercici 8.8</span><span class="lv">Exportació</span></h4>
-<p>Escriu les ordres per: (a) obtenir un fitxer amb l'estructura de tota la base de dades <code>cadena</code>, sense dades, apte per guardar a Git; (b) exportar a CSV des del client (sense privilegi <code>FILE</code>) el nom i la ciutat de tots els hotels; (c) fer una còpia completa i consistent de <code>cadena</code> mentre el servidor és en ús.</p>
-<details class="sol"><summary>Mostra la solució</summary>
-<pre class="sh">mysqldump -u root -p --no-data --skip-dump-date --routines --triggers --events cadena &gt; estructura.sql
-mysql -u usuari -p --batch --default-character-set=utf8mb4 cadena -e "SELECT nom, ciutat FROM Hotels" &gt; hotels.tsv
-mysqldump -u root -p --single-transaction --routines --triggers --events --databases cadena &gt; cadena.sql</pre>
-<p>A (b) el resultat és separat per tabuladors (TSV), que qualsevol full de càlcul obre correctament.</p>
-</details>
-</div>
-
-<div class="ex">
-<h4><span>Exercici 8.9</span><span class="lv">Desnormalització · decisió</span></h4>
-<p>L'aplicació web de l'hotel mostra, a cada fitxa de client, el nombre d'estades i l'import total gastat. La taula <code>Clients</code> ja té les columnes <code>nombre_estades</code> i <code>import_total_gastat</code>. Argumenta si és una desnormalització justificada i proposa com garantir-ne la coherència i com comprovar-la.</p>
-<details class="sol"><summary>Mostra la solució</summary>
-<p>Pot estar justificada: la fitxa es consulta molt més sovint del que es modifiquen les reserves, i calcular-ho cada vegada exigeix agregar totes les reserves del client. Requisits: (1) un mecanisme de coherència, per exemple disparadors a <code>Reserves</code> que recalculin les dues columnes del client afectat quan una reserva es crea, es modifica (import o estat) o s'esborra, o un recàlcul nocturn si es tolera un dia de retard; (2) definir exactament què compta (només reserves finalitzades? i les cancel·lades?); (3) una consulta de control periòdica que compari els valors guardats amb <code>COUNT(*)</code> i <code>SUM(import_final)</code> de <code>Reserves</code> per client, i n'informi de les diferències.</p>
-</details>
-</div>
-
-<div class="ex">
-<h4><span>Exercici 8.10</span><span class="lv">Anomalies</span></h4>
-<p>La taula <code>PERSONAL(codi_empleat, nom, codi_hotel, nom_hotel, ciutat_hotel, codi_departament, nom_departament, carrec)</code> té clau <code>codi_empleat</code>. Posa un exemple concret de cada anomalia, indica quina forma normal no compleix i per què.</p>
-<details class="sol"><summary>Mostra la solució</summary>
-<p>Dependències: <code>codi_empleat → nom, codi_hotel, codi_departament, carrec</code>; <code>codi_hotel → nom_hotel, ciutat_hotel</code>; <code>codi_departament → nom_departament</code>. <strong>Inserció:</strong> no es pot registrar un hotel nou sense cap empleat. <strong>Modificació:</strong> si un hotel canvia de nom, cal actualitzar-lo a la fila de cada empleat; si se'n deixa una, l'hotel tindrà dos noms. <strong>Eliminació:</strong> si s'acomiada l'únic empleat d'un departament, es perd el nom del departament. La clau té un sol atribut (és 2FN), però hi ha dependències transitives: <strong>no és 3FN</strong>. Solució: <code>Hotel(codi_hotel, nom, ciutat)</code>, <code>Departament(codi_departament, nom)</code> i <code>Personal(codi_empleat, nom, codi_hotel, codi_departament, carrec)</code>.</p>
-</details>
-</div>
-
-<div class="ex">
-<h4><span>Exercici 8.11</span><span class="lv">Demostració amb Armstrong</span></h4>
-<p>Amb <code>F = { A → B, BC → D }</code>, demostra que <code>AC → D</code> aplicant només els axiomes d'Armstrong (reflexivitat, augmentació, transitivitat).</p>
-<details class="sol"><summary>Mostra la solució</summary>
-<ol>
-<li><code>A → B</code> (donada).</li>
-<li><code>AC → BC</code> (augmentació de 1 amb <code>C</code>).</li>
-<li><code>BC → D</code> (donada).</li>
-<li><code>AC → D</code> (transitivitat de 2 i 3).</li>
+<div class="test" data-k="g">
+<p class="q">Quina d'aquestes afirmacions sobre les formes normals és certa?</p>
+<ol class="op">
+<li>Tota taula en 3FN també és en FNBC</li>
+<li>Tota taula en 1FN també és en 2FN</li>
+<li>Tota taula en FNBC també és en 3FN</li>
+<li>Tota taula en 2FN també és en 3FN</li>
 </ol>
-<p>És exactament la regla de pseudotransitivitat: de <code>X → Y</code> i <code>WY → Z</code> es dedueix <code>WX → Z</code>, amb <code>X = A</code>, <code>Y = B</code>, <code>W = C</code>, <code>Z = D</code>. Amb el tancament: <code>{A, C}⁺</code> = A, C, B (per <code>A → B</code>), D (per <code>BC → D</code>): conté <code>D</code>.</p>
-</details>
+<div class="exp"><p>Les formes normals formen una jerarquia: FNBC ⊂ 3FN ⊂ 2FN ⊂ 1FN. El camí invers no es compleix en general.</p></div>
 </div>
 
-<div class="ex">
-<h4><span>Exercici 8.12</span><span class="lv">Migració completa · petita</span></h4>
-<p>Reps aquest fitxer <code>cursos.csv</code> (UTF-8, punt i coma, salts de línia Unix):</p>
-<pre class="out">codi_curs;nom_curs;hores;dni_alumne;nom_alumne;data_inscripcio;preu_pagat
-SQL1;Introducció a SQL;20;11111111H;Anna Puig;03/10/2026;90,00
-SQL1;Introducció a SQL;20;22222222J;Biel Mas;05/10/2026;81,00
-PHP1;PHP bàsic;30;11111111H;Anna Puig;12/10/2026;120,00</pre>
-<p>Escriu l'script complet: taula provisional, càrrega, esquema en 3FN amb restriccions i repartiment de les dades.</p>
-<details class="sol"><summary>Mostra la solució</summary>
-<pre class="sql">CREATE TABLE stg_cursos (codi_curs VARCHAR(10), nom_curs VARCHAR(100), hores VARCHAR(5),
-  dni_alumne VARCHAR(12), nom_alumne VARCHAR(100), data_inscripcio VARCHAR(12), preu_pagat VARCHAR(12));
-LOAD DATA LOCAL INFILE 'cursos.csv' INTO TABLE stg_cursos CHARACTER SET utf8mb4
-FIELDS TERMINATED BY ';' LINES TERMINATED BY '\n' IGNORE 1 LINES;
-
-CREATE TABLE Curs (codi_curs VARCHAR(10) PRIMARY KEY, nom VARCHAR(100) NOT NULL,
-  hores SMALLINT UNSIGNED NOT NULL);
-CREATE TABLE Alumne (dni CHAR(9) PRIMARY KEY, nom VARCHAR(100) NOT NULL);
-CREATE TABLE Inscripcio (codi_curs VARCHAR(10), dni CHAR(9), data_inscripcio DATE NOT NULL,
-  preu_pagat DECIMAL(7,2) NOT NULL,
-  PRIMARY KEY (codi_curs, dni),
-  FOREIGN KEY (codi_curs) REFERENCES Curs(codi_curs),
-  FOREIGN KEY (dni) REFERENCES Alumne(dni));
-
-INSERT INTO Curs SELECT DISTINCT codi_curs, nom_curs, hores FROM stg_cursos;
-INSERT INTO Alumne SELECT DISTINCT dni_alumne, nom_alumne FROM stg_cursos;
-INSERT INTO Inscripcio
-SELECT codi_curs, dni_alumne, STR_TO_DATE(data_inscripcio, '%d/%m/%Y'), REPLACE(preu_pagat, ',', '.')
-FROM stg_cursos;</pre>
-<p>El <code>preu_pagat</code> va a <code>Inscripcio</code>: el mateix curs s'ha pagat a preus diferents (descompte), és una dada de cada inscripció.</p>
-</details>
-</div>
-
-<div class="ex">
-<h4><span>Exercici 8.13</span><span class="lv">Llegir un bolcat</span></h4>
-<p>Respon aquestes preguntes sobre un fitxer generat amb <code>mysqldump cadena Hotels Habitacions &gt; h.sql</code>: (a) Conté <code>CREATE DATABASE</code>? (b) Què passa si l'executes en una base de dades que ja té una taula <code>Hotels</code> amb dades? (c) Per què hi apareix <code>SET FOREIGN_KEY_CHECKS=0</code>? (d) Conté els disparadors d'<code>Habitacions</code>?</p>
-<details class="sol"><summary>Mostra la solució</summary>
-<p>(a) No, perquè no s'ha fet servir <code>--databases</code>. (b) S'esborren la taula i les seves dades (<code>DROP TABLE IF EXISTS</code>, opció <code>--add-drop-table</code>, activa per defecte) i es tornen a crear amb les dades del fitxer. (c) Perquè les taules es carreguin en qualsevol ordre sense errors de claus foranes (<code>Habitacions</code> referencia <code>Hotels</code>). (d) Sí: <code>mysqldump</code> inclou per defecte els disparadors de les taules exportades (<code>--triggers</code> és actiu per defecte); el que no inclou són els procediments i els esdeveniments.</p>
-</details>
-</div>
-
-<div class="ex">
-<h4><span>Exercici 8.14</span><span class="lv">Diagnòstic d'una importació</span></h4>
-<p>Després de carregar un CSV amb <code>LOAD DATA LOCAL</code>, MySQL respon <code>Records: 500  Deleted: 0  Skipped: 12  Warnings: 230</code>. Explica què vol dir cada número i quines consultes faries a continuació.</p>
-<details class="sol"><summary>Mostra la solució</summary>
-<p><code>Records: 500</code>: línies llegides del fitxer. <code>Skipped: 12</code>: files descartades, normalment perquè tenien una clau duplicada (amb <code>LOCAL</code>, es comporta com <code>IGNORE</code>). <code>Warnings: 230</code>: valors que s'han hagut de convertir o retallar, gairebé segur dades carregades malament. A continuació: <code>SHOW WARNINGS LIMIT 50;</code> per veure quines columnes i files; <code>SELECT ... WHERE data = '0000-00-00' OR import = 0</code> o similars per localitzar els valors erronis; buscar els duplicats al fitxer (o carregar-lo a una taula provisional sense clau i fer <code>GROUP BY clau HAVING COUNT(*) &gt; 1</code>). I, sobretot, buidar la taula i repetir la càrrega amb les transformacions correctes.</p>
-</details>
-</div>
-
-<div class="ex">
-<h4><span>Exercici 8.15</span><span class="lv">3FN o FNBC? · argumentació</span></h4>
-<p>Torna a l'horari de l'apartat 3.4 (<code>HORARI(grup, dia, hora, aula, modul, professor)</code>). El cap d'estudis et demana que decideixis si la taula s'ha de mantenir en 3FN o s'ha de descompondre en FNBC. Escriu un argument de 6 a 10 línies amb la teva recomanació.</p>
-<details class="sol"><summary>Mostra la solució</summary>
-<p>Resposta orientativa: la dependència que viola la FNBC és <code>grup, modul → professor</code>. Descompondre en <code>Assignacio(grup, modul, professor)</code> i <code>Horari(grup, dia, hora, aula, modul)</code> eliminaria la redundància (el professor d'un mòdul d'un grup es repeteix a cada hora setmanal, unes 3 a 8 vegades), però la restricció més important del negoci, que un professor no pot ser a dos llocs alhora (<code>professor, dia, hora</code> únic), deixaria de ser una clau d'una sola taula i s'hauria de controlar amb un disparador. Com que la redundància és petita i acotada, i la restricció és crítica i l'SGBD la garanteix de manera eficient amb <code>UNIQUE</code>, la recomanació raonable és <strong>mantenir la 3FN</strong> amb les tres claus declarades, i, si es vol, afegir una consulta de control que detecti un mateix mòdul d'un grup amb dos professors. Totes dues decisions són defensables si s'argumenten.</p>
-</details>
-</div>
-
-<div class="ex">
-<h4><span>Exercici 8.16</span><span class="lv">Importació a l'hotel</span></h4>
-<p>Carrega el fitxer <a href="fitxers/serveis_nous.csv" download><code>serveis_nous.csv</code></a> de l'apartat 6 a la taula <code>Serveis</code> de la cadena hotelera, sense duplicar cap servei que ja existeixi amb el mateix nom, i comprova quants n'has afegit.</p>
-<details class="sol"><summary>Mostra la solució</summary>
-<p>Com que <code>Serveis</code> no té cap restricció <code>UNIQUE</code> sobre el nom, <code>IGNORE</code> no serviria. Es fa en dos passos amb una taula provisional:</p>
-<pre class="sql">CREATE TEMPORARY TABLE stg_serveis (nom VARCHAR(100), descripcio TEXT, preu VARCHAR(20),
-                                    tipus VARCHAR(20), categoria VARCHAR(50));
-LOAD DATA LOCAL INFILE 'serveis_nous.csv' INTO TABLE stg_serveis
-CHARACTER SET utf8mb4 FIELDS TERMINATED BY ';' OPTIONALLY ENCLOSED BY '"'
-LINES TERMINATED BY '\n' IGNORE 1 LINES;
-
-INSERT INTO Serveis (nom, descripcio, preu, tipus, categoria)
-SELECT s.nom, s.descripcio, s.preu, s.tipus, s.categoria
-FROM stg_serveis s
-WHERE NOT EXISTS (SELECT 1 FROM Serveis x WHERE x.nom = s.nom);
-
-SELECT ROW_COUNT() AS afegits;</pre>
-<p>Una millora de disseny seria declarar <code>UNIQUE (nom)</code> a <code>Serveis</code>, si el negoci confirma que dos serveis no es poden dir igual.</p>
-</details>
-</div>
-
-<div class="ex">
-<h4><span>Exercici 8.17</span><span class="lv">Analitzar una taula real</span></h4>
-<p>Observa la taula <code>Empleats</code> de la cadena hotelera (<code>DESCRIBE Empleats</code>). Té, entre d'altres, <code>codi_empleat</code> (clau), <code>dni</code>, <code>codi_hotel</code>, <code>codi_departament</code>, <code>ciutat</code>, <code>provincia</code>, <code>pais</code>, <code>codi_postal</code>, <code>salari_base</code>, <code>salari_brut</code>, <code>dies_vacances</code> i <code>dies_vacances_utilitzats</code>. Identifica-hi una clau alternativa, una possible dependència transitiva i una possible dada derivada, i escriu la consulta que comprova la dependència transitiva.</p>
-<details class="sol"><summary>Mostra la solució</summary>
-<p><strong>Clau alternativa:</strong> <code>dni</code> (únic i obligatori; es pot comprovar com a l'exercici 8.6). <strong>Transitiva possible:</strong> <code>codi_empleat → codi_postal → ciutat → provincia</code>, igual que a <code>Clients</code>. <strong>Derivada possible:</strong> si existís una columna de dies de vacances pendents, seria <code>dies_vacances − dies_vacances_utilitzats</code>; i <code>salari_brut</code> podria dependre de <code>salari_base</code> i d'altres conceptes (cal preguntar-ho a recursos humans).</p>
-<pre class="sql">SELECT codi_postal, COUNT(DISTINCT ciutat, provincia) AS combinacions
-FROM Empleats
-WHERE codi_postal IS NOT NULL
-GROUP BY codi_postal
-HAVING COUNT(DISTINCT ciutat, provincia) &gt; 1;</pre>
-</details>
-</div>
-
-<h3 id="s8-2-practica">Pràctica avaluable: el taller de bicicletes</h3>
-
-<div class="ex avaluable">
-<h4><span>Pràctica avaluable · Tema 6</span><span class="lv">Individual</span></h4>
-
-<p><strong>Context.</strong> El taller <em>Bicis Llevant</em> (fictici) repara bicicletes. Fins ara ho gestionava amb un programa antic que només exporta un fitxer pla. T'encarreguen dissenyar i crear una base de dades MySQL ben normalitzada amb les dades actuals i preparar-la per instal·lar-la al servidor del taller.</p>
-
-<p><strong>Fitxer de dades:</strong> <a href="fitxers/taller_reparacions.csv" download><code>taller_reparacions.csv</code></a> (141 files). Totes les dades són inventades.</p>
-
-<p><strong>Funcionament del taller</strong> (regles del negoci, segons el propietari):</p>
-<ul>
-<li>Cada <strong>ordre de treball</strong> té un número, una data d'entrada i, quan s'ha lliurat, una data de lliurament (si està pendent, és buida). Cada ordre és d'una sola bicicleta i l'assigna a un sol mecànic.</li>
-<li>Cada <strong>bicicleta</strong> s'identifica pel número de bastidor, és d'un model i pertany a un client. Un client pot tenir diverses bicicletes.</li>
-<li>Cada <strong>model</strong> és d'una marca i d'un tipus (carretera, muntanya, urbana, elèctrica, plegable).</li>
-<li>Dels <strong>clients</strong> es guarden el NIF, el nom i un o dos telèfons de contacte.</li>
-<li>A cada ordre es factura la <strong>mà d'obra</strong>: unes hores a un preu per hora. El preu per hora el fixa el taller i ha canviat durant el període de les dades; a cada ordre s'aplica el vigent el dia d'entrada.</li>
-<li>Cada ordre pot tenir diverses <strong>línies de recanvis</strong>: un recanvi, unes unitats i el preu unitari cobrat. El preu dels recanvis també ha canviat; a cada línia hi consta el que es va cobrar.</li>
-<li>Cada <strong>recanvi</strong> té un codi, una descripció i una categoria.</li>
-<li>La columna <code>total_ordre</code> és l'import total de l'ordre (recanvis i mà d'obra).</li>
-</ul>
-
-<p><strong>Tasques</strong></p>
-<ol class="passos">
-<li><strong>Anàlisi del fitxer (1 punt).</strong> Descriu-ne el format (codificació, separador, delimitadors, fins de línia, capçalera, dates, decimals, buits) i justifica com ho has esbrinat.</li>
-<li><strong>Importació (1 punt).</strong> Crea la base de dades <code>taller</code> i carrega el fitxer en una taula provisional sense perdre ni alterar cap valor. Mostra els recomptes inicials.</li>
-<li><strong>Dependències i claus (2 punts).</strong> Escriu les dependències funcionals a partir de les regles, troba la clau de la taula plana i comprova cada dependència amb SQL. Identifica i justifica els problemes de qualitat de les dades, i corregeix-los.</li>
-<li><strong>Normalització (2 punts).</strong> Porta l'esquema fins a 3FN, explicant cada pas (1FN, 2FN, 3FN) i quines dependències elimina. Indica si el resultat és en FNBC. Dibuixa l'esquema final amb les claus primàries i foranes.</li>
-<li><strong>Creació i càrrega (1,5 punts).</strong> Crea les taules amb tipus adequats i totes les restriccions (<code>PRIMARY KEY</code>, <code>UNIQUE</code>, <code>FOREIGN KEY</code>, <code>NOT NULL</code>, <code>CHECK</code>) i reparteix-hi les dades amb <code>INSERT ... SELECT</code>, en l'ordre correcte i dins d'una transacció.</li>
-<li><strong>Verificació (1 punt).</strong> Demostra amb SQL que la descomposició és sense pèrdua i que els imports totals quadren amb el fitxer.</li>
-<li><strong>Consultes (1 punt).</strong> (a) Import de cada ordre (recanvis, mà d'obra i total), amb el client i la bicicleta, com a vista. (b) Ordres pendents de lliurar i quants dies fa que són al taller. (c) Hores i import de mà d'obra per mecànic. (d) Recanvi més utilitzat per a cada tipus de bicicleta.</li>
-<li><strong>Exportació (0,5 punts).</strong> Genera amb <code>mysqldump</code> la còpia de la base de dades sense la taula provisional, i exporta a CSV (punt i coma, UTF-8, capçalera) el resultat de la consulta (a).</li>
+<div class="test" data-tipus="practica" data-k="o">
+<p class="q">Una taula té una sola clau candidata, d'una sola columna, i cap dependència transitiva. Què en podem dir?</p>
+<ol class="op">
+<li>Que no pot estar en 2FN mai</li>
+<li>Que no és en 1FN de cap manera</li>
+<li>Que cal afegir-hi una clau artificial</li>
+<li>Que és en 3FN si també és en 1FN</li>
 </ol>
+<div class="exp"><p>Amb una clau d'una sola columna no hi pot haver dependències parcials (2FN), i sense transitives és en 3FN, sempre que els valors siguin atòmics (1FN).</p></div>
+</div>
 
-<p><strong>Lliurables</strong> (en un sol fitxer comprimit amb el teu nom):</p>
-<ul>
-<li><code>memoria.pdf</code>: explicació de cada tasca, amb les decisions justificades, les consultes de comprovació i els seus resultats, i el diagrama de l'esquema.</li>
-<li><code>migracio.sql</code>: script complet i reproduïble (de la creació de la base de dades a les consultes), comentat.</li>
-<li><code>taller_3fn.sql</code>: còpia generada amb <code>mysqldump</code>.</li>
-<li><code>informe_ordres.csv</code>: exportació de la tasca 8.</li>
-</ul>
+<div class="test" data-k="t">
+<p class="q">Quin és el problema principal de la redundància incontrolada?</p>
+<ol class="op">
+<li>Que obliga a fer servir massa claus primàries</li>
+<li>Que permet que les dades es contradiguin</li>
+<li>Que impedeix fer consultes amb GROUP BY</li>
+<li>Que només es pot fer servir amb MyISAM</li>
+</ol>
+<div class="exp"><p>L'espai és un cost menor; el greu són les anomalies, que acaben deixant el mateix fet amb valors diferents.</p></div>
+</div>
 
-<p><strong>Criteris d'avaluació</strong></p>
-<div class="tw"><table>
-<thead><tr><th>Criteri</th><th class="num">Pes</th><th>Excel·lent</th><th>Insuficient</th></tr></thead>
-<tbody>
-<tr><td>Anàlisi i importació del fitxer</td><td class="num">20 %</td><td>Format identificat del tot; càrrega sense avisos ni dades alterades</td><td>Accents trencats, dates o decimals perduts, avisos ignorats</td></tr>
-<tr><td>Dependències, claus i qualitat de dades</td><td class="num">20 %</td><td>Totes les dependències i les no-dependències justificades i comprovades; errors detectats i corregits</td><td>Dependències inventades o sense comprovar; errors no detectats</td></tr>
-<tr><td>Normalització</td><td class="num">20 %</td><td>Pas a pas correcte fins a 3FN/FNBC; dades històriques i derivades ben tractades</td><td>Taules que no són en 3FN o preus històrics a les taules mestres</td></tr>
-<tr><td>Implementació i càrrega</td><td class="num">15 %</td><td>Tipus i restriccions completes; script reproduïble amb transacció</td><td>Sense claus foranes, tipus inadequats, càrrega manual</td></tr>
-<tr><td>Verificació</td><td class="num">10 %</td><td>Sense pèrdua demostrat en els dos sentits i totals quadrats</td><td>Sense verificació</td></tr>
-<tr><td>Consultes i exportació</td><td class="num">15 %</td><td>Consultes correctes i eficients; exportacions completes</td><td>Resultats incorrectes o fitxers incomplets</td></tr>
-</tbody></table></div>
+<div class="test" data-tipus="practica" data-k="12">
+<p class="q">Volem una còpia de seguretat de <code>escola</code> amb estructura i dades, sense aturar l'aplicació (taules InnoDB). Què fem servir?</p>
+<ol class="op">
+<li><code>mysqldump --no-data --all-databases</code></li>
+<li><code>SELECT * INTO OUTFILE</code> de cada una de les taules</li>
+<li><code>LOAD DATA INFILE</code> per a cada taula</li>
+<li><code>mysqldump --single-transaction escola</code></li>
+</ol>
+<div class="exp"><p>mysqldump fa la còpia lògica completa i <code>--single-transaction</code> la fa consistent sense bloquejar. <code>INTO OUTFILE</code> només exporta dades, taula per taula.</p></div>
+</div>
 
-<p>La data de lliurament i la manera de lliurar-la te les indicarà el professorat. La pràctica és individual: pots consultar tota la teoria del tema, però el treball ha de ser teu.</p>
+<div class="test" data-tipus="practica" data-k="18">
+<p class="q">Importem un CSV de Windows i totes les files acaben amb un caràcter estrany a l'última columna. Què hi falta?</p>
+<ol class="op">
+<li><code>LINES TERMINATED BY '\n\r'</code></li>
+<li><code>CHARACTER SET latin1</code></li>
+<li><code>LINES TERMINATED BY '\r\n'</code></li>
+<li><code>FIELDS ENCLOSED BY '"'</code></li>
+</ol>
+<div class="exp"><p>Els fitxers de Windows acaben les línies amb <code>\r\n</code>. Si només s'indica <code>\n</code>, el <code>\r</code> queda enganxat a l'últim camp.</p></div>
+</div>
+
+<div class="test" data-k="1g">
+<p class="q">Què fa una vista com <code>CREATE VIEW Matricules AS SELECT … FROM Alumne JOIN Matricula JOIN Modul …</code>?</p>
+<ol class="op">
+<li>Copia les dades i les guarda en una taula nova del tot</li>
+<li>Desnormalitza les taules de manera permanent i fixa</li>
+<li>Elimina les claus foranes que hi ha entre les taules</li>
+<li>Mostra la taula original sense guardar-la repetida</li>
+</ol>
+<div class="exp"><p>Una vista és una consulta desada: reconstrueix la «taula plana» per consultar-la còmodament, però les dades continuen guardades una sola vegada a les taules normalitzades.</p></div>
 </div>
 
 <h2 id="s8-final">I ara, què?</h2>

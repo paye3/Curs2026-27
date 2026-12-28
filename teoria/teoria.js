@@ -76,10 +76,47 @@
   }
   document.querySelectorAll('.dfd').forEach(dfd);
 
+  /* ---------- preguntes tipus test (autocorrecció, no es desa res) ---------- */
+  const tests = [...document.querySelectorAll('.test')];
+  tests.forEach((t, n) => {
+    const ops = [...t.querySelectorAll('ol.op > li')];
+    const ok = ((parseInt(t.dataset.k, 36) - n * 7) % ops.length + ops.length) % ops.length;
+    const q = t.querySelector('.q'), exp = t.querySelector('.exp');
+    const name = 'tq' + n, L = 'ABCDEF';
+    const head = document.createElement('div'); head.className = 'tq-h';
+    head.innerHTML = '<span class="tq-t">' + (t.dataset.tipus === 'practica' ? 'Cas pràctic' : 'Comprova què has entès') + '</span><span class="tq-k">Pregunta ' + (n + 1) + ' de ' + tests.length + ' · tria una resposta</span>';
+    t.insertBefore(head, t.firstChild);
+    const fs = document.createElement('fieldset');
+    fs.innerHTML = '<legend>' + esc(q ? q.textContent : 'Pregunta') + '</legend>' + ops.map((li, i) =>
+      '<label><input type="radio" name="' + name + '" value="' + i + '"><span class="ll">' + L[i] + '</span><span>' + li.innerHTML + '</span></label>').join('');
+    t.querySelector('ol.op').replaceWith(fs);
+    if (exp) exp.hidden = true;
+    const bar = document.createElement('div'); bar.className = 'tq-b';
+    bar.innerHTML = '<button type="button" class="tq-c" disabled>Comprova</button><button type="button" class="sec tq-x" hidden>Torna-ho a provar</button><button type="button" class="sec tq-s" hidden>Mostra la resposta</button><span class="tq-r" aria-live="polite"></span>';
+    t.appendChild(bar);
+    if (exp) t.appendChild(exp);
+    const labels = [...fs.querySelectorAll('label')], radios = labels.map(l => l.querySelector('input'));
+    const [bc, bx, bs] = ['.tq-c', '.tq-x', '.tq-s'].map(c => bar.querySelector(c)), res = bar.querySelector('.tq-r');
+    let fallades = 0;
+    radios.forEach(r => r.addEventListener('change', () => { labels.forEach(l => l.classList.toggle('sel', l.querySelector('input').checked)); bc.disabled = false; }));
+    const tanca = () => { radios.forEach(r => { r.disabled = true; }); bc.hidden = true; bx.hidden = true; bs.hidden = true; if (exp) exp.hidden = false; };
+    bc.onclick = () => {
+      const r = radios.find(x => x.checked); if (!r) return;
+      const i = +r.value;
+      if (i === ok) { labels[i].classList.add('bo'); res.className = 'tq-r bo'; res.textContent = 'Correcte!'; tanca(); }
+      else {
+        fallades++; labels[i].classList.add('mal'); res.className = 'tq-r mal'; res.textContent = 'No és aquesta. Torna-ho a provar.';
+        radios.forEach(x => { x.disabled = true; }); bc.hidden = true; bx.hidden = false; bs.hidden = false;
+      }
+    };
+    bx.onclick = () => { labels.forEach(l => l.classList.remove('mal', 'sel')); radios.forEach(x => { x.disabled = false; x.checked = false; }); bc.hidden = false; bc.disabled = true; bx.hidden = true; bs.hidden = true; res.textContent = ''; radios[0].focus(); };
+    bs.onclick = () => { labels.forEach(l => l.classList.remove('mal', 'sel')); labels[ok].classList.add('bo'); res.className = 'tq-r'; res.textContent = 'La resposta correcta és la ' + L[ok] + '.'; tanca(); };
+  });
+
   /* ---------- índex lateral ---------- */
   const art = document.querySelector('article'), toc = document.getElementById('toc');
   if (art && toc) {
-    const hs = [...art.querySelectorAll('h2, h3')].filter(h => !h.closest('.obj,.ex,.box'));
+    const hs = [...art.querySelectorAll('h2, h3')].filter(h => !h.closest('.obj,.ex,.box,.test'));
     const slug = t => t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 60);
     toc.innerHTML = '<h2>En aquest apartat</h2><ol>' + hs.map(h => { if (!h.id) h.id = slug(h.textContent); return '<li class="' + h.tagName.toLowerCase() + '"><a href="#' + h.id + '">' + esc(h.textContent) + '</a></li>'; }).join('') + '</ol>';
     const links = new Map([...toc.querySelectorAll('a')].map(a => [a.getAttribute('href').slice(1), a]));
