@@ -568,7 +568,7 @@
     let q = null, com = null; // estat: dins d'un literal ('"`) o d'un comentari ('--' | '/*')
     for (const L of text.split('\n')) {
       const m = L.match(/^\s*DELIMITER\s+(\S+)\s*$/i);
-      if (m && !b.trim() && !q && com !== '/*') { delim = m[1]; linia++; continue; }
+      if (m && !q && com !== '/*' && !b.replace(/(^|\n)[ \t]*(--|#)[^\n]*/g, '').replace(/\/\*(?!!)[\s\S]*?\*\//g, '').trim()) { delim = m[1]; b = ''; com = null; linia++; continue; }
       if (!b.trim()) liniaIni = linia;
       const ini = b.length; b += L + '\n';
       if (com === '--') com = null;
@@ -629,8 +629,10 @@
         const t = resolTaula(db, m[1]); if (!t) return { err: 'ERROR 1146 (42S02) at line ' + l + ': Table \'' + db.nom + '.' + m[1] + '\' doesn\'t exist' };
         const files = parseValors(m[3]); const T = db.taules[t];
         for (const f of files) {
-          const pk = f[0], pc = T.meta.pk[0] || T.cols[0].c;
-          if (db.sql.exec('SELECT 1 FROM "' + t + '" WHERE "' + pc + '" = ?', [pk]).length) return { err: 'ERROR 1062 (23000) at line ' + l + ': Duplicate entry \'' + pk + '\' for key \'' + t + '.PRIMARY\'' };
+          const pcs = T.meta.pk.length ? T.meta.pk : [T.cols[0].c];
+          const idx = pcs.map(c => Math.max(0, T.cols.findIndex(x => x.c.toLowerCase() === c.toLowerCase())));
+          const pk = idx.map(i => f[i]);
+          if (db.sql.exec('SELECT 1 FROM "' + t + '" WHERE ' + pcs.map(c => '"' + c + '" = ?').join(' AND '), pk).length) return { err: 'ERROR 1062 (23000) at line ' + l + ': Duplicate entry \'' + pk.join('-') + '\' for key \'' + t + '.PRIMARY\'' };
           insereix(db, t, f); n.files++;
         }
         continue;

@@ -59,7 +59,8 @@ self.CURS = {
         { id: 'repas', titol: '8. Repàs', desc: 'Taula comparativa dels objectes programables, errors habituals i exercicis de consolidació.', url: 'teoria/u7/8-repas.html' }
       ],
       activitats: [
-        { id: 'vistes', titol: 'Activitats 1 · Vistes', desc: '10 activitats de dificultat creixent sobre les vistes (apartat 7.2): crear-les i consultar-les, noms de columnes, JOIN, ALTER i DROP, vistes trencades, permisos amb GRANT, vistes actualitzables i WITH CHECK OPTION, amb el laboratori simulat, experiència i insígnies.', url: 'activitats/u7/vistes/', analisi: 'activitats/u7/vistes/professor.html' }
+        { id: 'vistes', titol: 'Activitats 1 · Vistes', desc: '10 activitats de dificultat creixent sobre les vistes (apartat 7.2): crear-les i consultar-les, noms de columnes, JOIN, ALTER i DROP, vistes trencades, permisos amb GRANT, vistes actualitzables i WITH CHECK OPTION, amb el laboratori simulat, experiència i insígnies.', url: 'activitats/u7/vistes/', analisi: 'activitats/u7/vistes/professor.html' },
+        { id: 'triggers', titol: 'Activitats 2 · Triggers', desc: '50 activitats de dificultat creixent sobre els triggers (apartat 7.3), totes al laboratori: crear-los, OLD i NEW, BEFORE i AFTER, DELIMITER, SIGNAL, validacions, dades calculades i auditoria; i, per aprofundir, l\'ordre i les cadenes de triggers, errors i transaccions, casos especials (REPLACE, INSERT … ON DUPLICATE KEY, TRUNCATE, cascades) i historials i còpies amb mysqldump. Amb comprovació automàtica, experiència i insígnies.', url: 'activitats/u7/triggers/', analisi: 'activitats/u7/triggers/professor.html' }
       ]
     },
     { id: 'u8', titol: 'Bases de dades no relacionals', teoria: [], activitats: [] }

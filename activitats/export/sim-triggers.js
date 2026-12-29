@@ -661,6 +661,14 @@
     return out + s.slice(cur);
   }
   function st0() { return '%'; }
+  function ultimId(s, ctx) { // LAST_INSERT_ID(): el primer valor AUTO_INCREMENT de l'últim INSERT de la sessió
+    const h = amaga(s); let out = '', cur = 0; const re = /\bLAST_INSERT_ID\s*\(\s*\)/gi; let m;
+    while ((m = re.exec(h))) {
+      const al = /^\s*SELECT\b/i.test(h) && /^\s*(,|FROM\b|$)/i.test(h.slice(m.index + m[0].length)) && /(SELECT|,)\s*$/i.test(h.slice(0, m.index)) ? ' AS `LAST_INSERT_ID()`' : '';
+      out += s.slice(cur, m.index) + String(ctx.lastId || 0) + al; cur = m.index + m[0].length;
+    }
+    return out + s.slice(cur);
+  }
   let baseActual = null;
   function sentencia(st, sql, ctx, base) {
     ctx = ctx || {};
@@ -687,7 +695,8 @@
       if (e instanceof ErrMy) return fet(ctx, { err: e.my }, av);
       throw e;
     }
-    const s2 = /^(INSERT|REPLACE|UPDATE|DELETE|SET|SELECT|DO)\b/i.test(h) ? funcionsUsuari(s, ctx) : s;
+    let s2 = /^(INSERT|REPLACE|UPDATE|DELETE|SET|SELECT|DO)\b/i.test(h) ? funcionsUsuari(s, ctx) : s;
+    if (/\bLAST_INSERT_ID\s*\(\s*\)/i.test(h)) s2 = ultimId(s2, ctx);
     const r = PREV.sentencia(st, s2, ctx, base);
     if (!r.err && /^(DROP\s+TABLE|RENAME\s+TABLE|ALTER\s+TABLE)\b/i.test(h)) for (const d of Object.values(st.dbs)) if (d.triggers && d.triggers.length) sincronitza(d);
     return r;

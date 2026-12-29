@@ -636,7 +636,7 @@ DELIMITER ;                  -- 3. tornem al punt i coma de sempre</pre>
 
 <h3>Comentaris dins del codi</h3>
 
-<p>Dins de triggers i rutines pots fer servir comentaris de línia (<code>-- text</code>, amb un espai després dels guions) i de bloc (<code>/* text */</code>). Tingues present que <code>SHOW CREATE TRIGGER</code> els conserva, però que algunes eines els poden perdre en copiar el codi. El lloc segur per als comentaris importants és el fitxer <code>.sql</code> original.</p>
+<p>Dins de triggers i rutines pots fer servir comentaris de línia (<code>-- text</code>, amb un espai després dels guions) i de bloc (<code>/* text */</code>). Tingues present, però, que el client <code>mysql</code> esborra els comentaris abans d'enviar cada sentència al servidor (si no l'obres amb l'opció <code>--comments</code>): el trigger funciona igual, però <code>SHOW CREATE TRIGGER</code> ja no els mostra. Altres eines, com MySQL Workbench, sí que els envien. El lloc segur per als comentaris importants és el fitxer <code>.sql</code> original.</p>
 
 <div class="test" data-k="18">
 <p class="q">Per què fem <code>DELIMITER //</code> abans de crear un trigger amb <code>BEGIN … END</code>?</p>
@@ -1078,6 +1078,10 @@ DROP VIEW IF EXISTS v_h;</pre>
 <li>Res, perquè MySQL no permet TRUNCATE en taules amb triggers</li>
 </ol>
 <div class="exp"><p><code>TRUNCATE</code> buida la taula de cop, sense esborrar fila a fila, i per això no activa els triggers. MySQL sí que el permet en taules amb triggers. És un dels camins que s'escapen de l'auditoria.</p></div>
+</div>
+
+<div class="box idea"><b>Practica-ho a les Activitats 2 del Tema 7</b>
+<p>A les <a href="../../activitats/u7/triggers/">Activitats 2 · Triggers</a> hi ha cinquanta pràctiques, de més fàcil a més difícil, sobre tot aquest apartat i una mica més enllà: l'ordre en què s'executen diversos triggers, què passa amb les dades quan un trigger falla, com reaccionen amb <code>REPLACE</code>, <code>TRUNCATE</code> o les claus foranes en cascada, i com es guarden en una còpia feta amb <code>mysqldump</code>. Totes es fan en un laboratori amb un terminal i un MySQL Workbench connectats a un servidor MySQL simulat amb una mostra de la base de dades <code>cadena</code>. Cada activitat comprova si el teu trigger fa el que es demana. Tot passa dins del teu navegador: no es modifica cap base de dades real. El professorat obre les activitats.</p>
 </div>
 
 <h2 id="s3-resum">Resum de l'apartat</h2>

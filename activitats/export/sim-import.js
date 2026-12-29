@@ -554,11 +554,15 @@
   }
   const valSql = x => x instanceof Uint8Array ? decLaxe(x, 0, x.length) : (typeof x === 'number' ? (Number.isInteger(x) ? String(x) : String(+x.toPrecision(15))) : x);
   // avalua una llista d'expressions (amb les @vars com a literals); retorna valors de SQLite
+  const RE_FN_JSON = /^\s*JSON_(OBJECT|ARRAY|MERGE_PATCH|MERGE_PRESERVE|MERGE|SET|INSERT|REPLACE|REMOVE|ARRAY_APPEND|ARRAY_INSERT)\s*\(/i;
   function avaluaExprs(st, ctx, db, exprs, from) {
     const js = varsJson(exprs.join(','));
     const sql = 'SELECT ' + exprs.map(x => transforma(x, ctx, st, { json: js })).join(', ') + (from || '');
     const r = sqlite(db, _.preparaSqlite(sql));
-    return r.length ? r[0].values : [];
+    const out = r.length ? r[0].values : [];
+    // els documents JSON que es desen com a text porten el format de MySQL ({"a": 1, "b": 2})
+    exprs.forEach((x, i) => { if (RE_FN_JSON.test(x)) out.forEach(f => { if (typeof f[i] === 'string') f[i] = jsonNorm(f[i]); }); });
+    return out;
   }
   const dbExpr = (st, ctx) => resolDb(st, ctx.db) || st.dbs.cadena || Object.values(st.dbs)[0];
 
@@ -1022,7 +1026,7 @@
     const avs = [];
     if (files.avSel) avs.push(...files.avSel);
     if (o.odku && o.odku.some(a => /\bVALUES\s*\(/i.test(amagaLiterals(a.e)))) avs.push(['Warning', 1287, '\'VALUES function\' is deprecated and will be removed in a future release. Please use an alias (INSERT INTO ... VALUES (...) AS alias) and replace VALUES(col) in the ON DUPLICATE KEY UPDATE clause with alias.col instead']);
-    const ai0 = T.autoinc;
+    const ai0 = T.autoinc; let primerAI = null;
     try {
       transaccio(db, () => {
         files.forEach((f, ix) => {
@@ -1042,7 +1046,7 @@
             errA = rowAv.find(a => a[0] === 'Error');
             if (errA) { const e = E(errA[1], estat(errA[1]), errA[2]); e.avisos = avs.concat(rowAv.filter(a => a[0] === 'Error')); throw e; }
           }
-          nouAI(T, vals);
+          const ai1 = T.autoinc; nouAI(T, vals); if (T.autoinc > ai1 && primerAI === null) primerAI = ai1;
           const ck = checkFila(st, ctx, db, t, vals);
           if (ck) { const msg = 'Check constraint \'' + ck + '\' is violated.'; if (o.ignore) { avs.push(...rowAv, ['Warning', 3819, msg]); senseRec++; return; } const e = E(3819, 'HY000', msg); e.avisos = avs.concat(rowAv, [['Error', 3819, msg]]); throw e; }
           const cf = conflictes(db, t, vals);
@@ -1088,6 +1092,7 @@
       throw e;
     }
     ctx.avisos.push(...avs);
+    if (primerAI !== null) ctx.lastId = primerAI;
     registra(st, { tipus: 'insert', sql: s, db: db.nom, taula: t, inserides, actualitzades, dup, select: !!o.select, usuari: ctx.usuari, on: ctx.on });
     const r = { afectades: afectades + esborrades };
     if (multi) r.info = 'Records: ' + (files.length - senseRec) + '  Duplicates: ' + dup + '  Warnings: ' + avs.length;
@@ -1159,7 +1164,8 @@
         const vell = fila(db, t, rid), nou = vell.slice(), nf = pos.get(rid) || 1;
         const rowAv = [];
         sets.forEach((a, k) => {
-          const v = valSql(row[k + 1]);
+          let v = valSql(row[k + 1]);
+          if (typeof v === 'string' && RE_FN_JSON.test(a.e)) v = jsonNorm(v);
           if (v === null && a.c.nn) { rowAv.push([strict ? 'Error' : 'Warning', 1048, 'Column \'' + a.c.c + '\' cannot be null']); nou[a.i] = implicit(a.c); return; }
           const cv = converteix(a.c, v, nf, mode, t); rowAv.push(...cv.av); nou[a.i] = cv.v;
         });
