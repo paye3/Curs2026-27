@@ -369,7 +369,9 @@
     tables: ['TABLE_CATALOG', 'TABLE_SCHEMA', 'TABLE_NAME', 'TABLE_TYPE', 'ENGINE', 'TABLE_ROWS', 'TABLE_COMMENT'],
     columns: ['TABLE_CATALOG', 'TABLE_SCHEMA', 'TABLE_NAME', 'COLUMN_NAME', 'ORDINAL_POSITION', 'COLUMN_DEFAULT', 'IS_NULLABLE', 'DATA_TYPE', 'COLUMN_TYPE', 'COLUMN_KEY']
   };
+  const IS_EXTRA = {};   // altres capes (triggers...) hi afegeixen taules: nom -> funció(st, ctx) que retorna les files
   function filesIS(st, ctx, taula) {
+    if (IS_EXTRA[taula]) return IS_EXTRA[taula](st, ctx);
     const out = [];
     const lim = usuariLimitat(st, ctx.usuari);
     const perNom = l => l.slice().sort((a, b) => (a.nom || a) < (b.nom || b) ? -1 : (a.nom || a) > (b.nom || b) ? 1 : 0);
@@ -389,8 +391,8 @@
   }
   function infoSchema(st, s, ctx) {
     const h = amaga(s);
-    if (!/\binformation_schema\s*\.\s*`?(views|tables|columns)\b/i.test(h)) {
-      if (/\binformation_schema\s*\./i.test(h)) throw E(1109, '42S02', 'Unknown table in information_schema (laboratori: només VIEWS, TABLES i COLUMNS)');
+    if (!new RegExp('\\binformation_schema\\s*\\.\\s*`?(' + Object.keys(IS).join('|') + ')\\b', 'i').test(h)) {
+      if (/\binformation_schema\s*\./i.test(h)) throw E(1109, '42S02', 'Unknown table in information_schema (laboratori: només ' + Object.keys(IS).map(x => x.toUpperCase()).join(', ') + ')');
       return null;
     }
     const db = dbDe(st, ctx) || S.resolDb(st, 'cadena');
@@ -401,7 +403,7 @@
       if (!re.test(amaga(sql))) continue;
       const nom = '__is_' + t;
       db.sql.run('DROP TABLE IF EXISTS "' + nom + '"');
-      db.sql.run('CREATE TEMP TABLE "' + nom + '" (' + IS[t].map(c => '"' + c + '" ' + (/ORDINAL|ROWS/.test(c) ? 'INTEGER' : 'TEXT COLLATE NOCASE')).join(', ') + ')');
+      db.sql.run('CREATE TEMP TABLE "' + nom + '" (' + IS[t].map(c => '"' + c + '" ' + (/ORDINAL|ROWS|ACTION_ORDER/.test(c) ? 'INTEGER' : 'TEXT COLLATE NOCASE')).join(', ') + ')');
       filesIS(st, ctx, t).forEach(r => db.sql.run('INSERT INTO "' + nom + '" VALUES (' + r.map(() => '?').join(',') + ')', r));
       creades.push(nom);
       sql = sql.replace(new RegExp('`?information_schema`?\\s*\\.\\s*`?' + t + '`?\\b', 'gi'), nom);
@@ -775,5 +777,7 @@
   }
 
   S._ext = Object.assign({}, PREV, { sentencia });
-  S.vistes = { vistes, vistaDe, intern, expandeix, textCreate, provaVista, teGrant, potVeure, parseVista };
+  // permisos d'escriptura dels usuaris creats sobre taules (INSERT, UPDATE, DELETE)
+  S._permis = (st, ctx, ordre, db, t) => usuariLimitat(st, ctx.usuari) && teGrant(st, ctx.usuari, db ? db.nom : ctx.db, t, ordre);
+  S.vistes = { IS, IS_EXTRA, usuariLimitat, vistes, vistaDe, intern, expandeix, textCreate, provaVista, teGrant, potVeure, parseVista };
 })(typeof self !== 'undefined' ? self : this);

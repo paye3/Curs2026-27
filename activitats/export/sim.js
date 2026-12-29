@@ -563,8 +563,8 @@
   function batchText(res, cap) { return (cap ? res.cols.join('\t') + '\n' : '') + res.rows.map(r => r.map(v => v === null ? 'NULL' : escBatch(v)).join('\t') + '\n').join(''); }
 
   /* ---------- restauració d'un fitxer SQL amb el client mysql ---------- */
-  function divideixSql(text) { // sentències, respectant DELIMITER, literals i comentaris (diverses per línia)
-    const out = []; let delim = ';', b = '', linia = 1, liniaIni = 1;
+  function divideixSql(text, delim0) { // sentències, respectant DELIMITER, literals i comentaris (diverses per línia)
+    const out = []; let delim = delim0 || ';', b = '', linia = 1, liniaIni = 1;
     let q = null, com = null; // estat: dins d'un literal ('"`) o d'un comentari ('--' | '/*')
     for (const L of text.split('\n')) {
       const m = L.match(/^\s*DELIMITER\s+(\S+)\s*$/i);
@@ -637,7 +637,16 @@
       }
       if (/^CREATE DEFINER=.* PROCEDURE/i.test(s) || /PROCEDURE/i.test(s) && /CREATE/i.test(s)) { n.rutines++; continue; }
       if (/EVENT/i.test(s) && /CREATE/i.test(s)) { n.events++; continue; }
-      if (/TRIGGER/i.test(s) && /CREATE/i.test(s)) { n.triggers++; continue; }
+      if (/TRIGGER/i.test(s) && /CREATE/i.test(s) && /^(\/\*!\d+\s*)?CREATE\b/i.test(s)) {
+        n.triggers++;
+        if (root.ExportSim._trig && root.ExportSim._ext) {
+          const net2 = s.replace(/^\/\*!50003 CREATE\*\/ \/\*!50017 (DEFINER=\S+)\*\/ \/\*!50003 ([\s\S]*) \*\/$/, 'CREATE $1 $2');
+          ctx.db = db ? db.nom : null; ctx.on = ctx.on || 'mysql';
+          const r = sentencia(st, net2, ctx);
+          if (r.err) { if (ctx.force) { (ctx.errors = ctx.errors || []).push('ERROR ' + r.err.codi + ' (' + r.err.estat + ') at line ' + l + ': ' + r.err.msg); continue; } return { err: 'ERROR ' + r.err.codi + ' (' + r.err.estat + ') at line ' + l + ': ' + r.err.msg, n, db: db && db.nom }; }
+        }
+        continue;
+      }
       if (/^\/\*!|^ALTER TABLE|^DROP PROCEDURE|^DROP EVENT/i.test(s)) continue;
       if (root.ExportSim._ext) { // un script SQL qualsevol (no un bolcat): cada sentència al servidor
         ctx.db = db ? db.nom : null; ctx.on = ctx.on || 'mysql';
@@ -823,12 +832,15 @@
       registra(st, { tipus: 'source', path: p, usuari: M.ctx.usuari });
       return mysqlText(st, M, f.text, true);
     }
+    let dm;
+    if (!M.buf && (dm = l.match(/^(?:DELIMITER|\\d)\s+(\S+)\s*$/i))) { M.delim = dm[1]; return { out: '' }; }
+    const delim = M.delim || ';';
     M.buf += (M.buf ? '\n' : '') + line;
     const h = amagaLiterals(M.buf).trimEnd();
-    if (!h.endsWith(';') && !h.endsWith('\\G') && !h.endsWith('\\g')) return { cont: true };
+    if (!h.endsWith(delim) && !h.endsWith('\\G') && !h.endsWith('\\g')) return { cont: true };
     const vert = /\\G\s*$/.test(M.buf.trimEnd());
-    const text = M.buf.replace(/\\[gG]\s*$/, ';'); M.buf = '';
-    return mysqlText(st, M, text, false, vert);
+    const text = M.buf.replace(/\\[gG]\s*$/, delim); M.buf = '';
+    return mysqlText(st, M, text, false, vert, delim);
   }
   function tancaSessio(st, ctx) { const e = root.ExportSim._ext; if (e && e.tanca && ctx && ctx.tx) e.tanca(st, ctx); }
   const nAvisos = r => r.avisos ? ', ' + r.avisos + (r.avisos === 1 ? ' warning' : ' warnings') : '';
@@ -836,9 +848,24 @@
     const w = Math.max(...res.cols.map(c => amplada(c)));
     return res.rows.map((r, i) => '*************************** ' + (i + 1) + '. row ***************************\n' + res.cols.map((c, j) => ' '.repeat(w - amplada(c)) + c + ': ' + (r[j] === null ? 'NULL' : r[j])).join('\n')).join('\n');
   }
-  function mysqlText(st, M, text, script, vert) {
+  // el client mysql treu els comentaris (-- # /* */) abans d'enviar cada sentència al servidor (com --skip-comments)
+  function senseComentaris(x) {
+    let out = '', q = null;
+    for (let k = 0; k < x.length; k++) {
+      const c = x[k];
+      if (q) { out += c; if (c === '\\' && q !== '`') { out += x[++k] || ''; continue; } if (c === q) { if (x[k + 1] === q) { out += x[++k]; continue; } q = null; } continue; }
+      if (c === '\'' || c === '"' || c === '`') { q = c; out += c; continue; }
+      if (c === '#' || (c === '-' && x[k + 1] === '-' && /\s/.test(x[k + 2] || ' '))) { while (k < x.length && x[k] !== '\n') k++; out += '\n'; continue; }
+      if (c === '/' && x[k + 1] === '*' && x[k + 2] !== '!') { const j = x.indexOf('*/', k + 2); k = j < 0 ? x.length : j + 1; out += ' '; continue; }
+      out += c;
+    }
+    return out.trim();
+  }
+  function mysqlText(st, M, text, script, vert, delim) {
     let out = '';
-    for (const { s } of divideixSql(text)) {
+    for (let { s } of divideixSql(text, delim)) {
+      if (root.ExportSim._trig) s = senseComentaris(s);
+      if (!s) continue;
       const t0 = Date.now();
       const r = sentencia(st, s, M.ctx);
       registra(st, { tipus: 'sql', on: 'mysql', sql: s, dbUs: M.ctx.db, err: r.err || null, files: r.rows ? r.rows.length : null, usuari: M.ctx.usuari, res: r.rows ? { cols: r.cols, n: r.rows.length } : null });

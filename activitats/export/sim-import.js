@@ -353,6 +353,7 @@
 
   /* ================= context actual i funcions afegides a SQLite ================= */
   let ACT = { st: null, ctx: null };
+  const TG = () => S._trig;   // capa de triggers (sim-triggers.js), si s'ha carregat
   let AV_FN = []; // avisos generats per funcions (STR_TO_DATE...)
   const errFn = (codi, msg) => { throw 'MYSQLERR|' + codi + '|' + msg; }; // eslint-disable-line no-throw-literal
   function docArg(v, n, fn) {
@@ -658,8 +659,9 @@
     const t = resolTaula(db, m[2]); if (!t) throw E(1146, '42S02', 'Table \'' + db.nom + '.' + m[2] + '\' doesn\'t exist');
     return { db, t, T: db.taules[t] };
   }
-  function potEscriure(st, ctx, ordre, t) {
+  function potEscriure(st, ctx, ordre, t, db) {
     if (ctx.usuari === 'root') return;
+    if (S._permis && S._permis(st, ctx, ordre, db, t)) return;
     throw E(1142, '42000', ordre + ' command denied to user \'' + ctx.usuari + '\'@\'' + CLI + '\' for table \'' + t + '\'');
   }
   const avisFn = (mode, fila) => { const a = AV_FN.map(x => [mode === 'E' ? 'Error' : x[0], x[1], x[2]]); AV_FN = []; return a; };
@@ -667,13 +669,14 @@
   // valors d'una fila nova: dins = {col(minúscula): valor-text|null}, fixades amb fila i mode; retorna { vals, av }
   function omple(T, assignats, fila, mode, ctx, opts) {
     opts = opts || {};
-    const vals = new Array(T.cols.length).fill(undefined), av = [];
+    const vals = new Array(T.cols.length).fill(undefined), av = [], pend = new Map();
     let parat = false;
     for (const [nom, v] of assignats) {
       const i = T.cols.findIndex(c => c.c.toLowerCase() === nom); const c = T.cols[i];
       if (parat) continue;
       if (v === null) {
         if (c.ai) { vals[i] = null; continue; }
+        if (c.nn && opts.diferir) { vals[i] = null; pend.set(i, 1048); continue; }
         if (c.nn) {
           if (opts.load) { av.push([mode === 'E' ? 'Error' : 'Warning', 1263, 'Column set to default value; NULL supplied to NOT NULL column \'' + c.c + '\' at row ' + fila]); vals[i] = implicit(c); }
           else { const err = opts.nullErr; av.push([err ? 'Error' : 'Warning', 1048, 'Column \'' + c.c + '\' cannot be null']); vals[i] = implicit(c); if (err) parat = true; }
@@ -694,11 +697,24 @@
       if (!c.nn) { vals[i] = null; return; }
       if (opts.load && opts.falten && opts.falten.has(c.c.toLowerCase())) { av.push([mode === 'E' ? 'Error' : 'Warning', 1263, 'Column set to default value; NULL supplied to NOT NULL column \'' + c.c + '\' at row ' + fila]); vals[i] = implicit(c); return; }
       if (opts.load) { vals[i] = implicit(c); return; }
+      if (opts.diferir) { vals[i] = null; pend.set(i, 1364); return; }
       av.push([mode === 'E' ? 'Error' : 'Warning', 1364, 'Field \'' + c.c + '\' doesn\'t have a default value']); vals[i] = implicit(c);
     });
-    return { vals, av };
+    return { vals, av, pend };
   }
   const DEF = { def: true };
+  // després dels triggers BEFORE INSERT: els NOT NULL que continuen buits
+  function resolPend(T, vals, pend, mode, nullErr) {
+    const av = [];
+    pend.forEach((codi, i) => {
+      if (vals[i] !== null && vals[i] !== undefined) return;
+      const c = T.cols[i];
+      if (codi === 1364) av.push([mode === 'E' ? 'Error' : 'Warning', 1364, 'Field \'' + c.c + '\' doesn\'t have a default value']);
+      else av.push([nullErr ? 'Error' : 'Warning', 1048, 'Column \'' + c.c + '\' cannot be null']);
+      vals[i] = implicit(c);
+    });
+    return av;
+  }
   const estat = c => ({ 1292: '22007', 1366: 'HY000', 1265: '01000', 1406: '22001', 1264: '22003', 1263: '22004', 1261: '01000', 1262: '01000', 1048: '23000', 1364: 'HY000', 1411: 'HY000', 1062: '23000', 1452: '23000', 1451: '23000' })[c] || 'HY000';
 
   /* ================= LOAD DATA ================= */
@@ -810,7 +826,8 @@
   function loadData(st, s, ctx) {
     const o = parseLoad(s);
     const { db, t, T } = taulaDe(st, ctx, o.taula);
-    potEscriure(st, ctx, 'INSERT', t);
+    potEscriure(st, ctx, 'INSERT', t, db);
+    if (TG()) TG().comprovaUs(st, ctx, db, t);
     let f, origen;
     if (o.local) {
       if (!st.server.localInfile) throw E(3948, '42000', 'Loading local data is disabled; this must be enabled on both the client and server sides');
@@ -903,20 +920,23 @@
           e.avisos = avs.concat(rowAv);
           throw e;
         }
-        const vals = r.vals; nouAI(T, vals);
+        let vals = r.vals;
+        if (TG()) vals = TG().abans(st, ctx, db, t, 'INSERT', null, vals, nf);
+        nouAI(T, vals);
         const ck = checkFila(st, ctx, db, t, vals);
         if (ck) { const msg = 'Check constraint \'' + ck + '\' is violated.'; if (relax) { avs.push(...rowAv, ['Warning', 3819, msg]); saltades++; return; } const e = E(3819, 'HY000', msg); e.avisos = avs.concat(rowAv, [['Error', 3819, msg]]); throw e; }
         // claus
         const cf = conflictes(db, t, vals);
         if (cf.length) {
           if (o.mode === 'REPLACE') {
-            for (const x of cf) for (const rid of x.rids) { const fv = fila(db, t, rid); if (!fv) continue; const e1 = fkPare(db, t, fv, ctx, true); if (e1) throw E(1451, '23000', e1); sqlite(db, 'DELETE FROM "' + t + '" WHERE rowid = ?', [rid]); esborrades++; }
+            for (const x of cf) for (const rid of x.rids) { const fv = fila(db, t, rid); if (!fv) continue; if (TG()) TG().abans(st, ctx, db, t, 'DELETE', fv, null, nf); const e1 = fkPare(db, t, fv, ctx, true); if (e1) throw E(1451, '23000', e1); sqlite(db, 'DELETE FROM "' + t + '" WHERE rowid = ?', [rid]); esborrades++; if (TG()) TG().despres(st, ctx, db, t, 'DELETE', fv, null, nf); }
           } else if (relax) { avs.push(...rowAv, ['Warning', 1062, 'Duplicate entry \'' + cf[0].valor + '\' for key \'' + cf[0].clau + '\'']); saltades++; return; }
           else { const e = E(1062, '23000', 'Duplicate entry \'' + cf[0].valor + '\' for key \'' + cf[0].clau + '\''); e.avisos = avs.concat(rowAv, [['Error', 1062, e.my.msg]]); throw e; }
         }
         const fk = fkFill(db, t, vals, ctx);
         if (fk) { if (relax) { avs.push(...rowAv, ['Warning', 1452, fk]); saltades++; return; } const e = E(1452, '23000', fk); e.avisos = avs.concat(rowAv, [['Error', 1452, fk]]); throw e; }
         escriu(db, t, vals); inserides++;
+        if (TG()) TG().despres(st, ctx, db, t, 'INSERT', null, vals, nf);
         avs.push(...rowAv);
       });
       return true;
@@ -968,7 +988,9 @@
   function insertSql(st, s, ctx) {
     const o = parseInsert(s);
     const { db, t, T } = taulaDe(st, ctx, o.taula);
-    potEscriure(st, ctx, o.tipus === 'REPLACE' ? 'INSERT' : 'INSERT', t);
+    potEscriure(st, ctx, 'INSERT', t, db);
+    if (o.tipus === 'REPLACE') potEscriure(st, ctx, 'DELETE', t, db);
+    if (TG()) TG().comprovaUs(st, ctx, db, t);
     const cols = (o.cols || nomsCol(T)).map(x => { const c = colDe(T, x); if (!c) throw E(1054, '42S22', 'Unknown column \'' + x + '\' in \'field list\''); return c.c.toLowerCase(); });
     // files d'entrada (valors-text)
     let files;
@@ -1007,17 +1029,26 @@
           const nf = ix + 1;
           const rowAv = (f.avFn || []).map(a => [strict ? 'Error' : 'Warning', a[1], a[2]]);
           if (rowAv.some(a => a[0] === 'Error')) { const e = E(rowAv[0][1], 'HY000', rowAv[0][2]); e.avisos = avs.concat(rowAv); throw e; }
-          const r = omple(T, cols.map((c, i) => [c, f[i]]), nf, mode, ctx, { nullErr: !o.ignore && (estricte(ctx) || !multi) });
+          const teBI = !!(TG() && TG().te(db, t, 'BEFORE', 'INSERT'));
+          const nullErr = !o.ignore && (estricte(ctx) || !multi);
+          const r = omple(T, cols.map((c, i) => [c, f[i]]), nf, mode, ctx, { nullErr, diferir: teBI });
           rowAv.push(...r.av);
-          const errA = rowAv.find(a => a[0] === 'Error');
+          let errA = rowAv.find(a => a[0] === 'Error');
           if (errA) { const e = E(errA[1], estat(errA[1]), errA[2]); e.avisos = avs.concat(rowAv.filter(a => a[0] === 'Error')); throw e; }
-          const vals = r.vals; nouAI(T, vals);
+          let vals = r.vals;
+          if (TG()) {
+            vals = TG().abans(st, ctx, db, t, 'INSERT', null, vals, nf);
+            rowAv.push(...resolPend(T, vals, r.pend, mode, nullErr));
+            errA = rowAv.find(a => a[0] === 'Error');
+            if (errA) { const e = E(errA[1], estat(errA[1]), errA[2]); e.avisos = avs.concat(rowAv.filter(a => a[0] === 'Error')); throw e; }
+          }
+          nouAI(T, vals);
           const ck = checkFila(st, ctx, db, t, vals);
           if (ck) { const msg = 'Check constraint \'' + ck + '\' is violated.'; if (o.ignore) { avs.push(...rowAv, ['Warning', 3819, msg]); senseRec++; return; } const e = E(3819, 'HY000', msg); e.avisos = avs.concat(rowAv, [['Error', 3819, msg]]); throw e; }
           const cf = conflictes(db, t, vals);
           if (cf.length) {
             if (o.tipus === 'REPLACE') {
-              for (const x of cf) for (const rid of x.rids) { const fv = fila(db, t, rid); if (!fv) continue; const e1 = fkPare(db, t, fv, ctx, true); if (e1) throw E(1451, '23000', e1); sqlite(db, 'DELETE FROM "' + t + '" WHERE rowid = ?', [rid]); esborrades++; }
+              for (const x of cf) for (const rid of x.rids) { const fv = fila(db, t, rid); if (!fv) continue; if (TG()) TG().abans(st, ctx, db, t, 'DELETE', fv, null, nf); const e1 = fkPare(db, t, fv, ctx, true); if (e1) throw E(1451, '23000', e1); sqlite(db, 'DELETE FROM "' + t + '" WHERE rowid = ?', [rid]); esborrades++; if (TG()) TG().despres(st, ctx, db, t, 'DELETE', fv, null, nf); }
               dup++;
             } else if (o.odku) {
               const rid = cf[0].rids[0], vell = fila(db, t, rid);
@@ -1031,11 +1062,15 @@
               const ev = avaluaExprs(st, ctx, db, exprs, ' FROM "' + t + '" WHERE rowid = ' + rid)[0];
               o.odku.forEach((a, k) => { const i = T.cols.findIndex(y => y.c.toLowerCase() === a.c.toLowerCase()); if (i < 0) throw E(1054, '42S22', 'Unknown column \'' + a.c + '\' in \'field list\''); const cv = converteix(T.cols[i], valSql(ev[k]), nf, mode, t); rowAv.push(...cv.av); nouF[i] = cv.v; });
               dup++;
+              if (TG()) { const nn = TG().abans(st, ctx, db, t, 'UPDATE', vell, nouF, nf); nn.forEach((v, i) => { nouF[i] = v; }); }
+              const ferAU = () => { if (TG()) TG().despres(st, ctx, db, t, 'UPDATE', vell, nouF, nf); };
+              if (!nouF.some((v, i) => v !== vell[i])) ferAU();
               if (nouF.some((v, i) => v !== vell[i])) {
                 const cf2 = conflictes(db, t, nouF, rid); if (cf2.length) throw E(1062, '23000', 'Duplicate entry \'' + cf2[0].valor + '\' for key \'' + cf2[0].clau + '\'');
                 const fk2 = fkFill(db, t, nouF, ctx); if (fk2) throw E(1452, '23000', fk2);
                 sqlite(db, 'UPDATE "' + t + '" SET ' + T.cols.map(c => '"' + c.c + '" = ?').join(', ') + ' WHERE rowid = ?', nouF.map((v, i) => valorBd(T.cols[i], v)).concat([rid]));
                 afectades += 2; actualitzades++;
+                ferAU();
               }
               avs.push(...rowAv); return;
             } else if (o.ignore) { avs.push(...rowAv, ['Warning', 1062, 'Duplicate entry \'' + cf[0].valor + '\' for key \'' + cf[0].clau + '\'']); dup++; return; }
@@ -1044,6 +1079,7 @@
           const fk = fkFill(db, t, vals, ctx);
           if (fk) { if (o.ignore) { avs.push(...rowAv, ['Warning', 1452, fk]); dup++; return; } const e = E(1452, '23000', fk); e.avisos = avs.concat(rowAv, [['Error', 1452, fk]]); throw e; }
           escriu(db, t, vals); inserides++; afectades++;
+          if (TG()) TG().despres(st, ctx, db, t, 'INSERT', null, vals, nf);
           avs.push(...rowAv);
         });
       });
@@ -1103,7 +1139,8 @@
     let obj = refs[0];
     const q = o.sets.find(a => a.c.includes('.')); if (q) { const al = q.c.split('.')[0].toLowerCase(); obj = refs.find(r => r.alias.toLowerCase() === al || r.t.toLowerCase() === al) || obj; }
     const { db, t, T } = obj;
-    potEscriure(st, ctx, 'UPDATE', t);
+    potEscriure(st, ctx, 'UPDATE', t, db);
+    if (TG()) TG().comprovaUs(st, ctx, db, t);
     safeUpd(ctx, T, o, 'UPDATE');
     const sets = o.sets.map(a => { const c = colDe(T, a.c.split('.').pop()); if (!c) throw E(1054, '42S22', 'Unknown column \'' + a.c + '\' in \'field list\''); return { i: T.cols.indexOf(c), c, e: a.e }; });
     const sel = 'SELECT ' + qn(obj.alias) + '.rowid, ' + sets.map(a => a.e).join(', ') + ' FROM ' + o.refs + (o.where ? ' WHERE ' + o.where : '') + (o.order ? ' ' + o.order : '') + (o.limit ? ' ' + o.limit : '');
@@ -1129,7 +1166,8 @@
         const errA = rowAv.find(x => x[0] === 'Error');
         if (errA) { const e = E(errA[1], errA[1] === 1406 ? '22001' : errA[1] === 1265 ? '01000' : errA[1] === 1048 ? '23000' : 'HY000', errA[2]); e.avisos = avs.concat(rowAv.filter(x => x[0] === 'Error')); throw e; }
         avs.push(...rowAv);
-        if (!nou.some((v, i) => v !== vell[i])) continue;
+        if (TG()) { const nn = TG().abans(st, ctx, db, t, 'UPDATE', vell, nou, nf); nn.forEach((v, i) => { nou[i] = v; }); }
+        if (!nou.some((v, i) => v !== vell[i])) { if (TG()) TG().despres(st, ctx, db, t, 'UPDATE', vell, nou, nf); continue; }
         const canv = new Set(T.cols.filter((c, i) => nou[i] !== vell[i]).map(c => c.c.toLowerCase()));
         const ck = checkFila(st, ctx, db, t, nou); if (ck) { const msg = 'Check constraint \'' + ck + '\' is violated.'; if (o.ignore) { avs.push(['Warning', 3819, msg]); continue; } throw E(3819, 'HY000', msg); }
         const cf = conflictes(db, t, nou, rid);
@@ -1138,6 +1176,7 @@
         const fp = fkPare(db, t, vell, ctx, false, canv); if (fp) { if (o.ignore) { avs.push(['Warning', 1451, fp]); continue; } throw E(1451, '23000', fp); }
         sqlite(db, 'UPDATE "' + t + '" SET ' + T.cols.map(c => '"' + c.c + '" = ?').join(', ') + ' WHERE rowid = ?', nou.map((v, i) => valorBd(T.cols[i], v)).concat([rid]));
         canviades++;
+        if (TG()) TG().despres(st, ctx, db, t, 'UPDATE', vell, nou, nf);
       }
     });
     ctx.avisos.push(...avs);
@@ -1151,7 +1190,8 @@
     const obj = o.objectiu ? refs.find(r => r.alias.toLowerCase() === o.objectiu.toLowerCase() || r.t.toLowerCase() === o.objectiu.toLowerCase()) : refs[0];
     if (!obj) throw E(1109, '42S02', 'Unknown table \'' + o.objectiu + '\' in MULTI DELETE');
     const { db, t, T } = obj;
-    potEscriure(st, ctx, 'DELETE', t);
+    potEscriure(st, ctx, 'DELETE', t, db);
+    if (TG()) TG().comprovaUs(st, ctx, db, t);
     safeUpd(ctx, T, o, 'DELETE');
     const sel = 'SELECT ' + qn(obj.alias) + '.rowid FROM ' + o.refs + (o.where ? ' WHERE ' + o.where : '') + (o.order ? ' ' + o.order : '') + (o.limit ? ' ' + o.limit : '');
     const res = sqlite(db, _.preparaSqlite(transforma(sel, ctx, st, { json: varsJson(sel) })));
@@ -1159,9 +1199,11 @@
     transaccio(db, () => {
       for (const [rid] of (res.length ? res[0].values : [])) {
         const v = fila(db, t, rid); if (!v) continue;
+        if (TG()) TG().abans(st, ctx, db, t, 'DELETE', v, null, n + 1);
         const e1 = fkPare(db, t, v, ctx, true);
         if (e1) { if (o.ignore) { avs.push(['Warning', 1451, e1]); continue; } throw E(1451, '23000', e1); }
         sqlite(db, 'DELETE FROM "' + t + '" WHERE rowid = ?', [rid]); n++;
+        if (TG()) TG().despres(st, ctx, db, t, 'DELETE', v, null, n);
       }
     });
     ctx.avisos.push(...avs);
@@ -1278,6 +1320,8 @@
     const create = T.create;
     _.creaTaula(db, t, { create: null, meta: metaNou, rows: [] });
     const N = db.taules[t]; N.create = null; N.autoinc = ai;
+    if (T.__tid) N.__tid = T.__tid; // els triggers continuen lligats a la taula (ALTER TABLE no els esborra)
+    N.trigger = T.trigger || '';
     rows.forEach(r => { nouAI(N, r); escriu(db, t, r); });
     return rows.length;
   }
@@ -1639,6 +1683,7 @@
     ctx.vars = ctx.vars || {};
     if (ctx.fkc === undefined) ctx.fkc = true;
     for (const d of Object.values(st.dbs)) instalFn(d);
+    const actAnt = ACT;
     ACT = { st, ctx };
     const s = String(sql).trim().replace(/;\s*$/, '').trim();
     const sw = showWarnings(s, ctx);
@@ -1652,6 +1697,7 @@
       else if (e && /MYSQLERR\|/.test(e.message || '')) { const x = errDeSqlite(e); r = { err: x.my }; }
       else { const db = resolDb(st, ctx.db); const x = _.errSqlite(e, db); r = { err: x }; }
     }
+    if (ctx.dinsTrigger) ACT = actAnt;
     if (r.err) {
       const mm = String(r.err.msg || '').match(/MYSQLERR\|(\d+)\|([\s\S]*)$/);
       if (mm) r.err = { codi: +mm[1], estat: +mm[1] === 3141 || +mm[1] === 3144 ? '22032' : 'HY000', msg: mm[2] };
@@ -1757,6 +1803,6 @@
 
   S._ext = { sentencia, jsonNorm, tanca: (st, ctx) => txFi(st, ctx, false) };
   S._ajudaExtra = 'Importació:\n  mysql --local-infile=1 ...   permet LOAD DATA LOCAL des d\'aquest client\n  dins de mysql>: source fitxer.sql (o \\. fitxer.sql) executa un script del portàtil\n  zcat còpia.sql.gz | mysql -u root -p bd   restaura una còpia comprimida\nFitxers per importar: ~/Baixades (portàtil) i ' + (S.SECURE || '/var/lib/mysql-files/') + ' (servidor)\n';
-  S.imp = { converteix, llegeixFiles, parseLoad, jsonParse, jsonText, jsonNorm, parsePath, avalua, strToDate, bytesDe, decodifica, wbLlegeix, wbTableImport, wbScript, tipusWb, arrodoneix, ErrMy };
+  S.imp = { converteix, implicit, valSql, litDeValor, transforma, avaluaExprs, fila, sqlite, estricte, errDeSqlite, taulaDe, llegeixFiles, parseLoad, jsonParse, jsonText, jsonNorm, parsePath, avalua, strToDate, bytesDe, decodifica, wbLlegeix, wbTableImport, wbScript, tipusWb, arrodoneix, ErrMy };
   S.wbTableImport = wbTableImport; S.wbScript = wbScript; S.wbLlegeix = wbLlegeix;
 })(typeof self !== 'undefined' ? self : this);
