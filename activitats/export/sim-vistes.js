@@ -423,9 +423,9 @@
   const usuariLimitat = (st, u) => !!(st.users[u] && st.users[u].creat);
   function teGrant(st, u, db, obj, priv) {
     const U = st.users[u]; if (!U) return false; if (!U.creat) return u === 'root' || priv === 'SELECT';
-    return (U.grants || []).some(g => (g.db === '*' || low(g.db) === low(db)) && (g.obj === '*' || low(g.obj) === low(obj)) && (g.privs.includes('ALL') || g.privs.includes(priv)));
+    return (U.grants || []).some(g => !g.tipus && (g.db === '*' || low(g.db) === low(db)) && (g.obj === '*' || low(g.obj) === low(obj)) && (g.privs.includes('ALL') || g.privs.includes(priv)));
   }
-  const potVeure = (st, u, db, obj) => { const U = st.users[u]; return !U || !U.creat || (U.grants || []).some(g => (g.db === '*' || low(g.db) === low(db)) && (g.obj === '*' || low(g.obj) === low(obj))); };
+  const potVeure = (st, u, db, obj) => { const U = st.users[u]; return !U || !U.creat || (U.grants || []).some(g => !g.tipus && (g.db === '*' || low(g.db) === low(db)) && (g.obj === '*' || low(g.obj) === low(obj))); };
   function comprovaVeure(st, ctx, db, obj) {
     if (!usuariLimitat(st, ctx.usuari)) return;
     if (!teGrant(st, ctx.usuari, db.nom, obj, 'SELECT')) throw E(1142, '42000', 'SELECT command denied to user \'' + ctx.usuari + '\'@\'' + CLI + '\' for table \'' + obj + '\'');
@@ -483,11 +483,11 @@
         if (!U.creat) throw E(1227, '42000', 'Access denied; (laboratori: els permisos dels usuaris root, copies i app no es poden canviar)');
         if (low(U.host) !== low(uh.h)) throw grant ? E(1410, '42000', 'You are not allowed to create a user with GRANT') : E(1141, '42000', 'There is no such grant defined for user \'' + uh.u + '\' on host \'' + uh.h + '\'');
         if (grant) {
-          let g = U.grants.find(y => low(y.db) === low(dbn) && low(y.obj) === low(obj));
+          let g = U.grants.find(y => !y.tipus && low(y.db) === low(dbn) && low(y.obj) === low(obj));
           if (!g) { g = { db: dbn, obj, privs: [] }; U.grants.push(g); }
           privs.forEach(p => { if (!g.privs.includes(p)) g.privs.push(p); });
         } else {
-          const g = U.grants.find(y => low(y.db) === low(dbn) && low(y.obj) === low(obj));
+          const g = U.grants.find(y => !y.tipus && low(y.db) === low(dbn) && low(y.obj) === low(obj));
           if (!g || !privs.some(p => p === 'ALL' || g.privs.includes(p))) throw E(1147, '42000', 'There is no such grant defined for user \'' + uh.u + '\' on host \'' + uh.h + '\' on table \'' + obj + '\'');
           g.privs = privs.includes('ALL') ? [] : g.privs.filter(p => !privs.includes(p));
           if (!g.privs.length) U.grants.splice(U.grants.indexOf(g), 1);
@@ -505,7 +505,7 @@
       if (low(U.host) !== low(uh.h)) throw E(1141, '42000', 'There is no such grant defined for user \'' + uh.u + '\' on host \'' + uh.h + '\'');
       if (ctx.usuari !== 'root' && ctx.usuari !== uh.u) throw E(1044, '42000', 'Access denied for user \'' + ctx.usuari + '\'@\'%\' to database \'mysql\'');
       const qh = qn(uh.u) + '@' + qn(U.host);
-      const rows = [['GRANT USAGE ON *.* TO ' + qh]].concat(U.grants.map(g => ['GRANT ' + (g.privs.includes('ALL') ? 'ALL PRIVILEGES' : g.privs.join(', ')) + ' ON ' + (g.db === '*' ? '*' : qn(g.db)) + '.' + (g.obj === '*' ? '*' : qn(g.obj)) + ' TO ' + qh]));
+      const rows = [['GRANT USAGE ON *.* TO ' + qh]].concat(U.grants.map(g => ['GRANT ' + (g.privs.includes('ALL') ? 'ALL PRIVILEGES' : g.privs.join(', ')) + ' ON ' + (g.tipus ? g.tipus + ' ' : '') + (g.db === '*' ? '*' : qn(g.db)) + '.' + (g.obj === '*' ? '*' : qn(g.obj)) + ' TO ' + qh]));
       return _.taulaSimple(['Grants for ' + uh.u + '@' + U.host], rows);
     }
     return null;

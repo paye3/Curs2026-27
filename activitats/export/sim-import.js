@@ -529,7 +529,7 @@
     // variables de sistema
     s = s.replace(/@@(?:(GLOBAL|SESSION|LOCAL)\.)?(\w+)/gi, (x, g, n) => litDeValor(varSessio(ctx, st, n, !!g)));
     // variables d'usuari
-    if (!op.params) s = s.replace(/(^|[^\w@])@(`[^`]+`|\w+)/g, (x, pre, n) => { const k = n.replace(/`/g, '').toLowerCase(); const v = (ctx.vars || {})[k]; if (v && v.bin && op.json && op.json.has(k)) throw E(3144, '22032', 'Cannot create a JSON value from a string with CHARACTER SET \'binary\'.'); return pre + litDeValor(v ? v.v : null); });
+    if (!op.params) s = s.replace(/(^|[^\w@])@(`[^`]+`|\w+)/g, (x, pre, n) => { const k = n.replace(/`/g, '').toLowerCase(); const v = (ctx.vars || {})[k]; if (v && v.bin && op.json && op.json.has(k)) throw E(3144, '22032', 'Cannot create a JSON value from a string with CHARACTER SET \'binary\'.'); return pre + (v && v.dec !== undefined && typeof v.v === 'number' ? v.v.toFixed(v.dec) : litDeValor(v ? v.v : null)); });
     return s.replace(/\u0001(\d+)\u0002/g, (x, i) => lits[+i]);
   }
   // variables binàries usades en funcions JSON (error 3144)
@@ -1078,10 +1078,10 @@
               }
               avs.push(...rowAv); return;
             } else if (o.ignore) { avs.push(...rowAv, ['Warning', 1062, 'Duplicate entry \'' + cf[0].valor + '\' for key \'' + cf[0].clau + '\'']); dup++; return; }
-            else { const e = E(1062, '23000', 'Duplicate entry \'' + cf[0].valor + '\' for key \'' + cf[0].clau + '\''); e.avisos = avs.concat(rowAv, [['Error', 1062, e.my.msg]]); throw e; }
+            else { const e = E(1062, '23000', 'Duplicate entry \'' + cf[0].valor + '\' for key \'' + cf[0].clau + '\''); e.avisos = avs.concat(rowAv, [['Error', 1062, e.my.msg]]); e.mantenirAI = true; throw e; } // InnoDB ja ha gastat el valor AUTO_INCREMENT
           }
           const fk = fkFill(db, t, vals, ctx);
-          if (fk) { if (o.ignore) { avs.push(...rowAv, ['Warning', 1452, fk]); dup++; return; } const e = E(1452, '23000', fk); e.avisos = avs.concat(rowAv, [['Error', 1452, fk]]); throw e; }
+          if (fk) { if (o.ignore) { avs.push(...rowAv, ['Warning', 1452, fk]); dup++; return; } const e = E(1452, '23000', fk); e.avisos = avs.concat(rowAv, [['Error', 1452, fk]]); e.mantenirAI = true; throw e; }
           escriu(db, t, vals); inserides++; afectades++;
           if (TG()) TG().despres(st, ctx, db, t, 'INSERT', null, vals, nf);
           avs.push(...rowAv);
@@ -1156,7 +1156,9 @@
     const strict = estricte(ctx) && !o.ignore, mode = strict ? 'E' : 'W';
     if (fnAv.length && strict) { const e = E(fnAv[0][1], 'HY000', fnAv[0][2]); e.avisos = fnAv.map(a => ['Error', a[1], a[2]]); throw e; }
     const avs = fnAv.slice();
-    const pos = posicions(db, t);
+    // amb una cerca per clau (PRIMARY o UNIQUE d'una columna = valor, o IN), MySQL numera les files trobades; si no, les recorre totes
+    const perClau = (() => { const w = (o.where || '').trim(); const m = w.match(/^(?:`?\w+`?\.)?`?(\w+)`?\s*(?:=\s*(?:'(?:[^'\\]|\\.|'')*'|-?\d+(?:\.\d+)?)|IN\s*\([^()]*\))$/i); if (!m || !T.meta) return false; const c = m[1].toLowerCase(); return (T.meta.pk.length === 1 && T.meta.pk[0].toLowerCase() === c) || T.meta.uniq.some(u => u.cols.length === 1 && u.cols[0].toLowerCase() === c); })();
+    const pos = perClau ? new Map(((res.length ? res[0].values : []).map(r => r[0]).filter((x, k, L) => L.indexOf(x) === k)).map((x, k) => [x, k + 1])) : posicions(db, t);
     let coincideixen = 0, canviades = 0; const vistes = new Set();
     transaccio(db, () => {
       for (const row of (res.length ? res[0].values : [])) {
@@ -1407,7 +1409,9 @@
         const nom = m[1].replace(/`/g, '').toLowerCase(), ex = m[2].trim(); let v, bin = false, mm;
         if ((mm = ex.match(/^LOAD_FILE\s*\(\s*('(?:[^'\\]|\\.)*'|"(?:[^"\\]|\\.)*")\s*\)$/i))) { ACT = { st, ctx }; v = FN.LOAD_FILE(llegeixLit(mm[1], 0)[0]); bin = v !== null; }
         else if ((mm = ex.match(/^CONVERT\s*\(\s*LOAD_FILE\s*\(\s*('(?:[^'\\]|\\.)*'|"(?:[^"\\]|\\.)*")\s*\)\s+USING\s+(\w+)\s*\)$/i))) { ACT = { st, ctx }; const b = FN.LOAD_FILE(llegeixLit(mm[1], 0)[0]); v = b === null ? null : (decodifica(b, 0, b.length, mm[2]).s !== undefined && decodifica(b, 0, b.length, mm[2]).err === undefined ? decodifica(b, 0, b.length, mm[2]).s : decLaxe(b, 0, b.length)); }
-        else { AV_FN = []; const r = avaluaExprs(st, ctx, dbExpr(st, ctx), [ex]); v = r.length ? r[0][0] : null; if (v instanceof Uint8Array) { bin = true; } ctx.avisos.push(...AV_FN); AV_FN = []; }
+        else { AV_FN = []; const dbE = dbExpr(st, ctx); const r = avaluaExprs(st, ctx, dbE, [ex]); v = r.length ? r[0][0] : null; if (v instanceof Uint8Array) { bin = true; } ctx.avisos.push(...AV_FN); AV_FN = [];
+          // una variable de sessió amb un DECIMAL conserva l'escala (SET @p = 840.00; SELECT @p -> 840.00)
+          if (typeof v === 'number' && dbE) { try { const kx = _.kindExpr(ex, dbE, _.taulesFrom(ex, dbE)); if (kx && kx.k === 'dec') { ctx.vars[nom] = { v, bin, dec: kx.s }; continue; } } catch (e) { /* res */ } } }
         ctx.vars[nom] = { v, bin };
         continue;
       }

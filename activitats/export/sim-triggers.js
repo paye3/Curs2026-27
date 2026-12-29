@@ -96,12 +96,14 @@
       const label = etiqueta();
       if (esW(i, 'BEGIN')) {
         i++;
-        const n = { t: 'bloc', label, decls: [], cos: [], ini };
-        let ambCos = false;
+        const n = { t: 'bloc', label, decls: [], conds: [], handlers: [], cos: [], ini };
+        let ambCos = false, fase = 0; // 0: variables i condicions, 2: handlers
         while (i < tk.length && !esW(i, 'END')) {
           if (esW(i, 'DECLARE')) {
             if (ambCos) throw errAt(i);
-            n.decls.push(declare());
+            const d = declare();
+            if (d.t === 'handler') { fase = 2; n.handlers.push(d); }
+            else { if (fase) throw E(1337, '42000', 'Variable or condition declaration after cursor or handler declaration'); (d.t === 'cond' ? n.conds : n.decls).push(d); }
           } else { ambCos = true; n.cos.push(sentencia()); }
           if (!fiSent(i)) throw errAt(i);
           i++;
@@ -134,16 +136,37 @@
       }
       if (esW(i, ['LEAVE', 'ITERATE'])) { const t = tk[i].u === 'LEAVE' ? 'leave' : 'iterate'; i++; if (!tk[i] || tk[i].k !== 'w') throw errAt(i); const l = tk[i].v; i++; return { t, label: l, ini }; }
       if (esW(i, 'SET') && !esW(i + 1, ['TRANSACTION', 'PASSWORD', 'ROLE', 'NAMES', 'CHARACTER'])) return setN();
-      if (esW(i, 'SIGNAL')) return signal();
-      if (esW(i, 'RESIGNAL')) { const a = i; expr(fiSent); return { t: 'resignal', ini: a }; }
+      if (esW(i, 'SIGNAL')) return signal(false);
+      if (esW(i, 'RESIGNAL')) return signal(true);
+      if (esW(i, 'GET') && (esW(i + 1, 'DIAGNOSTICS') || (esW(i + 1, ['CURRENT', 'STACKED']) && esW(i + 2, 'DIAGNOSTICS')))) return getdiag();
       if (esW(i, 'RETURN')) throw E(1313, '42000', 'RETURN is only allowed in a FUNCTION');
       // sentència SQL fins al ;
       const r = expr(k => fiSent(k) || (esW(k) && PARAULES_FI.has(tk[k].u) && !esW(k, 'END') && false));
       return classifica(r);
     }
+    // valor d'una condició: número d'error, SQLSTATE 'xxxxx' i, als handlers, SQLWARNING, NOT FOUND, SQLEXCEPTION o un nom
+    function condValor(handler) {
+      if (tk[i] && tk[i].k === 'n') { const v = tk[i].v; i++; return { k: 'errno', v: +v }; }
+      if (esW(i, 'SQLSTATE')) { i++; if (esW(i, 'VALUE')) i++; if (!tk[i] || tk[i].k !== 's') throw errAt(i); const v = I.valSql(_.llegeixLit(src.slice(tk[i].a, tk[i].b), 0)[0]); i++; return { k: 'estat', v }; }
+      if (handler) {
+        if (esW(i, 'SQLWARNING')) { i++; return { k: 'warning' }; }
+        if (esW(i, 'SQLEXCEPTION')) { i++; return { k: 'exception' }; }
+        if (esW(i, 'NOT') && esW(i + 1, 'FOUND')) { i += 2; return { k: 'notfound' }; }
+        if (tk[i] && tk[i].k === 'w') { const v = tk[i].v; i++; return { k: 'nom', v }; }
+      }
+      throw errAt(i);
+    }
     function declare() {
       const ini = i; i++;
-      if (esW(i + 1, ['CONDITION', 'CURSOR']) || esW(i, ['CONTINUE', 'EXIT', 'UNDO'])) throw E(1235, '42000', 'This version of MySQL doesn\'t yet support \'DECLARE ' + tk[i].v.toUpperCase() + ' ' + (tk[i + 1] ? tk[i + 1].v.toUpperCase() : '') + '\' (laboratori: als triggers només variables)');
+      if (esW(i, ['CONTINUE', 'EXIT']) && esW(i + 1, 'HANDLER')) {
+        const tipus = tk[i].u; i += 2; espera('FOR');
+        const conds = [];
+        for (;;) { conds.push(condValor(true)); if (esP(i, ',')) { i++; continue; } break; }
+        return { t: 'handler', tipus, conds, cos: sentencia(), ini };
+      }
+      if (tk[i] && tk[i].k === 'w' && esW(i + 1, 'CONDITION')) { const nom = tk[i].v; i += 2; espera('FOR'); return { t: 'cond', nom, c: condValor(false), ini }; }
+      if (esW(i + 1, 'CURSOR')) throw E(1235, '42000', 'This version of MySQL doesn\'t yet support \'DECLARE CURSOR\' (laboratori: els cursors són a l\'apartat 7.6 i no formen part d\'aquestes activitats)');
+      if (esW(i, 'UNDO')) throw errAt(i);
       const noms = [];
       for (;;) { if (!tk[i] || tk[i].k !== 'w') throw errAt(i); noms.push(tk[i].v); i++; if (esP(i, ',')) { i++; continue; } break; }
       const tA = i; while (i < tk.length && !fiSent(i) && !esW(i, 'DEFAULT')) i++;
@@ -179,11 +202,12 @@
       if (t.k === 's' || t.k === 'n' || t.k === '@' || (t.k === 'w' && !['NULL'].includes(t.u))) { i++; if (tk[i] && !esP(i, ',') && !fiSent(i)) throw errAt(i); return t; }
       throw errAt(i);
     }
-    function signal() {
+    function signal(re) {
       const ini = i; i++;
-      const n = { t: 'signal', estat: null, items: {}, ini };
+      const n = { t: re ? 'resignal' : 'signal', estat: null, cond: null, items: {}, ini };
       if (esW(i, 'SQLSTATE')) { i++; if (esW(i, 'VALUE')) i++; if (!tk[i] || tk[i].k !== 's') throw errAt(i); n.estat = I.valSql(_.llegeixLit(src.slice(tk[i].a, tk[i].b), 0)[0]); i++; }
-      else throw E(1319, '42000', 'Undefined CONDITION: ' + (tk[i] ? tk[i].v : ''));
+      else if (tk[i] && tk[i].k === 'w' && !esW(i, 'SET')) { n.cond = tk[i].v; i++; }
+      else if (!re) throw errAt(i);
       if (esW(i, 'SET')) {
         i++;
         for (;;) {
@@ -198,24 +222,52 @@
       }
       return n;
     }
+    const ITEMS_SENT = ['NUMBER', 'ROW_COUNT'];
+    const ITEMS_COND = ['RETURNED_SQLSTATE', 'MYSQL_ERRNO', 'MESSAGE_TEXT', 'CLASS_ORIGIN', 'SUBCLASS_ORIGIN', 'CONSTRAINT_CATALOG', 'CONSTRAINT_SCHEMA', 'CONSTRAINT_NAME', 'CATALOG_NAME', 'SCHEMA_NAME', 'TABLE_NAME', 'COLUMN_NAME', 'CURSOR_NAME'];
+    function getdiag() {
+      const ini = i; i++;
+      let area = 'CURRENT'; if (esW(i, ['CURRENT', 'STACKED'])) { area = tk[i].u; i++; }
+      espera('DIAGNOSTICS');
+      const n = { t: 'getdiag', area, cond: null, items: [], ini };
+      if (esW(i, 'CONDITION')) { i++; const t = tk[i]; if (!t || !(t.k === 'n' || t.k === '@' || t.k === 'w')) throw errAt(i); n.cond = t; i++; }
+      for (;;) {
+        const t = tk[i]; if (!t || (t.k !== '@' && t.k !== 'w')) throw errAt(i);
+        i++; esperaP('=');
+        if (!esW(i, n.cond ? ITEMS_COND : ITEMS_SENT)) throw errAt(i);
+        n.items.push({ dest: t, item: tk[i].u }); i++;
+        if (esP(i, ',')) { i++; continue; }
+        break;
+      }
+      return n;
+    }
     function classifica(r) {
       const p = tk[r.a], u = p.k === 'w' && !p.q ? p.u : '';
       const n = { t: 'sql', r, ini: r.a, cap: u };
       if (u === 'SELECT' || u === 'WITH' || (p.k === 'p' && p.v === '(')) {
         // SELECT … INTO
         let d = 0, into = -1;
-        for (let k = r.a; k < r.b; k++) { const t = tk[k]; if (t.k === 'p' && t.v === '(') d++; else if (t.k === 'p' && t.v === ')') d--; else if (!d && esW(k, 'INTO') && !esW(k + 1, ['OUTFILE', 'DUMPFILE'])) { into = k; break; } }
+        let fitxer = false;
+        for (let k = r.a; k < r.b; k++) { const t = tk[k]; if (t.k === 'p' && t.v === '(') d++; else if (t.k === 'p' && t.v === ')') d--; else if (!d && esW(k, 'INTO')) { if (esW(k + 1, ['OUTFILE', 'DUMPFILE'])) { fitxer = true; continue; } into = k; break; } }
+        if (into < 0 && base.rutina) { n.t = fitxer ? 'sql' : 'result'; return n; }
         if (into < 0) throw E(1415, '0A000', 'Not allowed to return a result set from a trigger');
         const vars = []; let k = into + 1;
         for (;;) { const t = tk[k]; if (!t || (t.k !== 'w' && t.k !== '@')) throw errAt(k); vars.push(t); k++; if (esP(k, ',')) { k++; continue; } break; }
         n.t = 'selinto'; n.into = { a: into, b: k }; n.vars = vars;
         return n;
       }
-      if (['INSERT', 'REPLACE', 'UPDATE', 'DELETE', 'DO'].includes(u)) return n;
+      if (['INSERT', 'REPLACE', 'UPDATE', 'DELETE', 'DO', 'SET'].includes(u)) return n;
       if (u === 'CALL') { n.t = 'call'; return n; }
-      if (['COMMIT', 'ROLLBACK', 'START', 'SAVEPOINT', 'RELEASE', 'LOCK', 'UNLOCK', 'CREATE', 'ALTER', 'DROP', 'TRUNCATE', 'RENAME', 'GRANT', 'REVOKE', 'FLUSH', 'ANALYZE', 'OPTIMIZE', 'REPAIR', 'XA'].includes(u)) throw E(1422, 'HY000', 'Explicit or implicit commit is not allowed in stored function or trigger.');
-      if (['PREPARE', 'EXECUTE', 'DEALLOCATE'].includes(u)) throw E(1336, '0A000', 'Dynamic SQL is not allowed in stored function or trigger');
-      if (['SHOW', 'DESCRIBE', 'DESC', 'EXPLAIN', 'CHECK', 'CHECKSUM', 'TABLE', 'VALUES', 'HELP'].includes(u)) throw E(1415, '0A000', 'Not allowed to return a result set from a trigger');
+      if (['COMMIT', 'ROLLBACK', 'START', 'SAVEPOINT', 'RELEASE', 'LOCK', 'UNLOCK', 'CREATE', 'ALTER', 'DROP', 'TRUNCATE', 'RENAME', 'GRANT', 'REVOKE', 'FLUSH', 'ANALYZE', 'OPTIMIZE', 'REPAIR', 'XA'].includes(u)) {
+        if (!base.rutina) throw E(1422, 'HY000', 'Explicit or implicit commit is not allowed in stored function or trigger.');
+        let k = r.a + 1; if (u === 'CREATE' && esW(k, 'DEFINER')) { while (k < r.b && !esW(k, ['PROCEDURE', 'FUNCTION', 'TRIGGER', 'EVENT'])) k++; }
+        if (['CREATE', 'ALTER', 'DROP'].includes(u) && esW(k, ['PROCEDURE', 'FUNCTION', 'TRIGGER', 'EVENT'])) {
+          if (u === 'CREATE') throw E(1303, '2F003', 'Can\'t create a ' + tk[k].u + ' from within another stored routine');
+          throw E(1357, 'HY000', 'Can\'t drop or alter a ' + tk[k].u + ' from within another stored routine');
+        }
+        return n;
+      }
+      if (['PREPARE', 'EXECUTE', 'DEALLOCATE'].includes(u)) { if (base.rutina) throw E(1235, '42000', 'This version of MySQL doesn\'t yet support \'' + u + '\' (laboratori: el SQL dinàmic no forma part d\'aquestes activitats)'); throw E(1336, '0A000', 'Dynamic SQL is not allowed in stored function or trigger'); }
+      if (['SHOW', 'DESCRIBE', 'DESC', 'EXPLAIN', 'CHECK', 'CHECKSUM', 'TABLE', 'VALUES', 'HELP'].includes(u)) { if (base.rutina) { n.t = 'result'; return n; } throw E(1415, '0A000', 'Not allowed to return a result set from a trigger'); }
       if (u === 'LOAD') throw E(1314, '0A000', 'LOAD DATA is not allowed in stored procedures');
       if (u === 'USE') throw E(1314, '0A000', 'USE is not allowed in stored procedures');
       throw errAt(r.a);
@@ -309,11 +361,13 @@
     _.registra(st, { tipus: 'trigger', accio: 'create', db: db.nom, nom, taula: t, moment, event, sql: s, usuari: ctx.usuari, on: ctx.on });
     return { afectades: 0 };
   }
-  // comprovacions de context del cos: OLD/NEW, assignacions, variables, etiquetes
+  // comprovacions de context del cos: OLD/NEW, assignacions, variables, condicions, handlers i etiquetes
+  // o: { moment, event } per a un trigger | { rutina: true, params: [noms] } per a un procediment
   function valida(P, o) {
-    const tk = P.tk, refs = [];
+    const tk = P.tk, refs = [], trig = !!o.event;
     const esW = (k, u) => tk[k] && tk[k].k === 'w' && !tk[k].q && tk[k].u === u;
     function rang(r) {
+      if (!trig) return;
       for (let k = r.a; k < r.b; k++) {
         if ((esW(k, 'NEW') || esW(k, 'OLD')) && tk[k + 1] && tk[k + 1].k === 'p' && tk[k + 1].v === '.' && tk[k + 2] && tk[k + 2].k === 'w' && !(tk[k - 1] && tk[k - 1].k === 'p' && tk[k - 1].v === '.')) {
           const nw = tk[k].u;
@@ -323,19 +377,36 @@
         }
       }
     }
+    const estatOk = e => /^[0-9A-Z]{5}$/.test(e || '') && !/^00/.test(e);
+    function cercaCond(sc, nom) { for (let x = sc; x; x = x.pare) if (x.conds && x.conds.has(low(nom))) return x.conds.get(low(nom)); return null; }
     function nodes(L, scope, labels) { L.forEach(n => node(n, scope, labels)); }
     function node(n, scope, labels) {
       switch (n.t) {
         case 'bloc': {
-          const sc = { pare: scope, noms: new Set() };
+          const sc = { pare: scope, noms: new Set(), conds: new Map() };
           const lb = n.label ? labels.concat([{ l: n.label, bucle: false }]) : labels;
           n.decls.forEach(d => { if (d.def) rang(d.def); d.noms.forEach(x => { if (sc.noms.has(low(x))) throw E(1331, '42000', 'Duplicate variable: ' + x); sc.noms.add(low(x)); }); });
+          (n.conds || []).forEach(c => {
+            if (sc.conds.has(low(c.nom))) throw E(1332, '42000', 'Duplicate condition: ' + c.nom);
+            if (c.c.k === 'estat' && !estatOk(c.c.v)) throw E(1407, '42000', 'Bad SQLSTATE: \'' + c.c.v + '\'');
+            sc.conds.set(low(c.nom), c.c);
+          });
+          const vists = new Set();
+          (n.handlers || []).forEach(h => {
+            h.condsRes = h.conds.map(c => {
+              if (c.k === 'nom') { const r = cercaCond(sc, c.v); if (!r) throw E(1319, '42000', 'Undefined CONDITION: ' + c.v); return r; }
+              if (c.k === 'estat' && !estatOk(c.v)) throw E(1407, '42000', 'Bad SQLSTATE: \'' + c.v + '\'');
+              return c;
+            });
+            h.condsRes.forEach(c => { const k = c.k + ':' + (c.v === undefined ? '' : c.v); if (vists.has(k)) throw E(1413, '42000', 'Duplicate handler declared in the same block'); vists.add(k); });
+            node(h.cos, sc, []);
+          });
           nodes(n.cos, sc, lb); break;
         }
         case 'set': n.assigns.forEach(a => {
           const d = a.dest;
-          if (d.k === 'new') { if (o.event === 'DELETE') throw E(1363, 'HY000', 'There is no NEW row in on DELETE trigger'); if (o.moment === 'AFTER') throw E(1362, 'HY000', 'Updating of NEW row is not allowed in after trigger'); refs.push({ k: 'new', col: d.nom }); }
-          if (d.k === 'old') { if (o.event === 'INSERT') throw E(1363, 'HY000', 'There is no OLD row in on INSERT trigger'); throw E(1362, 'HY000', 'Updating of OLD row is not allowed in trigger'); }
+          if (d.k === 'new') { if (!trig) throw E(1193, 'HY000', 'Unknown system variable \'' + d.nom + '\''); if (o.event === 'DELETE') throw E(1363, 'HY000', 'There is no NEW row in on DELETE trigger'); if (o.moment === 'AFTER') throw E(1362, 'HY000', 'Updating of NEW row is not allowed in after trigger'); refs.push({ k: 'new', col: d.nom }); }
+          if (d.k === 'old') { if (!trig) throw E(1193, 'HY000', 'Unknown system variable \'' + d.nom + '\''); if (o.event === 'INSERT') throw E(1363, 'HY000', 'There is no OLD row in on INSERT trigger'); throw E(1362, 'HY000', 'Updating of OLD row is not allowed in trigger'); }
           if (d.k === 'local' && !declarada(scope, d.nom)) throw E(1193, 'HY000', 'Unknown system variable \'' + d.nom + '\'');
           rang(a.e);
         }); break;
@@ -348,9 +419,18 @@
           if (!x || (n.t === 'iterate' && !x.bucle)) throw E(1308, '42000', n.t.toUpperCase() + ' with no matching label: ' + n.label);
           break;
         }
-        case 'signal': {
-          const mt = n.items.MESSAGE_TEXT, ne = n.items.MYSQL_ERRNO;
-          if (!/^[0-9A-Z]{5}$/.test(n.estat || '') || /^00/.test(n.estat)) throw E(1407, '42000', 'Bad SQLSTATE: \'' + n.estat + '\'');
+        case 'signal': case 'resignal': {
+          if (n.cond) {
+            const c = cercaCond(scope, n.cond); if (!c) throw E(1319, '42000', 'Undefined CONDITION: ' + n.cond);
+            if (c.k !== 'estat') throw E(1646, 'HY000', 'SIGNAL/RESIGNAL can only use a CONDITION defined with SQLSTATE');
+            n.condRes = c;
+          }
+          if (n.estat !== null && !estatOk(n.estat)) throw E(1407, '42000', 'Bad SQLSTATE: \'' + n.estat + '\'');
+          break;
+        }
+        case 'getdiag': {
+          n.items.forEach(x => { if (x.dest.k === 'w' && !declarada(scope, x.dest.v)) throw E(1327, '42000', 'Undeclared variable: ' + x.dest.v); });
+          if (n.cond && n.cond.k === 'w' && !declarada(scope, n.cond.v)) throw E(1327, '42000', 'Undeclared variable: ' + n.cond.v);
           break;
         }
         case 'selinto': rang(n.r); n.vars.forEach(v => { if (v.k === 'w' && !declarada(scope, v.v)) throw E(1327, '42000', 'Undeclared variable: ' + v.v); }); break;
@@ -358,7 +438,8 @@
       }
     }
     function declarada(sc, nom) { for (let x = sc; x; x = x.pare) if (x.noms.has(low(nom))) return true; return false; }
-    node(P.prog, null, []);
+    const arrel = o.rutina ? { pare: null, noms: new Set((o.params || []).map(low)), conds: new Map() } : null;
+    node(P.prog, arrel, []);
     return refs;
   }
 
@@ -427,25 +508,38 @@
     return cond ? '(' + escLit(v) + ' COLLATE NOCASE)' : escLit(v);
   }
   class Salt { constructor(tipus, label) { this.tipus = tipus; this.label = label; } }
+  class SaltExit { constructor(frame) { this.frame = frame; } }   // un handler EXIT surt del bloc on es va declarar
   const MAX_ITER = 20000;
   function cercaVar(env, nom) { for (let k = env.scopes.length - 1; k >= 0; k--) { const v = env.scopes[k].get(low(nom)); if (v) return v; } return null; }
-  // text d'un rang de tokens amb NEW.x, OLD.x, variables locals i USER()/CURRENT_USER() substituïts per valors
-  function subst(env, r, cond, excloure) {
+  const PREV_NO_VAR = new Set(['AS', 'FROM', 'JOIN', 'INTO', 'UPDATE', 'TABLE', 'EXISTS']);
+  // text d'un rang de tokens amb NEW.x, OLD.x, variables locals, ROW_COUNT() i USER()/CURRENT_USER() substituïts per valors
+  function subst(env, r, cond, excloure, cap) {
     const { tk, src } = env;
     let out = '', cur = tk[r.a].a;
     const colNum = (fila, col) => { const c = env.T.cols.find(x => low(x.c) === low(col)); return c && NUM.has(c.k); };
+    // noms de columna que no són expressions: llista de columnes d'un INSERT i part esquerra dels SET d'un UPDATE
+    const noVar = new Set();
+    if (cap === 'INSERT' || cap === 'REPLACE') {
+      let k = r.a; while (k < r.b && !(tk[k].k === 'w' && !tk[k].q && tk[k].u === 'INTO')) k++;
+      if (k >= r.b) k = r.a; // INSERT taula (…)
+      k++; if (tk[k] && tk[k].k === 'w') { k++; if (tk[k] && tk[k].k === 'p' && tk[k].v === '.') k += 2; }
+      if (tk[k] && tk[k].k === 'p' && tk[k].v === '(' && !(tk[k + 1] && tk[k + 1].k === 'w' && tk[k + 1].u === 'SELECT')) { k++; while (k < r.b && !(tk[k].k === 'p' && tk[k].v === ')')) { noVar.add(k); k++; } }
+    }
+    if (cap === 'UPDATE' || cap === 'INSERT' || cap === 'REPLACE') for (let k = r.a; k < r.b; k++) { const nx = tk[k + 1], pv = tk[k - 1]; if (tk[k].k === 'w' && nx && nx.k === 'p' && nx.v === '=' && pv && ((pv.k === 'p' && pv.v === ',') || (pv.k === 'w' && !pv.q && (pv.u === 'SET' || pv.u === 'UPDATE')))) noVar.add(k); }
+    const alies = env.__alies; env.__alies = null;
     for (let k = r.a; k < r.b; k++) {
+      if (alies && alies.has(k - 1)) out += ' AS ' + qn(alies.get(k - 1));
       if (excloure && k >= excloure.a && k < excloure.b) { out += src.slice(cur, tk[k].a); cur = tk[excloure.b - 1].b; k = excloure.b - 1; continue; }
       const t = tk[k];
       const prev = tk[k - 1], next = tk[k + 1];
       const desprésPunt = prev && prev.k === 'p' && prev.v === '.' && k > r.a;
-      if (t.k === 'w' && !t.q && (t.u === 'NEW' || t.u === 'OLD') && next && next.k === 'p' && next.v === '.' && tk[k + 2] && tk[k + 2].k === 'w' && !desprésPunt) {
+      if (env.NEW !== undefined && t.k === 'w' && !t.q && (t.u === 'NEW' || t.u === 'OLD') && next && next.k === 'p' && next.v === '.' && tk[k + 2] && tk[k + 2].k === 'w' && !desprésPunt) {
         const fila = t.u === 'NEW' ? env.NEW : env.OLD; const col = tk[k + 2].v;
         const i = env.T.cols.findIndex(c => low(c.c) === low(col));
         if (i < 0) throw E(1054, '42S22', 'Unknown column \'' + col + '\' in \'' + t.u + '\'');
         out += src.slice(cur, t.a) + lit(fila[i], colNum(fila, col), cond); cur = tk[k + 2].b; k += 2; continue;
       }
-      if (t.k === 'w' && !desprésPunt && !(next && next.k === 'p' && (next.v === '.' || next.v === '('))) {
+      if (t.k === 'w' && !desprésPunt && !(next && next.k === 'p' && (next.v === '.' || next.v === '(')) && !noVar.has(k) && !(prev && prev.k === 'w' && !prev.q && PREV_NO_VAR.has(prev.u) && k > r.a)) {
         const v = cercaVar(env, t.v);
         if (v) { out += src.slice(cur, t.a) + lit(v.v, v.num, cond); cur = t.b; continue; }
         if (!t.q && t.u === 'CURRENT_USER') { out += src.slice(cur, t.a) + escLit(env.definer); cur = t.b; continue; }
@@ -453,17 +547,63 @@
       if (t.k === 'w' && !t.q && ['USER', 'SESSION_USER', 'SYSTEM_USER', 'CURRENT_USER'].includes(t.u) && next && next.k === 'p' && next.v === '(' && tk[k + 2] && tk[k + 2].k === 'p' && tk[k + 2].v === ')') {
         out += src.slice(cur, t.a) + escLit(t.u === 'CURRENT_USER' ? env.definer : env.invocador); cur = tk[k + 2].b; k += 2; continue;
       }
+      if (t.k === 'w' && !t.q && t.u === 'ROW_COUNT' && next && next.k === 'p' && next.v === '(' && tk[k + 2] && tk[k + 2].k === 'p' && tk[k + 2].v === ')' && !desprésPunt) {
+        out += src.slice(cur, t.a) + String(env.rc === undefined ? -1 : env.rc); cur = tk[k + 2].b; k += 2; continue;
+      }
       out += src.slice(cur, t.b); cur = t.b;
     }
+    if (alies && alies.has(r.b - 1)) out += ' AS ' + qn(alies.get(r.b - 1));
     return out;
   }
+  // àlies dels elements d'un SELECT que fan servir variables: MySQL anomena la columna amb el text original (SELECT v_nom -> v_nom)
+  const FI_ITEMS = new Set(['FROM', 'INTO', 'WHERE', 'GROUP', 'HAVING', 'ORDER', 'LIMIT', 'UNION', 'WINDOW', 'FOR', 'LOCK']);
+  function aliesSelect(env, r) {
+    const { tk, src } = env; const map = new Map();
+    let k = r.a; if (!(tk[k] && tk[k].k === 'w' && tk[k].u === 'SELECT')) return map;
+    k++; while (tk[k] && tk[k].k === 'w' && ['DISTINCT', 'ALL', 'SQL_NO_CACHE', 'STRAIGHT_JOIN'].includes(tk[k].u)) k++;
+    let a = k, d = 0;
+    const tanca = (x, y) => {
+      if (y <= x) return;
+      const last = tk[y - 1], pen = tk[y - 2];
+      const teAlies = y - x > 1 && (last.k === 'w' || last.k === 's') && pen && ((pen.k === 'w' && pen.u === 'AS') || pen.k === 'w' || pen.k === 'n' || pen.k === 's' || (pen.k === 'p' && pen.v === ')'));
+      if (teAlies) return;
+      let usaVar = false;
+      for (let j = x; j < y; j++) { const t = tk[j], p = tk[j - 1], nx = tk[j + 1]; if (t.k === 'w' && !(p && p.k === 'p' && p.v === '.' && j > x) && !(nx && nx.k === 'p' && (nx.v === '.' || nx.v === '(')) && cercaVar(env, t.v)) { usaVar = true; break; } }
+      if (usaVar) map.set(y - 1, src.slice(tk[x].a, tk[y - 1].b));
+    };
+    for (; k < r.b; k++) {
+      const t = tk[k];
+      if (t.k === 'p' && t.v === '(') d++;
+      else if (t.k === 'p' && t.v === ')') d--;
+      else if (!d && t.k === 'p' && t.v === ',') { tanca(a, k); a = k + 1; }
+      else if (!d && t.k === 'w' && !t.q && FI_ITEMS.has(t.u)) break;
+    }
+    tanca(a, k);
+    return map;
+  }
+  const estatAvis = codi => +codi === 1329 ? '02000' : '01000';
   function sql(env, text) {
     const r = S.sentencia(env.st, text, env.c2);
     if (r.err) throw E(r.err.codi, r.err.estat, r.err.msg);
+    env.da = (r.llistaAvisos || []).map(a => ({ codi: +a[1], estat: estatAvis(a[1]), msg: a[2], nivell: a[0] }));
     return r;
   }
+  // una subconsulta escalar (no correlacionada) que retorna més d'una fila dona l'error 1242, com a MySQL
+  function subconsultes(env, text) {
+    const h = amaga(text); const re = /\(\s*SELECT\b/gi; let m;
+    while ((m = re.exec(h))) {
+      const abans = h.slice(0, m.index).trimEnd();
+      if (/\b(IN|EXISTS|ANY|ALL|SOME|FROM|JOIN)$/i.test(abans)) continue;
+      let d = 0, fi = -1; for (let j = m.index; j < h.length; j++) { if (h[j] === '(') d++; else if (h[j] === ')') { d--; if (!d) { fi = j; break; } } }
+      if (fi < 0) continue;
+      const r = S.sentencia(env.st, 'SELECT COUNT(*) FROM (' + text.slice(m.index + 1, fi) + ') AS __subc', Object.assign({}, env.c2, { avisos: [] }));
+      if (!r.err && r.rows && +r.rows[0][0] > 1) throw E(1242, '21000', 'Subquery returns more than 1 row');
+    }
+  }
   function valor(env, r, cond) {
-    const res = sql(env, 'SELECT ' + subst(env, r, cond));
+    const txt = subst(env, r, cond);
+    if (/\(\s*SELECT\b/i.test(txt)) subconsultes(env, txt);
+    const res = sql(env, 'SELECT ' + txt);
     const v = res.rows && res.rows[0] ? res.rows[0][0] : null;
     const k = res.kinds && res.kinds[0] ? res.kinds[0].k : 'str';
     return { v, num: NUM.has(k) };
@@ -475,6 +615,7 @@
     const cv = I.converteix(Object.assign({}, v.tc, { c: v.nom }), String(x.v), 1, 'E', '');
     const e = cv.av.find(a => a[0] === 'Error'); if (e) throw E(e[1], ESTATS[e[1]] || 'HY000', e[2]);
     v.v = cv.v;
+    if (v.tc.k === 'dec' && v.v !== null && v.v !== '' && !isNaN(+v.v)) v.v = (+v.v).toFixed(v.tc.s || 0); // DECIMAL: conserva l'escala
   }
   function assignaNew(env, col, x) {
     const i = env.T.cols.findIndex(c => low(c.c) === low(col));
@@ -488,23 +629,84 @@
   function simpleVal(env, t) {
     if (t.k === 's') return _.llegeixLit(env.src.slice(t.a, t.b), 0)[0];
     if (t.k === 'n') return t.v;
-    if (t.k === '@') { const r = sql(env, 'SELECT ' + t.v); return r.rows[0][0]; }
+    if (t.k === '@') { const da = env.da; const r = sql(env, 'SELECT ' + t.v); env.da = da; return r.rows[0][0]; }
     const v = cercaVar(env, t.v); if (!v) throw E(1054, '42S22', 'Unknown column \'' + t.v + '\' in \'field list\'');
     return v.v;
   }
+  // desa un valor en una variable local o de sessió (sense tocar l'àrea de diagnòstic)
+  function desa(env, t, x) {
+    if (t.k === '@') { const da = env.da; sql(env, 'SET ' + t.v + ' = ' + lit(x.v, x.num)); env.da = da; return; }
+    assignaVar(env, t.v, x);
+  }
+  /* --- condicions i handlers --- */
+  const classe = e => String(e || '').slice(0, 2);
+  function cercaHandler(env, c) {
+    if (!env.frames) return null;
+    for (let k = env.frames.length - 1; k >= 0; k--) {
+      const f = env.frames[k]; if (!f.actiu || !f.handlers.length) continue;
+      const cl = classe(c.estat); let best = null, bp = 0;
+      for (const h of f.handlers) for (const x of (h.condsRes || [])) {
+        let p = 0;
+        if (x.k === 'errno' && +x.v === +c.codi) p = 5;
+        else if (x.k === 'estat' && x.v === c.estat) p = 4;
+        else if (x.k === 'notfound' && cl === '02') p = 3;
+        else if (x.k === 'exception' && !['00', '01', '02'].includes(cl)) p = 2;
+        else if (x.k === 'warning' && cl === '01') p = 2;
+        else if (x.k === 'warning' && cl === '02') p = 1;
+        if (p > bp) { bp = p; best = h; }
+      }
+      if (best) return { h: best, k };
+    }
+    return null;
+  }
+  function executaHandler(env, hk, conds) {
+    const parats = env.frames.slice(hk.k).filter(f => f.actiu);
+    parats.forEach(f => { f.actiu = false; }); // els handlers del mateix bloc no gestionen els errors del handler
+    env.hstack.push(conds); env.da = conds.slice();
+    try { pas(env, hk.h.cos); }
+    finally { parats.forEach(f => { f.actiu = true; }); env.hstack.pop(); }
+    if (hk.h.tipus === 'EXIT') throw new SaltExit(env.frames[hk.k]);
+  }
+  // executa una sentència d'un bloc: si falla (o deixa un avís) i hi ha un handler que ho captura, l'executa
+  function pas(env, s) {
+    try { run(env, s); }
+    catch (e) {
+      if (!(e instanceof ErrMy) || e.__senseHandler === env || !env.frames) throw e;
+      const c = { codi: e.my.codi, estat: e.my.estat, msg: e.my.msg, nivell: 'Error' };
+      const hk = cercaHandler(env, c);
+      if (!hk) { e.__senseHandler = env; throw e; }
+      env.rc = -1;
+      executaHandler(env, hk, [c]);
+      return;
+    }
+    const da = env.da;
+    if (env.frames && da && da.length && !da.__vist) {
+      da.__vist = true;
+      for (const c of da) { if (c.nivell === 'Note') continue; const hk = cercaHandler(env, c); if (hk) { executaHandler(env, hk, da.slice()); break; } }
+    }
+  }
+  const llistaPas = (env, L) => { for (const s of L) pas(env, s); };
   function run(env, n) {
-    if (++env.passos > 200000) throw E(1235, 'HY000', 'El trigger fa massa operacions (laboratori: possible bucle infinit)');
+    if (++env.passos > 200000) throw E(1235, 'HY000', 'El programa fa massa operacions (laboratori: possible bucle infinit)');
     switch (n.t) {
       case 'bloc': {
         const sc = new Map(); env.scopes.push(sc);
+        const fr = { handlers: [], actiu: true };
+        if (env.frames) env.frames.push(fr);
         try {
+          if (n.decls.length || (n.conds && n.conds.length) || (n.handlers && n.handlers.length)) env.da = [];
           for (const d of n.decls) {
             const x = d.def ? valor(env, d.def) : { v: null };
             d.noms.forEach(nom => { sc.set(low(nom), { nom, tc: d.tc, num: NUM.has(d.tc.k), v: null }); if (x.v !== null) assignaVar(env, nom, x); });
           }
-          for (const s of n.cos) run(env, s);
-        } catch (e) { if (e instanceof Salt && e.tipus === 'leave' && n.label && low(e.label) === low(n.label)) return; throw e; }
-        finally { env.scopes.pop(); }
+          fr.handlers = n.handlers || [];
+          llistaPas(env, n.cos);
+        } catch (e) {
+          if (e instanceof SaltExit && e.frame === fr) return;
+          if (e instanceof Salt && e.tipus === 'leave' && n.label && low(e.label) === low(n.label)) return;
+          throw e;
+        }
+        finally { env.scopes.pop(); if (env.frames) env.frames.pop(); }
         return;
       }
       case 'set':
@@ -525,8 +727,8 @@
         }
         return;
       case 'if': {
-        for (const b of n.branques) if (cert(valor(env, b.c, true))) { b.cos.forEach(s => run(env, s)); return; }
-        if (n.sino) n.sino.forEach(s => run(env, s));
+        for (const b of n.branques) if (cert(valor(env, b.c, true))) { llistaPas(env, b.cos); return; }
+        if (n.sino) llistaPas(env, n.sino);
         return;
       }
       case 'case': {
@@ -535,9 +737,9 @@
           let ok;
           if (op) { const x = valor(env, w.c, true); ok = op.v !== null && x.v !== null && cert(avaluaText(env, lit(op.v, op.num, true) + ' = ' + lit(x.v, x.num, true))); }
           else ok = cert(valor(env, w.c, true));
-          if (ok) { w.cos.forEach(s => run(env, s)); return; }
+          if (ok) { llistaPas(env, w.cos); return; }
         }
-        if (n.sino) { n.sino.forEach(s => run(env, s)); return; }
+        if (n.sino) { llistaPas(env, n.sino); return; }
         throw E(1339, '20000', 'Case not found for CASE statement');
       }
       case 'while': case 'repeat': case 'loop': {
@@ -545,7 +747,7 @@
         for (;;) {
           if (n.t === 'while' && !cert(valor(env, n.c, true))) return;
           if (++it > MAX_ITER) throw E(1235, 'HY000', 'Massa iteracions (laboratori: possible bucle infinit)');
-          try { n.cos.forEach(s => run(env, s)); }
+          try { llistaPas(env, n.cos); }
           catch (e) {
             if (e instanceof Salt && n.label && low(e.label) === low(n.label)) { if (e.tipus === 'leave') return; continue; }
             throw e;
@@ -554,36 +756,69 @@
         }
       }
       case 'leave': case 'iterate': throw new Salt(n.t, n.label);
-      case 'signal': {
-        const estat = n.estat;
-        let msg = n.items.MESSAGE_TEXT ? simpleVal(env, n.items.MESSAGE_TEXT) : null;
-        let errno = n.items.MYSQL_ERRNO ? simpleVal(env, n.items.MYSQL_ERRNO) : null;
-        if (/^01/.test(estat)) return; // avís: la fila continua (els avisos d'un trigger no arriben al client)
-        const nf = /^02/.test(estat);
-        if (msg === null) msg = nf ? 'Unhandled user-defined not found condition' : 'Unhandled user-defined exception condition';
+      case 'signal': case 'resignal': {
+        let estat, errno, msg;
+        if (n.t === 'resignal') {
+          const top = env.hstack && env.hstack[env.hstack.length - 1];
+          if (!top) throw E(1645, '0K000', 'RESIGNAL when handler not active');
+          const c0 = top[0]; estat = c0.estat; errno = c0.codi; msg = c0.msg;
+          const nou = n.estat || (n.condRes && n.condRes.v);
+          if (nou) { estat = nou; errno = /^01/.test(nou) ? 1642 : /^02/.test(nou) ? 1643 : 1644; }
+        } else {
+          estat = n.estat || n.condRes.v;
+          errno = null; msg = null;
+        }
+        if (n.items.MESSAGE_TEXT) msg = simpleVal(env, n.items.MESSAGE_TEXT);
+        if (n.items.MYSQL_ERRNO) errno = simpleVal(env, n.items.MYSQL_ERRNO);
+        const cl = classe(estat);
+        if (msg === null) msg = cl === '01' ? 'Unhandled user-defined warning condition' : cl === '02' ? 'Unhandled user-defined not found condition' : 'Unhandled user-defined exception condition';
         if ([...String(msg)].length > 128) throw E(1648, 'HY000', 'Data too long for condition item \'MESSAGE_TEXT\'');
-        errno = errno === null ? (nf ? 1643 : 1644) : +errno;
+        errno = errno === null ? (cl === '01' ? 1642 : cl === '02' ? 1643 : 1644) : +errno;
         if (!(errno >= 1 && errno <= 65535)) throw E(1231, '42000', 'Variable \'MYSQL_ERRNO\' can\'t be set to the value of \'' + errno + '\'');
+        if (cl === '01') { env.da = [{ codi: errno, estat, msg: String(msg), nivell: 'Warning' }]; return; } // avís: l'execució continua
         throw E(errno, estat, String(msg));
       }
-      case 'resignal': throw E(1645, '0K000', 'RESIGNAL when handler not active');
+      case 'getdiag': {
+        const area = n.area === 'STACKED' ? (env.hstack && env.hstack[env.hstack.length - 1]) : (env.da || []);
+        if (!area) throw E(1887, '0Z002', 'GET STACKED DIAGNOSTICS when handler not active');
+        if (n.cond) {
+          const num = +simpleVal(env, n.cond);
+          const c = area[num - 1];
+          if (!c) return; // número de condició fora de rang: les variables no canvien
+          const val = { RETURNED_SQLSTATE: c.estat, MYSQL_ERRNO: c.codi, MESSAGE_TEXT: c.msg, CLASS_ORIGIN: /^(0[0-9A-H]|[1-4][0-9A-H])/.test(c.estat) ? 'ISO 9075' : 'MySQL', SUBCLASS_ORIGIN: /000$/.test(c.estat) ? 'ISO 9075' : 'MySQL' };
+          n.items.forEach(x => desa(env, x.dest, { v: val[x.item] === undefined ? '' : val[x.item], num: x.item === 'MYSQL_ERRNO' }));
+        } else n.items.forEach(x => desa(env, x.dest, { v: x.item === 'NUMBER' ? area.length : (env.rc === undefined ? -1 : env.rc), num: true }));
+        return;
+      }
       case 'selinto': {
         const res = sql(env, subst(env, n.r, false, n.into));
         if (res.cols.length !== n.vars.length) throw E(1222, '21000', 'The used SELECT statements have a different number of columns');
         if (res.rows.length > 1) throw E(1172, '42000', 'Result consisted of more than one row');
-        if (!res.rows.length) return; // sense files: avís 1329 i les variables no canvien
-        n.vars.forEach((t, k) => {
-          const x = { v: res.rows[0][k], num: res.kinds && res.kinds[k] && NUM.has(res.kinds[k].k) };
-          if (t.k === '@') sql(env, 'SET ' + t.v + ' = ' + lit(x.v, x.num)); else assignaVar(env, t.v, x);
-        });
+        if (!res.rows.length) { env.rc = 0; env.da = [{ codi: 1329, estat: '02000', msg: 'No data - zero rows fetched, selected, or processed', nivell: 'Warning' }]; return; } // les variables no canvien
+        n.vars.forEach((t, k) => desa(env, t, { v: res.rows[0][k], num: res.kinds && res.kinds[k] && NUM.has(res.kinds[k].k) }));
+        env.rc = 1;
         return;
       }
       case 'call': {
+        if (S._rutines && S._rutines.cridaNode) return S._rutines.cridaNode(env, n);
         const m = env.src.slice(env.tk[n.r.a].a, env.tk[n.r.b - 1].b).match(/^CALL\s+(?:`?(\w+)`?\.)?`?(\w+)`?/i);
-        if (S._rutines && S._rutines.crida) return S._rutines.crida(env, subst(env, n.r));
         throw E(1305, '42000', 'PROCEDURE ' + env.db.nom + '.' + (m ? m[2] : '?') + ' does not exist');
       }
-      case 'sql': { if (n.cap === 'DO') { valor(env, { a: n.r.a + 1, b: n.r.b }); return; } sql(env, subst(env, n.r)); return; }
+      case 'result': {
+        if (!env.resultats) throw E(1415, '0A000', 'Not allowed to return a result set from a trigger');
+        env.__alies = aliesSelect(env, n.r);
+        const r = sql(env, subst(env, n.r, false, null, n.cap));
+        if (r.rows) env.resultats.push({ cols: r.cols, kinds: r.kinds, rows: r.rows });
+        env.rc = -1;
+        return;
+      }
+      case 'sql': {
+        if (n.cap === 'DO') { valor(env, { a: n.r.a + 1, b: n.r.b }); return; }
+        if (env.dinsTrigger && ['COMMIT', 'ROLLBACK', 'START', 'SAVEPOINT', 'RELEASE', 'LOCK', 'UNLOCK', 'CREATE', 'ALTER', 'DROP', 'TRUNCATE', 'RENAME', 'GRANT', 'REVOKE'].includes(n.cap)) throw E(1422, 'HY000', 'Explicit or implicit commit is not allowed in stored function or trigger.');
+        const r = sql(env, subst(env, n.r, false, null, n.cap));
+        if (r.afectades !== undefined) env.rc = r.afectades;
+        return;
+      }
       default: return;
     }
   }
@@ -594,7 +829,7 @@
     for (const r of tr.refs) if (!T.cols.some(c => low(c.c) === low(r.col))) throw E(1054, '42S22', 'Unknown column \'' + r.col + '\' in \'' + r.k.toUpperCase() + '\'');
     const invocador = (ctx.usuariReal || ctx.usuari || 'root') + '@' + (ctx.hostReal || CLI);
     const env = {
-      st, db, T, taula: t, tr, tk: tr.tk, src: tr.cos, NEW: nou, OLD: vell, nf, scopes: [], passos: 0, posatsNull: new Set(),
+      st, db, T, taula: t, tr, tk: tr.tk, src: tr.cos, NEW: nou, OLD: vell, nf, scopes: [], passos: 0, posatsNull: new Set(), frames: [], hstack: [], da: [], rc: -1, dinsTrigger: true,
       invocador, definer: tr.definer.u + '@' + tr.definer.h,
       c2: { usuari: tr.definer.u, usuariReal: ctx.usuariReal || ctx.usuari, hostReal: ctx.hostReal, db: db.nom, on: 'trigger', vars: ctx.vars || (ctx.vars = {}), fkc: ctx.fkc, dinsTrigger: tr.nom, sqlMode: tr.sqlMode, localInfile: ctx.localInfile }
     };
@@ -635,6 +870,8 @@
     triggers: (db) => { sincronitza(db); return triggersDe(db); },
     parser, lex
   };
+  // l'intèrpret, per als procediments (sim-rutines.js)
+  S._prog = { parser, valida, run, pas, Salt, SaltExit, E, ErrMy, NUM, lit, escLit, subst, sql, valor, assignaVar, cercaVar, cert, simpleVal, desa, sintaxi, SQL_MODE, ESTATS, qn, unq, RE_ID, dbDe, estatAvis };
 
   /* ================= despatx ================= */
   function fet(ctx, r, av) {

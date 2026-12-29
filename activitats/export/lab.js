@@ -109,7 +109,9 @@
       const dbs = () => Object.keys(st.dbs).sort();
       const pintaTree = () => {
         tree.innerHTML = dbs().map(d => '<li><details' + (d === 'cadena' ? ' open' : '') + '><summary>🛢 ' + esc(d) + '</summary><ul>' + Object.keys(st.dbs[d].taules).filter(t => !/^__/.test(t)).sort().map(t => '<li><button type="button" class="wb-t" data-db="' + esc(d) + '" data-t="' + esc(t) + '" title="Clic: menú de la taula">▦ ' + esc(t) + '</button></li>').join('') +
-          Object.values(st.dbs[d].vistes || {}).map(v => v.nom).sort().map(v => '<li><button type="button" class="wb-v" data-db="' + esc(d) + '" data-t="' + esc(v) + '" title="Vista. Clic: consulta-la">◫ ' + esc(v) + '</button></li>').join('') + '</ul></details></li>').join('');
+          Object.values(st.dbs[d].vistes || {}).map(v => v.nom).sort().map(v => '<li><button type="button" class="wb-v" data-db="' + esc(d) + '" data-t="' + esc(v) + '" title="Vista. Clic: consulta-la">◫ ' + esc(v) + '</button></li>').join('') +
+          (st.dbs[d].rutines || []).map(r => r.nom).sort().map(r => '<li><button type="button" class="wb-p" data-db="' + esc(d) + '" data-t="' + esc(r) + '" title="Procediment. Clic: prepara un CALL a l\'editor">⚙ ' + esc(r) + '</button></li>').join('') + '</ul></details></li>').join('');
+        tree.querySelectorAll('.wb-p').forEach(b => b.onclick = () => { if (!op.wb.includes('sql')) return; obre('sql'); const R = (st.dbs[b.dataset.db].rutines || []).find(x => x.nom === b.dataset.t); const ta = pane.querySelector('textarea'); ta.value = 'CALL ' + b.dataset.db + '.' + b.dataset.t + '(' + (R ? R.params.map(p => p.mode === 'IN' ? p.nom : '@' + p.nom).join(', ') : '') + ');'; sqlText = ta.value; ta.focus(); });
         tree.querySelectorAll('.wb-t').forEach(b => b.onclick = ev => menuTaula(b, ev));
         tree.querySelectorAll('.wb-v').forEach(b => b.onclick = () => { if (op.wb.includes('sql')) { obre('sql'); pane.querySelector('textarea').value = 'SELECT * FROM ' + b.dataset.db + '.' + b.dataset.t + ';'; executaSql(); } });
       };
@@ -148,9 +150,12 @@
         const b = pane.querySelector('.wb-exp');
         if (!res) { g.innerHTML = '<p class="wb-buit">Executa una consulta per veure el resultat.</p>'; b.disabled = true; pane.querySelector('.wb-nres').textContent = ''; return; }
         b.disabled = bloc;
+        if (res.multi) Object.assign(res, res.multi[res.actiu || 0]); // CALL amb diversos resultats: una pestanya per resultat
         pane.querySelector('.wb-nres').textContent = res.rows.length + ' files' + (res.limitat ? ' (amb el límit de ' + st.wb.limit + ')' : '');
         const dreta = i => res.kinds[i] && (res.kinds[i].k === 'int' || res.kinds[i].k === 'dec' || res.kinds[i].k === 'real');
-        g.innerHTML = '<table><thead><tr>' + res.cols.map(c => '<th>' + esc(c) + '</th>').join('') + '</tr></thead><tbody>' + res.rows.slice(0, 300).map(r => '<tr>' + r.map((v, i) => '<td' + (v === null ? ' class="nul"' : dreta(i) ? ' class="n"' : '') + '>' + (v === null ? 'NULL' : esc(v)) + '</td>').join('') + '</tr>').join('') + '</tbody></table>';
+        const pest = res.multi && res.multi.length > 1 ? '<div class="wb-rtabs" role="tablist">' + res.multi.map((x, i) => '<button type="button" role="tab" data-r="' + i + '" class="' + (i === (res.actiu || 0) ? 'on' : '') + '" aria-selected="' + (i === (res.actiu || 0)) + '">Result ' + (i + 1) + '</button>').join('') + '</div>' : '';
+        g.innerHTML = pest + '<table><thead><tr>' + res.cols.map(c => '<th>' + esc(c) + '</th>').join('') + '</tr></thead><tbody>' + res.rows.slice(0, 300).map(r => '<tr>' + r.map((v, i) => '<td' + (v === null ? ' class="nul"' : dreta(i) ? ' class="n"' : '') + '>' + (v === null ? 'NULL' : esc(v)) + '</td>').join('') + '</tr>').join('') + '</tbody></table>';
+        g.querySelectorAll('.wb-rtabs [data-r]').forEach(x => x.onclick = () => { res.actiu = +x.dataset.r; pintaRes(); });
       }
       function pintaLog() {
         const tb = pane.querySelector('.wb-log tbody'); if (!tb) return;
