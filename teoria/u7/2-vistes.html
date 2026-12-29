@@ -820,6 +820,10 @@ UPDATE Reserves SET estat = 'check_out' WHERE codi_reserva = 4745;</pre>
 <div class="exp"><p>MySQL no permet <code>DELETE</code> a través d'una vista que combina diverses taules (error 1395), perquè no queda clar de quina taula s'hauria d'esborrar. Sí que permet <code>UPDATE</code> si totes les columnes modificades són d'una sola taula base.</p></div>
 </div>
 
+<div class="box idea"><b>Practica-ho a les Activitats 1 del Tema 7</b>
+<p>A les <a href="../../activitats/u7/vistes/">Activitats 1 · Vistes</a> hi ha deu pràctiques guiades, de més fàcil a més difícil, sobre tot aquest apartat. A partir de la segona es fan en un laboratori amb un terminal i un MySQL Workbench connectats a un servidor MySQL simulat amb una mostra de la base de dades <code>cadena</code>: hi crearàs vistes, en donaràs permisos a usuaris nous i hi modificaràs dades amb <code>WITH CHECK OPTION</code>. Tot passa dins del teu navegador: no es modifica cap base de dades real. El professorat obre les activitats.</p>
+</div>
+
 <h2 id="s2-resum">Resum de l'apartat</h2>
 
 <div class="tw"><table>

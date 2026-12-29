@@ -5,8 +5,9 @@
  * Pressupost d'experiència (màxims, per dimensionar l'escala de rangs):
  *   Hotel SQL (349 exercicis) ................................ 8.850 XP
  *   Tema 6: Activitats 1 a 6 (98 activitats, amb insígnies) .. ~9.800 XP
- *   Insígnies del mòdul (11) ................................. 3.150 XP
- *   Temes 7 i 8 (previstos) .................................. ~10.000 XP cadascun
+ *   Tema 7: Activitats 1 (10 activitats, amb insígnies) ....... ~1.060 XP
+ *   Insígnies del mòdul (13) ................................. 3.600 XP
+ *   Resta dels temes 7 i 8 (previstos) ....................... ~9.000 XP cadascun
  * L'últim rang (41.000 XP) només s'assoleix amb gairebé tot el mòdul fet.
  *
  * Ús: self.JOC.rankOf(xp), self.JOC.info(xp)
@@ -22,13 +23,16 @@
     [26000, 'Llegenda de l\'hoteleria'], [29000, 'Ambaixador/a del turisme'], [32000, 'Fundador/a d\'un imperi hoteler'],
     [35000, 'Icona mundial de l\'hostaleria'], [38000, 'Mite de l\'hostaleria'], [41000, 'Immortal de l\'hostaleria']
   ];
-  const NOMS = { 'hotel-sql': 'Hotel SQL', 'u6-normalitzar': 'Tema 6 · Activitats 1', 'u6-dependencies': 'Tema 6 · Activitats 2', 'u6-formes-normals': 'Tema 6 · Activitats 3', 'u6-pas-a-pas': 'Tema 6 · Activitats 4', 'u6-exportacio': 'Tema 6 · Activitats 5', 'u6-importacio': 'Tema 6 · Activitats 6', modul: 'Insígnies del mòdul' };
+  const NOMS = { 'hotel-sql': 'Hotel SQL', 'u6-normalitzar': 'Tema 6 · Activitats 1', 'u6-dependencies': 'Tema 6 · Activitats 2', 'u6-formes-normals': 'Tema 6 · Activitats 3', 'u6-pas-a-pas': 'Tema 6 · Activitats 4', 'u6-exportacio': 'Tema 6 · Activitats 5', 'u6-importacio': 'Tema 6 · Activitats 6', 'u7-vistes': 'Tema 7 · Activitats 1', modul: 'Insígnies del mòdul' };
   // nombre d'exercicis o activitats de cada sèrie (per saber si està completa)
-  const SERIES = { 'hotel-sql': 349, 'u6-normalitzar': 10, 'u6-dependencies': 13, 'u6-formes-normals': 20, 'u6-pas-a-pas': 20, 'u6-exportacio': 15, 'u6-importacio': 20 };
+  const SERIES = { 'hotel-sql': 349, 'u6-normalitzar': 10, 'u6-dependencies': 13, 'u6-formes-normals': 20, 'u6-pas-a-pas': 20, 'u6-exportacio': 15, 'u6-importacio': 20, 'u7-vistes': 10 };
   const U6 = ['u6-normalitzar', 'u6-dependencies', 'u6-formes-normals', 'u6-pas-a-pas', 'u6-exportacio', 'u6-importacio'];
+  const U7 = ['u7-vistes'];
+  const ACTS = Object.keys(SERIES).filter(k => k !== 'hotel-sql');   // totes les sèries d'activitats
   const fets = (d, id) => { const x = d && d[id]; return x ? +(id === 'hotel-sql' ? x.resolts : x.fets) || 0 : 0; };
   const complet = (d, id) => fets(d, id) >= SERIES[id];
-  const sumaU6 = (d, camp) => U6.reduce((s, k) => s + (+(d && d[k] && d[k][camp]) || 0), 0);
+  const sumaDe = (llista, d, camp) => llista.reduce((s, k) => s + (+(d && d[k] && d[k][camp]) || 0), 0);
+  const sumaU6 = (d, camp) => sumaDe(U6, d, camp), sumaActs = (d, camp) => sumaDe(ACTS, d, camp);
   const INSIGNIES_MODUL = [
     { id: 'primer-pas', ab: '👣', nom: 'Primer pas', desc: 'Resol el primer exercici o la primera activitat del mòdul', xp: 50, p: d => [Object.keys(SERIES).some(k => fets(d, k) > 0) ? 1 : 0, 1] },
     { id: 'hotel100', ab: '🛎', nom: 'Hoste habitual', desc: 'Resol 100 exercicis de Hotel SQL', xp: 150, p: d => [Math.min(fets(d, 'hotel-sql'), 100), 100] },
@@ -36,9 +40,11 @@
     { id: 'normalitzador', ab: '📐', nom: 'Normalitzador/a', desc: 'Completa les Activitats 1 a 4 del Tema 6 (normalització)', xp: 400, p: d => [U6.slice(0, 4).filter(k => complet(d, k)).length, 4] },
     { id: 'dades-viatgeres', ab: '🚚', nom: 'Dades viatgeres', desc: 'Completa les Activitats 5 i 6 del Tema 6 (exportació i importació)', xp: 300, p: d => [U6.slice(4).filter(k => complet(d, k)).length, 2] },
     { id: 'tema6', ab: '6️⃣', nom: 'Tema 6 superat', desc: 'Completa totes les activitats del Tema 6', xp: 500, p: d => [U6.filter(k => complet(d, k)).length, U6.length] },
-    { id: 'sense-xuleta', ab: '🙈', nom: 'Sense xuleta', desc: 'Completa 3 sèries d\'activitats sense mirar cap solució', xp: 300, p: d => [U6.filter(k => complet(d, k) && !(+(d[k] && d[k].solucions) || 0)).length, 3] },
-    { id: 'perfeccionista', ab: '💎', nom: 'Perfeccionista', desc: '50 activitats sense cap errada, sumant totes les sèries', xp: 300, p: d => [Math.min(sumaU6(d, 'perfectes'), 50), 50] },
-    { id: 'centenari', ab: '💯', nom: 'Centenari/ària', desc: '100 activitats completades, sumant totes les sèries', xp: 300, p: d => [Math.min(sumaU6(d, 'fets'), 100), 100] },
+    { id: 'finestres', ab: '🪟', nom: 'Finestres a les dades', desc: 'Completa les Activitats 1 del Tema 7 (vistes)', xp: 250, p: d => [U7.filter(k => complet(d, k)).length, 1] },
+    { id: 'vista-d-aguila', ab: '🦅', nom: 'Vista d\'àguila', desc: 'Les 10 activitats de vistes sense cap errada', xp: 200, p: d => [Math.min(+(d && d['u7-vistes'] && d['u7-vistes'].perfectes) || 0, 10), 10] },
+    { id: 'sense-xuleta', ab: '🙈', nom: 'Sense xuleta', desc: 'Completa 3 sèries d\'activitats sense mirar cap solució', xp: 300, p: d => [ACTS.filter(k => complet(d, k) && !(+(d[k] && d[k].solucions) || 0)).length, 3] },
+    { id: 'perfeccionista', ab: '💎', nom: 'Perfeccionista', desc: '50 activitats sense cap errada, sumant totes les sèries', xp: 300, p: d => [Math.min(sumaActs(d, 'perfectes'), 50), 50] },
+    { id: 'centenari', ab: '💯', nom: 'Centenari/ària', desc: '100 activitats completades, sumant totes les sèries', xp: 300, p: d => [Math.min(sumaActs(d, 'fets'), 100), 100] },
     { id: 'polivalent', ab: '🧭', nom: 'Polivalent', desc: 'Comença 5 sèries diferents (Hotel SQL hi compta)', xp: 150, p: d => [Math.min(Object.keys(SERIES).filter(k => fets(d, k) > 0).length, 5), 5] },
     { id: 'equilibri', ab: '⚖️', nom: 'Equilibri', desc: '100 exercicis de Hotel SQL i 50 activitats del Tema 6', xp: 200, p: d => [(fets(d, 'hotel-sql') >= 100 ? 1 : 0) + (sumaU6(d, 'fets') >= 50 ? 1 : 0), 2] }
   ];

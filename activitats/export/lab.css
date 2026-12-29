@@ -30,8 +30,8 @@
 .wb-h{font-size:11px;font-weight:700;letter-spacing:.06em;color:var(--mute);margin:8px 4px 4px}
 .wb-tree,.wb-tree ul,.wb-man{list-style:none;margin:0;padding:0}.wb-tree ul{padding-left:14px}
 .wb-tree summary{cursor:pointer;padding:3px 4px;font-weight:600}
-.wb-t,.wb-m{border:0;background:none;cursor:pointer;padding:5px 6px;border-radius:6px;width:100%;text-align:left;font-size:13px;min-height:32px}
-.wb-t:hover,.wb-m:hover{background:var(--card)}
+.wb-t,.wb-v,.wb-m{border:0;background:none;cursor:pointer;padding:5px 6px;border-radius:6px;width:100%;text-align:left;font-size:13px;min-height:32px}
+.wb-t:hover,.wb-v:hover,.wb-m:hover{background:var(--card)}
 .wb-menu{position:absolute;z-index:5;left:20px;background:var(--card);border:1px solid var(--line);border-radius:8px;box-shadow:0 8px 24px #0003;display:flex;flex-direction:column;padding:4px;min-width:200px}
 .wb-menu button{border:0;background:none;text-align:left;padding:7px 10px;border-radius:6px;cursor:pointer;min-height:36px}.wb-menu button:hover{background:var(--tint)}
 .wb-main{display:flex;flex-direction:column;min-width:0}

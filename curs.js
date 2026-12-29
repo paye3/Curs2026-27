@@ -58,7 +58,9 @@ self.CURS = {
         { id: 'practica', titol: '7. Pràctica resolta: CadenaHotelera', desc: 'Vista d\'ocupació, triggers contra encavalcaments i d\'auditoria, procediment de reserva, funció d\'import, proves i mysqldump --routines.', url: 'teoria/u7/7-practica-resolta.html' },
         { id: 'repas', titol: '8. Repàs', desc: 'Taula comparativa dels objectes programables, errors habituals i exercicis de consolidació.', url: 'teoria/u7/8-repas.html' }
       ],
-      activitats: []
+      activitats: [
+        { id: 'vistes', titol: 'Activitats 1 · Vistes', desc: '10 activitats de dificultat creixent sobre les vistes (apartat 7.2): crear-les i consultar-les, noms de columnes, JOIN, ALTER i DROP, vistes trencades, permisos amb GRANT, vistes actualitzables i WITH CHECK OPTION, amb el laboratori simulat, experiència i insígnies.', url: 'activitats/u7/vistes/', analisi: 'activitats/u7/vistes/professor.html' }
+      ]
     },
     { id: 'u8', titol: 'Bases de dades no relacionals', teoria: [], activitats: [] }
   ]

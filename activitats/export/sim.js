@@ -826,12 +826,17 @@
     M.buf += (M.buf ? '\n' : '') + line;
     const h = amagaLiterals(M.buf).trimEnd();
     if (!h.endsWith(';') && !h.endsWith('\\G') && !h.endsWith('\\g')) return { cont: true };
+    const vert = /\\G\s*$/.test(M.buf.trimEnd());
     const text = M.buf.replace(/\\[gG]\s*$/, ';'); M.buf = '';
-    return mysqlText(st, M, text, false);
+    return mysqlText(st, M, text, false, vert);
   }
   function tancaSessio(st, ctx) { const e = root.ExportSim._ext; if (e && e.tanca && ctx && ctx.tx) e.tanca(st, ctx); }
   const nAvisos = r => r.avisos ? ', ' + r.avisos + (r.avisos === 1 ? ' warning' : ' warnings') : '';
-  function mysqlText(st, M, text, script) {
+  function taulaVertical(res) { // sortida amb \\G
+    const w = Math.max(...res.cols.map(c => amplada(c)));
+    return res.rows.map((r, i) => '*************************** ' + (i + 1) + '. row ***************************\n' + res.cols.map((c, j) => ' '.repeat(w - amplada(c)) + c + ': ' + (r[j] === null ? 'NULL' : r[j])).join('\n')).join('\n');
+  }
+  function mysqlText(st, M, text, script, vert) {
     let out = '';
     for (const { s } of divideixSql(text)) {
       const t0 = Date.now();
@@ -840,7 +845,7 @@
       const temps = ' (' + ((Date.now() - t0) / 1000 + 0.01).toFixed(2) + ' sec)';
       if (r.err) { out += 'ERROR ' + r.err.codi + ' (' + r.err.estat + ')' + (script ? ' at line ' + 1 : '') + ': ' + r.err.msg + '\n'; continue; }
       if (r.use) { out += 'Database changed\n'; continue; }
-      if (r.rows) { out += r.rows.length ? taulaText(r) + '\n' + r.rows.length + (r.rows.length === 1 ? ' row' : ' rows') + ' in set' + nAvisos(r) + temps + '\n\n' : 'Empty set' + nAvisos(r) + temps + '\n\n'; continue; }
+      if (r.rows) { out += r.rows.length ? (vert ? taulaVertical(r) : taulaText(r)) + '\n' + r.rows.length + (r.rows.length === 1 ? ' row' : ' rows') + ' in set' + nAvisos(r) + temps + '\n\n' : 'Empty set' + nAvisos(r) + temps + '\n\n'; continue; }
       if (r.afectades !== undefined) out += 'Query OK, ' + r.afectades + (r.afectades === 1 ? ' row' : ' rows') + ' affected' + nAvisos(r) + temps + '\n' + (r.info ? r.info + '\n' : '') + '\n';
     }
     return { out };

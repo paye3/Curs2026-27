@@ -108,8 +108,10 @@
       const tree = p.querySelector('.wb-tree');
       const dbs = () => Object.keys(st.dbs).sort();
       const pintaTree = () => {
-        tree.innerHTML = dbs().map(d => '<li><details' + (d === 'cadena' ? ' open' : '') + '><summary>🛢 ' + esc(d) + '</summary><ul>' + Object.keys(st.dbs[d].taules).sort().map(t => '<li><button type="button" class="wb-t" data-db="' + esc(d) + '" data-t="' + esc(t) + '" title="Clic: menú de la taula">▦ ' + esc(t) + '</button></li>').join('') + '</ul></details></li>').join('');
+        tree.innerHTML = dbs().map(d => '<li><details' + (d === 'cadena' ? ' open' : '') + '><summary>🛢 ' + esc(d) + '</summary><ul>' + Object.keys(st.dbs[d].taules).filter(t => !/^__/.test(t)).sort().map(t => '<li><button type="button" class="wb-t" data-db="' + esc(d) + '" data-t="' + esc(t) + '" title="Clic: menú de la taula">▦ ' + esc(t) + '</button></li>').join('') +
+          Object.values(st.dbs[d].vistes || {}).map(v => v.nom).sort().map(v => '<li><button type="button" class="wb-v" data-db="' + esc(d) + '" data-t="' + esc(v) + '" title="Vista. Clic: consulta-la">◫ ' + esc(v) + '</button></li>').join('') + '</ul></details></li>').join('');
         tree.querySelectorAll('.wb-t').forEach(b => b.onclick = ev => menuTaula(b, ev));
+        tree.querySelectorAll('.wb-v').forEach(b => b.onclick = () => { if (op.wb.includes('sql')) { obre('sql'); pane.querySelector('textarea').value = 'SELECT * FROM ' + b.dataset.db + '.' + b.dataset.t + ';'; executaSql(); } });
       };
       p.querySelector('.wb-man').innerHTML = (op.wb.includes('dataexport') ? '<li><button type="button" class="wb-m" data-w="dataexport">⇩ Data Export</button></li>' : '') + (op.wb.includes('dataimport') ? '<li><button type="button" class="wb-m" data-w="dataimport">⇧ Data Import/Restore</button></li>' : '');
       p.querySelectorAll('.wb-m').forEach(b => b.onclick = () => obre(b.dataset.w));
