@@ -324,8 +324,15 @@
     if (/^CAST\s*\(/i.test(e)) return /AS\s+(SIGNED|UNSIGNED|INTEGER)\b/i.test(e) ? { k: 'int' } : /AS\s+DECIMAL\s*\(\s*\d+\s*,\s*(\d+)/i.test(e) ? { k: 'dec', s: +e.match(/AS\s+DECIMAL\s*\(\s*\d+\s*,\s*(\d+)/i)[1] } : { k: 'str' };
     if (/^CASE\b/i.test(e)) return { k: 'str' };
     if (/[-+*/]/.test(amagaLiterals(e))) { // aritmètica: escala màxima de les columnes decimals que hi surten
-      let s = -1; amagaLiterals(e).replace(/`?(\w+)`?(?:\.`?(\w+)`?)?/g, (x, a, b) => { const k = b ? kindExpr(a + '.' + b, db, alies) : kindExpr(a, db, alies); if (k && k.k === 'dec') s = Math.max(s, k.s); return x; });
+      let s = -1, suma = 0; amagaLiterals(e).replace(/`?(\w+)`?(?:\.`?(\w+)`?)?/g, (x, a, b) => { const k = b ? kindExpr(a + '.' + b, db, alies) : kindExpr(a, db, alies); if (k && k.k === 'dec') { s = Math.max(s, k.s); suma += k.s; } return x; });
       if (/\//.test(e)) return { k: 'dec', s: Math.max(s, 0) + 4 };
+      if (s >= 0 && /\*/.test(e)) { // escala de MySQL: la suma als productes i el màxim a les sumes (preu * 2 → 2; preu * 1.10 → 4; preu + preu * 2 → 2)
+        const he = amagaLiterals(e); const termes = []; let d = 0, a0 = 0;
+        for (let j = 0; j < he.length; j++) { const ch = he[j]; if (ch === '(') d++; else if (ch === ')') d--; else if (!d && (ch === '+' || (ch === '-' && j > 0 && /[\w)\s]/.test(he[j - 1])))) { termes.push(e.slice(a0, j)); a0 = j + 1; } }
+        termes.push(e.slice(a0));
+        let mx = 0; for (const t of termes) { let sm = 0; amagaLiterals(t).replace(/`?(\w+)`?(?:\.`?(\w+)`?)?/g, (x, a, b) => { const k = b ? kindExpr(a + '.' + b, db, alies) : kindExpr(a, db, alies); if (k && k.k === 'dec') sm += k.s; return x; }); mx = Math.max(mx, sm); }
+        return { k: 'dec', s: mx };
+      }
       return s >= 0 ? { k: 'dec', s: /\*/.test(e) ? s * 2 : s } : { k: 'int' };
     }
     return null;
@@ -468,7 +475,7 @@
     for (const t of new Set(Object.values(al))) db.taules[t].cols.forEach(c => { if (c.k === 'dec') decs[c.c.toLowerCase()] = c.s; });
     const kf = root.ExportSim._ && root.ExportSim._.kindFn;
     const fnDec = kf && db.rutines && db.rutines.some(R => R.tipus === 'FUNCTION' && R.ret && R.ret.k === 'dec');
-    if (!Object.keys(decs).length && !fnDec) return sql;
+    if (!Object.keys(decs).length && !fnDec && !/\d\.\d/.test(amagaLiterals(sql))) return sql;
     const h = amagaLiterals(sql); let out = '', i = 0;
     const re = /\b(REPLACE|CONCAT|CONCAT_WS|LEFT|RIGHT|SUBSTRING|SUBSTR|MID|LPAD|RPAD|LENGTH|CHAR_LENGTH|TRIM|LOCATE|INSTR)\s*\(/gi;
     let m;
@@ -478,8 +485,15 @@
       if (fi < 0 || ini < i) continue;
       const tros = sql.slice(ini, fi + 1), htros = h.slice(ini, fi + 1);
       let nou = '', k = 0, w; const reW = /(?:`?(\w+)`?\.)?`?(\w+)`?/g;
+      // arguments amb aritmètica decimal (243.00 + 24.30, preu * 2): el text conserva l'escala del resultat
+      const wraps = []; { let d = 0, a0 = 1;
+        const tanca = (x, y) => { const ht = htros.slice(x, y), t = tros.slice(x, y); const ini = ht.length - ht.trimStart().length, fiA = ht.trimEnd().length; const hc = ht.slice(ini, fiA); let dd = 0, op = false; for (let j = 1; j < hc.length; j++) { const ch = hc[j]; if (ch === '(') dd++; else if (ch === ')') dd--; else if (!dd && /[+*\/]/.test(ch)) op = true; else if (!dd && ch === '-' && /[\w)\s]/.test(hc[j - 1]) && !/[eE]/.test(hc[j - 1])) op = true; } if (!op) return; let kd = null; try { kd = kindExpr(t.slice(ini, fiA), db, al); } catch (e) { kd = null; } if (kd && kd.k === 'dec') wraps.push({ a: x + ini, b: x + fiA, s: kd.s || 0 }); };
+        for (let j = 1; j < htros.length - 1; j++) { const ch = htros[j]; if (ch === '(') d++; else if (ch === ')') d--; else if (ch === ',' && !d) { tanca(a0, j); a0 = j + 1; } }
+        tanca(a0, htros.length - 1); }
       while ((w = reW.exec(htros))) {
         const x = w[0], a2 = w[1], c = w[2], off = w.index, fiW = off + x.length;
+        const wr = wraps.find(z => off >= z.a && off < z.b);
+        if (wr) { nou += tros.slice(k, wr.a) + "printf('%." + wr.s + "f', " + tros.slice(wr.a, wr.b) + ')'; k = wr.b; reW.lastIndex = wr.b; continue; }
         if (/^\s*\(/.test(htros.slice(fiW))) {
           // crida a una funció emmagatzemada que retorna DECIMAL: dins d'un text conserva els decimals (15.00)
           const kd = fnDec && !a2 && kf(c.toUpperCase(), db);
@@ -490,6 +504,8 @@
           }
           continue;
         }
+        // literal decimal (243.00): dins d'un text, MySQL en conserva els decimals
+        if (a2 && /^\d+$/.test(a2) && /^\d+$/.test(c) && !/[\w$.`]$/.test(htros.slice(0, off))) { nou += tros.slice(k, off) + "printf('%." + c.length + "f', " + tros.slice(off, fiW) + ')'; k = fiW; continue; }
         const sc = decs[c.toLowerCase()];
         if (sc !== undefined && (!a2 || al[a2.toLowerCase()])) { nou += tros.slice(k, off) + "printf('%." + sc + "f', " + tros.slice(off, fiW) + ')'; k = fiW; }
       }

@@ -410,6 +410,21 @@
     while ((m = re.exec(h))) { const n = low(m[1] || m[2]); if (noms.has(n) && h[re.lastIndex] !== '(') out.add(low(db.nom + '.' + n)); }
     return [...out];
   }
+  // el text de la crida tal com és a la sentència (MySQL l'usa com a nom de la «columna» als errors 1264 i 1406)
+  function textCrida(text, nom, vals) {
+    const h = amaga(text), re = new RegExp('(^|[^\\w$.])`?' + nom.replace(/\$/g, '\\$') + '`?\\s*\\(', 'gi'); let m; const cands = [];
+    while ((m = re.exec(h))) {
+      const ob = m.index + m[0].length - 1; let d = 0, fi = -1;
+      for (let j = ob; j < h.length; j++) { if (h[j] === '(') d++; else if (h[j] === ')') { d--; if (!d) { fi = j; break; } } }
+      if (fi < 0) continue;
+      const inner = text.slice(ob + 1, fi), parts = inner.trim() ? divideix(inner).map(x => x.trim()) : [];
+      if (parts.length !== vals.length) continue;
+      cands.push(text.slice(m.index + m[1].length, fi + 1).replace(/^`|`(?=\s*\()/g, ''));
+      const ok = parts.every((t, k) => { const v = vals[k]; if (/^NULL$/i.test(t)) return v === null || v === undefined; if (/^-?\d+(\.\d+)?$/.test(t)) return v !== null && +t === +v; if (/^'(?:[^'\\]|\\.|'')*'$/.test(t)) return v !== null && _.llegeixLit(t, 0)[0] === String(v); return false; });
+      if (ok) return text.slice(m.index + m[1].length, fi + 1).replace(/^`|`(?=\s*\()/g, '');
+    }
+    return cands.length === 1 ? cands[0] : null;
+  }
   function cridaFuncio(db, R, args) {
     const top = pilaSent[pilaSent.length - 1] || darrera;
     if (!top) throw E(1305, '42000', 'FUNCTION ' + db.nom + '.' + R.nom + ' does not exist');
@@ -430,7 +445,7 @@
     args.forEach((a, k) => { if (a !== null && a !== undefined) P.assignaVar(env, R.params[k].nom, { v: val(a), num: typeof a === 'number' }); });
     delete env.avisConv;
     // el valor de retorn es converteix al tipus de RETURNS (la «columna» és la crida: f(5))
-    const nomCol = R.nom + '(' + args.map(a => a === null || a === undefined ? 'NULL' : typeof a === 'number' ? fmtNum(a) : P.escLit(val(a))).join(', ') + ')';
+    const nomCol = textCrida(top.text, R.nom, args.map(val)) || R.nom + '(' + args.map(a => a === null || a === undefined ? 'NULL' : typeof a === 'number' ? fmtNum(a) : P.escLit(val(a))).join(', ') + ')';
     env.retorna = x => {
       const sc = new Map(); sc.set(low(nomCol), { nom: nomCol, tc: R.ret, num: P.NUM.has(R.ret.k), v: null });
       P.assignaVar({ scopes: [sc], avisConv: avisos, c2 }, nomCol, x || { v: null });
