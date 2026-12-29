@@ -46,7 +46,20 @@ self.CURS = {
         { id: 'laboratori-exportacio', titol: 'Laboratori d\'exportació i importació', desc: 'Pràctica lliure amb un terminal, MySQL Workbench i un servidor MySQL simulats al navegador, amb els fitxers d\'exemple per importar. No modifica cap base de dades real.', url: 'activitats/u6/exportacio/laboratori.html' }
       ]
     },
-    { id: 'u7', titol: 'Programació de bases de dades relacionals', teoria: [], activitats: [] },
+    {
+      id: 'u7', titol: 'Programació de bases de dades relacionals',
+      teoria: [
+        { id: 'per-que', titol: '1. Per què programar dins la base de dades', desc: 'Què va a la base de dades i què a l\'aplicació; vista, trigger, procediment i funció; avantatges i inconvenients.', url: 'teoria/u7/1-per-que-programar.html' },
+        { id: 'vistes', titol: '2. Vistes', desc: 'CREATE, ALTER i DROP VIEW; simplificar JOIN, amagar columnes i donar permisos; vistes actualitzables i WITH CHECK OPTION.', url: 'teoria/u7/2-vistes.html' },
+        { id: 'triggers', titol: '3. Triggers', desc: 'Esdeveniment, moment i FOR EACH ROW; OLD i NEW; BEFORE i AFTER; DELIMITER; validar amb SIGNAL; auditoria i dades calculades; limitacions.', url: 'teoria/u7/3-triggers.html' },
+        { id: 'procediments', titol: '4. Procediments emmagatzemats', desc: 'CALL, paràmetres IN/OUT/INOUT, variables, condicionals i bucles, transaccions i gestió d\'errors amb HANDLER.', url: 'teoria/u7/4-procediments.html' },
+        { id: 'funcions', titol: '5. Funcions emmagatzemades', desc: 'CREATE FUNCTION, RETURNS i DETERMINISTIC; funcions pròpies dins de consultes; funció o procediment.', url: 'teoria/u7/5-funcions.html' },
+        { id: 'ampliacio', titol: '6. Ampliació: cursors i esdeveniments', desc: 'Recórrer resultats fila a fila amb cursors i programar tasques amb CREATE EVENT.', url: 'teoria/u7/6-ampliacio.html' },
+        { id: 'practica', titol: '7. Pràctica resolta: CadenaHotelera', desc: 'Vista d\'ocupació, triggers contra encavalcaments i d\'auditoria, procediment de reserva, funció d\'import, proves i mysqldump --routines.', url: 'teoria/u7/7-practica-resolta.html' },
+        { id: 'repas', titol: '8. Repàs', desc: 'Taula comparativa dels objectes programables, errors habituals i exercicis de consolidació.', url: 'teoria/u7/8-repas.html' }
+      ],
+      activitats: []
+    },
     { id: 'u8', titol: 'Bases de dades no relacionals', teoria: [], activitats: [] }
   ]
 };

@@ -1,0 +1,648 @@
+<!DOCTYPE html>
+<html lang="ca">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>5. Funcions emmagatzemades · Tema 7 · Bases de dades</title>
+<meta name="robots" content="noindex">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<script>document.write('<link rel="stylesheet" href="../teoria.css?v=' + Date.now() + '">')</script>
+</head>
+<body data-apartat="u7" data-sub="teoria" data-element="funcions">
+<header class="top"><div class="in">
+  <div class="crumbs"><a href="../../">← Curs</a><span>Tema 7 · Programació de bases de dades relacionals</span><span>Apartat 5 de 8</span></div>
+  <h1>5. Funcions emmagatzemades</h1>
+  <p class="lead">MySQL porta centenars de funcions incorporades: <code>ROUND</code>, <code>CONCAT</code>, <code>DATEDIFF</code>… Una funció emmagatzemada és una funció més, però escrita per nosaltres: rep paràmetres, fa un càlcul i retorna un únic valor, que es pot fer servir en qualsevol lloc on aniria una expressió. Són l'eina per tenir en un sol lloc els càlculs que es repeteixen, com l'import d'una estada o l'IVA d'una factura, i fer-los servir dins de les consultes.</p>
+</div></header>
+
+<div class="wrap">
+<nav class="toc" id="toc" aria-label="Índex de l'apartat"></nav>
+<article>
+
+<section class="obj">
+  <h2>Objectius de l'apartat</h2>
+  <ul>
+    <li>Crear funcions amb <code>CREATE FUNCTION</code>, indicant el tipus de retorn amb <code>RETURNS</code> i retornant el valor amb <code>RETURN</code>.</li>
+    <li>Entendre les característiques <code>DETERMINISTIC</code>, <code>NO SQL</code> i <code>READS SQL DATA</code> i per què MySQL les pot exigir (error 1418).</li>
+    <li>Fer servir funcions pròpies dins de <code>SELECT</code>, <code>WHERE</code>, <code>ORDER BY</code> i altres expressions.</li>
+    <li>Conèixer les restriccions de les funcions i el seu efecte en el rendiment de les consultes.</li>
+    <li>Decidir quan convé una funció i quan un procediment.</li>
+  </ul>
+</section>
+
+<h2 id="s5-1">5.1 <code>CREATE FUNCTION</code>, <code>RETURNS</code> i <code>DETERMINISTIC</code></h2>
+
+<h3>Sintaxi</h3>
+
+<pre class="sql" data-t="Sintaxi">CREATE FUNCTION [IF NOT EXISTS] nom_funcio ([paràmetre tipus [, ...]])
+  RETURNS tipus
+  [característiques]
+  cos            -- ha d'executar RETURN valor;</pre>
+
+<p>Hi ha quatre diferències respecte als procediments:</p>
+<ul>
+<li>Els paràmetres són <strong>sempre d'entrada</strong>: no s'hi escriu <code>IN</code>, i <code>OUT</code> o <code>INOUT</code> no són vàlids.</li>
+<li>Cal indicar el tipus del valor que retorna amb <code>RETURNS</code> (amb <em>s</em>).</li>
+<li>El cos ha d'acabar sempre executant <code>RETURN valor;</code> (sense <em>s</em>).</li>
+<li>Una funció no pot retornar conjunts de resultats: res de <code>SELECT</code> sense <code>INTO</code>.</li>
+</ul>
+
+<h3>La funció més senzilla</h3>
+
+<p>L'IVA dels serveis d'allotjament a Espanya és del 10&nbsp;%. Una funció d'una sola línia no necessita <code>BEGIN … END</code> ni <code>DELIMITER</code>:</p>
+
+<pre class="sql" data-t="SQL">CREATE FUNCTION iva(p_import DECIMAL(10,2)) RETURNS DECIMAL(10,2)
+RETURN ROUND(p_import * 0.10, 2);</pre>
+<pre class="err">ERROR 1418 (HY000): This function has none of DETERMINISTIC, NO SQL, or READS SQL DATA in its declaration and binary logging is enabled (you *might* want to use the less safe log_bin_trust_function_creators variable)</pre>
+
+<p>Aquest és l'error que s'anunciava a l'apartat 1. Per entendre'l cal saber què és el registre binari.</p>
+
+<h3>Per què MySQL demana <code>DETERMINISTIC</code></h3>
+
+<p>Molts servidors MySQL tenen activat el <dfn>registre binari</dfn> (<em>binary log</em>, <code>log_bin = 1</code>): un fitxer on el servidor apunta tots els canvis que fa a les dades. Es fa servir per a la replicació (un segon servidor repeteix els canvis per tenir una còpia exacta) i per recuperar dades fins a un moment concret. A MySQL 8.0 està activat per defecte.</p>
+
+<pre class="sql" data-t="SQL">SELECT @@log_bin, @@log_bin_trust_function_creators;</pre>
+<pre class="out">+-----------+-----------------------------------+
+| @@log_bin | @@log_bin_trust_function_creators |
++-----------+-----------------------------------+
+|         1 |                                 0 |
++-----------+-----------------------------------+</pre>
+
+<p>Si una sentència que modifica dades crida una funció i el servidor rèplica la torna a executar, el resultat ha de ser el mateix. Si la funció dona un resultat diferent cada vegada (per exemple, perquè fa servir <code>NOW()</code> o <code>RAND()</code>), la rèplica quedaria diferent de l'original. Per això MySQL vol que diguis, en crear la funció, com es comporta. Les característiques són:</p>
+
+<div class="tw"><table>
+<thead><tr><th>Característica</th><th>Què declara</th></tr></thead>
+<tbody>
+<tr><td><code>DETERMINISTIC</code></td><td>Amb els mateixos paràmetres, retorna sempre el mateix resultat.</td></tr>
+<tr><td><code>NOT DETERMINISTIC</code> (per defecte)</td><td>Pot retornar resultats diferents amb els mateixos paràmetres.</td></tr>
+<tr><td><code>NO SQL</code></td><td>No conté cap sentència SQL (només càlculs).</td></tr>
+<tr><td><code>READS SQL DATA</code></td><td>Llegeix dades (<code>SELECT</code>) però no en modifica.</td></tr>
+<tr><td><code>MODIFIES SQL DATA</code></td><td>Modifica dades (<code>INSERT</code>, <code>UPDATE</code>, <code>DELETE</code>).</td></tr>
+<tr><td><code>CONTAINS SQL</code> (per defecte)</td><td>Conté SQL, però ni llegeix ni modifica dades (per exemple, <code>SET</code>).</td></tr>
+</tbody>
+</table></div>
+
+<p>Amb el registre binari actiu, una funció ha de declarar com a mínim una d'aquestes tres: <code>DETERMINISTIC</code>, <code>NO SQL</code> o <code>READS SQL DATA</code>. La nostra funció d'IVA és clarament determinista (el 10&nbsp;% de 100 sempre és 10):</p>
+
+<pre class="sql" data-t="SQL">CREATE FUNCTION iva(p_import DECIMAL(10,2)) RETURNS DECIMAL(10,2)
+DETERMINISTIC
+RETURN ROUND(p_import * 0.10, 2);
+
+SELECT iva(100), iva(137.94), iva(NULL);</pre>
+<pre class="out">+----------+-------------+-----------+
+| iva(100) | iva(137.94) | iva(NULL) |
++----------+-------------+-----------+
+|    10.00 |       13.79 |      NULL |
++----------+-------------+-----------+</pre>
+
+<div class="box compte"><b>No menteixis a MySQL</b>
+<p>MySQL no comprova si la funció és realment determinista: es fia del que dius. Si declares <code>DETERMINISTIC</code> una funció que fa servir <code>NOW()</code> o que llegeix taules que canvien, el servidor l'accepta, però pot fer servir resultats incorrectes (per exemple, reaprofitant un resultat anterior) i la replicació pot quedar desquadrada. Declara la veritat.</p>
+</div>
+
+<div class="box nota"><b>I <code>log_bin_trust_function_creators</code>?</b>
+<p>El missatge d'error suggereix aquesta variable. Si un administrador la posa a 1, MySQL deixa de fer la comprovació i accepta funcions sense aquestes característiques. És una solució de compromís que es fa servir de vegades en servidors de desenvolupament, però la bona pràctica és declarar les característiques correctes: són informació útil per a qui llegeix el codi.</p>
+</div>
+
+<h3>Funcions amb diverses instruccions</h3>
+
+<p>Quan el càlcul necessita variables o condicions, el cos és un bloc <code>BEGIN … END</code> i calen <code>DELIMITER</code>. Aquesta funció calcula l'import d'una estada a partir del preu per nit i les dates, amb un 10&nbsp;% de descompte a partir de set nits:</p>
+
+<pre class="sql" data-t="SQL">DELIMITER //
+CREATE FUNCTION import_estada(p_preu_nit DECIMAL(8,2), p_entrada DATE, p_sortida DATE)
+RETURNS DECIMAL(10,2)
+DETERMINISTIC NO SQL
+BEGIN
+  DECLARE v_nits INT DEFAULT DATEDIFF(p_sortida, p_entrada);
+  DECLARE v_import DECIMAL(10,2);
+
+  IF v_nits &lt;= 0 THEN
+    RETURN NULL;                     -- dates incorrectes: no hi ha import
+  END IF;
+
+  SET v_import = p_preu_nit * v_nits;
+  IF v_nits &gt;= 7 THEN
+    SET v_import = v_import * 0.90;  -- descompte per estada llarga
+  END IF;
+  RETURN ROUND(v_import, 2);
+END //
+DELIMITER ;
+
+SELECT import_estada(100, '2027-07-01', '2027-07-04') AS tres_nits,
+       import_estada(100, '2027-07-01', '2027-07-08') AS set_nits,
+       import_estada(100, '2027-07-04', '2027-07-01') AS dates_al_reves;</pre>
+<pre class="out">+-----------+----------+----------------+
+| tres_nits | set_nits | dates_al_reves |
++-----------+----------+----------------+
+|    300.00 |   630.00 |           NULL |
++-----------+----------+----------------+</pre>
+
+<p>Observa:</p>
+<ul>
+<li>Pot haver-hi diversos <code>RETURN</code>; el primer que s'executa acaba la funció.</li>
+<li>El <code>DEFAULT</code> d'una variable pot ser una expressió que fa servir els paràmetres.</li>
+<li>És <code>DETERMINISTIC</code> i <code>NO SQL</code> alhora: no llegeix cap taula i sempre dona el mateix resultat.</li>
+<li>Davant de dades incorrectes, retorna <code>NULL</code> en lloc de donar error. És una decisió de disseny: una funció que es fa servir dins d'un <code>SELECT</code> de milers de files no hauria d'aturar tota la consulta per una fila dolenta. Si vols aturar, fes servir <code>SIGNAL</code>, que també funciona dins de funcions.</li>
+</ul>
+
+<h3>Un exemple complet: validar DNI</h3>
+
+<p>La lletra del DNI espanyol es calcula: és la posició <code>número MOD 23</code> dins de la cadena <code>TRWAGMYFPDXBNJZSQVHLCKE</code>. Dues funcions petites, una que fa servir l'altra, permeten comprovar els DNI de la taula <code>Clients</code>:</p>
+
+<pre class="sql" data-t="SQL">DELIMITER //
+CREATE FUNCTION lletra_dni(p_numero INT) RETURNS CHAR(1)
+DETERMINISTIC NO SQL
+BEGIN
+  RETURN SUBSTRING('TRWAGMYFPDXBNJZSQVHLCKE', MOD(p_numero, 23) + 1, 1);
+END //
+
+CREATE FUNCTION dni_valid(p_dni VARCHAR(20)) RETURNS BOOLEAN
+DETERMINISTIC NO SQL
+BEGIN
+  IF p_dni IS NULL OR p_dni NOT REGEXP '^[0-9]{8}[A-Z]$' THEN
+    RETURN FALSE;
+  END IF;
+  RETURN RIGHT(p_dni, 1) = lletra_dni(CAST(LEFT(p_dni, 8) AS UNSIGNED));
+END //
+DELIMITER ;
+
+SELECT lletra_dni(10064271), dni_valid('10064271T'), dni_valid('10064271A'),
+       dni_valid('X1234567L'), dni_valid(NULL);</pre>
+<pre class="out">+----------------------+------------------------+------------------------+------------------------+-----------------+
+| lletra_dni(10064271) | dni_valid('10064271T') | dni_valid('10064271A') | dni_valid('X1234567L') | dni_valid(NULL) |
++----------------------+------------------------+------------------------+------------------------+-----------------+
+| T                    |                      1 |                      0 |                      0 |               0 |
++----------------------+------------------------+------------------------+------------------------+-----------------+</pre>
+
+<p>El tipus <code>BOOLEAN</code> és, a MySQL, un sinònim de <code>TINYINT(1)</code>: <code>TRUE</code> és 1 i <code>FALSE</code> és 0. Ara podem auditar tota la taula:</p>
+
+<pre class="sql" data-t="SQL">SELECT tipus, dni_valid(dni_nif) AS valid, COUNT(*) AS clients
+FROM Clients
+WHERE dni_nif IS NOT NULL
+GROUP BY tipus, valid
+ORDER BY tipus, valid;</pre>
+<pre class="out">+------------+-------+---------+
+| tipus      | valid | clients |
++------------+-------+---------+
+| particular |     1 |     941 |
+| empresa    |     0 |     182 |
+| agencia    |     0 |      80 |
++------------+-------+---------+</pre>
+
+<p>Tots els particulars tenen un DNI correcte. Les empreses i les agències surten com a «no vàlides», però no és un error de les dades: tenen un NIF d'empresa (per exemple <code>A07077084</code>), que comença per una lletra i es valida d'una altra manera. Aquest resultat ens diu que la funció només s'ha d'aplicar als clients de tipus <code>particular</code>, o que caldria ampliar-la. Provar una funció contra les dades reals és la millor manera de descobrir aquests casos.</p>
+
+<h3>Errors típics en crear funcions</h3>
+
+<pre class="sql" data-t="SQL">DELIMITER //
+CREATE FUNCTION f_mal() RETURNS INT DETERMINISTIC
+BEGIN
+  SELECT * FROM Hotels;
+  RETURN 1;
+END //
+DELIMITER ;</pre>
+<pre class="err">ERROR 1415 (0A000): Not allowed to return a result set from a function</pre>
+
+<pre class="sql" data-t="SQL">CREATE FUNCTION f_out(OUT p INT) RETURNS INT DETERMINISTIC RETURN 1;</pre>
+<pre class="err">ERROR 1064 (42000): You have an error in your SQL syntax; ... near 'OUT p INT) RETURNS INT ...</pre>
+
+<p>Hi ha un error que no surt en crear-la sinó en executar-la: arribar al final de la funció sense haver passat per cap <code>RETURN</code>.</p>
+
+<pre class="sql" data-t="SQL">DELIMITER //
+CREATE FUNCTION f_sense_return(p INT) RETURNS INT DETERMINISTIC
+BEGIN
+  IF p &gt; 0 THEN
+    RETURN 1;
+  END IF;
+END //
+DELIMITER ;
+
+SELECT f_sense_return(5), f_sense_return(-5);</pre>
+<pre class="err">ERROR 1321 (2F005): FUNCTION f_sense_return ended without RETURN</pre>
+
+<p>Amb 5 funciona, però amb −5 cap <code>RETURN</code> no s'executa. Assegura't que tots els camins acaben en un <code>RETURN</code>, per exemple posant-ne un al final del bloc.</p>
+
+<h3>Consultar, modificar i esborrar</h3>
+
+<p>Tot funciona com amb els procediments, canviant <code>PROCEDURE</code> per <code>FUNCTION</code>: <code>SHOW FUNCTION STATUS</code>, <code>SHOW CREATE FUNCTION</code>, <code>ALTER FUNCTION</code> (només característiques), <code>DROP FUNCTION [IF EXISTS]</code>. A <code>information_schema.ROUTINES</code> pots veure les característiques que has declarat:</p>
+
+<pre class="sql" data-t="SQL">SELECT routine_name, data_type, is_deterministic, sql_data_access
+FROM information_schema.routines
+WHERE routine_schema = 'CadenaHotelera' AND routine_type = 'FUNCTION';</pre>
+<pre class="out">+----------------+-----------+------------------+-----------------+
+| ROUTINE_NAME   | DATA_TYPE | IS_DETERMINISTIC | SQL_DATA_ACCESS |
++----------------+-----------+------------------+-----------------+
+| f_sense_return | int       | YES              | CONTAINS SQL    |
+| import_estada  | decimal   | YES              | NO SQL          |
+| iva            | decimal   | YES              | CONTAINS SQL    |
+| nombre_estades | int       | NO               | READS SQL DATA  |
+| nom_client     | varchar   | NO               | READS SQL DATA  |
++----------------+-----------+------------------+-----------------+</pre>
+
+<p>(Les funcions <code>nom_client</code> i <code>nombre_estades</code> les crearem de seguida.) Una funció no es crida amb <code>CALL</code>:</p>
+
+<pre class="sql" data-t="SQL">CALL iva(100);</pre>
+<pre class="err">ERROR 1305 (42000): PROCEDURE CadenaHotelera.iva does not exist</pre>
+
+<p>El missatge és curiós però lògic: <code>CALL</code> només busca procediments, i no n'hi ha cap que es digui <code>iva</code>. Funcions i procediments tenen espais de noms separats: podries tenir una funció i un procediment amb el mateix nom (però no és gens recomanable).</p>
+
+<div class="test" data-k="m">
+<p class="q">El servidor té el registre binari actiu i crees una funció sense cap característica. Què passa?</p>
+<ol class="op">
+<li>Es crea bé i MySQL hi afegeix DETERMINISTIC de manera automàtica</li>
+<li>Es crea bé, però no es podrà fer servir dins de cap sentència SELECT</li>
+<li>Error 1418: cal declarar DETERMINISTIC, NO SQL o READS SQL DATA</li>
+<li>Error 1415, perquè les funcions no poden tenir el registre binari</li>
+</ol>
+<div class="exp"><p>Amb <code>log_bin</code> actiu (el valor per defecte a MySQL 8.0) i <code>log_bin_trust_function_creators = 0</code>, MySQL exigeix que la funció declari si és determinista, si no fa servir SQL o si només en llegeix. L'error 1415 és per a les funcions que intenten retornar un conjunt de resultats.</p></div>
+</div>
+
+<div class="test" data-k="17">
+<p class="q">Quina d'aquestes funcions <strong>no</strong> s'hauria de declarar <code>DETERMINISTIC</code>?</p>
+<ol class="op">
+<li>Una que retorna els dies que falten fins a una data a partir de CURDATE()</li>
+<li>Una que converteix un import en euros a cèntims multiplicant-lo per 100</li>
+<li>Una que retorna el text d'un estat de reserva a partir del seu codi amb un CASE</li>
+<li>Una que calcula la lletra del DNI a partir dels vuit dígits del número</li>
+</ol>
+<div class="exp"><p>El resultat depèn de <code>CURDATE()</code>, que canvia cada dia: amb el mateix paràmetre, avui i demà retorna valors diferents. Les altres tres només depenen dels paràmetres i sempre donen el mateix resultat.</p></div>
+</div>
+
+<h2 id="s5-2">5.2 Usar funcions pròpies dins un <code>SELECT</code></h2>
+
+<p>Una funció emmagatzemada es fa servir exactament igual que una funció incorporada: a la llista del <code>SELECT</code>, al <code>WHERE</code>, a l'<code>ORDER BY</code>, al <code>GROUP BY</code>, en un <code>SET</code>, en un <code>INSERT</code>, dins d'un procediment o d'un trigger…</p>
+
+<h3>Al <code>SELECT</code></h3>
+
+<p>Quant costaria una setmana d'agost a les habitacions més cares de l'hotel de Sóller?</p>
+
+<pre class="sql" data-t="SQL">SELECT h.numero, t.nom AS tipus, h.preu_base,
+       import_estada(h.preu_base, '2027-08-01', '2027-08-08') AS setmana_agost
+FROM Habitacions h
+JOIN Tipus_Habitacio t ON t.codi_tipus = h.codi_tipus
+WHERE h.codi_hotel = 18
+ORDER BY h.preu_base DESC
+LIMIT 5;</pre>
+<pre class="out">+--------+--------------------+-----------+---------------+
+| numero | tipus              | preu_base | setmana_agost |
++--------+--------------------+-----------+---------------+
+| 512    | Suite presidencial |   1366.20 |       8607.06 |
+| 511    | Suite              |    580.75 |       3658.73 |
+| 509    | Junior suite       |    393.30 |       2477.79 |
+| 508    | Junior suite       |    393.30 |       2477.79 |
+| 510    | Junior suite       |    393.30 |       2477.79 |
++--------+--------------------+-----------+---------------+</pre>
+
+<p>Set nits de la suite: 580,75 × 7 = 4.065,25, menys el 10&nbsp;% = 3.658,73 (arrodonit). La consulta no ha de saber res de la regla del descompte: la regla és a la funció.</p>
+
+<h3>Funcions que llegeixen dades</h3>
+
+<p>Una funció pot consultar taules. En aquest cas és <code>READS SQL DATA</code> i, normalment, <strong>no</strong> determinista (el resultat depèn de dades que canvien):</p>
+
+<pre class="sql" data-t="SQL">DELIMITER //
+CREATE FUNCTION nom_client(p_client INT) RETURNS VARCHAR(250)
+READS SQL DATA
+BEGIN
+  DECLARE v_nom VARCHAR(250);
+  SELECT nom_complet INTO v_nom FROM Clients WHERE codi_client = p_client;
+  RETURN COALESCE(v_nom, '(client desconegut)');
+END //
+
+CREATE FUNCTION nombre_estades(p_client INT) RETURNS INT
+READS SQL DATA
+BEGIN
+  RETURN (SELECT COUNT(*) FROM Reserves
+          WHERE codi_client = p_client AND estat = 'check_out');
+END //
+DELIMITER ;
+
+SELECT nom_client(927), nombre_estades(927), nom_client(0);</pre>
+<pre class="out">+--------------------------+---------------------+---------------------+
+| nom_client(927)          | nombre_estades(927) | nom_client(0)       |
++--------------------------+---------------------+---------------------+
+| Energia Tramuntana S.L.  |                   8 | (client desconegut) |
++--------------------------+---------------------+---------------------+</pre>
+
+<p>Fixa't en <code>nombre_estades</code>: el <code>RETURN</code> pot rebre directament una subconsulta escalar entre parèntesis, sense variable intermèdia. I a <code>nom_client</code>, <code>COALESCE</code> resol el cas que el client no existeixi (<code>v_nom</code> queda a <code>NULL</code>).</p>
+
+<h3>Al <code>WHERE</code> i a l'<code>ORDER BY</code></h3>
+
+<pre class="sql" data-t="SQL">SELECT codi_client, nom_client(codi_client) AS client, nombre_estades(codi_client) AS estades
+FROM Clients
+ORDER BY nombre_estades(codi_client) DESC, codi_client
+LIMIT 5;</pre>
+<pre class="out">+-------------+--------------------------+---------+
+| codi_client | client                   | estades |
++-------------+--------------------------+---------+
+|         109 | Vacances Horitzó S.L.    |      15 |
+|           5 | Alba Tours S.L.          |      14 |
+|          10 | Alpen-Sonne Reisen GmbH  |      14 |
+|         162 | Vacances Nexus S.L.      |      14 |
+|         454 | Àgora Tours S.L.         |      14 |
++-------------+--------------------------+---------+</pre>
+
+<p>Funciona i es llegeix molt bé. Però té un cost amagat, que és el tema del punt següent.</p>
+
+<h3>Funcions dins de vistes i de <code>GROUP BY</code></h3>
+
+<p>Les funcions brillen quan tradueixen dades a categories. Aquestes dues són <code>DETERMINISTIC NO SQL</code>: la primera classifica una data en temporada i la segona tradueix els codis d'estat a un text per a persones. La segona és d'una sola instrucció (un <code>RETURN</code> amb una expressió <code>CASE</code>), però la creem dins del mateix bloc <code>DELIMITER</code>:</p>
+
+<pre class="sql" data-t="SQL">DELIMITER //
+CREATE FUNCTION temporada(p_data DATE) RETURNS VARCHAR(10)
+DETERMINISTIC NO SQL
+BEGIN
+  RETURN CASE
+           WHEN MONTH(p_data) IN (7, 8) THEN 'alta'
+           WHEN MONTH(p_data) IN (5, 6, 9) THEN 'mitjana'
+           ELSE 'baixa'
+         END;
+END //
+
+CREATE FUNCTION nom_estat(p_estat VARCHAR(20)) RETURNS VARCHAR(30)
+DETERMINISTIC NO SQL
+RETURN CASE p_estat
+         WHEN 'pendent'    THEN 'Pendent de confirmar'
+         WHEN 'confirmada' THEN 'Confirmada'
+         WHEN 'check_in'   THEN 'Allotjat ara'
+         WHEN 'check_out'  THEN 'Estada acabada'
+         WHEN 'cancelada'  THEN 'Cancel·lada'
+         WHEN 'no_show'    THEN 'No presentat'
+         ELSE '(desconegut)'
+       END //
+DELIMITER ;</pre>
+
+<p>Ara es poden fer servir per agrupar. Quina temporada dona més ingressos per reserva?</p>
+
+<pre class="sql" data-t="SQL">SELECT temporada(data_entrada) AS temporada, COUNT(*) AS reserves,
+       ROUND(AVG(import_final), 2) AS import_mitja
+FROM Reserves
+WHERE estat = 'check_out'
+GROUP BY temporada(data_entrada)
+ORDER BY import_mitja DESC;</pre>
+<pre class="out">+-----------+----------+--------------+
+| temporada | reserves | import_mitja |
++-----------+----------+--------------+
+| alta      |     1244 |      2284.55 |
+| mitjana   |     1527 |      2136.63 |
+| baixa     |     1750 |      1272.81 |
++-----------+----------+--------------+</pre>
+
+<pre class="sql" data-t="SQL">SELECT nom_estat(estat) AS estat, COUNT(*) AS reserves
+FROM Reserves
+GROUP BY estat
+ORDER BY reserves DESC;</pre>
+<pre class="out">+----------------------+----------+
+| estat                | reserves |
++----------------------+----------+
+| Estada acabada       |     4521 |
+| Confirmada           |      691 |
+| Cancel·lada          |      487 |
+| No presentat         |      133 |
+| Pendent de confirmar |       32 |
+| Allotjat ara         |       15 |
++----------------------+----------+</pre>
+
+<p>I es poden posar dins d'una vista, de manera que qui la consulta ni tan sols sap que hi ha funcions:</p>
+
+<pre class="sql" data-t="SQL">CREATE VIEW v_reserves_temporada AS
+SELECT codi, data_entrada, temporada(data_entrada) AS temporada,
+       nom_estat(estat) AS estat, import_final, iva(import_final) AS iva
+FROM Reserves;
+
+SELECT * FROM v_reserves_temporada WHERE codi = 'RES-2026-002329';</pre>
+<pre class="out">+-----------------+--------------+-----------+------------+--------------+-------+
+| codi            | data_entrada | temporada | estat      | import_final | iva   |
++-----------------+--------------+-----------+------------+--------------+-------+
+| RES-2026-002329 | 2027-02-03   | baixa     | Confirmada |       137.94 | 13.79 |
++-----------------+--------------+-----------+------------+--------------+-------+</pre>
+
+<div class="box nota"><b>Funcions i dades de referència</b>
+<p>La funció <code>nom_estat</code> té els textos escrits al codi. És pràctic, però si els textos han de canviar sovint o s'han de traduir a diversos idiomes, és millor tenir-los en una taula (<code>Estats_Reserva</code>, amb el codi i el text) i fer un <code>JOIN</code>. Les funcions són bones per a regles que canvien poc.</p>
+</div>
+
+<h3>Funcions dins de triggers i procediments</h3>
+
+<p>Dins d'un trigger o d'un procediment, una funció es fa servir en un <code>SET</code>, en un <code>IF</code> o dins d'una consulta. Per exemple, un trigger <code>BEFORE INSERT</code> podria omplir una columna amb la temporada (una cosa que, com veurem tot seguit, una columna generada no pot fer amb una funció pròpia):</p>
+
+<pre class="sql" data-t="SQL">SET NEW.temporada = temporada(NEW.data_entrada);</pre>
+
+<h3>El cost de cridar una funció per a cada fila</h3>
+
+<p>Aquella consulta crida <code>nombre_estades</code> per a cadascun dels 2.600 clients, i cada crida fa una consulta a <code>Reserves</code>. Són milers de consultes petites. La mateixa informació s'obté amb una sola consulta amb <code>JOIN</code> i <code>GROUP BY</code>:</p>
+
+<pre class="sql" data-t="SQL">SELECT c.codi_client, c.nom_complet AS client, COUNT(r.codi_reserva) AS estades
+FROM Clients c
+LEFT JOIN Reserves r ON r.codi_client = c.codi_client AND r.estat = 'check_out'
+GROUP BY c.codi_client, c.nom_complet
+ORDER BY estades DESC, c.codi_client
+LIMIT 5;</pre>
+
+<p>El resultat és idèntic. En el nostre servidor de proves, la versió amb funcions tarda unes <strong>0,08 s</strong> i la versió amb <code>JOIN</code>, unes <strong>0,01 s</strong>: vuit vegades més ràpida. Amb 2.600 clients la diferència no es nota; amb 2.600.000, seria la diferència entre una consulta instantània i una que bloqueja el servidor.</p>
+
+<p>Hi ha un altre efecte: una funció aplicada a una columna al <code>WHERE</code> impedeix fer servir l'índex d'aquella columna. Compara aquests dos plans:</p>
+
+<pre class="sql" data-t="SQL">EXPLAIN SELECT * FROM Reserves WHERE codi_client = 927;</pre>
+<pre class="out">+----+-------------+----------+------+---------------+-------------+---------+-------+------+
+| id | select_type | table    | type | possible_keys | key         | key_len | ref   | rows |
++----+-------------+----------+------+---------------+-------------+---------+-------+------+
+|  1 | SIMPLE      | Reserves | ref  | codi_client   | codi_client | 4       | const |    9 |
++----+-------------+----------+------+---------------+-------------+---------+-------+------+</pre>
+
+<pre class="sql" data-t="SQL">EXPLAIN SELECT codi, data_entrada FROM Reserves WHERE nombre_estades(codi_client) &gt; 10;</pre>
+<pre class="out">+----+-------------+----------+------+---------------+------+---------+------+------+-------------+
+| id | select_type | table    | type | possible_keys | key  | key_len | ref  | rows | Extra       |
++----+-------------+----------+------+---------------+------+---------+------+------+-------------+
+|  1 | SIMPLE      | Reserves | ALL  | NULL          | NULL | NULL    | NULL | 5671 | Using where |
++----+-------------+----------+------+---------------+------+---------+------+------+-------------+</pre>
+
+<p>La primera consulta va directa a les 9 files del client amb l'índex (<code>type = ref</code>). La segona ha de llegir les 5.671 files de la taula (<code>type = ALL</code>) i cridar la funció per a cadascuna.</p>
+
+<div class="box idea"><b>Quan sí i quan no</b>
+<ul>
+<li><strong>Sí</strong>: funcions de càlcul sobre valors de la fila (<code>import_estada</code>, <code>iva</code>), que no fan consultes. Són ràpides i evitar duplicar fórmules val molt.</li>
+<li><strong>Amb compte</strong>: funcions que fan consultes, cridades en consultes de moltes files. Per a informes de tota la base de dades, prefereix <code>JOIN</code> i <code>GROUP BY</code>.</li>
+<li><strong>Amb molt de compte</strong>: funcions al <code>WHERE</code> aplicades a columnes indexades.</li>
+</ul>
+</div>
+
+<h3>Llocs on no es poden fer servir</h3>
+
+<p>Les funcions emmagatzemades no es poden fer servir a les restriccions <code>CHECK</code> ni a les columnes generades. MySQL ho rebutja perquè no pot garantir que la funció sigui fiable en aquests contextos:</p>
+
+<pre class="sql" data-t="SQL">ALTER TABLE Serveis ADD CONSTRAINT chk_iva CHECK (iva(preu) &lt; 100);</pre>
+<pre class="err">ERROR 3814 (HY000): An expression of a check constraint 'chk_iva' contains disallowed function: `iva`.</pre>
+
+<pre class="sql" data-t="SQL">ALTER TABLE Serveis ADD COLUMN preu_iva DECIMAL(10,2) AS (preu + iva(preu));</pre>
+<pre class="err">ERROR 3763 (HY000): Expression of generated column 'preu_iva' contains a disallowed function: `iva`.</pre>
+
+<p>Tampoc no es poden fer servir com a valor <code>DEFAULT</code> d'una columna. En tots aquests casos, si cal la lògica de la funció, la solució és un trigger <code>BEFORE INSERT</code>/<code>BEFORE UPDATE</code> que la cridi i assigni el resultat a <code>NEW.columna</code>.</p>
+
+<h3>Altres restriccions</h3>
+
+<div class="tw"><table>
+<thead><tr><th>Una funció no pot…</th><th>Per què</th></tr></thead>
+<tbody>
+<tr><td>Retornar conjunts de resultats (error 1415).</td><td>Només retorna un valor.</td></tr>
+<tr><td>Tenir paràmetres <code>OUT</code> o <code>INOUT</code>.</td><td>La sortida és el valor de retorn.</td></tr>
+<tr><td>Fer <code>COMMIT</code>, <code>ROLLBACK</code> o <code>START TRANSACTION</code> (error 1422).</td><td>S'executa dins d'una altra sentència.</td></tr>
+<tr><td>Fer servir SQL dinàmic (<code>PREPARE</code>).</td><td>Restricció de MySQL.</td></tr>
+<tr><td>Modificar una taula que fa servir la sentència que l'ha cridada (error 1442).</td><td>Com als triggers: evitar resultats inconsistents.</td></tr>
+</tbody>
+</table></div>
+
+<p>Una funció sí que pot modificar <strong>altres</strong> taules (declarant <code>MODIFIES SQL DATA</code>), però és molt mala idea: una consulta que sembla de lectura (<code>SELECT … f(x) …</code>) escriuria dades. Si un càlcul ha de modificar dades, és feina d'un procediment.</p>
+
+<div class="test" data-k="t">
+<p class="q">Com s'obté el preu amb IVA de cada servei fent servir la funció <code>iva</code>?</p>
+<ol class="op">
+<li><code>CALL iva(preu) AS preu_amb_iva FROM Serveis ORDER BY nom;</code></li>
+<li><code>SELECT nom, CALL iva(preu) AS preu_amb_iva FROM Serveis;</code></li>
+<li><code>SELECT nom FROM Serveis WITH FUNCTION iva(preu) AS preu_iva;</code></li>
+<li><code>SELECT nom, preu + iva(preu) AS preu_amb_iva FROM Serveis;</code></li>
+</ol>
+<div class="exp"><p>Una funció emmagatzemada es fa servir dins d'una expressió, com qualsevol funció de MySQL. <code>CALL</code> és només per a procediments i no es pot fer servir dins d'un <code>SELECT</code>.</p></div>
+</div>
+
+<div class="test" data-tipus="practica" data-k="u">
+<p class="q">Un informe de tots els hotels fa servir <code>WHERE ingressos_hotel(codi_hotel) &gt; 100000</code>, i la funció suma les reserves de l'hotel. És lent. Què milloraria més el rendiment?</p>
+<ol class="op">
+<li>Declarar la funció DETERMINISTIC perquè MySQL la cridi més de pressa</li>
+<li>Substituir la funció per un JOIN amb GROUP BY i un HAVING</li>
+<li>Afegir un índex sobre la funció ingressos_hotel a la taula d'hotels</li>
+<li>Convertir la funció en un procediment amb un paràmetre de tipus OUT</li>
+</ol>
+<div class="exp"><p>La funció fa una consulta per cada hotel. Una sola consulta agregada amb <code>GROUP BY</code> i <code>HAVING</code> fa la mateixa feina en una passada. Declarar <code>DETERMINISTIC</code> una funció que llegeix dades que canvien és mentir a MySQL; els índexs no es poden crear sobre funcions emmagatzemades i un procediment no es pot fer servir dins d'un <code>WHERE</code>.</p></div>
+</div>
+
+<h2 id="s5-3">5.3 Funció o procediment: quan convé cada un</h2>
+
+<p>Funcions i procediments són tots dos <em>rutines</em> i s'escriuen amb el mateix llenguatge. La diferència és en com es fan servir.</p>
+
+<div class="tw"><table>
+<thead><tr><th></th><th>Funció</th><th>Procediment</th></tr></thead>
+<tbody>
+<tr><td>Com s'executa</td><td>Dins d'una expressió: <code>SELECT f(x)</code>, <code>WHERE f(x) &gt; 0</code>, <code>SET v = f(x)</code>.</td><td>Amb <code>CALL p(...)</code>, com a sentència independent.</td></tr>
+<tr><td>Què retorna</td><td>Exactament un valor, del tipus indicat a <code>RETURNS</code>.</td><td>Res directament. Paràmetres <code>OUT</code>/<code>INOUT</code> i, si cal, conjunts de resultats amb <code>SELECT</code>.</td></tr>
+<tr><td>Paràmetres</td><td>Només d'entrada.</td><td><code>IN</code>, <code>OUT</code>, <code>INOUT</code>.</td></tr>
+<tr><td>Transaccions</td><td>No pot fer <code>COMMIT</code> ni <code>ROLLBACK</code>.</td><td>Sí: pot obrir, confirmar i desfer transaccions.</td></tr>
+<tr><td>Modificar dades</td><td>Tècnicament pot, però no s'hauria de fer.</td><td>És el seu ús principal.</td></tr>
+<tr><td>Característiques amb registre binari</td><td>Obligatori <code>DETERMINISTIC</code>, <code>NO SQL</code> o <code>READS SQL DATA</code>.</td><td>No obligatòries.</td></tr>
+<tr><td>Ús típic</td><td>Càlculs reutilitzables dins de consultes.</td><td>Operacions de negoci de diversos passos.</td></tr>
+</tbody>
+</table></div>
+
+<h3>Preguntes per decidir</h3>
+
+<ol class="passos">
+<li><strong>El necessito dins d'una consulta?</strong> (a la llista de columnes, en un <code>WHERE</code>, en un <code>ORDER BY</code>) → <strong>funció</strong>. Un procediment no s'hi pot posar.</li>
+<li><strong>Ha de modificar dades o gestionar una transacció?</strong> → <strong>procediment</strong>.</li>
+<li><strong>Ha de retornar més d'un valor o una llista de files?</strong> → <strong>procediment</strong> (amb <code>OUT</code> o amb <code>SELECT</code>). Alternativa per a llistes: una vista.</li>
+<li><strong>És un càlcul pur sobre uns valors?</strong> → <strong>funció</strong>, i probablement <code>DETERMINISTIC NO SQL</code>.</li>
+</ol>
+
+<h3>El mateix càlcul com a procediment i com a funció</h3>
+
+<p>A l'apartat 4.4 vam escriure <code>nom_temporada</code> com a procediment amb un paràmetre <code>OUT</code>. Compara com es fa servir cada versió per saber la temporada de tres dates:</p>
+
+<div class="cols">
+<div><h4>Procediment</h4>
+<pre class="sql" data-t="SQL">CALL nom_temporada('2027-08-15', @a);
+CALL nom_temporada('2027-05-01', @b);
+CALL nom_temporada('2027-12-01', @c);
+SELECT @a, @b, @c;</pre>
+<p>Tres crides i tres variables. I no hi ha manera de fer-lo servir en un <code>GROUP BY</code> sobre totes les reserves.</p></div>
+<div><h4>Funció</h4>
+<pre class="sql" data-t="SQL">SELECT temporada('2027-08-15'),
+       temporada('2027-05-01'),
+       temporada('2027-12-01');</pre>
+<p>Una sola consulta, i la mateixa funció serveix per agrupar milers de reserves.</p></div>
+</div>
+
+<p>Quan el resultat és <strong>un sol valor calculat</strong>, la funció és gairebé sempre la millor opció.</p>
+
+<h3>Exemples de la cadena</h3>
+
+<div class="tw"><table>
+<thead><tr><th>Necessitat</th><th>Objecte</th><th>Per què</th></tr></thead>
+<tbody>
+<tr><td>Calcular l'import d'una estada.</td><td>Funció</td><td>Càlcul que es fa servir en consultes i en altres rutines.</td></tr>
+<tr><td>Saber l'IVA d'un import.</td><td>Funció</td><td>Càlcul pur, determinista.</td></tr>
+<tr><td>Fer una reserva completa.</td><td>Procediment</td><td>Valida, insereix en dues taules i necessita una transacció.</td></tr>
+<tr><td>Afegir un servei a una reserva.</td><td>Procediment</td><td>Modifica dues taules.</td></tr>
+<tr><td>Obtenir el nom d'un client a partir del codi, per a un llistat.</td><td>Funció (o millor un <code>JOIN</code>)</td><td>Un sol valor per fila; si el llistat és gran, el <code>JOIN</code> és més eficient.</td></tr>
+<tr><td>Llistar l'ocupació d'una setmana.</td><td>Procediment</td><td>Retorna diverses files i fa servir un bucle.</td></tr>
+<tr><td>Resum d'un hotel: reserves i ingressos.</td><td>Procediment amb dos <code>OUT</code>, o dues funcions</td><td>Dos valors; amb funcions caldria fer dues crides.</td></tr>
+</tbody>
+</table></div>
+
+<h3>Funcions i procediments treballant junts</h3>
+
+<p>Les rutines es poden cridar entre elles. És molt habitual que un procediment faci servir funcions per als càlculs, i que la mateixa funció la facin servir també els informes. És exactament el que farem a la pràctica de l'apartat 7: la funció <code>import_estada</code> (en una versió que llegeix ella mateixa el preu de l'habitació) i el procediment <code>fer_reserva</code>, que la crida.</p>
+
+<pre class="sql" data-t="SQL">-- Dins d'un procediment:
+SET v_import = import_estada(v_preu, p_entrada, p_sortida);
+SET v_iva    = iva(v_import);
+
+-- I la mateixa funció en un informe:
+SELECT r.codi, import_estada(rh.preu_nit, rh.data_entrada, rh.data_sortida) AS import_teoric
+FROM Reserves_Habitacions rh JOIN Reserves r USING (codi_reserva)
+WHERE r.codi_hotel = 18;</pre>
+
+<p>Aquest és el principal avantatge de les rutines: <strong>una regla, un lloc</strong>. Si el descompte passa a aplicar-se a partir de cinc nits, es canvia la funció i tots els que la fan servir n'obtenen la versió nova.</p>
+
+<div class="test" data-k="19">
+<p class="q">Necessites una rutina que cancel·li una reserva: canviar-ne l'estat, alliberar les habitacions i desar-ho tot de cop o res. Què és més adequat?</p>
+<ol class="op">
+<li>Una funció declarada MODIFIES SQL DATA que retorni 1 si ha anat bé</li>
+<li>Un procediment amb una transacció i un handler que faci ROLLBACK</li>
+<li>Una vista actualitzable amb WITH CHECK OPTION sobre les reserves</li>
+<li>Una funció DETERMINISTIC que es cridi dins d'un UPDATE de reserves</li>
+</ol>
+<div class="exp"><p>L'operació modifica diverses taules i ha de ser atòmica: és feina d'un procediment, l'única rutina que pot gestionar transaccions (<code>START TRANSACTION</code>, <code>COMMIT</code>, <code>ROLLBACK</code>). Una funció no pot fer-ho i no s'hauria de fer servir per modificar dades.</p></div>
+</div>
+
+<div class="test" data-k="1q">
+<p class="q">Quina és la diferència entre <code>RETURNS</code> i <code>RETURN</code> en una funció?</p>
+<ol class="op">
+<li><code>RETURNS</code> retorna diversos valors; <code>RETURN</code> en retorna només un</li>
+<li>Són sinònims: es pot fer servir qualsevol dels dos en tots els llocs</li>
+<li><code>RETURNS</code> és per a funcions i <code>RETURN</code> per a procediments</li>
+<li><code>RETURNS</code> declara el tipus; <code>RETURN</code> torna el valor des del cos</li>
+</ol>
+<div class="exp"><p><code>RETURNS tipus</code> va a la capçalera i diu de quin tipus és el resultat. <code>RETURN expressió</code> va dins del cos, acaba la funció i en retorna el valor. Els procediments no fan servir cap dels dos.</p></div>
+</div>
+
+<h2 id="s5-resum">Resum de l'apartat</h2>
+
+<div class="tw"><table>
+<thead><tr><th>Element</th><th>Idea clau</th></tr></thead>
+<tbody>
+<tr><td><code>CREATE FUNCTION nom(p tipus) RETURNS tipus</code></td><td>Paràmetres només d'entrada; tipus de retorn obligatori.</td></tr>
+<tr><td><code>RETURN valor</code></td><td>Acaba la funció. Tots els camins hi han d'arribar (si no, error 1321).</td></tr>
+<tr><td>Característiques</td><td><code>DETERMINISTIC</code>, <code>NO SQL</code>, <code>READS SQL DATA</code>… Obligatòries amb el registre binari (error 1418). Declara sempre la veritat.</td></tr>
+<tr><td>Ús</td><td>Dins d'expressions: <code>SELECT</code>, <code>WHERE</code>, <code>ORDER BY</code>, <code>SET</code>. Mai amb <code>CALL</code>.</td></tr>
+<tr><td>Rendiment</td><td>S'executa per a cada fila; una funció que consulta taules en un informe gran és lenta; al <code>WHERE</code> sobre una columna, anul·la l'índex.</td></tr>
+<tr><td>Restriccions</td><td>Ni resultats (1415), ni transaccions (1422), ni <code>CHECK</code> (3814), ni columnes generades (3763).</td></tr>
+<tr><td>Funció o procediment</td><td>Funció per a càlculs dins de consultes; procediment per a operacions amb canvis i transaccions.</td></tr>
+</tbody>
+</table></div>
+
+<div class="box ok"><b>Recorda</b>
+<ul>
+<li>Una funció retorna un valor i es fa servir com qualsevol funció de MySQL.</li>
+<li>Si només calcula a partir dels paràmetres: <code>DETERMINISTIC NO SQL</code>. Si llegeix taules: <code>READS SQL DATA</code> (i normalment no determinista).</li>
+<li>Posa un <code>RETURN</code> al final de cada camí.</li>
+<li>Per a llistats grans, un <code>JOIN</code> amb <code>GROUP BY</code> és molt més eficient que una funció que consulta per cada fila.</li>
+<li>Si ha de modificar dades o fer transaccions, no és una funció: és un procediment.</li>
+</ul>
+</div>
+
+<p>Amb vistes, triggers, procediments i funcions ja tenim les quatre eines principals. A l'apartat següent, d'ampliació, en veurem dues més: els cursors, per recórrer resultats fila a fila dins d'un procediment, i els esdeveniments programats, per executar tasques automàticament a una hora fixa.</p>
+
+<nav class="pager" id="pager" aria-label="Apartats del tema"></nav>
+</article>
+</div>
+
+<script src="../../hotel-sql/config.js"></script>
+<script>document.write('<script src="../../curs.js?v=' + Date.now() + '"><\/script>')</script>
+<script>document.write('<script src="../teoria.js?v=' + Date.now() + '"><\/script>')</script>
+</body>
+</html>

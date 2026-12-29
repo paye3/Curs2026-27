@@ -1,0 +1,859 @@
+<!DOCTYPE html>
+<html lang="ca">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>2. Vistes · Tema 7 · Bases de dades</title>
+<meta name="robots" content="noindex">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<script>document.write('<link rel="stylesheet" href="../teoria.css?v=' + Date.now() + '">')</script>
+</head>
+<body data-apartat="u7" data-sub="teoria" data-element="vistes">
+<header class="top"><div class="in">
+  <div class="crumbs"><a href="../../">← Curs</a><span>Tema 7 · Programació de bases de dades relacionals</span><span>Apartat 2 de 8</span></div>
+  <h1>2. Vistes</h1>
+  <p class="lead">Una vista és una consulta a la qual donem un nom i que, a partir d'aquell moment, podem fer servir com si fos una taula. Sembla poca cosa, però resol tres problemes molt habituals: consultes llargues que es repeteixen, informació que no tothom ha de veure i usuaris que han de tenir accés a una part de les dades però no a tot. En aquest apartat aprendràs a crear-les, modificar-les i esborrar-les, a fer-les servir per simplificar i protegir, i a saber quan es poden fer servir per modificar dades.</p>
+</div></header>
+
+<div class="wrap">
+<nav class="toc" id="toc" aria-label="Índex de l'apartat"></nav>
+<article>
+
+<section class="obj">
+  <h2>Objectius de l'apartat</h2>
+  <ul>
+    <li>Explicar què és una vista i per què no conté dades pròpies.</li>
+    <li>Crear, substituir, modificar i esborrar vistes amb <code>CREATE VIEW</code>, <code>CREATE OR REPLACE VIEW</code>, <code>ALTER VIEW</code> i <code>DROP VIEW</code>.</li>
+    <li>Consultar la definició d'una vista i les seves propietats amb <code>SHOW CREATE VIEW</code> i <code>information_schema.VIEWS</code>.</li>
+    <li>Fer servir vistes per simplificar <code>JOIN</code>, amagar columnes i donar permisos limitats.</li>
+    <li>Saber quan una vista és actualitzable i fer servir <code>WITH CHECK OPTION</code> perquè no s'hi puguin escriure files que la vista no mostraria.</li>
+  </ul>
+</section>
+
+<h2 id="s2-1">2.1 Concepte: una consulta desada, no una còpia de les dades</h2>
+
+<p>Quan treballes amb <code>CadenaHotelera</code>, hi ha consultes que escrius una vegada i una altra. Per exemple, per veure les reserves amb el nom del client i el de l'hotel, sempre cal el mateix <code>JOIN</code> de tres taules:</p>
+
+<pre class="sql" data-t="SQL">SELECT r.codi_reserva, r.codi, c.nom_complet AS client, h.nom AS hotel, h.ciutat,
+       r.data_entrada, r.data_sortida, r.nombre_nits, r.estat, r.import_final
+FROM Reserves r
+JOIN Clients c ON c.codi_client = r.codi_client
+JOIN Hotels  h ON h.codi_hotel  = r.codi_hotel;</pre>
+
+<p>Una <dfn>vista</dfn> permet desar aquesta consulta amb un nom:</p>
+
+<pre class="sql" data-t="SQL">CREATE VIEW v_reserves_detall AS
+SELECT r.codi_reserva, r.codi, c.nom_complet AS client, h.nom AS hotel, h.ciutat,
+       r.data_entrada, r.data_sortida, r.nombre_nits, r.estat, r.import_final
+FROM Reserves r
+JOIN Clients c ON c.codi_client = r.codi_client
+JOIN Hotels  h ON h.codi_hotel  = r.codi_hotel;</pre>
+
+<p>A partir d'ara, <code>v_reserves_detall</code> es pot fer servir en qualsevol <code>SELECT</code> com si fos una taula, amb <code>WHERE</code>, <code>ORDER BY</code>, <code>GROUP BY</code> o el que calgui:</p>
+
+<pre class="sql" data-t="SQL">SELECT codi, client, hotel, data_entrada, nombre_nits, import_final
+FROM v_reserves_detall
+WHERE ciutat = 'Sóller' AND data_entrada &gt;= '2027-01-01'
+ORDER BY data_entrada
+LIMIT 5;</pre>
+<pre class="out">+-----------------+-------------------------+-----------------------------+--------------+-------------+--------------+
+| codi            | client                  | hotel                       | data_entrada | nombre_nits | import_final |
++-----------------+-------------------------+-----------------------------+--------------+-------------+--------------+
+| RES-2026-002338 | Nuno Costa              | Mirador Port de Sóller      | 2027-02-20   |           5 |       598.00 |
+| RES-2026-002866 | Marina Suárez Rubio     | Mirador Port de Sóller      | 2027-03-07   |          14 |      1632.00 |
+| RES-2026-002566 | Matthias Werner         | Tramuntana Centre històric  | 2027-03-10   |          14 |      3660.46 |
+| RES-2026-002604 | Silvia Giordano         | Tramuntana Centre històric  | 2027-04-23   |           8 |      2266.80 |
+| RES-2026-002763 | Vacances del Nord S.L.  | Tramuntana Centre històric  | 2027-04-25   |           7 |      3207.18 |
++-----------------+-------------------------+-----------------------------+--------------+-------------+--------------+</pre>
+
+<h3>La vista no guarda dades</h3>
+
+<p>La paraula clau de la definició és <em>consulta desada</em>. Quan crees la vista, MySQL desa el text del <code>SELECT</code>, no el resultat. Cada vegada que consultes la vista, el servidor executa de nou aquella consulta sobre les taules de base (<dfn>taules base</dfn>: les taules reals que apareixen al <code>FROM</code> de la vista). Per tant, la vista sempre mostra les dades actuals:</p>
+
+<pre class="sql" data-t="SQL">SELECT codi, estat FROM v_reserves_detall WHERE codi_reserva = 4745;
+
+UPDATE Reserves SET estat = 'cancelada' WHERE codi_reserva = 4745;
+
+SELECT codi, estat FROM v_reserves_detall WHERE codi_reserva = 4745;</pre>
+<pre class="out">+-----------------+-----------+
+| codi            | estat     |
++-----------------+-----------+
+| RES-2026-001977 | check_out |
++-----------------+-----------+
++-----------------+-----------+
+| codi            | estat     |
++-----------------+-----------+
+| RES-2026-001977 | cancelada |
++-----------------+-----------+</pre>
+
+<p>No hem tocat la vista: hem modificat la taula <code>Reserves</code> i la vista ho ha reflectit immediatament. (Si fas la prova, torna a posar l'estat a <code>check_out</code>.)</p>
+
+<figure>
+<div class="fbox">
+<svg viewBox="0 0 720 220" width="720" role="img" aria-label="La vista v_reserves_detall és una finestra sobre les taules Reserves, Clients i Hotels. En consultar-la, MySQL executa la consulta desada i combina les dades actuals de les tres taules.">
+<g class="svgtxt" font-size="13">
+<rect x="20" y="20" width="150" height="46" rx="8" style="fill:var(--skybg)"/><text x="95" y="48" text-anchor="middle" font-family="JetBrains Mono, monospace">Reserves</text>
+<rect x="20" y="86" width="150" height="46" rx="8" style="fill:var(--skybg)"/><text x="95" y="114" text-anchor="middle" font-family="JetBrains Mono, monospace">Clients</text>
+<rect x="20" y="152" width="150" height="46" rx="8" style="fill:var(--skybg)"/><text x="95" y="180" text-anchor="middle" font-family="JetBrains Mono, monospace">Hotels</text>
+<path d="M170 43 L300 105 M170 109 L300 110 M170 175 L300 115" style="stroke:var(--mute)" stroke-width="2" fill="none"/>
+<rect x="300" y="70" width="190" height="80" rx="10" fill="none" style="stroke:var(--gold)" stroke-width="3" stroke-dasharray="7 5"/>
+<text x="395" y="102" text-anchor="middle" font-weight="700" font-family="JetBrains Mono, monospace">v_reserves_detall</text>
+<text x="395" y="124" text-anchor="middle">SELECT … JOIN … (desat)</text>
+<path d="M490 110 H560" style="stroke:var(--mute)" stroke-width="2"/>
+<path d="M552 104 L562 110 L552 116 Z" style="fill:var(--mute)"/>
+<rect x="565" y="80" width="140" height="60" rx="8" style="fill:var(--greenbg)"/>
+<text x="635" y="106" text-anchor="middle">Resultat amb</text><text x="635" y="124" text-anchor="middle">les dades d'ara</text>
+</g>
+</svg>
+</div>
+<figcaption>La vista (vora discontínua) no té dades: és una consulta que s'executa cada vegada.</figcaption>
+</figure>
+
+<h3>Vista, taula i còpia: tres coses diferents</h3>
+
+<p>És fàcil confondre una vista amb una taula creada a partir d'una consulta. Compara-les:</p>
+
+<div class="tw"><table>
+<thead><tr><th></th><th>Vista</th><th>Taula creada amb <code>CREATE TABLE … AS SELECT</code></th></tr></thead>
+<tbody>
+<tr><td>Què es desa</td><td>El text de la consulta.</td><td>Les files del resultat, en aquell moment.</td></tr>
+<tr><td>Si canvien les taules base</td><td>La vista mostra els canvis immediatament.</td><td>La còpia no canvia: queda desactualitzada.</td></tr>
+<tr><td>Espai al disc</td><td>Pràcticament cap.</td><td>El de totes les files copiades.</td></tr>
+<tr><td>Índexs propis</td><td>No en pot tenir; fa servir els de les taules base.</td><td>Sí, com qualsevol taula.</td></tr>
+<tr><td>Quan és útil</td><td>Per simplificar, amagar i donar permisos sobre dades vives.</td><td>Per fer una foto fixa (un informe de tancament, una còpia de proves).</td></tr>
+</tbody>
+</table></div>
+
+<div class="box nota"><b>Vistes materialitzades</b>
+<p>Alguns sistemes gestors, com Oracle o PostgreSQL, tenen <em>vistes materialitzades</em>: vistes que sí que desen el resultat i que s'actualitzen periòdicament, per tenir consultes pesades ja calculades. MySQL no en té. Si les necessites, s'han de simular amb una taula normal que s'actualitza amb un esdeveniment programat (apartat 6.2) o amb triggers.</p>
+</div>
+
+<h3>On «viu» una vista</h3>
+
+<p>Una vista pertany a una base de dades i comparteix l'espai de noms amb les taules: no pots tenir una taula i una vista amb el mateix nom a la mateixa base de dades. Per això surt a <code>SHOW TABLES</code>. Per distingir-la, fes servir <code>SHOW FULL TABLES</code>, que afegeix una columna amb el tipus:</p>
+
+<pre class="sql" data-t="SQL">SHOW FULL TABLES WHERE Table_type = 'VIEW';</pre>
+<pre class="out">+--------------------------+------------+
+| Tables_in_CadenaHotelera | Table_type |
++--------------------------+------------+
+| v_reserves_detall        | VIEW       |
++--------------------------+------------+</pre>
+
+<p>Com que es comporta com una taula, també la pots descriure. MySQL dedueix el tipus de cada columna a partir de les taules base:</p>
+
+<pre class="sql" data-t="SQL">DESCRIBE v_reserves_detall;</pre>
+<pre class="out">+--------------+---------------------------------------------------------------------------+------+-----+---------+-------+
+| Field        | Type                                                                      | Null | Key | Default | Extra |
++--------------+---------------------------------------------------------------------------+------+-----+---------+-------+
+| codi_reserva | int                                                                       | NO   |     | 0       |       |
+| codi         | varchar(20)                                                               | NO   |     | NULL    |       |
+| client       | varchar(250)                                                              | YES  |     | NULL    |       |
+| hotel        | varchar(100)                                                              | NO   |     | NULL    |       |
+| ciutat       | varchar(100)                                                              | NO   |     | NULL    |       |
+| data_entrada | date                                                                      | NO   |     | NULL    |       |
+| data_sortida | date                                                                      | NO   |     | NULL    |       |
+| nombre_nits  | int                                                                       | YES  |     | NULL    |       |
+| estat        | enum('pendent','confirmada','check_in','check_out','cancelada','no_show') | YES  |     | pendent |       |
+| import_final | decimal(10,2)                                                             | YES  |     | NULL    |       |
++--------------+---------------------------------------------------------------------------+------+-----+---------+-------+</pre>
+
+<p>Fixa't que la columna <code>Key</code> és buida: una vista no té claus ni índexs propis. Quan la consultes, MySQL fa servir els índexs de les taules base.</p>
+
+<div class="test" data-k="7">
+<p class="q">Creem una vista sobre <code>Clients</code> i, una hora després, algú canvia el correu d'un client a la taula. Què mostrarà la vista?</p>
+<ol class="op">
+<li>El correu antic, fins que algú torni a crear la vista amb CREATE</li>
+<li>Un error 1356, perquè la taula base ha canviat després de crear-la</li>
+<li>Els dos correus, l'antic i el nou, en dues files separades</li>
+<li>El correu nou, perquè la vista executa la consulta en cada ús</li>
+</ol>
+<div class="exp"><p>La vista no desa dades, només la consulta. Cada vegada que es consulta, MySQL llegeix les taules base tal com estan en aquell moment. L'error 1356 només apareix si desapareix una taula o una columna que la vista fa servir.</p></div>
+</div>
+
+<h2 id="s2-2">2.2 <code>CREATE VIEW</code>, <code>CREATE OR REPLACE VIEW</code>, <code>ALTER VIEW</code> i <code>DROP VIEW</code></h2>
+
+<h3>Sintaxi de <code>CREATE VIEW</code></h3>
+
+<p>La forma completa és aquesta (els claudàtors indiquen parts opcionals):</p>
+
+<pre class="sql" data-t="Sintaxi">CREATE [OR REPLACE]
+  [ALGORITHM = {UNDEFINED | MERGE | TEMPTABLE}]
+  [DEFINER = usuari]
+  [SQL SECURITY {DEFINER | INVOKER}]
+  VIEW nom_vista [(columna1, columna2, ...)]
+  AS sentència_select
+  [WITH [CASCADED | LOCAL] CHECK OPTION];</pre>
+
+<p>A la pràctica, el 90&nbsp;% de les vegades n'hi ha prou amb <code>CREATE VIEW nom AS SELECT ...</code>. La resta d'opcions les anirem veient al llarg de l'apartat.</p>
+
+<h3>Els noms de les columnes</h3>
+
+<p>Les columnes de la vista prenen el nom de les columnes del <code>SELECT</code>. Si una columna és una expressió (<code>COUNT(*)</code>, <code>SUM(...)</code>…), convé posar-li un àlies; si no, la columna es diria literalment <code>COUNT(*)</code>. Hi ha dues maneres equivalents de fer-ho: àlies dins del <code>SELECT</code> o una llista de noms després del nom de la vista.</p>
+
+<pre class="sql" data-t="SQL">-- Opció 1: àlies dins del SELECT
+CREATE VIEW v_facturacio_hotel AS
+SELECT h.nom AS hotel, COUNT(*) AS reserves, SUM(r.nombre_nits) AS nits,
+       SUM(r.import_final) AS ingressos
+FROM Hotels h JOIN Reserves r ON r.codi_hotel = h.codi_hotel
+WHERE r.estat IN ('confirmada', 'check_in', 'check_out')
+GROUP BY h.codi_hotel, h.nom;
+
+-- Opció 2: llista de columnes (equivalent)
+CREATE VIEW v_facturacio_hotel (hotel, reserves, nits, ingressos) AS
+SELECT h.nom, COUNT(*), SUM(r.nombre_nits), SUM(r.import_final)
+FROM Hotels h JOIN Reserves r ON r.codi_hotel = h.codi_hotel
+WHERE r.estat IN ('confirmada', 'check_in', 'check_out')
+GROUP BY h.codi_hotel, h.nom;</pre>
+
+<pre class="sql" data-t="SQL">SELECT * FROM v_facturacio_hotel ORDER BY ingressos DESC LIMIT 3;</pre>
+<pre class="out">+-----------------------------------+----------+------+-----------+
+| hotel                             | reserves | nits | ingressos |
++-----------------------------------+----------+------+-----------+
+| Tramuntana Eivissa Marina Botafoc |      183 | 1160 | 770158.35 |
+| Tramuntana Centre històric        |      178 | 1142 | 672676.15 |
+| Llevant Resort Cala Rajada        |      188 | 1262 | 596369.57 |
++-----------------------------------+----------+------+-----------+</pre>
+
+<p>Dins d'una vista, cada columna ha de tenir un nom diferent. Si el <code>SELECT</code> té dues columnes que es diuen igual, MySQL no crea la vista:</p>
+
+<pre class="sql" data-t="SQL">CREATE VIEW v_dup AS
+SELECT h.codi, r.codi FROM Hotels h JOIN Reserves r USING (codi_hotel);</pre>
+<pre class="err">ERROR 1060 (42S21): Duplicate column name 'codi'</pre>
+
+<p>La solució és posar àlies: <code>h.codi AS codi_hotel_text, r.codi AS codi_reserva_text</code>.</p>
+
+<h3>Crear una vista que ja existeix</h3>
+
+<pre class="sql" data-t="SQL">CREATE VIEW v_reserves_detall AS SELECT 1;</pre>
+<pre class="err">ERROR 1050 (42S01): Table 'v_reserves_detall' already exists</pre>
+
+<p>El missatge diu <em>Table</em> perquè vistes i taules comparteixen noms. Per redefinir una vista hi ha dues opcions:</p>
+
+<ul>
+<li><code>CREATE OR REPLACE VIEW</code>: si la vista existeix, la substitueix; si no, la crea. És el més còmode quan treballes amb scripts que s'executen més d'una vegada.</li>
+<li><code>ALTER VIEW</code>: modifica una vista que ha d'existir. Si no existeix, dona error.</li>
+</ul>
+
+<pre class="sql" data-t="SQL">-- Afegim el correu del client a la vista
+ALTER VIEW v_reserves_detall AS
+SELECT r.codi_reserva, r.codi, c.nom_complet AS client, c.email, h.nom AS hotel, h.ciutat,
+       r.data_entrada, r.data_sortida, r.nombre_nits, r.estat, r.import_final
+FROM Reserves r
+JOIN Clients c ON c.codi_client = r.codi_client
+JOIN Hotels  h ON h.codi_hotel  = r.codi_hotel;
+
+ALTER VIEW v_noexisteix AS SELECT 1;</pre>
+<pre class="err">ERROR 1146 (42S02): Table 'CadenaHotelera.v_noexisteix' doesn't exist</pre>
+
+<p>Fixa't que <code>ALTER VIEW</code> no permet «afegir una columna» com <code>ALTER TABLE</code>: s'ha de tornar a escriure la consulta sencera. A la pràctica, <code>ALTER VIEW</code> i <code>CREATE OR REPLACE VIEW</code> fan el mateix sobre una vista existent; la diferència és només què passa si no existeix.</p>
+
+<div class="box compte"><b>En reemplaçar una vista es perden els permisos?</b>
+<p>No. MySQL desa els permisos pel nom de l'objecte. Si modifiques la vista amb <code>ALTER VIEW</code> o <code>CREATE OR REPLACE VIEW</code>, els <code>GRANT</code> continuen valent. Fins i tot <code>DROP VIEW</code> deixa el permís a les taules de privilegis: si després es crea una vista amb el mateix nom, l'usuari hi tindrà accés. Tingues-ho present si reaprofites noms.</p>
+</div>
+
+<h3>Veure la definició: <code>SHOW CREATE VIEW</code></h3>
+
+<pre class="sql" data-t="SQL">SHOW CREATE VIEW v_reserves_detall\G</pre>
+<pre class="out">*************************** 1. row ***************************
+                View: v_reserves_detall
+         Create View: CREATE ALGORITHM=UNDEFINED DEFINER=`root`@`localhost` SQL SECURITY DEFINER
+                      VIEW `v_reserves_detall` AS select `r`.`codi_reserva` AS `codi_reserva`,
+                      `r`.`codi` AS `codi`,`c`.`nom_complet` AS `client`, ...
+character_set_client: utf8mb4
+collation_connection: utf8mb4_0900_ai_ci</pre>
+
+<p>Observa tres coses de la sortida (l'hem partida en línies perquè es llegeixi millor):</p>
+<ul>
+<li>MySQL ha afegit les opcions per defecte que no havíem escrit: <code>ALGORITHM=UNDEFINED</code>, <code>DEFINER</code> i <code>SQL SECURITY DEFINER</code>.</li>
+<li>La consulta no es desa tal com l'has escrita: MySQL la reescriu amb tots els noms entre accents greus i amb àlies explícits. Els comentaris i els salts de línia es perden. Per això és important desar l'original en un fitxer <code>.sql</code>.</li>
+<li>Si la vista era <code>SELECT *</code>, a la definició desada hi veuràs la llista de columnes, no l'asterisc (ara veurem per què importa).</li>
+</ul>
+
+<p>Les mateixes dades, i algunes més, són a <code>information_schema.VIEWS</code>:</p>
+
+<pre class="sql" data-t="SQL">SELECT table_name, is_updatable, check_option, security_type
+FROM information_schema.views
+WHERE table_schema = 'CadenaHotelera';</pre>
+<pre class="out">+--------------------+--------------+--------------+---------------+
+| TABLE_NAME         | IS_UPDATABLE | CHECK_OPTION | SECURITY_TYPE |
++--------------------+--------------+--------------+---------------+
+| v_reserves_detall  | YES          | NONE         | DEFINER       |
+| v_facturacio_hotel | NO           | NONE         | DEFINER       |
++--------------------+--------------+--------------+---------------+</pre>
+
+<p>La columna <code>IS_UPDATABLE</code> ens dirà si podem fer <code>INSERT</code>, <code>UPDATE</code> o <code>DELETE</code> a través de la vista (apartat 2.4).</p>
+
+<h3>El <code>SELECT *</code> queda congelat</h3>
+
+<p>Quan crees una vista amb <code>SELECT *</code>, MySQL substitueix l'asterisc per la llista de columnes que la taula té <strong>en aquell moment</strong>. Si després s'afegeix una columna a la taula, la vista no la veu:</p>
+
+<pre class="sql" data-t="SQL">CREATE VIEW v_serveis AS SELECT * FROM Serveis;
+ALTER TABLE Serveis ADD COLUMN prova INT;
+
+SELECT COUNT(*) AS columnes FROM information_schema.columns
+WHERE table_schema = 'CadenaHotelera' AND table_name = 'v_serveis';
+SELECT COUNT(*) AS columnes FROM information_schema.columns
+WHERE table_schema = 'CadenaHotelera' AND table_name = 'Serveis';</pre>
+<pre class="out">+----------+
+| columnes |
++----------+
+|       10 |
++----------+
++----------+
+| columnes |
++----------+
+|       11 |
++----------+</pre>
+
+<p>La taula té 11 columnes i la vista en continua tenint 10. Per incorporar la nova caldria tornar a crear la vista. Aquest comportament és, en el fons, una protecció: una vista no canvia de forma per sorpresa. Però és un bon motiu per escriure sempre la llista de columnes en lloc de <code>*</code>.</p>
+
+<h3>Quan desapareix una taula base</h3>
+
+<p>Si s'esborra o es reanomena una taula (o una columna) que una vista fa servir, MySQL no esborra la vista ni avisa en el moment. L'error apareix quan algú la consulta:</p>
+
+<pre class="sql" data-t="SQL">CREATE TABLE t_prova (a INT);
+CREATE VIEW v_prova AS SELECT a FROM t_prova;
+DROP TABLE t_prova;
+
+SELECT * FROM v_prova;</pre>
+<pre class="err">ERROR 1356 (HY000): View 'CadenaHotelera.v_prova' references invalid table(s) or column(s) or function(s) or definer/invoker of view lack rights to use them</pre>
+
+<p>Pots detectar les vistes trencades amb <code>CHECK TABLE</code>:</p>
+
+<pre class="sql" data-t="SQL">CHECK TABLE v_prova;</pre>
+<pre class="out">+------------------------+-------+----------+---------------------------------------------------------------+
+| Table                  | Op    | Msg_type | Msg_text                                                      |
++------------------------+-------+----------+---------------------------------------------------------------+
+| CadenaHotelera.v_prova | check | Error    | View 'CadenaHotelera.v_prova' references invalid table(s) ... |
+| CadenaHotelera.v_prova | check | error    | Corrupt                                                       |
++------------------------+-------+----------+---------------------------------------------------------------+</pre>
+
+<p>El mateix error 1356 apareix també quan l'usuari propietari de la vista (el <code>DEFINER</code>) ja no té permisos sobre les taules base, o quan s'ha esborrat. Si mai el veus, la pregunta és: <em>ha desaparegut alguna cosa que aquesta vista feia servir?</em></p>
+
+<h3>Vistes sobre vistes</h3>
+
+<p>El <code>FROM</code> d'una vista pot contenir altres vistes. Això permet construir capes: una vista general i vistes més concretes a sobre.</p>
+
+<pre class="sql" data-t="SQL">CREATE VIEW v_reserves_soller AS
+SELECT * FROM v_reserves_detall WHERE ciutat = 'Sóller';
+
+SELECT COUNT(*) FROM v_reserves_soller;</pre>
+<pre class="out">+----------+
+| COUNT(*) |
++----------+
+|      256 |
++----------+</pre>
+
+<p>La dependència funciona igual que amb les taules: si esborres <code>v_reserves_detall</code>, la vista <code>v_reserves_soller</code> queda trencada i dona l'error 1356. No abusis de les capes: tres o quatre nivells de vistes fan que sigui molt difícil saber d'on surt cada dada.</p>
+
+<h3><code>ORDER BY</code> i <code>LIMIT</code> dins d'una vista</h3>
+
+<p>MySQL permet posar <code>ORDER BY</code> i <code>LIMIT</code> a la consulta d'una vista. Una vista amb <code>LIMIT</code> té sentit si vol dir una cosa concreta, com «els tres hotels millor valorats»:</p>
+
+<pre class="sql" data-t="SQL">CREATE VIEW v_top AS
+SELECT nom, valoracio_mitjana FROM Hotels
+ORDER BY valoracio_mitjana DESC
+LIMIT 3;
+
+SELECT * FROM v_top;</pre>
+<pre class="out">+-------------------------------------------+-------------------+
+| nom                                       | valoracio_mitjana |
++-------------------------------------------+-------------------+
+| Tramuntana Maó Port de Maó                |              4.33 |
+| Mediterrània Blava Barcelona Barceloneta  |              4.22 |
+| Tramuntana Palma Platja de Palma          |              4.14 |
++-------------------------------------------+-------------------+</pre>
+
+<p>En canvi, un <code>ORDER BY</code> sense <code>LIMIT</code> dins d'una vista és poc útil: si la consulta que fa servir la vista té el seu propi <code>ORDER BY</code>, és aquest el que mana. L'ordre de presentació s'ha de decidir a la consulta final.</p>
+
+<h3>Esborrar vistes: <code>DROP VIEW</code></h3>
+
+<pre class="sql" data-t="SQL">DROP VIEW v_prova, v_serveis;      -- se'n poden esborrar diverses alhora
+DROP VIEW v_noexisteix;</pre>
+<pre class="err">ERROR 1051 (42S02): Unknown table 'CadenaHotelera.v_noexisteix'</pre>
+
+<pre class="sql" data-t="SQL">DROP VIEW IF EXISTS v_noexisteix;
+SHOW WARNINGS;</pre>
+<pre class="out">+-------+------+---------------------------------------------+
+| Level | Code | Message                                     |
++-------+------+---------------------------------------------+
+| Note  | 1051 | Unknown table 'CadenaHotelera.v_noexisteix' |
++-------+------+---------------------------------------------+</pre>
+
+<p>Amb <code>IF EXISTS</code> l'error es converteix en una nota i l'script pot continuar. És la manera habitual de començar un script que crea vistes: <code>DROP VIEW IF EXISTS</code> seguit de <code>CREATE VIEW</code>, o directament <code>CREATE OR REPLACE VIEW</code>.</p>
+
+<div class="box idea"><b>Esborrar una vista no esborra dades</b>
+<p>Com que la vista no conté dades, <code>DROP VIEW</code> no toca cap fila de les taules base. I, al revés, <code>DROP TABLE</code> no esborra vistes: si li passes el nom d'una vista, respon <code>ERROR 1051: Unknown table</code>. Cada objecte s'esborra amb la seva ordre.</p>
+</div>
+
+<div class="test" data-k="18">
+<p class="q">Tenim un script que s'executa cada vegada que s'instal·la l'aplicació i que crea la vista <code>v_clients_vip</code>. Quina sentència evita errors si la vista ja existeix?</p>
+<ol class="op">
+<li><code>ALTER VIEW IF NOT EXISTS v_clients_vip AS ...</code></li>
+<li><code>CREATE OR REPLACE VIEW v_clients_vip AS ...</code></li>
+<li><code>CREATE VIEW v_clients_vip AS ... WITH CHECK OPTION</code></li>
+<li><code>CREATE TABLE IF NOT EXISTS v_clients_vip AS SELECT ...</code></li>
+</ol>
+<div class="exp"><p><code>CREATE OR REPLACE VIEW</code> crea la vista si no existeix i la substitueix si ja hi és. <code>ALTER VIEW</code> no té <code>IF NOT EXISTS</code>, <code>WITH CHECK OPTION</code> no té res a veure amb l'existència i <code>CREATE TABLE … AS SELECT</code> crearia una còpia de dades, no una vista.</p></div>
+</div>
+
+<div class="test" data-k="u">
+<p class="q">La vista <code>v_serveis</code> es va crear amb <code>SELECT * FROM Serveis</code>. Després s'afegeix la columna <code>durada</code> a <code>Serveis</code>. Què passa?</p>
+<ol class="op">
+<li>La vista continua sense la columna nova fins que es torna a crear</li>
+<li>La vista mostra la columna nova automàticament en la consulta següent</li>
+<li>La vista queda trencada i qualsevol consulta dona l'error 1356</li>
+<li>MySQL rebutja l'ALTER TABLE perquè una vista depèn de la taula</li>
+</ol>
+<div class="exp"><p>En crear la vista, l'asterisc es substitueix per la llista de columnes que existien. Afegir columnes a la taula no trenca la vista ni la canvia. L'error 1356 només apareix si desapareix alguna cosa que la vista fa servir.</p></div>
+</div>
+
+<h2 id="s2-3">2.3 Usos: simplificar <code>JOIN</code>, amagar columnes i donar permisos</h2>
+
+<h3>Simplificar consultes</h3>
+
+<p>Amb <code>v_reserves_detall</code>, una pregunta com «quant ha facturat cada hotel en estades acabades?» es redueix a un <code>GROUP BY</code> sobre una sola «taula»:</p>
+
+<pre class="sql" data-t="SQL">SELECT hotel, COUNT(*) AS reserves, SUM(import_final) AS facturat
+FROM v_reserves_detall
+WHERE estat = 'check_out'
+GROUP BY hotel
+ORDER BY facturat DESC
+LIMIT 5;</pre>
+<pre class="out">+-----------------------------------+----------+-----------+
+| hotel                             | reserves | facturat  |
++-----------------------------------+----------+-----------+
+| Tramuntana Eivissa Marina Botafoc |      167 | 714095.73 |
+| Tramuntana Centre històric        |      163 | 627076.53 |
+| Llevant Resort Cala Rajada        |      176 | 562839.94 |
+| Tramuntana Magaluf                |      154 | 501013.92 |
+| Llevant Resort Platja de Muro     |      142 | 462297.55 |
++-----------------------------------+----------+-----------+</pre>
+
+<p>Qui escriu aquesta consulta no ha de recordar com s'uneixen <code>Reserves</code>, <code>Clients</code> i <code>Hotels</code>. Si un dia canvia el model (per exemple, el nom del client passa a una altra taula), només cal canviar la vista i totes les consultes que la fan servir continuen funcionant.</p>
+
+<div class="box idea"><b>Agrupar per nom o per codi</b>
+<p>Agrupar per <code>hotel</code> (el nom) funciona aquí perquè cap hotel no repeteix nom. Si dos hotels es diguessin igual, sortirien sumats en una sola fila. En una vista pensada per agrupar, és millor incloure-hi també el codi (<code>h.codi_hotel</code>) i agrupar per codi.</p>
+</div>
+
+<h3>Rendiment: una vista no és més lenta (normalment)</h3>
+
+<p>Pots pensar que consultar una vista és més lent que escriure la consulta directament. Per a les vistes senzilles, no és així: MySQL fusiona la consulta de la vista amb la teva i n'executa una de sola. Ho pots comprovar amb <code>EXPLAIN</code>:</p>
+
+<pre class="sql" data-t="SQL">EXPLAIN SELECT codi, client FROM v_reserves_detall WHERE codi_reserva = 4745;</pre>
+<pre class="out">+----+-------------+-------+------------+-------+--------------------------------+---------+---------+-------+------+
+| id | select_type | table | partitions | type  | possible_keys                  | key     | key_len | ref   | rows |
++----+-------------+-------+------------+-------+--------------------------------+---------+---------+-------+------+
+|  1 | SIMPLE      | r     | NULL       | const | PRIMARY,codi_client,codi_hotel | PRIMARY | 4       | const |    1 |
+|  1 | SIMPLE      | c     | NULL       | const | PRIMARY                        | PRIMARY | 4       | const |    1 |
+|  1 | SIMPLE      | h     | NULL       | const | PRIMARY                        | PRIMARY | 4       | const |    1 |
++----+-------------+-------+------------+-------+--------------------------------+---------+---------+-------+------+</pre>
+
+<p>L'<code>EXPLAIN</code> no esmenta la vista: mostra directament les tres taules i fa servir la clau primària de cadascuna. Això és l'algorisme <code>MERGE</code>: el <code>WHERE</code> de la teva consulta s'ha incorporat dins la consulta de la vista.</p>
+
+<p>Hi ha vistes que no es poden fusionar: les que tenen <code>GROUP BY</code>, funcions d'agregació, <code>DISTINCT</code>, <code>UNION</code> o <code>LIMIT</code>, entre d'altres. Per a aquestes, MySQL fa servir l'algorisme <code>TEMPTABLE</code>: primer calcula tot el resultat de la vista en una taula temporal interna i després hi aplica la teva consulta. Si la vista agrega milers de files i tu només en vols una, pot ser lent.</p>
+
+<div class="tw"><table>
+<thead><tr><th><code>ALGORITHM</code></th><th>Què fa</th></tr></thead>
+<tbody>
+<tr><td><code>UNDEFINED</code></td><td>Valor per defecte: MySQL tria. Fa servir <code>MERGE</code> sempre que pot.</td></tr>
+<tr><td><code>MERGE</code></td><td>Combina la consulta de la vista amb la consulta externa. Ràpid i permet modificar dades a través de la vista.</td></tr>
+<tr><td><code>TEMPTABLE</code></td><td>Materialitza el resultat en una taula temporal. Una vista <code>TEMPTABLE</code> mai no és actualitzable.</td></tr>
+</tbody>
+</table></div>
+
+<p>Si demanes <code>MERGE</code> per a una vista que no es pot fusionar, MySQL no dona error, però avisa i ho canvia:</p>
+
+<pre class="sql" data-t="SQL">CREATE ALGORITHM = MERGE VIEW v_alg AS
+SELECT ciutat, COUNT(*) AS n FROM Hotels GROUP BY ciutat;
+SHOW WARNINGS;</pre>
+<pre class="out">+---------+------+-------------------------------------------------------------------------------+
+| Level   | Code | Message                                                                       |
++---------+------+-------------------------------------------------------------------------------+
+| Warning | 1354 | View merge algorithm can't be used here for now (assumed undefined algorithm) |
++---------+------+-------------------------------------------------------------------------------+</pre>
+
+<p>En general, deixa <code>ALGORITHM</code> sense indicar i que MySQL triï.</p>
+
+<h3>Amagar columnes</h3>
+
+<p>La taula <code>Empleats</code> té 40 columnes. Entre elles hi ha el DNI, el número de la Seguretat Social, l'adreça particular i el salari. El personal de recepció necessita saber qui treballa a cada hotel i com contactar-hi, però no ha de veure res més. Una vista ho resol:</p>
+
+<pre class="sql" data-t="SQL">CREATE VIEW v_empleats_recepcio AS
+SELECT codi_empleat, codi_hotel, nom, cognoms, carrec, email, telefon
+FROM Empleats;</pre>
+
+<p>Igual que es poden amagar columnes, es poden amagar <strong>files</strong> amb un <code>WHERE</code>: per exemple, una vista amb només els empleats en actiu o només els d'un hotel. Una vista pot limitar alhora files i columnes.</p>
+
+<h3>Donar permisos a través d'una vista</h3>
+
+<p>Una vista que amaga columnes no serveix de res si l'usuari pot consultar igualment la taula original. La protecció real ve de combinar-la amb els permisos: l'usuari rep <code>SELECT</code> sobre la vista, <strong>i res sobre la taula</strong>.</p>
+
+<pre class="sql" data-t="SQL">CREATE USER 'recepcio'@'localhost' IDENTIFIED BY 'Recepcio2027!';
+GRANT SELECT ON CadenaHotelera.v_empleats_recepcio TO 'recepcio'@'localhost';
+
+SHOW GRANTS FOR 'recepcio'@'localhost';</pre>
+<pre class="out">+----------------------------------------------------------------------------------+
+| Grants for recepcio@localhost                                                    |
++----------------------------------------------------------------------------------+
+| GRANT USAGE ON *.* TO `recepcio`@`localhost`                                     |
+| GRANT SELECT ON `CadenaHotelera`.`v_empleats_recepcio` TO `recepcio`@`localhost` |
++----------------------------------------------------------------------------------+</pre>
+
+<p>Ara entrem amb l'usuari <code>recepcio</code> i provem què pot fer:</p>
+
+<pre class="sh" data-t="Terminal">mysql -u recepcio -p CadenaHotelera</pre>
+
+<pre class="sql" data-t="SQL · usuari recepcio">SHOW TABLES;</pre>
+<pre class="out">+--------------------------+
+| Tables_in_CadenaHotelera |
++--------------------------+
+| v_empleats_recepcio      |
++--------------------------+</pre>
+
+<pre class="sql" data-t="SQL · usuari recepcio">SELECT nom, cognoms, carrec FROM v_empleats_recepcio WHERE codi_hotel = 1 LIMIT 3;</pre>
+<pre class="out">+-------+------------------+--------------------+
+| nom   | cognoms          | carrec             |
++-------+------------------+--------------------+
+| Harry | Brown            | Director/a d'hotel |
+| Irene | Suárez Vázquez   | Cap de recepció    |
+| Pere  | Font Ribas       | Governant/a        |
++-------+------------------+--------------------+</pre>
+
+<pre class="sql" data-t="SQL · usuari recepcio">SELECT nom, salari_base FROM Empleats LIMIT 1;</pre>
+<pre class="err">ERROR 1142 (42000): SELECT command denied to user 'recepcio'@'localhost' for table 'Empleats'</pre>
+
+<pre class="sql" data-t="SQL · usuari recepcio">SELECT salari_base FROM v_empleats_recepcio;</pre>
+<pre class="err">ERROR 1054 (42S22): Unknown column 'salari_base' in 'field list'</pre>
+
+<p>L'usuari <code>recepcio</code> ni tan sols veu que existeixen altres taules. Pot consultar la vista, però no la taula <code>Empleats</code> ni les columnes que la vista no inclou.</p>
+
+<h3>Com és possible? <code>SQL SECURITY DEFINER</code></h3>
+
+<p>Si <code>recepcio</code> no té permís sobre <code>Empleats</code>, com pot llegir-ne dades a través de la vista? La resposta és a l'opció <code>SQL SECURITY</code>, que per defecte val <code>DEFINER</code>: la consulta de la vista s'executa amb els permisos de l'usuari que la va crear (el <em>definer</em>, aquí <code>root@localhost</code>), no amb els de qui la consulta. L'usuari només necessita permís sobre la vista.</p>
+
+<div class="tw"><table>
+<thead><tr><th><code>SQL SECURITY</code></th><th>Amb quins permisos es llegeixen les taules base</th><th>Ús típic</th></tr></thead>
+<tbody>
+<tr><td><code>DEFINER</code> (per defecte)</td><td>Els del propietari de la vista.</td><td>Donar accés limitat a dades que l'usuari no pot veure directament.</td></tr>
+<tr><td><code>INVOKER</code></td><td>Els de l'usuari que consulta.</td><td>Vistes de comoditat que no han de donar cap permís extra.</td></tr>
+</tbody>
+</table></div>
+
+<div class="box compte"><b>El <code>DEFINER</code> ha d'existir</b>
+<p>Quan restaures una base de dades en un altre servidor, les vistes porten <code>DEFINER=`usuari`@`host`</code>. Si aquell usuari no existeix al servidor nou, consultar la vista falla:</p>
+<pre class="err">ERROR 1449 (HY000): The user specified as a definer ('temp'@'localhost') does not exist</pre>
+<p>És un dels problemes més habituals en moure bases de dades entre servidors, i afecta igual els triggers i les rutines. Es resol creant l'usuari o recreant els objectes amb un <code>DEFINER</code> que existeixi.</p>
+</div>
+
+<h3>Altres usos habituals</h3>
+
+<ul>
+<li><strong>Compatibilitat.</strong> Si reorganitzes una taula (la divideixes, canvies noms de columnes), pots crear una vista amb el nom i les columnes antigues perquè els programes vells continuïn funcionant mentre els adaptes.</li>
+<li><strong>Informes.</strong> Les vistes amb <code>GROUP BY</code> són una manera ordenada de definir indicadors (facturació per hotel, ocupació per mes) que després es consulten des d'una eina d'informes o un full de càlcul.</li>
+<li><strong>Noms entenedors.</strong> Una vista pot traduir columnes tècniques a noms clars per a usuaris que fan consultes però no coneixen el model.</li>
+</ul>
+
+<div class="test" data-tipus="practica" data-k="r">
+<p class="q">L'usuari <code>comptabilitat</code> ha de poder consultar els imports de les reserves, però no les dades personals dels clients. Quina és la manera correcta de fer-ho?</p>
+<ol class="op">
+<li>Crear una vista sense dades personals i donar-li SELECT sobre totes les taules</li>
+<li>Donar-li SELECT sobre Reserves i Clients i demanar-li que no miri els correus</li>
+<li>Crear una vista sense dades personals i donar-li SELECT només sobre la vista</li>
+<li>Fer una còpia de Reserves amb CREATE TABLE AS SELECT i esborrar-ne columnes</li>
+</ol>
+<div class="exp"><p>La vista limita les columnes i el permís limita l'accés: l'usuari només ha de tenir <code>SELECT</code> sobre la vista. Si té permís també sobre les taules, la vista no protegeix res. Una còpia quedaria desactualitzada de seguida.</p></div>
+</div>
+
+<div class="test" data-k="12">
+<p class="q">L'usuari <code>recepcio</code> té <code>SELECT</code> sobre <code>v_empleats_recepcio</code>, però no sobre <code>Empleats</code>. Per què pot llegir la vista?</p>
+<ol class="op">
+<li>Perquè llegir una vista no necessita cap tipus de permís a MySQL</li>
+<li>Perquè en crear la vista MySQL dona permís sobre la taula a tothom</li>
+<li>Perquè s'executa amb els permisos del seu propietari (DEFINER)</li>
+<li>Perquè la vista conté una còpia de les dades i no llegeix Empleats</li>
+</ol>
+<div class="exp"><p>Per defecte les vistes són <code>SQL SECURITY DEFINER</code>: la consulta interna s'executa amb els privilegis de qui la va definir. L'usuari només necessita permís sobre la vista. Les vistes no contenen dades i sí que cal permís per consultar-les.</p></div>
+</div>
+
+<h2 id="s2-4">2.4 Vistes actualitzables i <code>WITH CHECK OPTION</code></h2>
+
+<h3>Modificar dades a través d'una vista</h3>
+
+<p>Fins ara només hem llegit vistes. Però una vista també pot ser el destí d'un <code>UPDATE</code>, un <code>INSERT</code> o un <code>DELETE</code>. En aquest cas, MySQL tradueix l'operació a la taula base. Una vista que ho permet s'anomena <dfn>actualitzable</dfn>.</p>
+
+<p>Vegem-ho amb una vista senzilla dels hotels de Palma:</p>
+
+<pre class="sql" data-t="SQL">CREATE VIEW v_hotels_palma AS
+SELECT codi_hotel, nom, categoria, ciutat
+FROM Hotels
+WHERE ciutat = 'Palma';
+
+SELECT table_name, is_updatable FROM information_schema.views
+WHERE table_name = 'v_hotels_palma';</pre>
+<pre class="out">+----------------+--------------+
+| TABLE_NAME     | IS_UPDATABLE |
++----------------+--------------+
+| v_hotels_palma | YES          |
++----------------+--------------+</pre>
+
+<pre class="sql" data-t="SQL">UPDATE v_hotels_palma SET categoria = 4 WHERE codi_hotel = 1;
+SELECT ROW_COUNT();
+SELECT * FROM v_hotels_palma WHERE codi_hotel = 1;</pre>
+<pre class="out">+-------------+
+| ROW_COUNT() |
++-------------+
+|           1 |
++-------------+
++------------+-----------------------+-----------+--------+
+| codi_hotel | nom                   | categoria | ciutat |
++------------+-----------------------+-----------+--------+
+|          1 | Tramuntana Palma Born |         4 | Palma  |
++------------+-----------------------+-----------+--------+</pre>
+
+<p>L'<code>UPDATE</code> ha modificat la fila de <code>Hotels</code>. Totes les restriccions de la taula base continuen valent: si l'operació incompleix una clau forana o un <code>NOT NULL</code>, falla igual que si l'haguessis fet directament sobre la taula. Per exemple, esborrar un hotel a través de la vista:</p>
+
+<pre class="sql" data-t="SQL">DELETE FROM v_hotels_palma WHERE codi_hotel = 1;</pre>
+<pre class="err">ERROR 1451 (23000): Cannot delete or update a parent row: a foreign key constraint fails (`CadenaHotelera`.`Activitats`, CONSTRAINT `Activitats_ibfk_1` FOREIGN KEY (`codi_hotel`) REFERENCES ...)</pre>
+
+<h3>Quines vistes són actualitzables</h3>
+
+<p>La idea de fons és senzilla: una vista és actualitzable si MySQL pot saber exactament <strong>quina fila de quina taula base</strong> correspon a cada fila de la vista. Això no es compleix si la vista conté:</p>
+
+<ul>
+<li>Funcions d'agregació (<code>SUM</code>, <code>COUNT</code>, <code>AVG</code>…) o <code>GROUP BY</code> i <code>HAVING</code>. Una fila de la vista és un resum de moltes files.</li>
+<li><code>DISTINCT</code>: una fila de la vista pot correspondre a diverses files iguals.</li>
+<li><code>UNION</code> o <code>UNION ALL</code>.</li>
+<li>Subconsultes a la llista del <code>SELECT</code>, i alguns casos de subconsultes al <code>WHERE</code> que fan referència a la mateixa taula.</li>
+<li><code>ALGORITHM = TEMPTABLE</code>, o un <code>FROM</code> que només conté vistes no actualitzables.</li>
+<li>Columnes calculades: es pot actualitzar la resta de columnes, però no la calculada.</li>
+</ul>
+
+<pre class="sql" data-t="SQL">UPDATE v_facturacio_hotel SET reserves = 0 WHERE hotel = 'Tramuntana Magaluf';</pre>
+<pre class="err">ERROR 1288 (HY000): The target table v_facturacio_hotel of the UPDATE is not updatable</pre>
+
+<p>Té sentit: quines reserves hauria de modificar MySQL per aconseguir que el comptador valgui zero?</p>
+
+<h3>Vistes amb <code>JOIN</code></h3>
+
+<p>Les vistes amb <code>JOIN</code>, com <code>v_reserves_detall</code>, són actualitzables amb limitacions:</p>
+
+<pre class="sql" data-t="SQL">-- Modifica una sola taula base (Reserves): funciona
+UPDATE v_reserves_detall SET estat = 'cancelada' WHERE codi_reserva = 5800;
+SELECT ROW_COUNT();</pre>
+<pre class="out">+-------------+
+| ROW_COUNT() |
++-------------+
+|           1 |
++-------------+</pre>
+
+<pre class="sql" data-t="SQL">-- Columnes de dues taules base (Reserves i Hotels): no
+UPDATE v_reserves_detall SET estat = 'confirmada', hotel = 'Un altre nom'
+WHERE codi_reserva = 5800;</pre>
+<pre class="err">ERROR 1393 (HY000): Can not modify more than one base table through a join view 'CadenaHotelera.v_reserves_detall'</pre>
+
+<pre class="sql" data-t="SQL">DELETE FROM v_reserves_detall WHERE codi_reserva = 5800;</pre>
+<pre class="err">ERROR 1395 (HY000): Can not delete from join view 'CadenaHotelera.v_reserves_detall'</pre>
+
+<pre class="sql" data-t="SQL">-- nombre_nits és una columna generada de Reserves
+UPDATE v_reserves_detall SET nombre_nits = 3 WHERE codi_reserva = 5800;</pre>
+<pre class="err">ERROR 3105 (HY000): The value specified for generated column 'nombre_nits' in table 'Reserves' is not allowed.</pre>
+
+<div class="tw"><table>
+<thead><tr><th>Operació sobre una vista amb <code>JOIN</code></th><th>Es pot?</th></tr></thead>
+<tbody>
+<tr><td><code>UPDATE</code> de columnes d'una sola taula base</td><td class="v">Sí</td></tr>
+<tr><td><code>UPDATE</code> de columnes de dues o més taules alhora</td><td class="x">No (error 1393)</td></tr>
+<tr><td><code>INSERT</code> de columnes d'una sola taula base</td><td>Sí, si la vista és <code>MERGE</code> i la resta de columnes de la taula tenen valor per defecte</td></tr>
+<tr><td><code>DELETE</code></td><td class="x">No (error 1395)</td></tr>
+</tbody>
+</table></div>
+
+<h3><code>INSERT</code> a través d'una vista</h3>
+
+<p>Per inserir una fila a través d'una vista, totes les columnes de la taula base que <strong>no</strong> són a la vista han de tenir un valor per defecte o admetre <code>NULL</code>. La vista <code>v_hotels_palma</code> només té quatre columnes i <code>Hotels</code> en té moltes de <code>NOT NULL</code> sense valor per defecte (<code>codi</code>, <code>adreca</code>, <code>provincia</code>…):</p>
+
+<pre class="sql" data-t="SQL">INSERT INTO v_hotels_palma (nom, categoria, ciutat) VALUES ('Hotel Prova', 3, 'Palma');</pre>
+<pre class="err">ERROR 1423 (HY000): Field of view 'CadenaHotelera.v_hotels_palma' underlying table doesn't have a default value</pre>
+
+<p>En la pràctica, les vistes es fan servir molt més per llegir que per escriure. Quan s'hi escriu, normalment és amb vistes d'una sola taula que limiten files, com <code>v_hotels_palma</code>.</p>
+
+<h3>El problema de les files que «desapareixen»</h3>
+
+<p>Mira què passa si a través de <code>v_hotels_palma</code> canviem la ciutat d'un hotel:</p>
+
+<pre class="sql" data-t="SQL">UPDATE v_hotels_palma SET ciutat = 'Sóller' WHERE codi_hotel = 1;
+
+SELECT * FROM v_hotels_palma WHERE codi_hotel = 1;</pre>
+<pre class="out">Empty set (0.00 sec)</pre>
+
+<pre class="sql" data-t="SQL">SELECT codi_hotel, nom, categoria, ciutat FROM Hotels WHERE codi_hotel = 1;</pre>
+<pre class="out">+------------+-----------------------+-----------+---------+
+| codi_hotel | nom                   | categoria | ciutat  |
++------------+-----------------------+-----------+---------+
+|          1 | Tramuntana Palma Born |         4 | Sóller  |
++------------+-----------------------+-----------+---------+</pre>
+
+<p>L'<code>UPDATE</code> ha funcionat, però l'hotel ha sortit de la vista: ja no compleix <code>ciutat = 'Palma'</code>. Si aquesta vista fos l'única cosa que pot tocar un usuari, li hauríem permès modificar una fila que ara ja no pot veure ni corregir. El mateix passaria amb un <code>INSERT</code> d'un hotel d'una altra ciutat: entraria a la taula però no apareixeria mai a la vista.</p>
+
+<h3><code>WITH CHECK OPTION</code></h3>
+
+<p>Aquesta clàusula, al final de la definició, obliga que tota fila inserida o modificada a través de la vista compleixi el <code>WHERE</code> de la vista. Si no el compleix, l'operació es rebutja:</p>
+
+<pre class="sql" data-t="SQL">UPDATE Hotels SET ciutat = 'Palma', categoria = 3 WHERE codi_hotel = 1;   -- deixem l'hotel com estava
+
+CREATE OR REPLACE VIEW v_hotels_palma AS
+SELECT codi_hotel, nom, categoria, ciutat
+FROM Hotels
+WHERE ciutat = 'Palma'
+WITH CHECK OPTION;
+
+UPDATE v_hotels_palma SET ciutat = 'Sóller' WHERE codi_hotel = 1;</pre>
+<pre class="err">ERROR 1369 (HY000): CHECK OPTION failed 'CadenaHotelera.v_hotels_palma'</pre>
+
+<pre class="sql" data-t="SQL">UPDATE v_hotels_palma SET categoria = 4 WHERE codi_hotel = 1;   -- continua a Palma: correcte
+SELECT ROW_COUNT();</pre>
+<pre class="out">+-------------+
+| ROW_COUNT() |
++-------------+
+|           1 |
++-------------+</pre>
+
+<p>Amb <code>WITH CHECK OPTION</code>, la vista es converteix en una barrera: a través d'ella només es poden escriure files que la mateixa vista mostraria. Combinada amb permisos, permet que un usuari gestioni «els seus» hotels sense poder-ne treure cap del seu àmbit ni crear-ne d'altres.</p>
+
+<div class="box def"><b>Definició</b>
+<p><code>WITH CHECK OPTION</code> fa que MySQL comprovi, en cada <code>INSERT</code> i <code>UPDATE</code> fet a través de la vista, que la fila resultant compleix la condició del <code>WHERE</code> de la vista. Si no la compleix, dona l'error 1369 i no modifica res.</p>
+</div>
+
+<h3><code>LOCAL</code> i <code>CASCADED</code></h3>
+
+<p>Quan una vista es basa en una altra vista, cal decidir si es comproven només les condicions de la vista on escrius o també les de les vistes de sota. Per això <code>WITH CHECK OPTION</code> té dues variants:</p>
+
+<div class="tw"><table>
+<thead><tr><th>Variant</th><th>Què comprova</th></tr></thead>
+<tbody>
+<tr><td><code>WITH LOCAL CHECK OPTION</code></td><td>El <code>WHERE</code> de la vista on escrius. De les vistes de sota, només les condicions de les que tinguin elles mateixes <code>CHECK OPTION</code>.</td></tr>
+<tr><td><code>WITH CASCADED CHECK OPTION</code></td><td>El <code>WHERE</code> de la vista on escrius i el de totes les vistes de sota, tinguin o no <code>CHECK OPTION</code>.</td></tr>
+<tr><td><code>WITH CHECK OPTION</code> (sense res)</td><td>Equival a <code>CASCADED</code>.</td></tr>
+</tbody>
+</table></div>
+
+<p>Vegem-ho amb una segona vista, els hotels de Palma de quatre estrelles o més, construïda sobre <code>v_hotels_palma</code>:</p>
+
+<pre class="sql" data-t="SQL">-- v_hotels_palma té WITH CHECK OPTION (CASCADED)
+CREATE VIEW v_hotels_palma_bons AS
+SELECT * FROM v_hotels_palma WHERE categoria &gt;= 4
+WITH LOCAL CHECK OPTION;
+
+UPDATE v_hotels_palma_bons SET categoria = 3 WHERE codi_hotel = 2;      -- incompleix la condició local
+UPDATE v_hotels_palma_bons SET ciutat = 'Inca' WHERE codi_hotel = 2;    -- incompleix la de v_hotels_palma</pre>
+<pre class="err">ERROR 1369 (HY000): CHECK OPTION failed 'CadenaHotelera.v_hotels_palma_bons'
+ERROR 1369 (HY000): CHECK OPTION failed 'CadenaHotelera.v_hotels_palma_bons'</pre>
+
+<p>Les dues operacions fallen: la primera per la condició pròpia (<code>categoria &gt;= 4</code>) i la segona perquè la vista de sota també té <code>CHECK OPTION</code>. Ara traiem la comprovació de la vista de sota i repetim:</p>
+
+<pre class="sql" data-t="SQL">CREATE OR REPLACE VIEW v_hotels_palma AS
+SELECT codi_hotel, nom, categoria, ciutat FROM Hotels WHERE ciutat = 'Palma';   -- sense CHECK OPTION
+
+UPDATE v_hotels_palma_bons SET ciutat = 'Inca' WHERE codi_hotel = 2;   -- LOCAL
+SELECT ROW_COUNT();</pre>
+<pre class="out">+-------------+
+| ROW_COUNT() |
++-------------+
+|           1 |
++-------------+</pre>
+
+<p>Amb <code>LOCAL</code>, la condició <code>ciutat = 'Palma'</code> de la vista de sota ja no es comprova, i l'hotel 2 se'n va a Inca. Amb <code>CASCADED</code>, en canvi:</p>
+
+<pre class="sql" data-t="SQL">UPDATE Hotels SET ciutat = 'Palma' WHERE codi_hotel = 2;   -- el tornem a Palma
+
+CREATE OR REPLACE VIEW v_hotels_palma_bons AS
+SELECT * FROM v_hotels_palma WHERE categoria &gt;= 4
+WITH CASCADED CHECK OPTION;
+
+UPDATE v_hotels_palma_bons SET ciutat = 'Inca' WHERE codi_hotel = 2;</pre>
+<pre class="err">ERROR 1369 (HY000): CHECK OPTION failed 'CadenaHotelera.v_hotels_palma_bons'</pre>
+
+<p><code>CASCADED</code> comprova també el <code>WHERE</code> de <code>v_hotels_palma</code>, encara que aquesta vista no tingui <code>CHECK OPTION</code>. Per això és el valor per defecte: és el més segur.</p>
+
+<div class="box ok"><b>Consell</b>
+<p>Si fas servir vistes per escriure dades, posa-hi sempre <code>WITH CHECK OPTION</code> (és a dir, <code>CASCADED</code>). Fes servir <code>LOCAL</code> només si tens un motiu concret per no comprovar les vistes de sota.</p>
+</div>
+
+<pre class="sql" data-t="SQL">-- Neteja dels exemples
+DROP VIEW IF EXISTS v_hotels_palma_bons, v_hotels_palma, v_facturacio_hotel,
+                    v_reserves_soller, v_top, v_alg;
+UPDATE Hotels SET categoria = 3 WHERE codi_hotel = 1;
+UPDATE Reserves SET estat = 'confirmada' WHERE codi_reserva = 5800;
+UPDATE Reserves SET estat = 'check_out' WHERE codi_reserva = 4745;</pre>
+
+<div class="test" data-k="1r">
+<p class="q">Quina d'aquestes vistes <strong>no</strong> és actualitzable?</p>
+<ol class="op">
+<li><code>SELECT ciutat, COUNT(*) AS hotels FROM Hotels GROUP BY ciutat</code></li>
+<li><code>SELECT codi_hotel, nom, ciutat FROM Hotels WHERE categoria = 5</code></li>
+<li><code>SELECT codi_client, nom, email FROM Clients WHERE vip = 1</code></li>
+<li><code>SELECT codi_servei, nom, preu FROM Serveis WHERE actiu = 1</code></li>
+</ol>
+<div class="exp"><p>Una vista amb <code>GROUP BY</code> i <code>COUNT</code> resumeix moltes files en una: MySQL no pot saber quina fila de <code>Hotels</code> hauria de modificar. Les altres tres són d'una sola taula, sense agregacions, i cada fila de la vista correspon a una fila de la taula.</p></div>
+</div>
+
+<div class="test" data-k="21">
+<p class="q">La vista <code>v_clients_vip</code> és <code>SELECT ... FROM Clients WHERE vip = 1 WITH CHECK OPTION</code>. Què passa amb <code>UPDATE v_clients_vip SET vip = 0 WHERE codi_client = 15</code>?</p>
+<ol class="op">
+<li>Funciona i el client 15 deixa d'aparèixer a la vista</li>
+<li>Funciona, però MySQL torna a posar vip a 1 automàticament</li>
+<li>Falla amb l'error 1288, perquè aquesta vista no és actualitzable</li>
+<li>Falla amb l'error 1369, perquè la fila sortiria de la vista</li>
+</ol>
+<div class="exp"><p>Després de l'<code>UPDATE</code>, la fila ja no compliria <code>vip = 1</code>, el <code>WHERE</code> de la vista. <code>WITH CHECK OPTION</code> ho impedeix amb l'error 1369. Sense aquesta clàusula, l'operació funcionaria i el client «desapareixeria» de la vista.</p></div>
+</div>
+
+<div class="test" data-tipus="practica" data-k="1m">
+<p class="q">Intentem esborrar una reserva a través de <code>v_reserves_detall</code>, que uneix <code>Reserves</code>, <code>Clients</code> i <code>Hotels</code>. Què passa?</p>
+<ol class="op">
+<li>S'esborra la reserva, el client i l'hotel de la fila de la vista</li>
+<li>Error 1395: no es pot fer DELETE en una vista amb JOIN</li>
+<li>S'esborra només la reserva i les altres taules no canvien</li>
+<li>Error 1369, perquè la vista no té WITH CHECK OPTION definit</li>
+</ol>
+<div class="exp"><p>MySQL no permet <code>DELETE</code> a través d'una vista que combina diverses taules (error 1395), perquè no queda clar de quina taula s'hauria d'esborrar. Sí que permet <code>UPDATE</code> si totes les columnes modificades són d'una sola taula base.</p></div>
+</div>
+
+<h2 id="s2-resum">Resum de l'apartat</h2>
+
+<div class="tw"><table>
+<thead><tr><th>Sentència o concepte</th><th>Per a què serveix</th></tr></thead>
+<tbody>
+<tr><td><code>CREATE VIEW nom AS SELECT ...</code></td><td>Crear una vista. Dona error 1050 si ja existeix.</td></tr>
+<tr><td><code>CREATE OR REPLACE VIEW</code></td><td>Crear-la o substituir-la si ja existeix.</td></tr>
+<tr><td><code>ALTER VIEW nom AS SELECT ...</code></td><td>Redefinir una vista existent (cal escriure la consulta sencera).</td></tr>
+<tr><td><code>DROP VIEW [IF EXISTS] nom</code></td><td>Esborrar-la. No toca les dades.</td></tr>
+<tr><td><code>SHOW CREATE VIEW</code>, <code>information_schema.VIEWS</code></td><td>Veure la definició, si és actualitzable, el <code>CHECK OPTION</code> i el <code>SQL SECURITY</code>.</td></tr>
+<tr><td><code>SQL SECURITY DEFINER</code></td><td>La vista llegeix les taules amb els permisos del seu propietari: base per donar accés limitat.</td></tr>
+<tr><td>Vista actualitzable</td><td>Sense agregacions, <code>GROUP BY</code>, <code>DISTINCT</code>, <code>UNION</code> ni <code>TEMPTABLE</code>. Amb <code>JOIN</code>: només <code>UPDATE</code>/<code>INSERT</code> d'una taula; mai <code>DELETE</code>.</td></tr>
+<tr><td><code>WITH CHECK OPTION</code></td><td>Impedeix escriure files que la vista no mostraria (error 1369). Per defecte <code>CASCADED</code>.</td></tr>
+</tbody>
+</table></div>
+
+<div class="box ok"><b>Recorda</b>
+<ul>
+<li>Una vista és una consulta desada: no guarda dades i sempre mostra l'estat actual de les taules.</li>
+<li>Posa àlies a les columnes calculades i evita <code>SELECT *</code>: la llista de columnes queda congelada.</li>
+<li>Si desapareix una taula o una columna que la vista fa servir, la vista dona l'error 1356 en consultar-la.</li>
+<li>Vista + <code>GRANT SELECT</code> només sobre la vista = accés limitat a files i columnes.</li>
+<li>Per escriure a través d'una vista, fes-la d'una sola taula i posa-hi <code>WITH CHECK OPTION</code>.</li>
+</ul>
+</div>
+
+<p>Les vistes només consulten. A l'apartat següent veurem el primer objecte que <em>actua</em>: el trigger, que s'executa sol cada vegada que es modifica una taula.</p>
+
+<nav class="pager" id="pager" aria-label="Apartats del tema"></nav>
+</article>
+</div>
+
+<script src="../../hotel-sql/config.js"></script>
+<script>document.write('<script src="../../curs.js?v=' + Date.now() + '"><\/script>')</script>
+<script>document.write('<script src="../teoria.js?v=' + Date.now() + '"><\/script>')</script>
+</body>
+</html>

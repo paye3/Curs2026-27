@@ -1,0 +1,590 @@
+<!DOCTYPE html>
+<html lang="ca">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>1. Per què programar dins la base de dades · Tema 7 · Bases de dades</title>
+<meta name="robots" content="noindex">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<script>document.write('<link rel="stylesheet" href="../teoria.css?v=' + Date.now() + '">')</script>
+</head>
+<body data-apartat="u7" data-sub="teoria" data-element="per-que">
+<header class="top"><div class="in">
+  <div class="crumbs"><a href="../../">← Curs</a><span>Tema 7 · Programació de bases de dades relacionals</span><span>Apartat 1 de 8</span></div>
+  <h1>1. Per què programar dins la base de dades</h1>
+  <p class="lead">Fins ara la base de dades ha estat un magatzem: hi guardàvem dades i les consultàvem amb sentències SQL que escrivíem nosaltres o que enviava una aplicació. En aquest tema farem un pas més i hi desarem també <strong>codi</strong>: consultes amb nom, regles que s'executen soles i petits programes que el servidor executa quan algú els crida. Abans d'escriure'n cap, aquest apartat explica què guanyem i què arrisquem, i quines decisions convé prendre a la base de dades i quines a l'aplicació.</p>
+</div></header>
+
+<div class="wrap">
+<nav class="toc" id="toc" aria-label="Índex de l'apartat"></nav>
+<article>
+
+<section class="obj">
+  <h2>Objectius de l'apartat</h2>
+  <ul>
+    <li>Entendre la diferència entre fer servir SQL des d'una aplicació i desar codi dins del servidor de bases de dades.</li>
+    <li>Decidir quines regles s'han de garantir a la base de dades i quines és millor deixar a l'aplicació.</li>
+    <li>Conèixer els quatre objectes programables de MySQL (vista, trigger, procediment i funció), com s'executen i què retornen.</li>
+    <li>Saber consultar quins objectes programats té una base de dades amb <code>SHOW</code> i <code>information_schema</code>.</li>
+    <li>Valorar els avantatges i els inconvenients de posar lògica dins la base de dades.</li>
+  </ul>
+</section>
+
+<p>Tot el tema fa servir la base de dades <code>CadenaHotelera</code> del curs, amb MySQL 8.0. Els exemples s'han executat realment: els resultats que veuràs són els que dona el servidor. Com que crearem i esborrarem objectes, et convé treballar sobre una còpia que puguis restaurar quan vulguis (a l'apartat 6 del tema anterior vam veure com fer-ho amb <code>mysqldump</code> i <code>SOURCE</code>).</p>
+
+<div class="box nota"><b>La data d'«avui» a la base de dades</b>
+<p>Les dades de <code>CadenaHotelera</code> s'han generat com si avui fos el <strong>2 de desembre de 2026</strong>: hi ha reserves acabades (<code>check_out</code>) fins a aquesta data i reserves confirmades per al 2027. Quan un exemple fa servir <code>CURDATE()</code> o <code>NOW()</code>, el resultat dependrà del dia que l'executis. Ho indicarem cada vegada.</p>
+</div>
+
+<h2 id="s1-1">1.1 Què hi va a la base de dades i què a l'aplicació</h2>
+
+<h3>Un mateix conjunt de dades, moltes portes d'entrada</h3>
+
+<p>Pensa en com arriben les reserves a la cadena hotelera. La columna <code>canal_reserva</code> de la taula <code>Reserves</code> ho diu clar: n'hi ha que entren per la recepció (<code>directa</code>), per la web pròpia, per telèfon, per correu electrònic, per agències i per plataformes com Booking o Expedia.</p>
+
+<pre class="sql" data-t="SQL">SELECT canal_reserva, COUNT(*) AS reserves
+FROM Reserves
+GROUP BY canal_reserva
+ORDER BY reserves DESC;</pre>
+<pre class="out">+---------------+----------+
+| canal_reserva | reserves |
++---------------+----------+
+| web           |     1409 |
+| booking       |     1139 |
+| agencia       |      846 |
+| telefon       |      751 |
+| email         |      700 |
+| directa       |      638 |
+| expedia       |      396 |
++---------------+----------+</pre>
+
+<p>Cada canal és, en el fons, un programa diferent: el programa de recepció, la web, l'aplicació que importa les reserves de les agències, un script que algú executa a mà de tant en tant… Tots escriuen a les mateixes taules. Ara imagina una regla de negoci com aquesta:</p>
+
+<div class="box def"><b>Regla</b>
+<p>Una habitació no pot tenir dues reserves actives que s'encavalquin en el temps.</p>
+</div>
+
+<p>Si la regla només la comprova el programa de recepció, una reserva que arribi per la web, o un <code>INSERT</code> fet a mà des de Workbench, la pot saltar sense que ningú se n'adoni. I el dia que s'afegeixi un canal nou, algú haurà de recordar-se de programar-hi la comprovació. Quan la regla és a la base de dades, en canvi, <strong>s'aplica sempre, vingui d'on vingui la modificació</strong>. Aquesta és la idea central de tot el tema.</p>
+
+<figure>
+<div class="fbox">
+<svg viewBox="0 0 720 250" width="720" role="img" aria-label="Diversos programes (recepció, web, agències, scripts) escriuen a la mateixa base de dades. Les regles posades a la base de dades s'apliquen a tots.">
+<g class="svgtxt" font-size="14">
+<rect x="10" y="20" width="150" height="40" rx="8" style="fill:var(--skybg)"/><text x="85" y="45" text-anchor="middle">Recepció</text>
+<rect x="10" y="75" width="150" height="40" rx="8" style="fill:var(--skybg)"/><text x="85" y="100" text-anchor="middle">Web de reserves</text>
+<rect x="10" y="130" width="150" height="40" rx="8" style="fill:var(--skybg)"/><text x="85" y="155" text-anchor="middle">Importació agències</text>
+<rect x="10" y="185" width="150" height="40" rx="8" style="fill:var(--skybg)"/><text x="85" y="210" text-anchor="middle">Script o Workbench</text>
+<path d="M160 40 L330 110 M160 95 L330 118 M160 150 L330 130 M160 205 L330 140" style="stroke:var(--mute)" stroke-width="2" fill="none"/>
+<rect x="330" y="60" width="380" height="130" rx="12" fill="none" style="stroke:var(--gold)" stroke-width="3"/>
+<text x="520" y="85" text-anchor="middle" font-weight="700">Servidor MySQL · CadenaHotelera</text>
+<rect x="350" y="100" width="160" height="70" rx="8" style="fill:var(--goldbg)"/><text x="430" y="130" text-anchor="middle" font-size="13">Regles: restriccions,</text><text x="430" y="150" text-anchor="middle" font-size="13">triggers, procediments</text>
+<rect x="530" y="100" width="160" height="70" rx="8" style="fill:var(--greenbg)"/><text x="610" y="140" text-anchor="middle" font-size="13">Taules amb les dades</text>
+<path d="M510 135 H530" style="stroke:var(--mute)" stroke-width="2"/>
+</g>
+</svg>
+</div>
+<figcaption>Si la regla és al servidor, cap porta d'entrada no la pot saltar.</figcaption>
+</figure>
+
+<h3>Les dues capes i què decideix cadascuna</h3>
+
+<p>Una aplicació típica té, com a mínim, dues parts que poden prendre decisions sobre les dades:</p>
+
+<div class="cols">
+<div><h4>L'aplicació</h4>
+<p>Mostra pantalles, recull el que escriu l'usuari, l'avisa si s'ha equivocat, envia correus, cobra amb una passarel·la de pagament, parla amb altres serveis… Està pensada per a <strong>un</strong> tipus d'usuari concret i canvia sovint.</p></div>
+<div><h4>La base de dades</h4>
+<p>Guarda les dades i en garanteix la <strong>integritat</strong>: que siguin correctes i coherents entre elles. La comparteixen totes les aplicacions i normalment dura molt més que qualsevol d'elles.</p></div>
+</div>
+
+<p>No hi ha una línia única i universal que separi el que va a cada lloc, però sí un criteri que funciona molt bé a la pràctica:</p>
+
+<div class="box idea"><b>Criteri</b>
+<p>Si una regla ha de ser certa <strong>sempre</strong>, per a qualsevol programa i per a qualsevol persona que toqui les dades, ha d'estar a la base de dades. Si una regla depèn de la pantalla, de l'usuari o de serveis externs, o canvia sovint, és millor que estigui a l'aplicació.</p>
+</div>
+
+<p>Això no vol dir que l'aplicació no hagi de comprovar res. Al contrari: l'aplicació valida per <strong>ajudar</strong> l'usuari (marca el camp en vermell abans d'enviar el formulari) i la base de dades valida per <strong>protegir</strong> les dades (rebutja el que no és correcte, encara que l'aplicació tingui un error). Moltes regles estaran repetides a les dues capes, i és correcte que sigui així.</p>
+
+<h3>Primer, les eines declaratives</h3>
+
+<p>Abans de pensar en programar, recorda que MySQL ja té eines per garantir regles sense escriure cap línia de codi. Les has fet servir als temes anteriors:</p>
+
+<div class="tw"><table>
+<thead><tr><th>Eina</th><th>Què garanteix</th><th>Exemple a CadenaHotelera</th></tr></thead>
+<tbody>
+<tr><td><code>NOT NULL</code></td><td>Que una columna sempre té valor.</td><td>Tota reserva té <code>data_entrada</code> i <code>data_sortida</code>.</td></tr>
+<tr><td><code>PRIMARY KEY</code>, <code>UNIQUE</code></td><td>Que no hi ha valors repetits.</td><td>No hi pot haver dos clients amb el mateix <code>email</code> ni amb el mateix <code>dni_nif</code>.</td></tr>
+<tr><td><code>FOREIGN KEY</code></td><td>Que una referència apunta a una fila que existeix.</td><td>Una reserva sempre pertany a un client i a un hotel existents.</td></tr>
+<tr><td><code>ENUM</code>, tipus de dades</td><td>Que el valor és d'un domini concret.</td><td><code>estat</code> només pot ser <code>pendent</code>, <code>confirmada</code>, <code>check_in</code>…</td></tr>
+<tr><td><code>CHECK</code></td><td>Una condició sobre les columnes de la mateixa fila.</td><td><code>data_sortida &gt; data_entrada</code>.</td></tr>
+<tr><td>Columna generada</td><td>Un valor calculat a partir d'altres columnes de la fila.</td><td><code>nombre_nits</code> i <code>import_total</code> de <code>Reserves</code>.</td></tr>
+</tbody>
+</table></div>
+
+<p>Aquestes eines són <strong>declaratives</strong>: dius què ha de ser cert i el servidor s'encarrega de fer-ho complir. Són ràpides, no tenen errors de programació i qualsevol persona que miri l'estructura de la taula les veu. Per això la primera pregunta davant d'una regla sempre és: <em>es pot expressar amb una restricció?</em></p>
+
+<pre class="sql" data-t="SQL">ALTER TABLE Reserves
+  ADD CONSTRAINT chk_reserves_dates CHECK (data_sortida &gt; data_entrada);
+
+INSERT INTO Reserves (codi_client, codi_hotel, codi, data_entrada, data_sortida,
+                      nombre_adults, canal_reserva, import_habitacions)
+VALUES (927, 2, 'RES-PROVA-1', '2027-07-17', '2027-07-10', 2, 'web', 500);</pre>
+<pre class="err">ERROR 3819 (HY000): Check constraint 'chk_reserves_dates' is violated.</pre>
+
+<p>Però les restriccions tenen límits clars. Un <code>CHECK</code> només pot mirar <strong>la fila que s'està escrivint</strong> i no pot fer servir funcions que canviïn amb el temps:</p>
+
+<pre class="sql" data-t="SQL">ALTER TABLE Reserves ADD CONSTRAINT chk_prova CHECK (data_entrada &gt;= CURDATE());</pre>
+<pre class="err">ERROR 3814 (HY000): An expression of a check constraint 'chk_prova' contains disallowed function: curdate.</pre>
+
+<pre class="sql" data-t="SQL">ALTER TABLE Reserves_Habitacions
+  ADD CONSTRAINT chk_prova2 CHECK (NOT EXISTS (SELECT 1 FROM Reserves));</pre>
+<pre class="err">ERROR 3815 (HY000): An expression of a check constraint 'chk_prova2' contains disallowed function.</pre>
+
+<p>La regla de les reserves encavalcades necessita mirar <strong>altres files</strong> (les altres reserves de la mateixa habitació). Cap restricció declarativa de MySQL no ho pot fer. Aquí és on comença la programació: un <em>trigger</em> sí que pot consultar altres files abans d'acceptar una inserció. Ho farem a l'apartat 7.</p>
+
+<div class="box compte"><b>L'ordre importa</b>
+<p>No facis amb codi el que pots fer amb una restricció. Un trigger que comprova que <code>data_sortida &gt; data_entrada</code> funciona, però és més lent, s'ha de mantenir i pot tenir errors. Un <code>CHECK</code> fa el mateix en una línia. Reserva la programació per a les regles que les restriccions no poden expressar.</p>
+</div>
+
+<h3>Una classificació pràctica</h3>
+
+<p>La taula següent recull regles i tasques reals de la cadena i el lloc on convé posar-les. Fixa't que la columna «per què» sempre respon a la mateixa pregunta: <em>ha de ser cert per a tothom, sempre?</em></p>
+
+<div class="tw"><table>
+<thead><tr><th>Regla o tasca</th><th>On</th><th>Per què</th></tr></thead>
+<tbody>
+<tr><td>La data de sortida és posterior a la d'entrada.</td><td><code>CHECK</code></td><td>Només depèn de la fila. Ha de ser sempre cert.</td></tr>
+<tr><td>Una habitació no té reserves encavalcades.</td><td>Trigger</td><td>Ha de ser sempre cert i depèn d'altres files.</td></tr>
+<tr><td>Cada canvi d'estat d'una reserva queda registrat a <code>Auditoria</code>.</td><td>Trigger</td><td>Ha de passar sempre, també quan algú modifica a mà.</td></tr>
+<tr><td>Fer una reserva: comprovar el client, calcular l'import, inserir a dues taules.</td><td>Procediment (o transacció a l'aplicació)</td><td>Són diversos passos que han d'anar junts. Si es fa sempre igual, val la pena tenir-lo al servidor.</td></tr>
+<tr><td>Calcular l'import d'una estada a partir del preu i les nits.</td><td>Funció</td><td>És un càlcul reutilitzable dins de consultes.</td></tr>
+<tr><td>Llistat d'empleats per a recepció, sense salaris.</td><td>Vista + permisos</td><td>Amaga columnes a un grup d'usuaris.</td></tr>
+<tr><td>Enviar un correu de confirmació al client.</td><td>Aplicació</td><td>Depèn d'un servei extern. La base de dades no ha d'enviar correus.</td></tr>
+<tr><td>Mostrar un missatge «Aquest camp és obligatori» en vermell.</td><td>Aplicació</td><td>És interfície d'usuari.</td></tr>
+<tr><td>Aplicar un descompte especial només als clients que entren per l'app mòbil aquest mes.</td><td>Aplicació</td><td>Regla comercial d'un sol canal, que canviarà aviat.</td></tr>
+<tr><td>Cancel·lar cada nit les reserves pendents de fa més d'una setmana.</td><td>Esdeveniment programat (o tasca del sistema)</td><td>Feina periòdica sobre les dades, sense usuari.</td></tr>
+</tbody>
+</table></div>
+
+<div class="box nota"><b>Dues escoles</b>
+<p>Hi ha equips que posen gairebé tota la lògica a la base de dades (molt habitual en entorns Oracle i en aplicacions de gestió antigues) i equips que hi posen el mínim possible i ho fan tot a l'aplicació (habitual en aplicacions web modernes amb un ORM). Totes dues opcions funcionen si es fan amb criteri. El que no funciona és barrejar-les sense ordre: una regla mig a l'aplicació i mig en un trigger que ningú no recorda és la font d'errors més difícils de trobar.</p>
+</div>
+
+<h2 id="s1-2">1.2 Visió general: vista, trigger, procediment i funció</h2>
+
+<p>MySQL permet desar dins de cada base de dades quatre tipus d'objectes amb codi, a més de les taules. Tots es creen amb una sentència <code>CREATE</code>, es desen al diccionari de dades del servidor i pertanyen a una base de dades concreta, com les taules. També n'hi ha un cinquè, l'esdeveniment programat, que veurem a l'apartat 6.</p>
+
+<div class="tw"><table>
+<thead><tr><th>Objecte</th><th>Què és</th><th>Com s'executa</th><th>Què retorna</th></tr></thead>
+<tbody>
+<tr><td><dfn>Vista</dfn></td><td>Una consulta <code>SELECT</code> desada amb un nom.</td><td>Quan la fas servir en un <code>FROM</code>, com si fos una taula.</td><td>Files, com una taula.</td></tr>
+<tr><td><dfn>Trigger</dfn></td><td>Codi associat a una taula i a un esdeveniment (<code>INSERT</code>, <code>UPDATE</code> o <code>DELETE</code>).</td><td>Sol, automàticament, per a cada fila afectada. Ningú no el crida.</td><td>Res. Pot modificar la fila o aturar l'operació.</td></tr>
+<tr><td><dfn>Procediment emmagatzemat</dfn></td><td>Un programa amb nom, paràmetres, variables, condicions i bucles.</td><td>Quan algú el crida amb <code>CALL</code>.</td><td>Res directament. Pot tornar valors amb paràmetres <code>OUT</code> i mostrar resultats amb <code>SELECT</code>.</td></tr>
+<tr><td><dfn>Funció emmagatzemada</dfn></td><td>Un programa que calcula i retorna un únic valor.</td><td>Dins d'una expressió: <code>SELECT</code>, <code>WHERE</code>, <code>SET</code>…</td><td>Exactament un valor.</td></tr>
+</tbody>
+</table></div>
+
+<p>Vegem-ne un exemple molt curt de cadascun. No et preocupis encara per la sintaxi: cada objecte té un apartat sencer més endavant.</p>
+
+<h3>Una vista</h3>
+
+<p>Una vista dona nom a una consulta. Aquí, «els hotels que estan en funcionament»:</p>
+
+<pre class="sql" data-t="SQL">CREATE OR REPLACE VIEW v_hotels_actius AS
+SELECT codi_hotel, nom, ciutat, categoria
+FROM Hotels
+WHERE estat = 'actiu';
+
+SELECT * FROM v_hotels_actius WHERE ciutat = 'Sóller';</pre>
+<pre class="out">+------------+-----------------------------+---------+-----------+
+| codi_hotel | nom                         | ciutat  | categoria |
++------------+-----------------------------+---------+-----------+
+|         18 | Tramuntana Centre històric  | Sóller  |         5 |
+|         19 | Mirador Port de Sóller      | Sóller  |         5 |
++------------+-----------------------------+---------+-----------+</pre>
+
+<p>La vista no copia cap dada: cada vegada que la consultes, MySQL executa el <code>SELECT</code> que hi has desat. Ho veurem a l'apartat 2.</p>
+
+<h3>Una funció</h3>
+
+<p>Una funció rep valors, fa un càlcul i en retorna un. Es pot fer servir allà on aniria una funció de MySQL com <code>ROUND</code> o <code>DATEDIFF</code>:</p>
+
+<pre class="sql" data-t="SQL">DELIMITER //
+CREATE FUNCTION nits_entre(entrada DATE, sortida DATE) RETURNS INT
+DETERMINISTIC NO SQL
+BEGIN
+  RETURN DATEDIFF(sortida, entrada);
+END //
+DELIMITER ;
+
+SELECT nits_entre('2027-07-10', '2027-07-17') AS nits;</pre>
+<pre class="out">+------+
+| nits |
++------+
+|    7 |
++------+</pre>
+
+<p>La línia <code>DELIMITER //</code> canvia temporalment el caràcter que indica al client «aquí s'acaba la sentència». Sense això, el client enviaria el codi al servidor en arribar al primer <code>;</code> de dins del <code>BEGIN … END</code>. En parlarem amb detall a l'apartat 3.5.</p>
+
+<h3>Un procediment</h3>
+
+<p>Un procediment és un programa que s'executa amb <code>CALL</code>. Aquest, molt simple, mostra les reserves d'un client:</p>
+
+<pre class="sql" data-t="SQL">DELIMITER //
+CREATE PROCEDURE reserves_client(IN p_client INT)
+BEGIN
+  SELECT codi, data_entrada, data_sortida, estat
+  FROM Reserves
+  WHERE codi_client = p_client
+  ORDER BY data_entrada;
+END //
+DELIMITER ;
+
+CALL reserves_client(927);</pre>
+<pre class="out">+-----------------+--------------+--------------+------------+
+| codi            | data_entrada | data_sortida | estat      |
++-----------------+--------------+--------------+------------+
+| RES-2025-000205 | 2025-02-26   | 2025-02-28   | check_out  |
+| RES-2025-000826 | 2025-06-02   | 2025-06-03   | check_out  |
+| RES-2026-000274 | 2026-03-02   | 2026-03-03   | check_out  |
+| RES-2026-000381 | 2026-03-11   | 2026-03-14   | check_out  |
+| RES-2026-000844 | 2026-05-06   | 2026-05-08   | check_out  |
+| RES-2026-000918 | 2026-05-12   | 2026-05-13   | check_out  |
+| RES-2026-001840 | 2026-09-03   | 2026-09-07   | check_out  |
+| RES-2026-001978 | 2026-09-23   | 2026-09-26   | check_out  |
+| RES-2026-002571 | 2027-03-22   | 2027-03-24   | confirmada |
++-----------------+--------------+--------------+------------+</pre>
+
+<p>Fins aquí, el procediment no fa res que no pugui fer una consulta. La seva força apareix quan hi posem diversos passos, comprovacions i transaccions (apartat 4).</p>
+
+<h3>Un trigger</h3>
+
+<p>Un trigger no es crida: s'executa sol. Aquest s'executa abans de cada <code>INSERT</code> a <code>Reserves</code> i atura l'operació si les dates no tenen sentit:</p>
+
+<pre class="sql" data-t="SQL">DELIMITER //
+CREATE TRIGGER trg_reserves_dates BEFORE INSERT ON Reserves
+FOR EACH ROW
+BEGIN
+  IF NEW.data_sortida &lt;= NEW.data_entrada THEN
+    SIGNAL SQLSTATE '45000'
+      SET MESSAGE_TEXT = 'La data de sortida ha de ser posterior a la d''entrada';
+  END IF;
+END //
+DELIMITER ;
+
+INSERT INTO Reserves (codi_client, codi_hotel, codi, data_entrada, data_sortida,
+                      nombre_adults, canal_reserva, import_habitacions)
+VALUES (927, 2, 'RES-PROVA-1', '2027-07-17', '2027-07-10', 2, 'web', 500);</pre>
+<pre class="err">ERROR 1644 (45000): La data de sortida ha de ser posterior a la d'entrada</pre>
+
+<p>Fixa't que el missatge d'error l'hem escrit nosaltres, en català. Ja has vist que aquesta regla concreta es pot fer millor amb un <code>CHECK</code>; aquí la fem amb un trigger només per veure com funciona. A l'apartat 3 en farem de més útils.</p>
+
+<div class="box idea"><b>Com distingir-los d'un cop d'ull</b>
+<ul>
+<li>Si el fas servir dins d'un <code>FROM</code>, és una <strong>vista</strong>.</li>
+<li>Si el fas servir dins d'una expressió i et dona un valor, és una <strong>funció</strong>.</li>
+<li>Si l'executes amb <code>CALL</code>, és un <strong>procediment</strong>.</li>
+<li>Si no l'executa ningú i s'activa en modificar una taula, és un <strong>trigger</strong>.</li>
+</ul>
+</div>
+
+<h3>Com es veuen els objectes que té una base de dades</h3>
+
+<p>Els objectes programats no apareixen amb un simple <code>SHOW TABLES</code> (tret de les vistes, que sí que hi surten perquè es comporten com taules). Cada tipus té la seva ordre i, a més, totes les dades són a les taules de <code>information_schema</code>:</p>
+
+<div class="tw"><table>
+<thead><tr><th>Objecte</th><th>Ordre <code>SHOW</code></th><th>Taula de <code>information_schema</code></th></tr></thead>
+<tbody>
+<tr><td>Vistes</td><td><code>SHOW FULL TABLES WHERE Table_type = 'VIEW'</code></td><td><code>VIEWS</code> (i <code>TABLES</code> amb <code>TABLE_TYPE = 'VIEW'</code>)</td></tr>
+<tr><td>Triggers</td><td><code>SHOW TRIGGERS</code></td><td><code>TRIGGERS</code></td></tr>
+<tr><td>Procediments</td><td><code>SHOW PROCEDURE STATUS WHERE Db = '...'</code></td><td><code>ROUTINES</code> amb <code>ROUTINE_TYPE = 'PROCEDURE'</code></td></tr>
+<tr><td>Funcions</td><td><code>SHOW FUNCTION STATUS WHERE Db = '...'</code></td><td><code>ROUTINES</code> amb <code>ROUTINE_TYPE = 'FUNCTION'</code></td></tr>
+<tr><td>Esdeveniments</td><td><code>SHOW EVENTS</code></td><td><code>EVENTS</code></td></tr>
+</tbody>
+</table></div>
+
+<p>Després de crear els quatre exemples anteriors:</p>
+
+<pre class="sql" data-t="SQL">SELECT routine_name, routine_type, data_type
+FROM information_schema.routines
+WHERE routine_schema = 'CadenaHotelera';
+
+SELECT trigger_name, action_timing, event_manipulation, event_object_table
+FROM information_schema.triggers
+WHERE trigger_schema = 'CadenaHotelera';</pre>
+<pre class="out">+-----------------+--------------+-----------+
+| ROUTINE_NAME    | ROUTINE_TYPE | DATA_TYPE |
++-----------------+--------------+-----------+
+| nits_entre      | FUNCTION     | int       |
+| reserves_client | PROCEDURE    |           |
++-----------------+--------------+-----------+
++--------------------+---------------+--------------------+--------------------+
+| TRIGGER_NAME       | ACTION_TIMING | EVENT_MANIPULATION | EVENT_OBJECT_TABLE |
++--------------------+---------------+--------------------+--------------------+
+| trg_reserves_dates | BEFORE        | INSERT             | Reserves           |
++--------------------+---------------+--------------------+--------------------+</pre>
+
+<p>Els procediments i les funcions s'anomenen conjuntament <dfn>rutines</dfn> (<em>stored routines</em>), i per això comparteixen la taula <code>ROUTINES</code>. Una funció té un tipus de dades de retorn (<code>DATA_TYPE</code>); un procediment, no.</p>
+
+<pre class="sql" data-t="SQL">SHOW FUNCTION STATUS WHERE Db = 'CadenaHotelera'\G</pre>
+<pre class="out">*************************** 1. row ***************************
+                  Db: CadenaHotelera
+                Name: nits_entre
+                Type: FUNCTION
+             Definer: root@localhost
+            Modified: 2026-12-29 10:40:57
+             Created: 2026-12-29 10:40:57
+       Security_type: DEFINER
+             Comment:
+character_set_client: utf8mb4
+collation_connection: utf8mb4_0900_ai_ci
+  Database Collation: utf8mb4_0900_ai_ci</pre>
+
+<p>Hi ha dos camps que tornaran a sortir sovint: <code>Definer</code>, l'usuari que consta com a «propietari» de l'objecte, i <code>Security_type</code>, que diu amb els permisos de qui s'executa (del propietari, <code>DEFINER</code>, o de qui el crida, <code>INVOKER</code>). Ho explicarem en parlar de vistes i permisos.</p>
+
+<div class="box nota"><b>A MySQL Workbench</b>
+<p>Al navegador d'esquemes (panell <em>Schemas</em>), cada base de dades té les carpetes <em>Tables</em>, <em>Views</em>, <em>Stored Procedures</em> i <em>Functions</em>. Els triggers són dins de cada taula: fes clic amb el botó dret sobre la taula, tria <em>Alter Table…</em> i obre la pestanya <em>Triggers</em>. Si fas clic dret sobre <em>Stored Procedures</em> → <em>Create Stored Procedure…</em>, Workbench obre un editor amb la plantilla i hi posa ell mateix el <code>DELIMITER</code>.</p>
+</div>
+
+<h3>Per esborrar els exemples</h3>
+
+<pre class="sql" data-t="SQL">DROP VIEW IF EXISTS v_hotels_actius;
+DROP FUNCTION IF EXISTS nits_entre;
+DROP PROCEDURE IF EXISTS reserves_client;
+DROP TRIGGER IF EXISTS trg_reserves_dates;
+ALTER TABLE Reserves DROP CHECK chk_reserves_dates;</pre>
+
+<p>Esborra'ls si has seguit els exemples: als apartats següents en tornarem a crear de semblants i, sobretot, el trigger de dates continuaria actiu i afectaria les teves proves.</p>
+
+<div class="box compte"><b>Els triggers són invisibles</b>
+<p>Si deixes oblidat un trigger en una taula, continuarà actuant en cada <code>INSERT</code>, <code>UPDATE</code> o <code>DELETE</code>, i pot ser que no te'n recordis quan una inserció falli amb un missatge que no entens. Quan una operació fa una cosa estranya, una de les primeres comprovacions és <code>SHOW TRIGGERS LIKE 'NomTaula';</code>.</p>
+</div>
+
+<div class="test" data-k="q">
+<p class="q">Quin dels quatre objectes s'executa automàticament, sense que ningú el cridi, quan es modifica una taula?</p>
+<ol class="op">
+<li>El procediment, que s'executa amb una crida</li>
+<li>La funció, que es fa servir dins d'una expressió SQL</li>
+<li>El trigger, associat a la taula i a una operació</li>
+<li>La vista, que es consulta dins d'un FROM</li>
+</ol>
+<div class="exp"><p>El trigger està lligat a una taula i a un esdeveniment (<code>INSERT</code>, <code>UPDATE</code> o <code>DELETE</code>) i s'executa sol per a cada fila afectada. Els procediments es criden amb <code>CALL</code>, les funcions s'avaluen dins d'expressions i les vistes es consulten com si fossin taules.</p></div>
+</div>
+
+<h2 id="s1-3">1.3 Avantatges i inconvenients</h2>
+
+<p>Programar dins la base de dades és una eina potent, però no és gratuïta. Vegem-ne els arguments a favor i en contra, sempre amb exemples de la cadena.</p>
+
+<h3>Avantatges</h3>
+
+<h4>Les regles s'apliquen sempre</h4>
+<p>És l'argument de l'apartat 1.1. Un trigger que audita els canvis de <code>Reserves</code> enregistra també el canvi que fa un tècnic des de Workbench a les tres de la matinada. Una validació a l'aplicació, no.</p>
+
+<h4>Un sol lloc per a cada regla</h4>
+<p>Si la fórmula de l'import d'una estada és en una funció <code>import_estada()</code>, la web, la recepció i els informes la criden i obtenen el mateix resultat. Si cada programa la calcula pel seu compte, tard o d'hora algú arrodonirà d'una altra manera i els totals no quadraran.</p>
+
+<h4>Seguretat més fina</h4>
+<p>Pots donar a un usuari permís per consultar una vista sense donar-li accés a la taula de base, o permís per executar un procediment que modifica dades sense permetre-li fer <code>UPDATE</code> directament. Així, l'usuari de la recepció pot fer reserves <em>només</em> a través del procediment que comprova totes les regles. Ho veurem amb exemples reals als apartats 2.3 i 4.</p>
+
+<h4>Menys viatges per la xarxa</h4>
+<p>Fer una reserva pot voler dir llegir el client, llegir l'habitació, comprovar disponibilitat, calcular l'import i fer dos <code>INSERT</code>. Des de l'aplicació són sis anades i tornades al servidor; amb un procediment, una sola crida. Quan l'aplicació i la base de dades són en màquines diferents (o en centres de dades diferents), la diferència es nota.</p>
+
+<h4>Les dades i les seves regles viatgen juntes</h4>
+<p>Una còpia feta amb <code>mysqldump --routines</code> conté les taules, les dades, les vistes, els triggers i les rutines. Qui restauri la base de dades rep també les regles (apartat 7.7).</p>
+
+<h3>Inconvenients</h3>
+
+<h4>Portabilitat</h4>
+<p>El llenguatge per programar rutines no és igual a tots els sistemes gestors. MySQL fa servir una variant de l'estàndard SQL/PSM; Oracle té PL/SQL; PostgreSQL, PL/pgSQL; SQL Server, Transact-SQL. Les idees són les mateixes, però la sintaxi canvia prou perquè no puguis copiar un procediment d'un sistema a un altre.</p>
+
+<div class="tw"><table>
+<thead><tr><th>Sistema</th><th>Llenguatge de rutines</th><th>Declaració d'una variable local</th></tr></thead>
+<tbody>
+<tr><td>MySQL / MariaDB</td><td>SQL/PSM (variant de MySQL)</td><td><code>DECLARE v_total DECIMAL(10,2);</code></td></tr>
+<tr><td>Oracle</td><td>PL/SQL</td><td><code>v_total NUMBER(10,2);</code> dins de <code>DECLARE</code></td></tr>
+<tr><td>PostgreSQL</td><td>PL/pgSQL (i d'altres)</td><td><code>v_total numeric(10,2);</code> dins de <code>DECLARE</code></td></tr>
+<tr><td>SQL Server</td><td>Transact-SQL</td><td><code>DECLARE @total DECIMAL(10,2);</code></td></tr>
+</tbody>
+</table></div>
+
+<p>Si una empresa vol canviar de sistema gestor, les taules i les consultes es migren amb relativa facilitat; els procediments i els triggers s'han de reescriure.</p>
+
+<h4>Depurar és més difícil</h4>
+<p>No hi ha un depurador com el d'un IDE de Java o de JavaScript. Per saber què passa dins d'un procediment, sovint cal afegir <code>SELECT</code> de prova o desar valors en una taula temporal. Els missatges d'error indiquen la sentència que ha fallat, però no sempre la línia.</p>
+
+<h4>Lògica «amagada»</h4>
+<p>Un programador que llegeix el codi de l'aplicació veu un <code>INSERT INTO Reserves</code> i no sap que, en executar-lo, un trigger escriurà a <code>Auditoria</code>, un altre recalcularà un import i un tercer pot rebutjar la fila. Si ningú no ho ha documentat, això provoca sorpreses. Els triggers, en especial, s'han de fer servir amb mesura (apartat 3.8).</p>
+
+<h4>Control de versions i desplegament</h4>
+<p>El codi de l'aplicació és en fitxers, dins d'un repositori com Git, amb historial de canvis. Els procediments viuen dins del servidor: si algú en modifica un directament des de Workbench, el canvi no queda enregistrat enlloc. La solució és tractar el codi de la base de dades com qualsevol altre codi: cada objecte en un fitxer <code>.sql</code> dins del repositori, i els canvis s'apliquen al servidor executant aquests fitxers.</p>
+
+<h4>Més feina per al servidor</h4>
+<p>Cada càlcul que fas dins la base de dades consumeix CPU del servidor, que és compartit per tots els usuaris. Les aplicacions es poden replicar fàcilment en més màquines; el servidor de bases de dades, no tant. Un procediment que fa bucles pesats o una funció lenta cridada per a cada fila d'una consulta gran poden alentir tothom.</p>
+
+<div class="tw"><table>
+<thead><tr><th>A favor</th><th>En contra</th></tr></thead>
+<tbody>
+<tr><td>Les regles s'apliquen a totes les aplicacions i a tots els usuaris.</td><td>Codi poc portable entre sistemes gestors.</td></tr>
+<tr><td>Cada regla o càlcul és en un sol lloc.</td><td>Depuració i proves més difícils.</td></tr>
+<tr><td>Permisos més fins: vistes i rutines com a única porta d'entrada.</td><td>Comportaments «amagats», sobretot amb triggers.</td></tr>
+<tr><td>Menys viatges per la xarxa en operacions de diversos passos.</td><td>Cal disciplina per tenir el codi sota control de versions.</td></tr>
+<tr><td>Les regles viatgen amb les dades a les còpies.</td><td>Més càrrega al servidor, que és un recurs compartit.</td></tr>
+</tbody>
+</table></div>
+
+<h3>Algunes recomanacions per començar bé</h3>
+
+<ol class="passos">
+<li><strong>Primer, restriccions.</strong> <code>NOT NULL</code>, <code>UNIQUE</code>, claus foranes, <code>CHECK</code> i columnes generades abans que qualsevol línia de codi.</li>
+<li><strong>Noms que diguin què són.</strong> En aquest tema farem servir prefixos: <code>v_</code> per a vistes, <code>trg_</code> per a triggers i <code>p_</code> per als paràmetres. Les funcions i els procediments tindran noms que expliquin l'acció: <code>fer_reserva</code>, <code>import_estada</code>.</li>
+<li><strong>Un fitxer per objecte, o un fitxer per tema.</strong> Desa sempre el <code>CREATE</code> en un fitxer abans d'executar-lo. Si l'has de canviar, canvia el fitxer i torna'l a executar.</li>
+<li><strong>Comentaris.</strong> Explica a dalt de cada objecte què fa i per què. MySQL admet comentaris <code>--</code> i <code>/* */</code> dins del codi, i la clàusula <code>COMMENT</code> en rutines i esdeveniments.</li>
+<li><strong>Triggers curts.</strong> Un trigger ha de fer una cosa petita i previsible. Si necessites molta lògica, posa-la en un procediment i crida'l des del trigger o des de l'aplicació.</li>
+<li><strong>Prova també els casos que han de fallar.</strong> Un trigger que valida només està ben provat quan has vist que rebutja el que ha de rebutjar (apartat 7.6).</li>
+</ol>
+
+<div class="test" data-k="j">
+<p class="q">Per què cap restricció <code>CHECK</code> no pot impedir que una habitació tingui dues reserves encavalcades?</p>
+<ol class="op">
+<li>Perquè un CHECK només pot mirar la fila que s'escriu</li>
+<li>Perquè un CHECK no pot comparar mai dues dates</li>
+<li>Perquè MySQL no avalua mai els CHECK quan es fa un INSERT</li>
+<li>Perquè un CHECK només admet columnes numèriques</li>
+</ol>
+<div class="exp"><p>Una restricció <code>CHECK</code> avalua una condició sobre les columnes de la fila que s'està inserint o modificant. Per saber si hi ha encavalcaments cal consultar altres files de la taula, i MySQL no permet subconsultes dins d'un <code>CHECK</code> (error 3815). Per això cal un trigger.</p></div>
+</div>
+
+<div class="test" data-k="19">
+<p class="q">L'aplicació web ja comprova que el correu del client té una arrova abans d'enviar el formulari. Té sentit comprovar-ho també a la base de dades?</p>
+<ol class="op">
+<li>No: dues comprovacions de la mateixa regla sempre fan nosa</li>
+<li>No: la base de dades no pot comprovar textos, només valors numèrics</li>
+<li>Sí, però només si l'aplicació web està feta en Java o PHP</li>
+<li>Sí: altres programes o persones també poden escriure a la taula</li>
+</ol>
+<div class="exp"><p>L'aplicació valida per ajudar l'usuari; la base de dades valida per protegir les dades. Una importació, un script o un altre programa poden escriure a <code>Clients</code> sense passar pel formulari web. Repetir una regla important a les dues capes és correcte.</p></div>
+</div>
+
+<div class="test" data-tipus="practica" data-k="q">
+<p class="q">La direcció vol que, cada vegada que una reserva canviï d'estat, quedi constància a la taula <code>Auditoria</code>, encara que el canvi el faci un tècnic des de Workbench. On ho posaries?</p>
+<ol class="op">
+<li>En el codi de l'aplicació de recepció, just després de fer l'UPDATE</li>
+<li>En un trigger de la taula Reserves que s'executi en cada UPDATE</li>
+<li>En una vista que mostri les reserves amb el seu estat actual</li>
+<li>En una funció que retorni l'estat que té cada reserva ara</li>
+</ol>
+<div class="exp"><p>Només un trigger s'executa per a tota modificació de la taula, la faci qui la faci. El codi de l'aplicació no veu els canvis fets des d'altres programes, i una vista o una funció només consulten: no s'executen soles quan canvien les dades.</p></div>
+</div>
+
+<div class="test" data-k="12">
+<p class="q">Quin d'aquests és un inconvenient real de posar molta lògica en procediments i triggers?</p>
+<ol class="op">
+<li>Les dades deixen de poder-se consultar amb SELECT normals</li>
+<li>Les taules ja no poden tenir claus primàries ni foranes</li>
+<li>El codi és difícil de portar a un altre sistema gestor</li>
+<li>Cada procediment ocupa una connexió del servidor per sempre</li>
+</ol>
+<div class="exp"><p>Cada sistema gestor té el seu llenguatge de rutines (SQL/PSM a MySQL, PL/SQL a Oracle, PL/pgSQL a PostgreSQL, T-SQL a SQL Server). Si es canvia de sistema, cal reescriure-les. Les altres opcions són falses: les taules continuen funcionant igual.</p></div>
+</div>
+
+<h3>Què necessites per seguir el tema</h3>
+
+<p>A partir de l'apartat 2 escriurem molt codi. Et convé tenir clar com executar-lo:</p>
+
+<ul>
+<li><strong>Client <code>mysql</code> (terminal).</strong> Pots escriure les sentències a mà o, millor, desar-les en un fitxer i executar-lo amb <code>SOURCE fitxer.sql</code> o <code>mysql CadenaHotelera &lt; fitxer.sql</code>. Al client, <code>DELIMITER</code> és imprescindible per crear triggers i rutines de més d'una instrucció.</li>
+<li><strong>MySQL Workbench.</strong> A l'editor SQL, <code>DELIMITER</code> també funciona. Executa l'script sencer amb el llamp gran (<em>Execute all</em>) i no amb el llamp del cursor, que només envia la sentència on és el cursor.</li>
+<li><strong>Usuari amb permisos.</strong> Per crear rutines cal el privilegi <code>CREATE ROUTINE</code>; per crear triggers, <code>TRIGGER</code>; per crear vistes, <code>CREATE VIEW</code>. Si treballes amb l'usuari del curs sobre la teva base de dades, ja els tens.</li>
+</ul>
+
+<div class="box compte"><b>Si el servidor té el registre binari activat</b>
+<p>A molts servidors MySQL 8 hi ha activat el <em>registre binari</em> (<code>log_bin</code>), que es fa servir per a la replicació i les còpies. En aquest cas, MySQL exigeix que cada funció declari si és <code>DETERMINISTIC</code>, si no fa servir SQL (<code>NO SQL</code>) o si només en llegeix (<code>READS SQL DATA</code>). Si no ho fas, dona l'error 1418. Ho explicarem a l'apartat 5; de moment, quan vegis aquestes paraules en una funció, ja saps per què hi són.</p>
+</div>
+
+<h3>Un recorregut pel tema</h3>
+
+<p>Els apartats següents van de menys a més:</p>
+
+<div class="tw"><table>
+<thead><tr><th>Apartat</th><th>Què hi aprendràs</th></tr></thead>
+<tbody>
+<tr><td>2. Vistes</td><td>Desar consultes amb nom, simplificar <code>JOIN</code>, amagar columnes, donar permisos i saber quan una vista es pot modificar.</td></tr>
+<tr><td>3. Triggers</td><td>Executar codi en inserir, modificar o esborrar; <code>OLD</code> i <code>NEW</code>; <code>BEFORE</code> i <code>AFTER</code>; validar amb <code>SIGNAL</code>; auditar.</td></tr>
+<tr><td>4. Procediments</td><td>Paràmetres, variables, condicionals, bucles, transaccions i gestió d'errors.</td></tr>
+<tr><td>5. Funcions</td><td>Funcions pròpies dins de consultes; <code>DETERMINISTIC</code>; quan triar funció o procediment.</td></tr>
+<tr><td>6. Ampliació</td><td>Cursors per recórrer resultats fila a fila i esdeveniments programats.</td></tr>
+<tr><td>7. Pràctica resolta</td><td>Una solució completa per a la cadena: vista d'ocupació, triggers contra encavalcaments i d'auditoria, procediment de reserva, funció d'import i proves.</td></tr>
+<tr><td>8. Repàs</td><td>Taula comparativa i exercicis de consolidació.</td></tr>
+</tbody>
+</table></div>
+
+<div class="test" data-k="20">
+<p class="q">Amb quina consulta pots veure tots els procediments i les funcions de <code>CadenaHotelera</code> alhora?</p>
+<ol class="op">
+<li><code>SHOW TABLES FROM CadenaHotelera WHERE Table_type = 'ROUTINE'</code></li>
+<li><code>SELECT routine_name, routine_type FROM information_schema.routines WHERE routine_schema = 'CadenaHotelera'</code></li>
+<li><code>SELECT * FROM information_schema.triggers WHERE trigger_schema = 'CadenaHotelera'</code></li>
+<li><code>SELECT routine_name, routine_type FROM information_schema.tables WHERE table_schema = 'CadenaHotelera' AND table_type = 'ROUTINE'</code></li>
+</ol>
+<div class="exp"><p>Procediments i funcions són <em>rutines</em> i comparteixen la taula <code>information_schema.ROUTINES</code>; la columna <code>ROUTINE_TYPE</code> diu de quin tipus és cadascuna. <code>SHOW TABLES</code> no mostra rutines i la taula <code>TRIGGERS</code> només conté triggers.</p></div>
+</div>
+
+<div class="test" data-tipus="practica" data-k="1h">
+<p class="q">La cadena vol cancel·lar automàticament, cada matinada, les reserves que fa més d'una setmana que estan en estat <code>pendent</code>. Quin objecte encaixa millor?</p>
+<ol class="op">
+<li>Un trigger BEFORE INSERT a la taula de les reserves</li>
+<li>Una vista amb les reserves pendents de fa una setmana</li>
+<li>Una funció que retorni si una reserva està pendent</li>
+<li>Un esdeveniment programat que s'executi cada dia</li>
+</ol>
+<div class="exp"><p>Una tasca periòdica sense usuari és feina d'un esdeveniment programat (<code>CREATE EVENT … ON SCHEDULE EVERY 1 DAY</code>, apartat 6.2). Un trigger només s'executa quan algú modifica la taula, i una vista o una funció no modifiquen res.</p></div>
+</div>
+
+<div class="test" data-k="21">
+<p class="q">Què indica el camp <code>Security_type</code> d'una rutina quan val <code>DEFINER</code>?</p>
+<ol class="op">
+<li>Que s'executa amb els permisos de l'usuari que la va definir</li>
+<li>Que només la pot executar l'usuari que la va crear al servidor</li>
+<li>Que la rutina està xifrada i ningú no en pot veure el codi</li>
+<li>Que la rutina s'ha creat amb l'usuari root del servidor</li>
+</ol>
+<div class="exp"><p>Amb <code>SQL SECURITY DEFINER</code> (el valor per defecte), la rutina s'executa amb els privilegis del seu propietari, no amb els de qui la crida. Això permet donar a un usuari el permís d'executar-la sense donar-li permisos sobre les taules. Ho aprofitarem als apartats 2 i 4.</p></div>
+</div>
+
+<h2 id="s1-resum">Resum de l'apartat</h2>
+
+<div class="tw"><table>
+<thead><tr><th>Concepte</th><th>Idea clau</th></tr></thead>
+<tbody>
+<tr><td>Integritat a la base de dades</td><td>El que ha de ser cert sempre, per a tothom, va al servidor. La interfície, els serveis externs i les regles d'un sol canal, a l'aplicació.</td></tr>
+<tr><td>Restriccions abans que codi</td><td><code>NOT NULL</code>, <code>UNIQUE</code>, claus foranes, <code>CHECK</code>, columnes generades. El codi, per al que elles no poden fer.</td></tr>
+<tr><td>Límit del <code>CHECK</code></td><td>Només mira la fila actual; ni subconsultes ni funcions com <code>CURDATE()</code>.</td></tr>
+<tr><td>Vista</td><td>Consulta amb nom; es fa servir en un <code>FROM</code>.</td></tr>
+<tr><td>Trigger</td><td>S'executa sol en <code>INSERT</code>, <code>UPDATE</code> o <code>DELETE</code> d'una taula.</td></tr>
+<tr><td>Procediment</td><td>Programa que s'executa amb <code>CALL</code>; paràmetres <code>IN</code>, <code>OUT</code>, <code>INOUT</code>.</td></tr>
+<tr><td>Funció</td><td>Retorna un valor i es fa servir dins d'expressions.</td></tr>
+<tr><td>Consultar objectes</td><td><code>SHOW TRIGGERS</code>, <code>SHOW PROCEDURE STATUS</code>, <code>SHOW FUNCTION STATUS</code> i <code>information_schema</code>.</td></tr>
+</tbody>
+</table></div>
+
+<div class="box ok"><b>Recorda</b>
+<ul>
+<li>La base de dades sobreviu a les aplicacions: les regles importants hi han de ser.</li>
+<li>L'aplicació valida per ajudar; la base de dades valida per protegir.</li>
+<li>Programar al servidor dona coherència i seguretat, però costa portabilitat, facilitat de depuració i visibilitat.</li>
+<li>Desa sempre el codi dels objectes en fitxers <code>.sql</code> sota control de versions.</li>
+<li>Si una operació es comporta de manera estranya, mira si la taula té triggers.</li>
+</ul>
+</div>
+
+<p>A l'apartat següent comencem pel més senzill i, alhora, un dels objectes més útils: les vistes.</p>
+
+<nav class="pager" id="pager" aria-label="Apartats del tema"></nav>
+</article>
+</div>
+
+<script src="../../hotel-sql/config.js"></script>
+<script>document.write('<script src="../../curs.js?v=' + Date.now() + '"><\/script>')</script>
+<script>document.write('<script src="../teoria.js?v=' + Date.now() + '"><\/script>')</script>
+</body>
+</html>

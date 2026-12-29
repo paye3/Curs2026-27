@@ -1,0 +1,739 @@
+<!DOCTYPE html>
+<html lang="ca">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>6. Ampliació: cursors i esdeveniments · Tema 7 · Bases de dades</title>
+<meta name="robots" content="noindex">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<script>document.write('<link rel="stylesheet" href="../teoria.css?v=' + Date.now() + '">')</script>
+</head>
+<body data-apartat="u7" data-sub="teoria" data-element="ampliacio">
+<header class="top"><div class="in">
+  <div class="crumbs"><a href="../../">← Curs</a><span>Tema 7 · Programació de bases de dades relacionals</span><span>Apartat 6 de 8</span></div>
+  <h1>6. Ampliació: cursors i esdeveniments programats</h1>
+  <p class="lead">Aquest apartat presenta dues eines que completen la programació a MySQL. Els <strong>cursors</strong> permeten recórrer, fila a fila, el resultat d'una consulta dins d'un procediment, quan cal fer alguna cosa diferent per a cada fila. Els <strong>esdeveniments programats</strong> executen codi automàticament a una hora concreta o cada cert temps, sense que ningú el cridi. Són eines potents, però de les que s'abusa amb facilitat: veurem també quan és millor no fer-les servir.</p>
+</div></header>
+
+<div class="wrap">
+<nav class="toc" id="toc" aria-label="Índex de l'apartat"></nav>
+<article>
+
+<section class="obj">
+  <h2>Objectius de l'apartat</h2>
+  <ul>
+    <li>Declarar, obrir, llegir i tancar cursors (<code>DECLARE … CURSOR</code>, <code>OPEN</code>, <code>FETCH</code>, <code>CLOSE</code>).</li>
+    <li>Detectar el final d'un cursor amb un <em>handler</em> <code>NOT FOUND</code> i evitar els errors habituals.</li>
+    <li>Valorar quan un cursor es pot substituir per una sola sentència SQL.</li>
+    <li>Crear, consultar, modificar i esborrar esdeveniments programats (<code>CREATE EVENT</code>, <code>ALTER EVENT</code>, <code>DROP EVENT</code>).</li>
+    <li>Conèixer el planificador d'esdeveniments i les opcions <code>AT</code>, <code>EVERY</code>, <code>STARTS</code>, <code>ENDS</code> i <code>ON COMPLETION</code>.</li>
+  </ul>
+</section>
+
+<h2 id="s6-1">6.1 Cursors</h2>
+
+<h3>El problema</h3>
+
+<p>Dins d'un procediment, <code>SELECT … INTO</code> només pot recollir <strong>una fila</strong> (amb més d'una, error 1172). I un <code>SELECT</code> sense <code>INTO</code> envia el resultat al client, però el procediment no el pot llegir. Què fem si el procediment ha de tractar una a una les files d'un resultat? Per exemple, per a cada hotel d'una ciutat, fer un càlcul i construir un text.</p>
+
+<p>Un <dfn>cursor</dfn> és un apuntador sobre el resultat d'una consulta que permet llegir-lo fila a fila, com si fos un fitxer. Els cursors de MySQL són:</p>
+<ul>
+<li><strong>De només lectura</strong>: no es poden fer servir per modificar la fila on són.</li>
+<li><strong>Només endavant</strong>: es llegeix de la primera fila a l'última, sense poder tornar enrere ni saltar.</li>
+<li><strong>Interns</strong>: només existeixen dins de procediments, funcions, triggers i esdeveniments.</li>
+</ul>
+
+<h3>El cicle de vida d'un cursor</h3>
+
+<ol class="passos">
+<li><strong>Declarar</strong>: <code>DECLARE nom CURSOR FOR SELECT …;</code> Associa el cursor a una consulta, que encara no s'executa.</li>
+<li><strong>Declarar el final</strong>: <code>DECLARE CONTINUE HANDLER FOR NOT FOUND SET v_fi = TRUE;</code> Quan ja no queden files, <code>FETCH</code> genera la condició <code>NOT FOUND</code> i el <em>handler</em> posa una variable a cert.</li>
+<li><strong>Obrir</strong>: <code>OPEN nom;</code> Executa la consulta.</li>
+<li><strong>Llegir</strong>: <code>FETCH nom INTO var1, var2, …;</code> dins d'un bucle. Cada <code>FETCH</code> avança una fila.</li>
+<li><strong>Tancar</strong>: <code>CLOSE nom;</code> Allibera el resultat. Si no el tanques, es tanca sol en acabar el bloc on s'ha declarat, però és bona pràctica fer-ho explícitament.</li>
+</ol>
+
+<p>Recorda l'ordre obligatori de les declaracions: primer les variables, després els cursors i finalment els <em>handlers</em> (si no, error 1337).</p>
+
+<h3>Primer exemple: un resum dels hotels d'una ciutat</h3>
+
+<pre class="sql" data-t="SQL">DELIMITER //
+CREATE PROCEDURE resum_hotels_soller()
+BEGIN
+  DECLARE v_fi BOOLEAN DEFAULT FALSE;
+  DECLARE v_hotel INT;
+  DECLARE v_nom VARCHAR(100);
+  DECLARE v_reserves INT;
+  DECLARE v_text TEXT DEFAULT '';
+
+  DECLARE c_hotels CURSOR FOR
+    SELECT codi_hotel, nom FROM Hotels WHERE ciutat = 'Sóller' ORDER BY codi_hotel;
+
+  DECLARE CONTINUE HANDLER FOR NOT FOUND SET v_fi = TRUE;
+
+  OPEN c_hotels;
+  bucle: LOOP
+    FETCH c_hotels INTO v_hotel, v_nom;
+    IF v_fi THEN
+      LEAVE bucle;
+    END IF;
+    SELECT COUNT(*) INTO v_reserves FROM Reserves WHERE codi_hotel = v_hotel;
+    SET v_text = CONCAT(v_text, v_nom, ': ', v_reserves, ' reserves. ');
+  END LOOP bucle;
+  CLOSE c_hotels;
+
+  SELECT v_text AS resum;
+END //
+DELIMITER ;
+
+CALL resum_hotels_soller();</pre>
+<pre class="out">+-----------------------------------------------------------------------------------+
+| resum                                                                             |
++-----------------------------------------------------------------------------------+
+| Tramuntana Centre històric: 203 reserves. Mirador Port de Sóller: 53 reserves.    |
++-----------------------------------------------------------------------------------+</pre>
+
+<p>El patró és sempre el mateix i convé aprendre'l de memòria:</p>
+
+<pre class="sql" data-t="Patró">bucle: LOOP
+  FETCH cursor INTO variables;
+  IF v_fi THEN
+    LEAVE bucle;          -- comprovar just després del FETCH
+  END IF;
+  -- tractar la fila
+END LOOP bucle;</pre>
+
+<p>La comprovació ha d'anar <strong>just després</strong> del <code>FETCH</code>. Quan s'acaben les files, l'últim <code>FETCH</code> no canvia les variables (conserven els valors de la fila anterior). Si la comprovació anés al final del bucle, l'última fila es tractaria dues vegades.</p>
+
+<h3>Errors habituals amb cursors</h3>
+
+<p>Sense el <em>handler</em> <code>NOT FOUND</code>, el <code>FETCH</code> que no troba fila és un error que atura el procediment:</p>
+
+<pre class="sql" data-t="SQL">DELIMITER //
+CREATE PROCEDURE cursor_sense_handler()
+BEGIN
+  DECLARE v INT;
+  DECLARE c CURSOR FOR SELECT codi_hotel FROM Hotels WHERE codi_hotel &lt;= 2;   -- 2 files
+  OPEN c;
+  FETCH c INTO v;
+  FETCH c INTO v;
+  FETCH c INTO v;     -- la tercera no existeix
+  CLOSE c;
+END //
+DELIMITER ;
+
+CALL cursor_sense_handler();</pre>
+<pre class="err">ERROR 1329 (02000): No data - zero rows fetched, selected, or processed</pre>
+
+<p>El nombre de variables del <code>FETCH</code> ha de coincidir amb el nombre de columnes del <code>SELECT</code> del cursor:</p>
+
+<pre class="sql" data-t="SQL">DELIMITER //
+CREATE PROCEDURE cursor_dues_vars()
+BEGIN
+  DECLARE v INT;
+  DECLARE c CURSOR FOR SELECT codi_hotel, nom FROM Hotels;   -- 2 columnes
+  OPEN c;
+  FETCH c INTO v;                                            -- 1 variable
+  CLOSE c;
+END //
+DELIMITER ;
+
+CALL cursor_dues_vars();</pre>
+<pre class="err">ERROR 1328 (HY000): Incorrect number of FETCH variables</pre>
+
+<h3>El parany del <code>NOT FOUND</code> compartit</h3>
+
+<p>Aquest és l'error més traïdor dels cursors. El <em>handler</em> <code>NOT FOUND</code> no és exclusiu del cursor: s'activa amb <strong>qualsevol</strong> sentència del bloc que no trobi files, inclòs un <code>SELECT … INTO</code> dins del bucle. Volem, per a cada hotel de Palma, el títol de la primera ressenya d'una estrella:</p>
+
+<pre class="sql" data-t="SQL">DELIMITER //
+CREATE PROCEDURE pitjor_ressenya()
+BEGIN
+  DECLARE v_fi BOOLEAN DEFAULT FALSE;
+  DECLARE v_hotel INT;
+  DECLARE v_nom VARCHAR(100);
+  DECLARE v_titol VARCHAR(200);
+  DECLARE c_hotels CURSOR FOR
+    SELECT codi_hotel, nom FROM Hotels WHERE ciutat = 'Palma' ORDER BY codi_hotel;
+  DECLARE CONTINUE HANDLER FOR NOT FOUND SET v_fi = TRUE;
+
+  DROP TEMPORARY TABLE IF EXISTS tmp_res;
+  CREATE TEMPORARY TABLE tmp_res (hotel VARCHAR(100), titol VARCHAR(200));
+
+  OPEN c_hotels;
+  bucle: LOOP
+    FETCH c_hotels INTO v_hotel, v_nom;
+    IF v_fi THEN LEAVE bucle; END IF;
+    SET v_titol = NULL;
+    SELECT titol INTO v_titol FROM Ressenyes
+    WHERE codi_hotel = v_hotel AND valoracio = 1
+    ORDER BY codi_ressenya LIMIT 1;
+    INSERT INTO tmp_res VALUES (v_nom, COALESCE(v_titol, '(cap ressenya d''1 estrella)'));
+  END LOOP bucle;
+  CLOSE c_hotels;
+  SELECT * FROM tmp_res;
+END //
+DELIMITER ;
+
+CALL pitjor_ressenya();</pre>
+<pre class="out">+-----------------------+-----------------------------+
+| hotel                 | titol                       |
++-----------------------+-----------------------------+
+| Tramuntana Palma Born | (cap ressenya d'1 estrella) |
++-----------------------+-----------------------------+</pre>
+
+<p>A Palma hi ha nou hotels, però el resultat només en té un. El primer hotel no té cap ressenya d'una estrella: el <code>SELECT … INTO</code> no troba res, activa el <em>handler</em>, <code>v_fi</code> passa a <code>TRUE</code>… i a la volta següent el bucle s'acaba, tot i que el cursor encara tenia vuit files. No hi ha cap error: simplement, el resultat és incomplet.</p>
+
+<p>La solució és aïllar el <code>SELECT … INTO</code> en un bloc propi amb el seu propi <em>handler</em>. Els <em>handlers</em> d'un bloc intern tenen prioritat sobre els del bloc extern:</p>
+
+<pre class="sql" data-t="SQL">    FETCH c_hotels INTO v_hotel, v_nom;
+    IF v_fi THEN LEAVE bucle; END IF;
+    BEGIN
+      DECLARE CONTINUE HANDLER FOR NOT FOUND SET v_titol = NULL;   -- handler local
+      SET v_titol = NULL;
+      SELECT titol INTO v_titol FROM Ressenyes
+      WHERE codi_hotel = v_hotel AND valoracio = 1
+      ORDER BY codi_ressenya LIMIT 1;
+    END;
+    INSERT INTO tmp_res VALUES (v_nom, COALESCE(v_titol, '(cap ressenya d''1 estrella)'));</pre>
+<pre class="out">+-----------------------------------+-----------------------------+
+| hotel                             | titol                       |
++-----------------------------------+-----------------------------+
+| Tramuntana Palma Born             | (cap ressenya d'1 estrella) |
+| Urban Stay Palma Catedral         | (cap ressenya d'1 estrella) |
+| Tramuntana Palma Casc Antic       | (cap ressenya d'1 estrella) |
+| Urban Stay Palma Passeig Marítim  | (cap ressenya d'1 estrella) |
+| Tramuntana Palma Santa Catalina   | Molt mala experiència       |
+| Urban Stay Palma Portixol         | (cap ressenya d'1 estrella) |
+| Econotel Palma Son Vida           | (cap ressenya d'1 estrella) |
+| Tramuntana Palma Cala Major       | (cap ressenya d'1 estrella) |
+| Tramuntana Palma Platja de Palma  | (cap ressenya d'1 estrella) |
++-----------------------------------+-----------------------------+</pre>
+
+<p>Ara els nou hotels hi són. Una alternativa és fer servir subconsultes escalars (<code>SET v_titol = (SELECT titol FROM … LIMIT 1);</code>), que retornen <code>NULL</code> sense activar <code>NOT FOUND</code>.</p>
+
+<div class="box compte"><b>Regla</b>
+<p>Dins del bucle d'un cursor, qualsevol <code>SELECT … INTO</code> que pugui no trobar files ha d'anar en un bloc <code>BEGIN … END</code> amb el seu propi <em>handler</em>, o s'ha de substituir per una subconsulta escalar amb <code>SET</code>.</p>
+</div>
+
+<h3>Un cursor que modifica dades</h3>
+
+<p>La direcció vol classificar els clients en nivells de fidelitat segons el que han gastat en estades acabades: <em>or</em> a partir de 10.000&nbsp;€, <em>plata</em> a partir de 3.000&nbsp;€ i <em>bronze</em> per sota. Per a l'exemple, afegim una columna nova a <code>Clients</code>:</p>
+
+<pre class="sql" data-t="SQL">ALTER TABLE Clients ADD COLUMN nivell_fidelitat VARCHAR(10) NULL;
+
+DELIMITER //
+CREATE PROCEDURE recalcula_nivells()
+BEGIN
+  DECLARE v_fi BOOLEAN DEFAULT FALSE;
+  DECLARE v_client INT;
+  DECLARE v_gastat DECIMAL(12,2);
+  DECLARE v_actualitzats INT DEFAULT 0;
+  DECLARE c_clients CURSOR FOR
+    SELECT codi_client, SUM(import_final)
+    FROM Reserves
+    WHERE estat = 'check_out'
+    GROUP BY codi_client;
+  DECLARE CONTINUE HANDLER FOR NOT FOUND SET v_fi = TRUE;
+
+  OPEN c_clients;
+  llegeix: LOOP
+    FETCH c_clients INTO v_client, v_gastat;
+    IF v_fi THEN LEAVE llegeix; END IF;
+    UPDATE Clients
+    SET nivell_fidelitat = CASE
+          WHEN v_gastat &gt;= 10000 THEN 'or'
+          WHEN v_gastat &gt;= 3000  THEN 'plata'
+          ELSE 'bronze'
+        END
+    WHERE codi_client = v_client;
+    SET v_actualitzats = v_actualitzats + 1;
+  END LOOP llegeix;
+  CLOSE c_clients;
+
+  SELECT v_actualitzats AS clients_actualitzats;
+END //
+DELIMITER ;
+
+CALL recalcula_nivells();
+SELECT nivell_fidelitat, COUNT(*) FROM Clients GROUP BY nivell_fidelitat ORDER BY 2 DESC;</pre>
+<pre class="out">+----------------------+
+| clients_actualitzats |
++----------------------+
+|                 2227 |
++----------------------+
++------------------+----------+
+| nivell_fidelitat | COUNT(*) |
++------------------+----------+
+| bronze           |     1638 |
+| plata            |      478 |
+| NULL             |      373 |
+| or               |      111 |
++------------------+----------+</pre>
+
+<p>Funciona: 2.227 clients classificats i 373 que encara no han acabat cap estada (<code>NULL</code>). Però fixa't en el que ha fet: 2.227 <code>UPDATE</code> separats, un per client.</p>
+
+<h3>Un ús legítim: un procediment per a cada fila</h3>
+
+<p>El cas en què un cursor sí que té sentit és quan, per a cada fila, s'ha de fer una operació de diversos passos que ja tenim en un procediment. Per exemple, tancar de cop totes les estades que acaben un dia: per a cada reserva en <code>check_in</code>, canviar-ne l'estat i emetre'n la factura. La factura la fa un procediment propi:</p>
+
+<pre class="sql" data-t="SQL">DELIMITER //
+CREATE PROCEDURE crea_factura(IN p_reserva INT)
+BEGIN
+  DECLARE v_total DECIMAL(10,2);
+  DECLARE v_base DECIMAL(10,2);
+  DECLARE v_seguent INT;
+
+  SELECT import_final INTO v_total FROM Reserves WHERE codi_reserva = p_reserva;
+  SET v_base = ROUND(v_total / 1.10, 2);                 -- l'import final porta l'IVA del 10 %
+
+  SELECT COALESCE(MAX(CAST(SUBSTRING(numero_factura, 7) AS UNSIGNED)), 0) + 1
+  INTO v_seguent
+  FROM Factures WHERE numero_factura LIKE CONCAT('F', YEAR(CURDATE()), '/%');
+
+  INSERT INTO Factures (codi_reserva, numero_factura, data_emissio, data_venciment,
+                        import_base, iva_percentatge, import_iva, import_total, estat)
+  VALUES (p_reserva, CONCAT('F', YEAR(CURDATE()), '/', LPAD(v_seguent, 6, '0')),
+          CURDATE(), CURDATE() + INTERVAL 30 DAY,
+          v_base, 10.00, v_total - v_base, v_total, 'emesa');
+END //
+
+CREATE PROCEDURE tanca_estades(IN p_data DATE)
+BEGIN
+  DECLARE v_fi BOOLEAN DEFAULT FALSE;
+  DECLARE v_reserva INT;
+  DECLARE v_tancades INT DEFAULT 0;
+  DECLARE c_sortides CURSOR FOR
+    SELECT codi_reserva FROM Reserves
+    WHERE estat = 'check_in' AND data_sortida &lt;= p_data
+    ORDER BY data_sortida, codi_reserva;
+  DECLARE CONTINUE HANDLER FOR NOT FOUND SET v_fi = TRUE;
+  DECLARE EXIT HANDLER FOR SQLEXCEPTION
+  BEGIN
+    ROLLBACK;
+    RESIGNAL;
+  END;
+
+  START TRANSACTION;
+  OPEN c_sortides;
+  bucle: LOOP
+    FETCH c_sortides INTO v_reserva;
+    IF v_fi THEN LEAVE bucle; END IF;
+    UPDATE Reserves SET estat = 'check_out' WHERE codi_reserva = v_reserva;
+    CALL crea_factura(v_reserva);
+    SET v_tancades = v_tancades + 1;
+  END LOOP bucle;
+  CLOSE c_sortides;
+  COMMIT;
+  SELECT v_tancades AS estades_tancades;
+END //
+DELIMITER ;
+
+CALL tanca_estades('2026-12-03');</pre>
+<pre class="out">+------------------+
+| estades_tancades |
++------------------+
+|                4 |
++------------------+</pre>
+
+<pre class="sql" data-t="SQL">SELECT f.numero_factura, r.codi, f.import_base, f.import_iva, f.import_total
+FROM Factures f JOIN Reserves r USING (codi_reserva)
+ORDER BY f.codi_factura DESC LIMIT 4;</pre>
+<pre class="out">+----------------+-----------------+-------------+------------+--------------+
+| numero_factura | codi            | import_base | import_iva | import_total |
++----------------+-----------------+-------------+------------+--------------+
+| F2026/002542   | RES-2026-002974 |     2430.22 |     243.02 |      2673.24 |
+| F2026/002541   | RES-2026-002936 |      134.76 |      13.48 |       148.24 |
+| F2026/002540   | RES-2026-002889 |      475.46 |      47.55 |       523.01 |
+| F2026/002539   | RES-2026-002673 |      376.36 |      37.64 |       414.00 |
++----------------+-----------------+-------------+------------+--------------+</pre>
+
+<p>Algunes observacions sobre aquest exemple:</p>
+<ul>
+<li>Tot el procés és una sola transacció: si una factura falla, el <em>handler</em> desfà tots els canvis d'estat i totes les factures. O es tanquen totes les estades del dia o cap.</li>
+<li>El procediment <code>crea_factura</code> no obre cap transacció pròpia: forma part de la de <code>tanca_estades</code>. Si en tingués una, el seu <code>START TRANSACTION</code> confirmaria implícitament la transacció exterior i trencaria el «tot o res».</li>
+<li>El número de factura depèn de <code>YEAR(CURDATE())</code>. Si executes l'exemple el 2027, les factures seran <code>F2027/000001</code> i següents.</li>
+<li>El número següent es calcula amb <code>MAX(...) + 1</code>. Amb diversos usuaris fent factures alhora, dos podrien obtenir el mateix número. A l'apartat 7.4 veurem com evitar-ho amb <code>SELECT … FOR UPDATE</code>.</li>
+</ul>
+
+<h3>Abans d'escriure un cursor, pensa en conjunts</h3>
+
+<p>La mateixa feina es pot fer amb <strong>una sola sentència</strong>: un <code>UPDATE</code> amb un <code>JOIN</code> a una subconsulta agregada.</p>
+
+<pre class="sql" data-t="SQL">UPDATE Clients c
+LEFT JOIN (SELECT codi_client, SUM(import_final) AS gastat
+           FROM Reserves
+           WHERE estat = 'check_out'
+           GROUP BY codi_client) t USING (codi_client)
+SET c.nivell_fidelitat = CASE
+      WHEN t.gastat IS NULL   THEN NULL
+      WHEN t.gastat &gt;= 10000  THEN 'or'
+      WHEN t.gastat &gt;= 3000   THEN 'plata'
+      ELSE 'bronze'
+    END;
+SELECT ROW_COUNT();</pre>
+<pre class="out">+-------------+
+| ROW_COUNT() |
++-------------+
+|           0 |
++-------------+</pre>
+
+<p><code>ROW_COUNT()</code> val 0 perquè l'hem executat just després del procediment i tots els valors ja eren aquests: l'<code>UPDATE</code> ha arribat exactament al mateix resultat (MySQL no compta les files que no canvien). La versió de conjunt és més curta, és atòmica (una sola sentència) i és molt més ràpida, perquè el servidor optimitza tota l'operació alhora.</p>
+
+<div class="tw"><table>
+<thead><tr><th>Fes servir un cursor quan…</th><th>No el facis servir quan…</th></tr></thead>
+<tbody>
+<tr><td>Per a cada fila cal cridar un procediment que fa diverses coses (com <code>CALL crea_factura(v_reserva)</code>).</td><td>Es pot expressar amb un <code>UPDATE</code>, <code>INSERT … SELECT</code> o <code>DELETE</code> amb <code>JOIN</code>.</td></tr>
+<tr><td>El tractament d'una fila depèn del resultat de la fila anterior.</td><td>Només calen totals o recomptes: <code>GROUP BY</code>.</td></tr>
+<tr><td>Cal fer operacions que SQL no fa en una sentència (SQL dinàmic, cridar rutines diferents segons el cas).</td><td>És per «construir un text»: <code>GROUP_CONCAT</code> ho fa en una consulta.</td></tr>
+</tbody>
+</table></div>
+
+<p>Per exemple, el resum del primer exemple es pot fer sense cursor:</p>
+
+<pre class="sql" data-t="SQL">SELECT GROUP_CONCAT(CONCAT(nom, ': ', reserves, ' reserves.')
+                    ORDER BY codi_hotel SEPARATOR ' ') AS resum
+FROM (SELECT h.codi_hotel, h.nom, COUNT(r.codi_reserva) AS reserves
+      FROM Hotels h LEFT JOIN Reserves r ON r.codi_hotel = h.codi_hotel
+      WHERE h.ciutat = 'Sóller'
+      GROUP BY h.codi_hotel, h.nom) AS t;</pre>
+<pre class="out">+----------------------------------------------------------------------------------+
+| resum                                                                            |
++----------------------------------------------------------------------------------+
+| Tramuntana Centre històric: 203 reserves. Mirador Port de Sóller: 53 reserves.   |
++----------------------------------------------------------------------------------+</pre>
+
+<pre class="sql" data-t="SQL">ALTER TABLE Clients DROP COLUMN nivell_fidelitat;   -- desfem el canvi de l'exemple</pre>
+
+<div class="test" data-k="a">
+<p class="q">En el bucle d'un cursor, on s'ha de comprovar la variable que indica que ja no queden files?</p>
+<ol class="op">
+<li>Al final del bucle, després d'haver tractat la fila que s'ha llegit</li>
+<li>Abans del FETCH, perquè així no es llegeix mai una fila de més</li>
+<li>Just després del FETCH, abans de tractar la fila que s'ha llegit</li>
+<li>Enlloc: el bucle s'atura sol quan el cursor arriba al final</li>
+</ol>
+<div class="exp"><p>El <code>FETCH</code> que no troba files activa el <em>handler</em> però no canvia les variables. Si es comprova al final, l'última fila es tractaria dues vegades; si es comprova abans, encara no s'ha intentat llegir. Un <code>LOOP</code> no s'atura mai sol: cal <code>LEAVE</code>.</p></div>
+</div>
+
+<div class="test" data-tipus="practica" data-k="17">
+<p class="q">Un procediment recorre els hotels amb un cursor i, dins del bucle, fa un <code>SELECT … INTO</code> que de vegades no troba files. El resultat surt incomplet, sense cap error. Per què?</p>
+<ol class="op">
+<li>El SELECT … INTO activa el mateix handler NOT FOUND del cursor</li>
+<li>El cursor es tanca sol quan dins del bucle hi ha alguna altra consulta</li>
+<li>Els cursors de MySQL només poden llegir les primeres files del resultat</li>
+<li>El SELECT … INTO fa un COMMIT implícit que tanca el cursor obert</li>
+</ol>
+<div class="exp"><p>El <em>handler</em> <code>NOT FOUND</code> es dispara amb qualsevol sentència del bloc que no trobi files. Posa la variable de final a cert i el bucle acaba abans d'hora. Cal un bloc intern amb el seu propi <em>handler</em> o una subconsulta escalar.</p></div>
+</div>
+
+<h2 id="s6-2">6.2 Esdeveniments programats (<code>CREATE EVENT</code>)</h2>
+
+<h3>Què són</h3>
+
+<p>Un <dfn>esdeveniment programat</dfn> (<em>event</em>) és un bloc de codi que el servidor executa automàticament segons un horari: una sola vegada en un moment concret, o periòdicament (cada hora, cada dia, cada setmana…). Són l'equivalent, dins de MySQL, de les tasques programades del sistema operatiu (<code>cron</code> a Linux, el Programador de tasques a Windows).</p>
+
+<p>Exemples d'ús a la cadena:</p>
+<ul>
+<li>Cada nit, cancel·lar les reserves que fa més d'una setmana que estan pendents.</li>
+<li>Cada hora, recalcular una taula de resum perquè els informes siguin ràpids.</li>
+<li>Cada mes, esborrar els registres d'auditoria de fa més de cinc anys.</li>
+</ul>
+
+<h3>El planificador d'esdeveniments</h3>
+
+<p>Els esdeveniments els executa un fil intern del servidor, el <dfn>planificador d'esdeveniments</dfn> (<em>event scheduler</em>). Si està aturat, els esdeveniments existeixen però no s'executen mai. A MySQL 8.0 està engegat per defecte:</p>
+
+<pre class="sql" data-t="SQL">SHOW VARIABLES LIKE 'event_scheduler';</pre>
+<pre class="out">+-----------------+-------+
+| Variable_name   | Value |
++-----------------+-------+
+| event_scheduler | ON    |
++-----------------+-------+</pre>
+
+<p>Si val <code>OFF</code>, un administrador el pot engegar amb <code>SET GLOBAL event_scheduler = ON;</code> (cal el privilegi <code>SYSTEM_VARIABLES_ADMIN</code>). Per fer-ho permanent, s'ha de posar <code>event_scheduler = ON</code> al fitxer de configuració del servidor. Per crear esdeveniments en una base de dades cal el privilegi <code>EVENT</code>.</p>
+
+<h3>Sintaxi</h3>
+
+<pre class="sql" data-t="Sintaxi">CREATE EVENT [IF NOT EXISTS] nom_esdeveniment
+  ON SCHEDULE horari
+  [ON COMPLETION [NOT] PRESERVE]
+  [ENABLE | DISABLE]
+  [COMMENT 'text']
+  DO cos;
+
+-- horari:
+AT moment [+ INTERVAL quantitat unitat]
+| EVERY quantitat unitat [STARTS moment] [ENDS moment]
+
+-- unitat: SECOND, MINUTE, HOUR, DAY, WEEK, MONTH, YEAR...</pre>
+
+<h3>Un esdeveniment d'una sola vegada: <code>AT</code></h3>
+
+<p>Per veure'l funcionar, creem una taula de registre i un esdeveniment que s'executi d'aquí a dos segons:</p>
+
+<pre class="sql" data-t="SQL">CREATE TABLE Registre_Tasques (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  tasca VARCHAR(100),
+  files INT,
+  moment DATETIME DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE EVENT ev_prova_unica
+  ON SCHEDULE AT CURRENT_TIMESTAMP + INTERVAL 2 SECOND
+  DO INSERT INTO Registre_Tasques (tasca, files) VALUES ('prova única', 0);
+
+SELECT SLEEP(4);
+SELECT * FROM Registre_Tasques;</pre>
+<pre class="out">+----+--------------+-------+---------------------+
+| id | tasca        | files | moment              |
++----+--------------+-------+---------------------+
+|  1 | prova única  |     0 | 2026-12-29 10:36:45 |
++----+--------------+-------+---------------------+</pre>
+
+<p>Un esdeveniment <code>AT</code> s'executa una vegada i, per defecte, <strong>s'esborra sol</strong> després (<code>ON COMPLETION NOT PRESERVE</code>). Si el vols conservar (per exemple, per tornar-lo a activar), afegeix <code>ON COMPLETION PRESERVE</code>.</p>
+
+<p>Si el moment indicat ja ha passat, MySQL crea l'esdeveniment, no l'executa i l'esborra immediatament, deixant una nota:</p>
+
+<pre class="sql" data-t="SQL">CREATE EVENT ev_passat ON SCHEDULE AT '2020-01-01 00:00:00' DO SELECT 1;
+SHOW WARNINGS;</pre>
+<pre class="out">+-------+------+------------------------------------------------------------------------------------------------------------------------------+
+| Level | Code | Message                                                                                                                      |
++-------+------+------------------------------------------------------------------------------------------------------------------------------+
+| Note  | 1588 | Event execution time is in the past and ON COMPLETION NOT PRESERVE is set. The event was dropped immediately after creation. |
++-------+------+------------------------------------------------------------------------------------------------------------------------------+</pre>
+
+<h3>Un esdeveniment periòdic: <code>EVERY</code></h3>
+
+<p>La tasca de manteniment de la cadena: cada nit a les 3.00, cancel·lar les reserves pendents de fa més de set dies i deixar constància de quantes n'ha cancel·lat.</p>
+
+<pre class="sql" data-t="SQL">DELIMITER //
+CREATE EVENT ev_caduca_pendents
+  ON SCHEDULE EVERY 1 DAY
+  STARTS '2027-01-01 03:00:00'
+  COMMENT 'Cancel·la les reserves pendents de fa més de 7 dies'
+  DO
+  BEGIN
+    UPDATE Reserves
+    SET estat = 'cancelada'
+    WHERE estat = 'pendent'
+      AND data_creacio &lt; NOW() - INTERVAL 7 DAY;
+    INSERT INTO Registre_Tasques (tasca, files) VALUES ('caduca pendents', ROW_COUNT());
+  END //
+DELIMITER ;</pre>
+
+<ul>
+<li><code>EVERY 1 DAY</code>: es repeteix cada dia.</li>
+<li><code>STARTS</code>: la primera execució. També fixa l'hora de les següents (cada dia a les 3.00). Sense <code>STARTS</code>, comença en el moment de crear-lo.</li>
+<li><code>ENDS</code> (opcional): a partir d'aquest moment ja no s'executa més.</li>
+<li>El cos pot ser un bloc <code>BEGIN … END</code>, i llavors cal <code>DELIMITER</code>, com sempre.</li>
+<li><code>ROW_COUNT()</code> just després de l'<code>UPDATE</code> retorna quantes reserves s'han cancel·lat.</li>
+</ul>
+
+<p>Amb les dades d'exemple, si l'esdeveniment s'executés avui afectaria 32 reserves pendents (totes creades entre el 13 de novembre i el 2 de desembre de 2026).</p>
+
+<h3>Consultar els esdeveniments</h3>
+
+<pre class="sql" data-t="SQL">SHOW EVENTS\G</pre>
+<pre class="out">*************************** 1. row ***************************
+                  Db: CadenaHotelera
+                Name: ev_caduca_pendents
+             Definer: root@localhost
+           Time zone: SYSTEM
+                Type: RECURRING
+          Execute at: NULL
+      Interval value: 1
+      Interval field: DAY
+              Starts: 2027-01-01 03:00:00
+                Ends: NULL
+              Status: ENABLED
+          Originator: 1
+character_set_client: utf8mb4
+collation_connection: utf8mb4_0900_ai_ci
+  Database Collation: utf8mb4_0900_ai_ci</pre>
+
+<pre class="sql" data-t="SQL">SELECT event_name, status, event_type, interval_value, interval_field, starts, on_completion
+FROM information_schema.events
+WHERE event_schema = 'CadenaHotelera';</pre>
+<pre class="out">+--------------------+---------+------------+----------------+----------------+---------------------+---------------+
+| EVENT_NAME         | STATUS  | EVENT_TYPE | INTERVAL_VALUE | INTERVAL_FIELD | STARTS              | ON_COMPLETION |
++--------------------+---------+------------+----------------+----------------+---------------------+---------------+
+| ev_caduca_pendents | ENABLED | RECURRING  | 1              | DAY            | 2027-01-01 03:00:00 | NOT PRESERVE  |
++--------------------+---------+------------+----------------+----------------+---------------------+---------------+</pre>
+
+<p>A <code>information_schema.EVENTS</code> hi ha també la columna <code>LAST_EXECUTED</code>, molt útil per comprovar si un esdeveniment s'està executant de veritat.</p>
+
+<h3>Activar, desactivar i modificar: <code>ALTER EVENT</code></h3>
+
+<p>A diferència de triggers i rutines, els esdeveniments sí que es poden modificar completament amb <code>ALTER EVENT</code>: l'horari, el cos, el nom o l'estat.</p>
+
+<pre class="sql" data-t="SQL">CREATE EVENT ev_cada_5s
+  ON SCHEDULE EVERY 5 SECOND
+  ON COMPLETION PRESERVE
+  DO INSERT INTO Registre_Tasques (tasca, files) VALUES ('cada 5 s', 0);
+
+SELECT SLEEP(11);
+ALTER EVENT ev_cada_5s DISABLE;          -- l'aturem sense esborrar-lo
+
+SELECT tasca, COUNT(*) FROM Registre_Tasques GROUP BY tasca;
+SELECT event_name, status FROM information_schema.events WHERE event_schema = 'CadenaHotelera';</pre>
+<pre class="out">+--------------+----------+
+| tasca        | COUNT(*) |
++--------------+----------+
+| prova única  |        1 |
+| cada 5 s     |        3 |
++--------------+----------+
++--------------------+----------+
+| EVENT_NAME         | STATUS   |
++--------------------+----------+
+| ev_caduca_pendents | ENABLED  |
+| ev_cada_5s         | DISABLED |
++--------------------+----------+</pre>
+
+<p>En 11 segons s'ha executat tres vegades (al segon 0, al 5 i al 10). Altres exemples d'<code>ALTER EVENT</code>:</p>
+
+<pre class="sql" data-t="SQL">ALTER EVENT ev_cada_5s ENABLE;                                  -- tornar a activar
+ALTER EVENT ev_caduca_pendents ON SCHEDULE EVERY 1 DAY
+  STARTS '2027-01-01 04:30:00';                                -- canviar l'hora
+ALTER EVENT ev_caduca_pendents RENAME TO ev_cancel_pendents;    -- reanomenar</pre>
+
+<h3>Esborrar: <code>DROP EVENT</code></h3>
+
+<pre class="sql" data-t="SQL">DROP EVENT ev_cada_5s;
+DROP EVENT ev_cada_5s;</pre>
+<pre class="err">ERROR 1539 (HY000): Unknown event 'ev_cada_5s'</pre>
+<pre class="sql" data-t="SQL">DROP EVENT IF EXISTS ev_cada_5s;   -- sense error</pre>
+
+<h3>Esdeveniments que criden procediments</h3>
+
+<p>Quan la tasca és més que una o dues sentències, la bona pràctica és posar-la en un procediment i que l'esdeveniment només el cridi. Així la tasca es pot executar també a mà (per provar-la o en cas d'urgència) i el codi és en un sol lloc. Aquest exemple simula una <em>vista materialitzada</em> (apartat 2.1): una taula de resum que es recalcula cada hora durant un any:</p>
+
+<pre class="sql" data-t="SQL">CREATE TABLE Resum_Ocupacio (
+  codi_hotel INT PRIMARY KEY,
+  hotel VARCHAR(100),
+  reserves_actives INT,
+  actualitzat DATETIME
+);
+
+DELIMITER //
+CREATE PROCEDURE refresca_resum_ocupacio()
+BEGIN
+  DELETE FROM Resum_Ocupacio;
+  INSERT INTO Resum_Ocupacio
+  SELECT h.codi_hotel, h.nom, COUNT(r.codi_reserva), NOW()
+  FROM Hotels h
+  LEFT JOIN Reserves r ON r.codi_hotel = h.codi_hotel
+                      AND r.estat IN ('confirmada', 'check_in')
+  GROUP BY h.codi_hotel, h.nom;
+END //
+DELIMITER ;
+
+CREATE EVENT ev_refresca_resum
+  ON SCHEDULE EVERY 1 HOUR
+  STARTS CURRENT_TIMESTAMP
+  ENDS CURRENT_TIMESTAMP + INTERVAL 1 YEAR
+  DO CALL refresca_resum_ocupacio();
+
+SELECT * FROM Resum_Ocupacio ORDER BY reserves_actives DESC LIMIT 3;</pre>
+<pre class="out">+------------+------------------------------+------------------+---------------------+
+| codi_hotel | hotel                        | reserves_actives | actualitzat         |
++------------+------------------------------+------------------+---------------------+
+|         32 | Tramuntana Maó Port de Maó   |               23 | 2026-12-29 11:03:17 |
+|          7 | Econotel Palma Son Vida      |               23 | 2026-12-29 11:03:17 |
+|          8 | Tramuntana Palma Cala Major  |               21 | 2026-12-29 11:03:17 |
++------------+------------------------------+------------------+---------------------+</pre>
+
+<p>Com que <code>STARTS</code> és ara mateix, l'esdeveniment s'ha executat de seguida i la taula ja té dades. Els informes poden llegir <code>Resum_Ocupacio</code>, que és instantani, sabent que les dades poden tenir fins a una hora de retard (per això hi ha la columna <code>actualitzat</code>).</p>
+
+<h3>Coses a tenir en compte</h3>
+
+<div class="tw"><table>
+<thead><tr><th>Aspecte</th><th>Detall</th></tr></thead>
+<tbody>
+<tr><td>Errors</td><td>Ningú no veu els errors d'un esdeveniment: no hi ha cap client connectat. Van al registre d'errors del servidor. Per això convé que la tasca anoti el resultat en una taula (com <code>Registre_Tasques</code>) i fer-la en un procediment amb <em>handlers</em>.</td></tr>
+<tr><td>Usuari</td><td>S'executa amb els permisos del seu <code>DEFINER</code>. Si aquest usuari desapareix, l'esdeveniment falla.</td></tr>
+<tr><td>Zona horària</td><td>Les hores es calculen amb la zona horària de la sessió que el crea (columna <code>Time zone</code>). Compte amb els canvis d'hora d'estiu.</td></tr>
+<tr><td>Servidor aturat</td><td>Si el servidor està aturat a l'hora programada, aquella execució es perd: no es recupera en engegar.</td></tr>
+<tr><td>Durada</td><td>Si una execució encara no ha acabat quan toca la següent, MySQL n'engega una altra en paral·lel. Les tasques periòdiques han de ser curtes.</td></tr>
+<tr><td>Còpies</td><td><code>mysqldump</code> només inclou els esdeveniments amb l'opció <code>--events</code> (apartat 7.7).</td></tr>
+</tbody>
+</table></div>
+
+<div class="box nota"><b>Esdeveniments o tasques del sistema?</b>
+<p>Una tasca programada del sistema operatiu (<code>cron</code>) que executa un script SQL pot fer el mateix. Els esdeveniments tenen l'avantatge que viatgen amb la base de dades i no depenen de la màquina; les tasques del sistema, que es veuen i es gestionen amb les eines habituals dels administradors i poden fer coses fora de la base de dades (enviar un correu, copiar fitxers). Moltes organitzacions fan servir les dues opcions segons el cas.</p>
+</div>
+
+<pre class="sql" data-t="SQL">-- Neteja dels exemples
+DROP EVENT IF EXISTS ev_caduca_pendents;
+DROP EVENT IF EXISTS ev_refresca_resum;
+DROP PROCEDURE IF EXISTS refresca_resum_ocupacio;
+DROP TABLE IF EXISTS Resum_Ocupacio, Registre_Tasques;</pre>
+
+<div class="test" data-k="p">
+<p class="q">Has creat un esdeveniment <code>EVERY 1 DAY</code> i, una setmana després, la columna <code>LAST_EXECUTED</code> encara és <code>NULL</code>. Què és el primer que comproves?</p>
+<ol class="op">
+<li>Que l'esdeveniment tingui l'opció <code>ON COMPLETION PRESERVE</code></li>
+<li>Que la base de dades tingui algun trigger a la taula afectada</li>
+<li>Que l'usuari tingui obert el client <code>mysql</code> a l'hora indicada</li>
+<li>Que la variable <code>event_scheduler</code> del servidor valgui ON</li>
+</ol>
+<div class="exp"><p>Si el planificador d'esdeveniments està aturat, cap esdeveniment no s'executa. <code>ON COMPLETION</code> només afecta què passa quan s'acaba l'horari, i els esdeveniments no necessiten cap client connectat: els executa el servidor.</p></div>
+</div>
+
+<div class="test" data-k="q">
+<p class="q">Què passa amb un esdeveniment <code>ON SCHEDULE AT '2027-03-01 02:00:00'</code> creat sense cap altra opció, després d'executar-se?</p>
+<ol class="op">
+<li>Es torna a executar l'endemà a la mateixa hora de manera automàtica</li>
+<li>S'esborra sol, perquè per defecte és ON COMPLETION NOT PRESERVE</li>
+<li>Queda desactivat (DISABLED) fins que algú el torni a activar amb ALTER</li>
+<li>Es converteix automàticament en un procediment que es pot cridar amb CALL</li>
+</ol>
+<div class="exp"><p>Un esdeveniment d'una sola execució (<code>AT</code>) s'esborra en acabar, tret que tingui <code>ON COMPLETION PRESERVE</code>; en aquest cas queda desactivat. No es repeteix: per a això cal <code>EVERY</code>.</p></div>
+</div>
+
+<div class="test" data-tipus="practica" data-k="1a">
+<p class="q">Cada mes cal esborrar els registres d'<code>Auditoria</code> de fa més de cinc anys i deixar constància de quants s'han esborrat. Quina és la millor organització?</p>
+<ol class="op">
+<li>Un trigger AFTER INSERT a Auditoria que esborri els registres més vells de la taula</li>
+<li>Un esdeveniment AT amb la data del primer dia del mes següent, creat cada mes</li>
+<li>Un procediment que fa la feina i l'anota, cridat cada mes per un esdeveniment</li>
+<li>Una vista que només mostri els registres dels últims cinc anys d'Auditoria</li>
+</ol>
+<div class="exp"><p>Un esdeveniment periòdic que crida un procediment permet executar la tasca automàticament i també a mà, i el codi és en un sol lloc. Un trigger no pot modificar la seva pròpia taula (error 1442), un esdeveniment <code>AT</code> només s'executa una vegada i una vista amaga files però no n'esborra cap.</p></div>
+</div>
+
+<h2 id="s6-resum">Resum de l'apartat</h2>
+
+<div class="tw"><table>
+<thead><tr><th>Element</th><th>Idea clau</th></tr></thead>
+<tbody>
+<tr><td>Cursor</td><td><code>DECLARE … CURSOR FOR</code> → <code>OPEN</code> → <code>FETCH … INTO</code> en bucle → <code>CLOSE</code>. Només lectura i només endavant.</td></tr>
+<tr><td>Final del cursor</td><td><code>DECLARE CONTINUE HANDLER FOR NOT FOUND SET v_fi = TRUE;</code> i comprovar just després del <code>FETCH</code>.</td></tr>
+<tr><td>Errors</td><td>Sense <em>handler</em>: 1329. Variables i columnes diferents: 1328. <code>SELECT … INTO</code> buit dins del bucle: final prematur silenciós.</td></tr>
+<tr><td>Alternativa</td><td>Si es pot fer amb una sentència de conjunt (<code>UPDATE … JOIN</code>, <code>INSERT … SELECT</code>, <code>GROUP_CONCAT</code>), és millor.</td></tr>
+<tr><td>Esdeveniment</td><td><code>CREATE EVENT … ON SCHEDULE AT …</code> (una vegada) o <code>EVERY … [STARTS] [ENDS]</code> (periòdic) <code>DO …</code>.</td></tr>
+<tr><td>Planificador</td><td>Variable <code>event_scheduler</code>; si és <code>OFF</code>, no s'executa res.</td></tr>
+<tr><td>Gestió</td><td><code>SHOW EVENTS</code>, <code>information_schema.EVENTS</code> (<code>LAST_EXECUTED</code>), <code>ALTER EVENT … ENABLE/DISABLE</code>, <code>DROP EVENT</code>.</td></tr>
+</tbody>
+</table></div>
+
+<div class="box ok"><b>Recorda</b>
+<ul>
+<li>Variables → cursors → <em>handlers</em>: aquest és l'ordre de les declaracions.</li>
+<li>Abans d'escriure un cursor, intenta-ho amb una sola sentència SQL.</li>
+<li>Protegeix els <code>SELECT … INTO</code> de dins del bucle amb un bloc i un <em>handler</em> propis.</li>
+<li>Els esdeveniments no tenen ningú que en vegi els errors: fes que deixin rastre.</li>
+<li>Per a tasques periòdiques: un procediment amb la feina i un esdeveniment que el crida.</li>
+</ul>
+</div>
+
+<p>Ja coneixem totes les peces. A l'apartat 7 les farem treballar juntes en una pràctica completa sobre la cadena hotelera.</p>
+
+<nav class="pager" id="pager" aria-label="Apartats del tema"></nav>
+</article>
+</div>
+
+<script src="../../hotel-sql/config.js"></script>
+<script>document.write('<script src="../../curs.js?v=' + Date.now() + '"><\/script>')</script>
+<script>document.write('<script src="../teoria.js?v=' + Date.now() + '"><\/script>')</script>
+</body>
+</html>

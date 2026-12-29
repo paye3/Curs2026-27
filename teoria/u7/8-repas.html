@@ -1,0 +1,618 @@
+<!DOCTYPE html>
+<html lang="ca">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>8. Repàs · Tema 7 · Bases de dades</title>
+<meta name="robots" content="noindex">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<script>document.write('<link rel="stylesheet" href="../teoria.css?v=' + Date.now() + '">')</script>
+</head>
+<body data-apartat="u7" data-sub="teoria" data-element="repas">
+<header class="top"><div class="in">
+  <div class="crumbs"><a href="../../">← Curs</a><span>Tema 7 · Programació de bases de dades relacionals</span><span>Apartat 8 de 8</span></div>
+  <h1>8. Repàs</h1>
+  <p class="lead">Aquest últim apartat recull tot el tema en un format per consultar ràpidament: una taula comparativa dels objectes programables, una guia per triar el més adequat, un recull dels errors que més sovint trobaràs i una sèrie d'exercicis de consolidació, de dificultat creixent, amb la solució comprovada sobre <code>CadenaHotelera</code>.</p>
+</div></header>
+
+<div class="wrap">
+<nav class="toc" id="toc" aria-label="Índex de l'apartat"></nav>
+<article>
+
+<section class="obj">
+  <h2>Objectius de l'apartat</h2>
+  <ul>
+    <li>Comparar vistes, triggers, procediments, funcions i esdeveniments en tots els seus aspectes.</li>
+    <li>Triar l'objecte adequat per a cada necessitat amb un mètode sistemàtic.</li>
+    <li>Reconèixer els errors més habituals pel seu número i saber-los resoldre.</li>
+    <li>Consolidar el tema resolent exercicis sobre la base de dades del curs.</li>
+  </ul>
+</section>
+
+<h2 id="s8-1">8.1 Taula comparativa de vista, trigger, procediment i funció</h2>
+
+<div class="tw"><table>
+<thead><tr><th></th><th>Vista</th><th>Trigger</th><th>Procediment</th><th>Funció</th></tr></thead>
+<tbody>
+<tr><td><b>Què és</b></td><td>Consulta <code>SELECT</code> desada amb nom.</td><td>Codi lligat a una taula i a una operació.</td><td>Programa amb nom i paràmetres.</td><td>Programa que retorna un valor.</td></tr>
+<tr><td><b>Creació</b></td><td><code>CREATE [OR REPLACE] VIEW … AS SELECT</code></td><td><code>CREATE TRIGGER … {BEFORE|AFTER} {INSERT|UPDATE|DELETE} ON t FOR EACH ROW</code></td><td><code>CREATE PROCEDURE p(…)</code></td><td><code>CREATE FUNCTION f(…) RETURNS tipus</code></td></tr>
+<tr><td><b>Execució</b></td><td>En un <code>FROM</code>, com una taula.</td><td>Automàtica, per a cada fila afectada.</td><td><code>CALL p(…)</code></td><td>Dins d'una expressió: <code>SELECT f(x)</code>, <code>WHERE</code>, <code>SET</code>…</td></tr>
+<tr><td><b>Paràmetres</b></td><td>No.</td><td>No. Té <code>OLD</code> i <code>NEW</code>.</td><td><code>IN</code>, <code>OUT</code>, <code>INOUT</code>.</td><td>Només d'entrada.</td></tr>
+<tr><td><b>Què retorna</b></td><td>Files.</td><td>Res.</td><td>Paràmetres <code>OUT</code> i conjunts de resultats.</td><td>Un sol valor.</td></tr>
+<tr><td><b>Pot retornar <code>SELECT</code> al client</b></td><td>—</td><td class="x">No (1415)</td><td class="v">Sí</td><td class="x">No (1415)</td></tr>
+<tr><td><b>Modifica dades</b></td><td>Si és actualitzable, a través seu.</td><td>Sí, altres taules (no la seva: 1442). Pot canviar <code>NEW</code> en <code>BEFORE</code>.</td><td class="v">Sí: és el seu ús principal.</td><td>Pot, però no s'ha de fer.</td></tr>
+<tr><td><b>Transaccions</b></td><td>—</td><td class="x">No (1422)</td><td class="v">Sí</td><td class="x">No (1422)</td></tr>
+<tr><td><b>Cal <code>DELIMITER</code></b></td><td>No.</td><td>Si té <code>BEGIN … END</code>.</td><td>Si té <code>BEGIN … END</code> (gairebé sempre).</td><td>Si té <code>BEGIN … END</code>.</td></tr>
+<tr><td><b>Modificar</b></td><td><code>ALTER VIEW</code>, <code>CREATE OR REPLACE</code></td><td><code>DROP</code> + <code>CREATE</code></td><td><code>DROP</code> + <code>CREATE</code> (<code>ALTER</code> només característiques)</td><td><code>DROP</code> + <code>CREATE</code> (<code>ALTER</code> només característiques)</td></tr>
+<tr><td><b>Consultar</b></td><td><code>SHOW CREATE VIEW</code>, <code>information_schema.VIEWS</code></td><td><code>SHOW TRIGGERS</code>, <code>information_schema.TRIGGERS</code></td><td><code>SHOW PROCEDURE STATUS</code>, <code>information_schema.ROUTINES</code></td><td><code>SHOW FUNCTION STATUS</code>, <code>information_schema.ROUTINES</code></td></tr>
+<tr><td><b>Esborrar</b></td><td><code>DROP VIEW [IF EXISTS]</code></td><td><code>DROP TRIGGER [IF EXISTS]</code></td><td><code>DROP PROCEDURE [IF EXISTS]</code></td><td><code>DROP FUNCTION [IF EXISTS]</code></td></tr>
+<tr><td><b>Seguretat</b></td><td><code>SQL SECURITY DEFINER|INVOKER</code></td><td>Sempre amb els permisos del <code>DEFINER</code>.</td><td><code>SQL SECURITY DEFINER|INVOKER</code>; permís <code>EXECUTE</code>.</td><td><code>SQL SECURITY DEFINER|INVOKER</code>; permís <code>EXECUTE</code>.</td></tr>
+<tr><td><b>A <code>mysqldump</code></b></td><td>Per defecte.</td><td>Per defecte.</td><td>Amb <code>--routines</code>.</td><td>Amb <code>--routines</code>.</td></tr>
+<tr><td><b>Ús típic</b></td><td>Simplificar consultes, amagar columnes, donar permisos.</td><td>Validar, auditar, mantenir dades derivades.</td><td>Operacions de negoci de diversos passos.</td><td>Càlculs reutilitzables en consultes.</td></tr>
+</tbody>
+</table></div>
+
+<h3>I els esdeveniments i els cursors</h3>
+
+<div class="tw"><table>
+<thead><tr><th></th><th>Esdeveniment</th><th>Cursor</th></tr></thead>
+<tbody>
+<tr><td><b>Què és</b></td><td>Codi que el servidor executa segons un horari.</td><td>Apuntador per llegir fila a fila un resultat dins d'una rutina.</td></tr>
+<tr><td><b>Sintaxi clau</b></td><td><code>CREATE EVENT … ON SCHEDULE {AT … | EVERY … [STARTS] [ENDS]} DO …</code></td><td><code>DECLARE c CURSOR FOR …</code>, <code>OPEN</code>, <code>FETCH … INTO</code>, <code>CLOSE</code></td></tr>
+<tr><td><b>Requisit</b></td><td><code>event_scheduler = ON</code></td><td><em>Handler</em> <code>NOT FOUND</code> per detectar el final.</td></tr>
+<tr><td><b>Modificar</b></td><td><code>ALTER EVENT</code> (tot: horari, cos, nom, estat)</td><td>—</td></tr>
+<tr><td><b>A <code>mysqldump</code></b></td><td>Amb <code>--events</code>.</td><td>Forma part de la rutina.</td></tr>
+<tr><td><b>Alerta</b></td><td>Ningú no en veu els errors.</td><td>Sovint es pot substituir per una sola sentència SQL.</td></tr>
+</tbody>
+</table></div>
+
+<h3>Com triar l'objecte adequat</h3>
+
+<ol class="passos">
+<li><strong>Es pot fer amb una restricció?</strong> (<code>NOT NULL</code>, <code>UNIQUE</code>, clau forana, <code>CHECK</code>, columna generada). Si sí, fes-ho així i no programis res.</li>
+<li><strong>És una consulta que es repeteix o que ha de limitar què veu algú?</strong> → <strong>vista</strong> (amb <code>GRANT</code> si cal).</li>
+<li><strong>Ha de passar sempre que es modifica una taula, la modifiqui qui la modifiqui?</strong> → <strong>trigger</strong>. <code>BEFORE</code> per a la fila mateixa, <code>AFTER</code> per a altres taules.</li>
+<li><strong>És un càlcul que retorna un valor i que es farà servir dins de consultes?</strong> → <strong>funció</strong>.</li>
+<li><strong>És una operació de diversos passos, amb validacions o transaccions, que algú executa quan vol?</strong> → <strong>procediment</strong>.</li>
+<li><strong>Ha de passar a una hora fixa o periòdicament, sense ningú?</strong> → <strong>esdeveniment</strong> que crida un procediment.</li>
+<li><strong>Depèn de la interfície, d'un servei extern o canvia cada setmana?</strong> → <strong>aplicació</strong>, no la base de dades.</li>
+</ol>
+
+<h3>Errors que convé reconèixer</h3>
+
+<p>Durant el tema han aparegut molts números d'error. Aquests són els més freqüents i què volen dir:</p>
+
+<div class="tw"><table>
+<thead><tr><th>Error</th><th>Missatge (resumit)</th><th>Causa habitual</th></tr></thead>
+<tbody>
+<tr><td>1064</td><td>You have an error in your SQL syntax</td><td>Falta <code>DELIMITER</code>, o un <code>END IF</code>, <code>END LOOP</code>, un <code>;</code>…</td></tr>
+<tr><td>1644</td><td>(el teu missatge)</td><td>Un <code>SIGNAL SQLSTATE '45000'</code> sense <code>MYSQL_ERRNO</code>.</td></tr>
+<tr><td>1050 / 1359</td><td>Table / Trigger already exists</td><td>Crear una vista o un trigger que ja existeix.</td></tr>
+<tr><td>1051 / 1360 / 1305 / 1539</td><td>Unknown table / Trigger does not exist / … does not exist / Unknown event</td><td>Esborrar o cridar un objecte inexistent. <code>CALL</code> d'una funció dona 1305.</td></tr>
+<tr><td>1356</td><td>View references invalid table(s) or column(s)…</td><td>Ha desaparegut una taula o columna de la vista, o el <em>definer</em> no té permisos.</td></tr>
+<tr><td>1449</td><td>The user specified as a definer does not exist</td><td>Objecte restaurat en un servidor sense l'usuari <code>DEFINER</code>.</td></tr>
+<tr><td>1288 / 1393 / 1395</td><td>Not updatable / more than one base table / delete from join view</td><td>Escriure en una vista que no ho permet.</td></tr>
+<tr><td>1369</td><td>CHECK OPTION failed</td><td>Escriure a través d'una vista una fila que la vista no mostraria.</td></tr>
+<tr><td>1363 / 1362</td><td>There is no OLD row / Updating of NEW row is not allowed</td><td><code>OLD</code> en un <code>INSERT</code>; modificar <code>NEW</code> en un <code>AFTER</code> o <code>OLD</code> en qualsevol.</td></tr>
+<tr><td>1442</td><td>Can't update table … in stored function/trigger</td><td>Un trigger o una funció modifica la taula que l'ha activat.</td></tr>
+<tr><td>1415</td><td>Not allowed to return a result set</td><td><code>SELECT</code> sense <code>INTO</code> en un trigger o una funció.</td></tr>
+<tr><td>1422</td><td>Explicit or implicit commit is not allowed</td><td><code>COMMIT</code>, <code>CREATE</code>… en un trigger o una funció.</td></tr>
+<tr><td>1418</td><td>none of DETERMINISTIC, NO SQL, or READS SQL DATA</td><td>Funció sense característiques amb el registre binari actiu.</td></tr>
+<tr><td>1321</td><td>FUNCTION … ended without RETURN</td><td>Algun camí de la funció no arriba a cap <code>RETURN</code>.</td></tr>
+<tr><td>1318 / 1414</td><td>Incorrect number of arguments / OUT or INOUT argument is not a variable</td><td>Crida mal feta.</td></tr>
+<tr><td>1172</td><td>Result consisted of more than one row</td><td><code>SELECT … INTO</code> que retorna diverses files.</td></tr>
+<tr><td>1329</td><td>No data - zero rows fetched</td><td><code>FETCH</code> sense <em>handler</em> <code>NOT FOUND</code>, o avís d'un <code>SELECT … INTO</code> buit.</td></tr>
+<tr><td>1337</td><td>Variable or condition declaration after cursor or handler declaration</td><td>Ordre de les declaracions incorrecte.</td></tr>
+<tr><td>1339</td><td>Case not found for CASE statement</td><td>Sentència <code>CASE</code> sense <code>ELSE</code> i cap <code>WHEN</code> cert.</td></tr>
+<tr><td>1265 (01000)</td><td>Data truncated for column</td><td>Valor fora d'un <code>ENUM</code> en mode estricte. <strong>No el captura <code>SQLEXCEPTION</code></strong>.</td></tr>
+</tbody>
+</table></div>
+
+<div class="test" data-k="x">
+<p class="q">Quin d'aquests objectes és l'únic que pot obrir i tancar una transacció?</p>
+<ol class="op">
+<li>Una funció emmagatzemada declarada MODIFIES SQL DATA</li>
+<li>Un procediment emmagatzemat amb START TRANSACTION</li>
+<li>Un trigger AFTER INSERT que escriu en altres taules</li>
+<li>Una vista actualitzable amb WITH CHECK OPTION</li>
+</ol>
+<div class="exp"><p>Els triggers i les funcions s'executen dins d'una altra sentència i no poden fer <code>COMMIT</code> ni <code>ROLLBACK</code> (error 1422). Les vistes no contenen codi. Només un procediment pot gestionar transaccions.</p></div>
+</div>
+
+<div class="test" data-k="y">
+<p class="q">Executes una sentència i obtens <code>ERROR 1442: Can't update table 'Reserves' in stored function/trigger</code>. Què ho provoca?</p>
+<ol class="op">
+<li>L'usuari no té el privilegi UPDATE sobre la taula Reserves de la base de dades</li>
+<li>La taula Reserves té una clau forana que impedeix la modificació</li>
+<li>Falta el DELIMITER abans de crear el trigger de la taula Reserves</li>
+<li>Un trigger o una funció modifica la taula de la sentència que l'ha activat</li>
+</ol>
+<div class="exp"><p>L'error 1442 apareix quan, des d'un trigger o d'una funció, s'intenta modificar la mateixa taula que està fent servir la sentència que els ha activat. Si cal canviar valors de la fila, s'ha de fer amb un trigger <code>BEFORE</code> i <code>SET NEW.columna</code>.</p></div>
+</div>
+
+<div class="test" data-k="y">
+<p class="q">Una còpia feta amb <code>mysqldump</code> sense opcions es restaura bé, però en inserir una fila apareix <code>ERROR 1305: PROCEDURE … does not exist</code>. Què ha passat?</p>
+<ol class="op">
+<li>La còpia té els triggers però no les rutines que criden: calia --routines</li>
+<li>La còpia no conté cap trigger i el procediment s'ha esborrat en restaurar-la</li>
+<li>El servidor de destinació té el planificador d'esdeveniments aturat</li>
+<li>La còpia és d'una versió de MySQL anterior i no admet procediments</li>
+</ol>
+<div class="exp"><p>Per defecte <code>mysqldump</code> inclou els triggers però no els procediments ni les funcions. Si un trigger crida un procediment, la base de dades restaurada falla en la primera inserció. Ho vam veure a l'apartat 7.7.</p></div>
+</div>
+
+<h2 id="s8-2">8.2 Exercicis de consolidació</h2>
+
+<p>Els exercicis fan servir <code>CadenaHotelera</code>. Alguns (7, 8 i 9) necessiten els objectes de la pràctica de l'apartat 7: executa abans <a href="fitxers/cadena_programacio.sql" download><code>cadena_programacio.sql</code></a>. Treballa sempre sobre una còpia que puguis restaurar.</p>
+
+<p>Intenta cada exercici abans de mirar la solució. Les solucions s'han provat a MySQL 8.0; quan el resultat depèn de la data d'avui, s'indica.</p>
+
+<div class="ex">
+<h4><span class="lv">Nivell 1</span>Exercici 1 · Vista de clients VIP</h4>
+<p>Crea la vista <code>v_clients_vip</code> amb el codi, el nom complet, el correu i el telèfon dels clients VIP (<code>vip = 1</code>), i una columna <code>estades</code> amb el nombre de reserves acabades (<code>check_out</code>) de cada un. Els VIP sense cap estada han de sortir amb un 0. Mostra els tres amb més estades. És actualitzable? Per què?</p>
+<details class="sol"><summary>Solució</summary>
+<pre class="sql" data-t="SQL">CREATE OR REPLACE VIEW v_clients_vip AS
+SELECT c.codi_client, c.nom_complet, c.email, c.telefon,
+       COUNT(r.codi_reserva) AS estades
+FROM Clients c
+LEFT JOIN Reserves r ON r.codi_client = c.codi_client AND r.estat = 'check_out'
+WHERE c.vip = 1
+GROUP BY c.codi_client, c.nom_complet, c.email, c.telefon;
+
+SELECT * FROM v_clients_vip ORDER BY estades DESC, codi_client LIMIT 3;</pre>
+<pre class="out">+-------------+--------------------+------------------------------+-----------------+---------+
+| codi_client | nom_complet        | email                        | telefon         | estades |
++-------------+--------------------+------------------------------+-----------------+---------+
+|         730 | Megan Williams     | megan.williams@gmail.com     | +44 7351 173692 |       5 |
+|        1113 | Claudia Krüger     | claudia.kruger@web.de        | +49 151 5969973 |       5 |
+|        1311 | Christopher Miller | christopher.miller@gmail.com | +44 7466 265375 |       5 |
++-------------+--------------------+------------------------------+-----------------+---------+</pre>
+<p>La condició sobre l'estat va a l'<code>ON</code> del <code>LEFT JOIN</code>, no al <code>WHERE</code>: si anés al <code>WHERE</code>, els VIP sense cap estada acabada desapareixerien. <code>COUNT(r.codi_reserva)</code> no compta els <code>NULL</code>, i per això dona 0. No és actualitzable (<code>IS_UPDATABLE = NO</code>) perquè té <code>GROUP BY</code> i <code>COUNT</code>.</p>
+</details>
+</div>
+
+<div class="ex">
+<h4><span class="lv">Nivell 1</span>Exercici 2 · Una vista que protegeix</h4>
+<p>Crea <code>v_serveis_actius</code> amb el codi, el nom, el preu, la categoria i l'indicador <code>actiu</code> dels serveis actius, de manera que a través de la vista es puguin canviar preus però no es pugui desactivar cap servei. Comprova les dues coses amb el servei 2.</p>
+<details class="sol"><summary>Solució</summary>
+<pre class="sql" data-t="SQL">CREATE OR REPLACE VIEW v_serveis_actius AS
+SELECT codi_servei, nom, preu, categoria, actiu
+FROM Serveis
+WHERE actiu = 1
+WITH CHECK OPTION;
+
+UPDATE v_serveis_actius SET preu = 17.00 WHERE codi_servei = 2;   -- 1 fila
+UPDATE v_serveis_actius SET actiu = 0 WHERE codi_servei = 2;</pre>
+<pre class="err">ERROR 1369 (HY000): CHECK OPTION failed 'CadenaHotelera.v_serveis_actius'</pre>
+<p>Desactivar-lo faria que la fila sortís de la vista, i <code>WITH CHECK OPTION</code> ho impedeix. (Torna a posar el preu a 16 després de la prova.)</p>
+</details>
+</div>
+
+<div class="ex">
+<h4><span class="lv">Nivell 1</span>Exercici 3 · Validar i netejar serveis nous</h4>
+<p>Crea un trigger que, en inserir un servei, li tregui els espais del principi i del final del nom i rebutgi l'operació si el preu és negatiu o nul, amb el missatge «El preu d'un servei no pot ser negatiu». Prova-ho amb el nom <code>'  Cistella de fruita  '</code> i preus −5 i 12.</p>
+<details class="sol"><summary>Solució</summary>
+<pre class="sql" data-t="SQL">DELIMITER //
+CREATE TRIGGER trg_serveis_bi BEFORE INSERT ON Serveis
+FOR EACH ROW
+BEGIN
+  SET NEW.nom = TRIM(NEW.nom);
+  IF NEW.preu IS NULL OR NEW.preu &lt; 0 THEN
+    SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'El preu d''un servei no pot ser negatiu';
+  END IF;
+END //
+DELIMITER ;
+
+INSERT INTO Serveis (nom, preu, tipus) VALUES ('  Cistella de fruita  ', -5, 'opcional');</pre>
+<pre class="err">ERROR 1644 (45000): El preu d'un servei no pot ser negatiu</pre>
+<pre class="sql" data-t="SQL">INSERT INTO Serveis (nom, preu, tipus) VALUES ('  Cistella de fruita  ', 12, 'opcional');
+SELECT codi_servei, CONCAT('[', nom, ']') AS nom, preu
+FROM Serveis WHERE codi_servei = LAST_INSERT_ID();</pre>
+<pre class="out">+-------------+----------------------+-------+
+| codi_servei | nom                  | preu  |
++-------------+----------------------+-------+
+|          41 | [Cistella de fruita] | 12.00 |
++-------------+----------------------+-------+</pre>
+<p>Ha de ser <code>BEFORE</code>, perquè modifica <code>NEW</code> i ha de rebutjar abans de desar. Els claudàtors del <code>SELECT</code> serveixen per veure que ja no hi ha espais. La comprovació del preu també es podria fer amb un <code>CHECK (preu &gt;= 0)</code>; el trigger és necessari per al <code>TRIM</code>.</p>
+</details>
+</div>
+
+<div class="ex">
+<h4><span class="lv">Nivell 2</span>Exercici 4 · Valoració dels hotels sempre al dia</h4>
+<p>La taula <code>Hotels</code> té les columnes <code>nombre_ressenyes</code> i <code>valoracio_mitjana</code>. Fes que es mantinguin al dia automàticament quan s'insereixen, s'esborren o es modifiquen ressenyes. Per no repetir codi, fes un procediment <code>recalcula_valoracio_hotel(p_hotel)</code> que recalculi les dues columnes d'un hotel, i tres triggers que el cridin. Prova-ho inserint i esborrant una ressenya de l'hotel 1.</p>
+<details class="sol"><summary>Solució</summary>
+<pre class="sql" data-t="SQL">DELIMITER //
+CREATE PROCEDURE recalcula_valoracio_hotel(IN p_hotel INT)
+BEGIN
+  UPDATE Hotels
+  SET nombre_ressenyes  = (SELECT COUNT(*) FROM Ressenyes WHERE codi_hotel = p_hotel),
+      valoracio_mitjana = (SELECT COALESCE(ROUND(AVG(valoracio), 2), 0)
+                           FROM Ressenyes WHERE codi_hotel = p_hotel)
+  WHERE codi_hotel = p_hotel;
+END //
+
+CREATE TRIGGER trg_ressenyes_ai AFTER INSERT ON Ressenyes
+FOR EACH ROW
+BEGIN
+  CALL recalcula_valoracio_hotel(NEW.codi_hotel);
+END //
+
+CREATE TRIGGER trg_ressenyes_ad AFTER DELETE ON Ressenyes
+FOR EACH ROW
+BEGIN
+  CALL recalcula_valoracio_hotel(OLD.codi_hotel);
+END //
+
+CREATE TRIGGER trg_ressenyes_au AFTER UPDATE ON Ressenyes
+FOR EACH ROW
+BEGIN
+  IF NOT (OLD.valoracio &lt;=&gt; NEW.valoracio) OR OLD.codi_hotel &lt;&gt; NEW.codi_hotel THEN
+    CALL recalcula_valoracio_hotel(NEW.codi_hotel);
+    IF OLD.codi_hotel &lt;&gt; NEW.codi_hotel THEN
+      CALL recalcula_valoracio_hotel(OLD.codi_hotel);
+    END IF;
+  END IF;
+END //
+DELIMITER ;</pre>
+<pre class="sql" data-t="SQL">SELECT nombre_ressenyes, valoracio_mitjana FROM Hotels WHERE codi_hotel = 1;   -- 14 i 3.93
+INSERT INTO Ressenyes (codi_client, codi_hotel, valoracio, titol, comentari, data_ressenya, verificada)
+VALUES (927, 1, 1, 'Molt sorollós', 'Obres al carrer tota la nit.', '2026-12-02', 0);
+SELECT nombre_ressenyes, valoracio_mitjana FROM Hotels WHERE codi_hotel = 1;   -- 15 i 3.73
+DELETE FROM Ressenyes WHERE codi_ressenya = LAST_INSERT_ID();
+SELECT nombre_ressenyes, valoracio_mitjana FROM Hotels WHERE codi_hotel = 1;   -- 14 i 3.93</pre>
+<p>Recalcular des de zero és una mica més lent que sumar i restar, però molt més robust: si mai el valor es desquadra, la següent operació el corregeix. Els triggers són <code>AFTER</code> perquè escriuen en una altra taula. Si una ressenya canvia d'hotel, cal recalcular els dos.</p>
+</details>
+</div>
+
+<div class="ex">
+<h4><span class="lv">Nivell 2</span>Exercici 5 · Funció d'edat</h4>
+<p>Crea la funció <code>edat(p_naixement DATE)</code> que retorni els anys complets d'una persona avui. Quines característiques ha de declarar? Fes-la servir per calcular l'edat mitjana dels clients particulars de cada nacionalitat amb almenys 100 clients.</p>
+<details class="sol"><summary>Solució</summary>
+<pre class="sql" data-t="SQL">CREATE FUNCTION edat(p_naixement DATE) RETURNS INT
+NOT DETERMINISTIC NO SQL
+RETURN TIMESTAMPDIFF(YEAR, p_naixement, CURDATE());
+
+SELECT nacionalitat, COUNT(*) AS clients, ROUND(AVG(edat(data_naixement)), 1) AS edat_mitjana
+FROM Clients
+WHERE tipus = 'particular' AND data_naixement IS NOT NULL
+GROUP BY nacionalitat
+HAVING COUNT(*) &gt;= 100
+ORDER BY clients DESC;</pre>
+<pre class="out">+----------------+---------+--------------+
+| nacionalitat   | clients | edat_mitjana |
++----------------+---------+--------------+
+| Espanya        |     941 |         46.4 |
+| Alemanya       |     328 |         46.3 |
+| Regne Unit     |     313 |         45.6 |
+| França         |     181 |         46.2 |
+| Itàlia         |     121 |         44.9 |
+| Països Baixos  |     105 |         50.0 |
++----------------+---------+--------------+</pre>
+<p>Resultat del 29/12/2026. <strong>No</strong> és determinista: depèn de <code>CURDATE()</code>, i la mateixa data de naixement dona una edat diferent l'endemà de l'aniversari (executada el 29/12/2026, <code>edat('2000-12-30')</code> dona 25 i <code>edat('2000-12-28')</code>, 26). És <code>NO SQL</code> perquè no consulta cap taula; amb això n'hi ha prou per evitar l'error 1418. <code>TIMESTAMPDIFF(YEAR, …)</code> compta anys complets, cosa que no fa <code>YEAR(CURDATE()) - YEAR(p_naixement)</code>.</p>
+</details>
+</div>
+
+<div class="ex">
+<h4><span class="lv">Nivell 2</span>Exercici 6 · Import amb promoció</h4>
+<p>Crea la funció <code>import_amb_promocio(p_import, p_codi, p_data)</code>, que apliqui a un import la promoció de la taula <code>Promocions</code> que té aquell codi, si en la data indicada està activa, dins del període i no ha exhaurit els usos (<code>usos_actuals &lt; usos_maxims</code>, o sense màxim). Les promocions de tipus <code>descompte_percentatge</code> resten un percentatge; les de <code>descompte_fix</code>, un import (sense baixar de 0). Per a qualsevol altre cas, retorna l'import sense canvis.</p>
+<details class="sol"><summary>Solució</summary>
+<pre class="sql" data-t="SQL">DELIMITER //
+CREATE FUNCTION import_amb_promocio(p_import DECIMAL(10,2), p_codi VARCHAR(50), p_data DATE)
+RETURNS DECIMAL(10,2)
+READS SQL DATA
+BEGIN
+  DECLARE v_tipus VARCHAR(30);
+  DECLARE v_valor DECIMAL(8,2);
+
+  SELECT tipus, valor INTO v_tipus, v_valor
+  FROM Promocions
+  WHERE codi = p_codi
+    AND activa = 1
+    AND p_data BETWEEN data_inici AND data_fi
+    AND (usos_maxims IS NULL OR usos_actuals &lt; usos_maxims);
+
+  IF v_tipus = 'descompte_percentatge' THEN
+    RETURN ROUND(p_import * (1 - v_valor / 100), 2);
+  ELSEIF v_tipus = 'descompte_fix' THEN
+    RETURN GREATEST(p_import - v_valor, 0);
+  END IF;
+  RETURN p_import;
+END //
+DELIMITER ;
+
+SELECT import_amb_promocio(500, 'NADAL2645', '2026-12-10') AS nadal,
+       import_amb_promocio(500, 'PONTDELA2660', '2026-12-10') AS pont,
+       import_amb_promocio(500, 'PONTDELA2660', '2027-02-01') AS caducada,
+       import_amb_promocio(500, 'ESMORZAR2613', '2026-12-01') AS servei,
+       import_amb_promocio(500, 'NOEXISTEIX', '2026-12-10') AS inexistent;</pre>
+<pre class="out">+--------+--------+----------+--------+------------+
+| nadal  | pont   | caducada | servei | inexistent |
++--------+--------+----------+--------+------------+
+| 450.00 | 475.00 |   500.00 | 500.00 |     500.00 |
++--------+--------+----------+--------+------------+</pre>
+<p>La data és un paràmetre en lloc de <code>CURDATE()</code>: així la funció es pot provar amb qualsevol dia i es pot fer servir per a reserves futures. Si no es troba cap promoció vàlida, <code>v_tipus</code> queda a <code>NULL</code>, cap condició de l'<code>IF</code> és certa i s'arriba al <code>RETURN p_import</code> final. Fixa't que aquest últim <code>RETURN</code> evita l'error 1321. És <code>READS SQL DATA</code> i no determinista, perquè les promocions canvien.</p>
+</details>
+</div>
+
+<div class="ex">
+<h4><span class="lv">Nivell 2</span>Exercici 7 · Cancel·lar una reserva</h4>
+<p>Crea el procediment <code>cancella_reserva(p_codi, OUT p_missatge)</code>. Només es poden cancel·lar reserves en estat <code>pendent</code> o <code>confirmada</code> que encara no hagin començat. En lloc de donar error, el procediment ha de retornar un missatge explicatiu. Prova'l amb <code>RES-2026-002329</code> (dues vegades), <code>RES-2025-000741</code> i un codi inexistent, i comprova que el trigger d'auditoria de la pràctica ha registrat la cancel·lació.</p>
+<details class="sol"><summary>Solució</summary>
+<pre class="sql" data-t="SQL">DELIMITER //
+CREATE PROCEDURE cancella_reserva(IN p_codi VARCHAR(20), OUT p_missatge VARCHAR(100))
+BEGIN
+  DECLARE v_estat VARCHAR(20);
+  DECLARE v_entrada DATE;
+
+  SELECT estat, data_entrada INTO v_estat, v_entrada FROM Reserves WHERE codi = p_codi;
+
+  IF v_estat IS NULL THEN
+    SET p_missatge = 'La reserva no existeix';
+  ELSEIF v_estat NOT IN ('pendent', 'confirmada') THEN
+    SET p_missatge = CONCAT('No es pot cancel·lar una reserva en estat ', v_estat);
+  ELSEIF v_entrada &lt;= CURDATE() THEN
+    SET p_missatge = 'L''estada ja ha començat';
+  ELSE
+    UPDATE Reserves SET estat = 'cancelada' WHERE codi = p_codi;
+    SET p_missatge = 'Reserva cancel·lada';
+  END IF;
+END //
+DELIMITER ;
+
+CALL cancella_reserva('RES-2026-002329', @m1);
+CALL cancella_reserva('RES-2026-002329', @m2);
+CALL cancella_reserva('RES-2025-000741', @m3);
+CALL cancella_reserva('RES-9999-000001', @m4);
+SELECT @m1, @m2, @m3, @m4;</pre>
+<pre class="out">+----------------------+------------------------------------------------------+------------------------------------------------------+------------------------+
+| @m1                  | @m2                                                  | @m3                                                  | @m4                    |
++----------------------+------------------------------------------------------+------------------------------------------------------+------------------------+
+| Reserva cancel·lada  | No es pot cancel·lar una reserva en estat cancelada  | No es pot cancel·lar una reserva en estat check_out  | La reserva no existeix |
++----------------------+------------------------------------------------------+------------------------------------------------------+------------------------+</pre>
+<pre class="sql" data-t="SQL">SELECT operacio, codi_registre, valors_anteriors-&gt;&gt;'$.estat' AS abans, valors_nous-&gt;&gt;'$.estat' AS ara
+FROM Auditoria ORDER BY codi_auditoria DESC LIMIT 1;</pre>
+<pre class="out">+----------+---------------+------------+-----------+
+| operacio | codi_registre | abans      | ara       |
++----------+---------------+------------+-----------+
+| UPDATE   |          5097 | confirmada | cancelada |
++----------+---------------+------------+-----------+</pre>
+<p>No cal transacció: només hi ha un <code>UPDATE</code>, que ja és atòmic. El procediment no ha d'escriure a <code>Auditoria</code>: ho fa el trigger. El nom és <code>cancella_reserva</code>, sense punt volat. MySQL accepta caràcters no ASCII en els identificadors (<code>cancel·la_reserva</code> funcionaria), però és millor limitar-se a lletres sense accents, xifres i <code>_</code>: s'escriuen igual en qualsevol teclat i no donen problemes amb altres programes.</p>
+</details>
+</div>
+
+<div class="ex">
+<h4><span class="lv">Nivell 3</span>Exercici 8 · Canviar les dates d'una reserva</h4>
+<p>Crea el procediment <code>canvia_dates(p_codi, p_entrada, p_sortida)</code> que canviï les dates d'una reserva pendent o confirmada, a <code>Reserves</code> i a totes les seves files de <code>Reserves_Habitacions</code>, de manera atòmica. La disponibilitat ja la comproven els triggers de la pràctica. Prova de moure <code>RES-2026-002606</code> (habitacions 674 i 675, del 14 al 21 de maig de 2027) al 20–27 de maig i després al 13–20 de maig. (No cal recalcular imports.)</p>
+<details class="sol"><summary>Solució</summary>
+<pre class="sql" data-t="SQL">DELIMITER //
+CREATE PROCEDURE canvia_dates(IN p_codi VARCHAR(20), IN p_entrada DATE, IN p_sortida DATE)
+BEGIN
+  DECLARE v_reserva INT;
+  DECLARE v_estat VARCHAR(20);
+  DECLARE EXIT HANDLER FOR SQLEXCEPTION
+  BEGIN
+    ROLLBACK;
+    RESIGNAL;
+  END;
+
+  SELECT codi_reserva, estat INTO v_reserva, v_estat FROM Reserves WHERE codi = p_codi;
+  IF v_reserva IS NULL THEN
+    SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'La reserva no existeix';
+  ELSEIF v_estat NOT IN ('pendent', 'confirmada') THEN
+    SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Només es poden canviar reserves pendents o confirmades';
+  ELSEIF p_entrada &lt; CURDATE() OR p_sortida &lt;= p_entrada THEN
+    SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Dates incorrectes';
+  END IF;
+
+  START TRANSACTION;
+    UPDATE Reserves SET data_entrada = p_entrada, data_sortida = p_sortida
+    WHERE codi_reserva = v_reserva;
+    UPDATE Reserves_Habitacions SET data_entrada = p_entrada, data_sortida = p_sortida
+    WHERE codi_reserva = v_reserva;
+  COMMIT;
+END //
+DELIMITER ;
+
+CALL canvia_dates('RES-2026-002606', '2027-05-20', '2027-05-27');</pre>
+<pre class="err">ERROR 1644 (45000): Habitació ocupada en aquestes dates (reserva RES-2026-002326)</pre>
+<pre class="sql" data-t="SQL">SELECT data_entrada, data_sortida FROM Reserves WHERE codi = 'RES-2026-002606';   -- 2027-05-14 i 2027-05-21: no ha canviat
+CALL canvia_dates('RES-2026-002606', '2027-05-13', '2027-05-20');
+SELECT r.codi, r.nombre_nits, rh.codi_habitacio, rh.data_entrada, rh.data_sortida
+FROM Reserves r JOIN Reserves_Habitacions rh USING (codi_reserva)
+WHERE r.codi = 'RES-2026-002606';</pre>
+<pre class="out">+-----------------+-------------+----------------+--------------+--------------+
+| codi            | nombre_nits | codi_habitacio | data_entrada | data_sortida |
++-----------------+-------------+----------------+--------------+--------------+
+| RES-2026-002606 |           7 |            674 | 2027-05-13   | 2027-05-20   |
+| RES-2026-002606 |           7 |            675 | 2027-05-13   | 2027-05-20   |
++-----------------+-------------+----------------+--------------+--------------+</pre>
+<p>En el primer intent, l'habitació 674 xocava amb <code>RES-2026-002326</code> (22–26 de maig). El primer <code>UPDATE</code> (a <code>Reserves</code>) ja s'havia fet, però el trigger de <code>Reserves_Habitacions</code> ha fallat i el <em>handler</em> ho ha desfet tot: la reserva continua amb les dates originals. El segon canvi sí que és possible. El trigger d'auditoria de <code>Reserves</code> haurà registrat el canvi de dates.</p>
+</details>
+</div>
+
+<div class="ex">
+<h4><span class="lv">Nivell 3</span>Exercici 9 · Tancar la porta de la reactivació</h4>
+<p>A l'apartat 7.3 vam veure una limitació: si es torna a activar una reserva cancel·lada quan la seva habitació ja s'ha tornat a reservar, apareix un encavalcament. Crea un trigger a <code>Reserves</code> que ho impedeixi. Prova-ho: fes una reserva, cancel·la-la, reserva la mateixa habitació en dates que s'hi encavalquin i intenta reactivar la primera.</p>
+<details class="sol"><summary>Solució</summary>
+<pre class="sql" data-t="SQL">DELIMITER //
+CREATE TRIGGER trg_reserves_reactivacio BEFORE UPDATE ON Reserves
+FOR EACH ROW
+BEGIN
+  DECLARE v_conflicte VARCHAR(20);
+  DECLARE v_missatge VARCHAR(128);
+  IF OLD.estat IN ('cancelada', 'no_show')
+     AND NEW.estat NOT IN ('cancelada', 'no_show') THEN
+    SELECT r2.codi INTO v_conflicte
+    FROM Reserves_Habitacions rh
+    JOIN Reserves_Habitacions rh2
+      ON rh2.codi_habitacio = rh.codi_habitacio
+     AND rh2.codi_reserva &lt;&gt; rh.codi_reserva
+    JOIN Reserves r2 ON r2.codi_reserva = rh2.codi_reserva
+    WHERE rh.codi_reserva = NEW.codi_reserva
+      AND r2.estat NOT IN ('cancelada', 'no_show')
+      AND rh2.data_entrada &lt; rh.data_sortida
+      AND rh2.data_sortida &gt; rh.data_entrada
+    LIMIT 1;
+    IF v_conflicte IS NOT NULL THEN
+      SET v_missatge = CONCAT('No es pot reactivar: habitació ocupada per ', v_conflicte);
+      SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = v_missatge;
+    END IF;
+  END IF;
+END //
+DELIMITER ;
+
+CALL fer_reserva(1939, 690, '2027-07-10', '2027-07-17', 2, 0, 'web', @a);
+UPDATE Reserves SET estat = 'cancelada' WHERE codi = @a;
+CALL fer_reserva(1407, 690, '2027-07-12', '2027-07-14', 2, 0, 'web', @b);
+UPDATE Reserves SET estat = 'confirmada' WHERE codi = @a;</pre>
+<pre class="err">ERROR 1644 (45000): No es pot reactivar: habitació ocupada per RES-2026-003113</pre>
+<pre class="sql" data-t="SQL">UPDATE Reserves SET estat = 'cancelada' WHERE codi = @b;
+UPDATE Reserves SET estat = 'confirmada' WHERE codi = @a;    -- ara sí</pre>
+<p>El trigger és <code>BEFORE UPDATE</code> sobre <code>Reserves</code> i només llegeix <code>Reserves_Habitacions</code> i <code>Reserves</code> (llegir la mateixa taula està permès; modificar-la, no). Una sola consulta comprova totes les habitacions de la reserva alhora, sense cursor. La condició de l'<code>IF</code> fa que només treballi quan una reserva passa d'inactiva a activa. (Els codis que veuràs depenen de l'any i de les reserves que ja hagis creat.)</p>
+</details>
+</div>
+
+<div class="ex">
+<h4><span class="lv">Nivell 3</span>Exercici 10 · Purgar l'auditoria cada mes</h4>
+<p>Fes que, el dia 1 de cada mes a les 4.00, s'esborrin els registres d'<code>Auditoria</code> de fa més de cinc anys. La feina l'ha de fer un procediment <code>purga_auditoria(p_anys, OUT p_esborrades)</code> que també es pugui executar a mà.</p>
+<details class="sol"><summary>Solució</summary>
+<pre class="sql" data-t="SQL">DELIMITER //
+CREATE PROCEDURE purga_auditoria(IN p_anys INT, OUT p_esborrades INT)
+BEGIN
+  DELETE FROM Auditoria
+  WHERE data_operacio &lt; NOW() - INTERVAL p_anys YEAR;
+  SET p_esborrades = ROW_COUNT();
+END //
+DELIMITER ;
+
+CREATE EVENT ev_purga_auditoria
+  ON SCHEDULE EVERY 1 MONTH
+  STARTS '2027-01-01 04:00:00'
+  COMMENT 'Esborra l''auditoria de fa més de 5 anys'
+  DO CALL purga_auditoria(5, @esborrades);
+
+CALL purga_auditoria(5, @n);   -- prova manual
+SELECT @n;</pre>
+<pre class="out">+------+
+| @n   |
++------+
+|    0 |
++------+</pre>
+<p>Ara no esborra res, perquè l'auditoria de la base de dades d'exemple és dels últims mesos de 2026. <code>STARTS</code> amb el dia 1 a les 4.00 i <code>EVERY 1 MONTH</code> fa que s'executi cada dia 1. Per saber si s'ha executat, consulta <code>LAST_EXECUTED</code> a <code>information_schema.EVENTS</code>; per tenir constància de quantes files esborra, el procediment podria desar <code>p_esborrades</code> en una taula de registre. Recorda que cal <code>event_scheduler = ON</code>.</p>
+</details>
+</div>
+
+<div class="ex">
+<h4><span class="lv">Nivell 3</span>Exercici 11 · Sense cursor</h4>
+<p>Un company ha escrit un procediment amb un cursor que recorre tots els hotels i, per a cada un, recalcula <code>nombre_ressenyes</code> i <code>valoracio_mitjana</code>. Reescriu-lo com una sola sentència <code>UPDATE</code>. Executa-la sobre la base de dades original: quantes files canvia i per què?</p>
+<details class="sol"><summary>Solució</summary>
+<pre class="sql" data-t="SQL">UPDATE Hotels h
+LEFT JOIN (SELECT codi_hotel, COUNT(*) AS n, ROUND(AVG(valoracio), 2) AS mitjana
+           FROM Ressenyes
+           GROUP BY codi_hotel) t USING (codi_hotel)
+SET h.nombre_ressenyes  = COALESCE(t.n, 0),
+    h.valoracio_mitjana = COALESCE(t.mitjana, 0);
+SELECT ROW_COUNT();</pre>
+<pre class="out">+-------------+
+| ROW_COUNT() |
++-------------+
+|           1 |
++-------------+</pre>
+<p>Canvia una fila: l'hotel 41 tenia <code>valoracio_mitjana = 3.12</code> i la mitjana arrodonida de les seves 8 ressenyes és 3,125 → 3.13. Un petit desquadrament d'arrodoniment a les dades originals, que és justament el tipus de problema que els triggers de l'exercici 4 eviten. El <code>LEFT JOIN</code> i el <code>COALESCE</code> fan que un hotel sense ressenyes quedi amb 0 i no amb <code>NULL</code>.</p>
+</details>
+</div>
+
+<div class="ex">
+<h4><span class="lv">Nivell 1</span>Exercici 12 · Quin objecte?</h4>
+<p>Per a cada necessitat, digues quin objecte faries servir (vista, trigger, procediment, funció, esdeveniment, restricció o aplicació) i per què.</p>
+<ol>
+<li>Que no es pugui inserir cap habitació amb <code>preu_base</code> negatiu.</li>
+<li>Un llistat de reserves d'avui amb el nom del client i de l'hotel, que la recepció consulta cada matí.</li>
+<li>Calcular el preu amb IVA dins de diverses consultes d'informes.</li>
+<li>Registrar cada canvi de salari dels empleats, amb el valor antic i el nou.</li>
+<li>Fer el check-out d'una reserva: canviar l'estat, emetre la factura i alliberar l'habitació.</li>
+<li>Enviar un SMS al client el dia abans de l'arribada.</li>
+<li>Recalcular cada nit les estadístiques d'ocupació de tots els hotels.</li>
+</ol>
+<details class="sol"><summary>Solució</summary>
+<ol>
+<li><strong>Restricció</strong>: <code>CHECK (preu_base &gt;= 0)</code>. Només depèn de la fila; no cal codi.</li>
+<li><strong>Vista</strong> amb el <code>JOIN</code> i el filtre per <code>CURDATE()</code> (a les vistes sí que es pot fer servir), i permisos per a l'usuari de recepció.</li>
+<li><strong>Funció</strong> <code>DETERMINISTIC NO SQL</code>, com <code>iva()</code>.</li>
+<li><strong>Trigger</strong> <code>AFTER UPDATE</code> a <code>Empleats</code> que escrigui a <code>Auditoria</code> quan <code>NOT (OLD.salari_base &lt;=&gt; NEW.salari_base)</code>. Ha de passar sempre, la faci qui la faci.</li>
+<li><strong>Procediment</strong> amb transacció: diversos passos en diverses taules que han d'anar junts.</li>
+<li><strong>Aplicació</strong> (o un servei extern): la base de dades no envia SMS. Un esdeveniment podria preparar la llista de clients, però l'enviament és fora de MySQL.</li>
+<li><strong>Esdeveniment</strong> <code>EVERY 1 DAY</code> que cridi un procediment que recalculi una taula de resum.</li>
+</ol>
+</details>
+</div>
+
+<h3>Preguntes finals</h3>
+
+<div class="test" data-k="13">
+<p class="q">Quina és la manera correcta de comparar dins d'un trigger si una columna que pot ser <code>NULL</code> ha canviat?</p>
+<ol class="op">
+<li><code>IF NEW.col &lt;&gt; OLD.col THEN</code></li>
+<li><code>IF NEW.col != OLD.col OR NEW.col IS NULL THEN</code></li>
+<li><code>IF NOT (NEW.col &lt;=&gt; OLD.col) THEN</code></li>
+<li><code>IF NEW.col IS NOT OLD.col THEN</code></li>
+</ol>
+<div class="exp"><p><code>&lt;=&gt;</code> és la igualtat segura amb <code>NULL</code>: dona 1 si tots dos són <code>NULL</code> i 0 si només ho és un. <code>&lt;&gt;</code> retorna <code>NULL</code> quan un dels valors és nul, i l'<code>IF</code> no entra. <code>IS NOT</code> només es pot fer servir amb <code>NULL</code>, <code>TRUE</code> o <code>FALSE</code>.</p></div>
+</div>
+
+<div class="test" data-tipus="practica" data-k="15">
+<p class="q">Un procediment amb <code>EXIT HANDLER FOR SQLEXCEPTION BEGIN ROLLBACK; RESIGNAL; END;</code> rep un valor que no és a l'<code>ENUM</code> d'una columna. En mode estricte, què passa?</p>
+<ol class="op">
+<li>El handler fa ROLLBACK i torna l'error 1265 a qui ha cridat</li>
+<li>Error 1265, però el handler no s'executa i la transacció queda oberta</li>
+<li>MySQL desa una cadena buida a la columna i continua sense cap error ni avís</li>
+<li>El procediment acaba bé perquè l'ENUM accepta qualsevol valor de text</li>
+</ol>
+<div class="exp"><p>L'error 1265 té <code>SQLSTATE 01000</code>, de la classe dels avisos. <code>SQLEXCEPTION</code> no el captura, així que el procediment s'atura sense <code>ROLLBACK</code>. Per això cal validar abans aquests valors (com fa <code>fer_reserva</code> amb el canal).</p></div>
+</div>
+
+<div class="test" data-k="1f">
+<p class="q">Dins del bucle d'un cursor hi ha un <code>SELECT … INTO</code> que de vegades no troba res. Quina és una solució correcta?</p>
+<ol class="op">
+<li>Posar-lo en un bloc BEGIN … END amb el seu propi handler NOT FOUND</li>
+<li>Declarar el handler NOT FOUND del cursor de tipus EXIT en lloc de CONTINUE</li>
+<li>Canviar el LOOP per un WHILE que comprovi la variable de final al principi</li>
+<li>Tancar i tornar a obrir el cursor cada vegada que el SELECT no troba res</li>
+</ol>
+<div class="exp"><p>El <em>handler</em> d'un bloc intern té prioritat i només afecta les sentències d'aquell bloc, de manera que el <code>SELECT … INTO</code> buit ja no marca el final del cursor. Una altra opció és una subconsulta escalar amb <code>SET</code>. Les altres alternatives no resolen que el <em>handler</em> del cursor s'activi.</p></div>
+</div>
+
+<div class="test" data-k="1h">
+<p class="q">Per què <code>fer_reserva</code> no comprova ell mateix si l'habitació està lliure?</p>
+<ol class="op">
+<li>Perquè els procediments no poden fer consultes sobre altres taules de la base</li>
+<li>Perquè la comprovació és massa lenta per fer-la dins d'una transacció oberta</li>
+<li>Perquè MySQL ja impedeix sol les reserves encavalcades amb la clau primària</li>
+<li>Perquè ja ho fa el trigger de Reserves_Habitacions en qualsevol cas</li>
+</ol>
+<div class="exp"><p>La regla ha de valer també per a modificacions fetes sense el procediment, i per això és en un trigger. Si el procediment la repetís, hi hauria dues còpies de la mateixa regla que es podrien desquadrar. La clau primària de <code>Reserves_Habitacions</code> no té res a veure amb les dates.</p></div>
+</div>
+
+<h2 id="s8-resum">Resum del tema</h2>
+
+<div class="box ok"><b>Les idees que s'han de quedar</b>
+<ul>
+<li>Primer restriccions declaratives; després codi, només per al que elles no poden fer.</li>
+<li><strong>Vista</strong>: consulta desada; simplifica i, amb permisos, protegeix. <code>WITH CHECK OPTION</code> si s'hi escriu.</li>
+<li><strong>Trigger</strong>: regla que s'aplica sempre. <code>BEFORE</code> per a la fila, <code>AFTER</code> per a altres taules; <code>OLD</code> i <code>NEW</code>; <code>SIGNAL</code> per rebutjar.</li>
+<li><strong>Procediment</strong>: operació de negoci. Validar → calcular → transacció → <em>handler</em> amb <code>ROLLBACK</code> i <code>RESIGNAL</code>.</li>
+<li><strong>Funció</strong>: càlcul dins de consultes. Característiques veritables (<code>DETERMINISTIC</code>, <code>NO SQL</code>, <code>READS SQL DATA</code>).</li>
+<li><strong>Cursors</strong> només quan no hi ha alternativa de conjunt; <strong>esdeveniments</strong> per a tasques periòdiques, cridant procediments.</li>
+<li>Prova els casos que han de fallar, i fes les còpies amb <code>--routines</code> i <code>--events</code>.</li>
+</ul>
+</div>
+
+<nav class="pager" id="pager" aria-label="Apartats del tema"></nav>
+</article>
+</div>
+
+<script src="../../hotel-sql/config.js"></script>
+<script>document.write('<script src="../../curs.js?v=' + Date.now() + '"><\/script>')</script>
+<script>document.write('<script src="../teoria.js?v=' + Date.now() + '"><\/script>')</script>
+</body>
+</html>

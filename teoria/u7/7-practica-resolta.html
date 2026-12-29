@@ -1,0 +1,861 @@
+<!DOCTYPE html>
+<html lang="ca">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>7. Pràctica resolta: CadenaHotelera · Tema 7 · Bases de dades</title>
+<meta name="robots" content="noindex">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<script>document.write('<link rel="stylesheet" href="../teoria.css?v=' + Date.now() + '">')</script>
+</head>
+<body data-apartat="u7" data-sub="teoria" data-element="practica">
+<header class="top"><div class="in">
+  <div class="crumbs"><a href="../../">← Curs</a><span>Tema 7 · Programació de bases de dades relacionals</span><span>Apartat 7 de 8</span></div>
+  <h1>7. Pràctica resolta: CadenaHotelera</h1>
+  <p class="lead">En aquest apartat fem servir totes les eines del tema per resoldre un problema real de la cadena: que les reserves es facin sempre de la mateixa manera, que cap habitació no quedi reservada dues vegades per a les mateixes nits i que quedi constància de cada canvi. Construirem pas a pas una vista, quatre triggers, una funció i dos procediments; els provarem amb casos correctes i amb casos que han de fallar, i acabarem exportant-ho tot.</p>
+</div></header>
+
+<div class="wrap">
+<nav class="toc" id="toc" aria-label="Índex de l'apartat"></nav>
+<article>
+
+<section class="obj">
+  <h2>Objectius de l'apartat</h2>
+  <ul>
+    <li>Analitzar un problema i decidir quin objecte programat resol cada part.</li>
+    <li>Combinar vistes, triggers, funcions i procediments en una solució coherent.</li>
+    <li>Escriure un procediment complet amb validacions, transacció i gestió d'errors.</li>
+    <li>Dissenyar i executar un joc de proves amb casos correctes i casos que han de fallar.</li>
+    <li>Exportar i restaurar la base de dades amb tots els objectes programats.</li>
+  </ul>
+</section>
+
+<div class="box nota"><b>Fitxers de la pràctica</b>
+<p>Tot el codi d'aquest apartat és en dos fitxers que pots descarregar i executar sobre una còpia de <code>CadenaHotelera</code>:</p>
+<ul>
+<li><a href="fitxers/cadena_programacio.sql" download><code>cadena_programacio.sql</code></a>: crea la vista, els triggers, la funció i els procediments. Es pot executar tantes vegades com calgui, perquè comença esborrant els objectes si ja existeixen.</li>
+<li><a href="fitxers/cadena_proves.sql" download><code>cadena_proves.sql</code></a>: el joc de proves de l'apartat 7.6. Executa'l amb <code>mysql --force -t CadenaHotelera &lt; cadena_proves.sql</code>, perquè els casos que han de fallar no aturin l'script.</li>
+</ul>
+<p>Els resultats que veuràs aquí són els d'una base de dades recentment restaurada, executant les proves el desembre de 2026.</p>
+</div>
+
+<h2 id="s7-1">7.1 Enunciat i taules que intervenen</h2>
+
+<h3>L'encàrrec</h3>
+
+<p>La direcció de la cadena ha detectat tres problemes:</p>
+
+<ol class="passos">
+<li><strong>Cada canal calcula les reserves a la seva manera.</strong> La web aplica descomptes que la recepció no aplica, l'import de la taxa turística canvia segons qui fa la reserva i els codis de reserva es generen amb criteris diferents. Es vol que <em>totes</em> les reserves noves es facin amb un únic procediment, <code>fer_reserva</code>, que validi les dades, calculi l'import amb una funció comuna, <code>import_estada</code>, i desi la reserva de manera atòmica.</li>
+<li><strong>Hi ha hagut habitacions reservades dues vegades</strong> per a les mateixes nits, sobretot quan s'han modificat reserves a mà. Es vol que la base de dades ho impedeixi sempre, es faci com es faci la modificació.</li>
+<li><strong>No se sap qui ha canviat què.</strong> Es vol registrar a la taula <code>Auditoria</code> cada reserva nova i cada canvi d'estat, de dates o d'import.</li>
+</ol>
+
+<p>A més, es demana una vista amb l'<strong>ocupació de cada hotel per any</strong>, per als informes de direcció.</p>
+
+<h3>Regles de negoci</h3>
+
+<div class="tw"><table>
+<thead><tr><th>Regla</th><th>Detall</th></tr></thead>
+<tbody>
+<tr><td>R1. Dates</td><td>La sortida ha de ser posterior a l'entrada, i no es poden fer reserves que comencin en el passat.</td></tr>
+<tr><td>R2. Client</td><td>Ha d'existir i estar en estat <code>actiu</code>.</td></tr>
+<tr><td>R3. Habitació</td><td>Ha d'existir i no pot estar <code>fora_servei</code>.</td></tr>
+<tr><td>R4. Capacitat</td><td>Almenys un adult; els adults no poden superar <code>capacitat_adults</code> i el total de persones no pot superar <code>capacitat_adults + capacitat_nens</code>.</td></tr>
+<tr><td>R5. Disponibilitat</td><td>L'habitació no pot tenir cap altra reserva activa (no <code>cancelada</code> ni <code>no_show</code>) que s'hi encavalqui. Una estada que acaba el dia que comença una altra <strong>no</strong> s'encavalca.</td></tr>
+<tr><td>R6. Import</td><td>Preu base de l'habitació × nits, amb un 10&nbsp;% de descompte a partir de 7 nits.</td></tr>
+<tr><td>R7. Taxa turística</td><td>Per adult i nit, segons la categoria de l'hotel: 4&nbsp;€ (5 estrelles), 3&nbsp;€ (4), 2&nbsp;€ (3) i 1&nbsp;€ (la resta). Són valors d'exemple per a la pràctica.</td></tr>
+<tr><td>R8. Codi</td><td><code>RES-</code> + any actual + <code>-</code> + número correlatiu de 6 xifres dins de l'any (<code>RES-2026-003112</code>).</td></tr>
+<tr><td>R9. Canal</td><td>Ha de ser un dels valors de <code>canal_reserva</code>.</td></tr>
+<tr><td>R10. Auditoria</td><td>Cada <code>INSERT</code> a <code>Reserves</code>, i cada <code>UPDATE</code> que canviï l'estat, les dates o l'import final, deixa una fila a <code>Auditoria</code> amb l'usuari connectat.</td></tr>
+</tbody>
+</table></div>
+
+<h3>Taules que intervenen</h3>
+
+<div class="tw"><table>
+<thead><tr><th>Taula</th><th>Columnes que farem servir</th><th>Paper</th></tr></thead>
+<tbody>
+<tr><td><code>Hotels</code></td><td><code>codi_hotel</code>, <code>nom</code>, <code>ciutat</code>, <code>categoria</code></td><td>La categoria decideix la taxa turística.</td></tr>
+<tr><td><code>Habitacions</code></td><td><code>codi_habitacio</code>, <code>codi_hotel</code>, <code>capacitat_adults</code>, <code>capacitat_nens</code>, <code>preu_base</code>, <code>estat</code></td><td>Capacitat, preu i estat de servei.</td></tr>
+<tr><td><code>Clients</code></td><td><code>codi_client</code>, <code>estat</code></td><td>Qui fa la reserva.</td></tr>
+<tr><td><code>Reserves</code></td><td><code>codi_reserva</code> (autoincremental), <code>codi</code> (únic), dates, persones, <code>estat</code>, <code>canal_reserva</code>, imports</td><td>La reserva. <code>nombre_nits</code> i <code>import_total</code> són columnes generades.</td></tr>
+<tr><td><code>Reserves_Habitacions</code></td><td><code>codi_reserva</code>, <code>codi_habitacio</code>, <code>data_entrada</code>, <code>data_sortida</code>, <code>preu_nit</code></td><td>Quines habitacions ocupa cada reserva i quines nits. Clau primària: <code>(codi_reserva, codi_habitacio)</code>.</td></tr>
+<tr><td><code>Auditoria</code></td><td><code>taula</code>, <code>operacio</code>, <code>codi_registre</code>, <code>valors_anteriors</code>, <code>valors_nous</code>, <code>usuari</code></td><td>Registre de canvis (JSON).</td></tr>
+</tbody>
+</table></div>
+
+<h3>Disseny: quin objecte per a cada cosa</h3>
+
+<p>Abans d'escriure codi, decidim on va cada regla, amb els criteris dels apartats anteriors:</p>
+
+<div class="tw"><table>
+<thead><tr><th>Necessitat</th><th>Objecte</th><th>Motiu</th></tr></thead>
+<tbody>
+<tr><td>Ocupació per hotel i any</td><td>Vista <code>v_ocupacio_hotel</code></td><td>És una consulta que es repeteix; no modifica res.</td></tr>
+<tr><td>R5: disponibilitat</td><td>Triggers <code>BEFORE INSERT</code> i <code>BEFORE UPDATE</code> a <code>Reserves_Habitacions</code>, que criden un procediment comú</td><td>Ha de ser certa sempre, també si algú modifica a mà. Depèn d'altres files: cap <code>CHECK</code> no ho pot fer.</td></tr>
+<tr><td>R10: auditoria</td><td>Triggers <code>AFTER INSERT</code> i <code>AFTER UPDATE</code> a <code>Reserves</code></td><td>Ha de passar sempre i escriu en una altra taula.</td></tr>
+<tr><td>R6: import</td><td>Funció <code>import_estada</code></td><td>Càlcul reutilitzable, també en informes.</td></tr>
+<tr><td>R1–R4, R7–R9 i l'alta en dues taules</td><td>Procediment <code>fer_reserva</code></td><td>Operació de diversos passos que ha de ser atòmica.</td></tr>
+</tbody>
+</table></div>
+
+<div class="box idea"><b>Per què R5 no va (només) al procediment?</b>
+<p>Si la comprovació de disponibilitat només fos dins de <code>fer_reserva</code>, una modificació de dates feta amb un <code>UPDATE</code> directe, o una reserva inserida per un altre programa, la saltaria. Posant-la en triggers, el procediment queda protegit i, a més, ho queda tota la taula. Fixa't que R1 (dates) també està dins de la comprovació dels triggers: és la mateixa idea.</p>
+</div>
+
+<figure>
+<div class="fbox">
+<svg viewBox="0 0 760 270" width="760" role="img" aria-label="CALL fer_reserva valida, crida la funció import_estada i insereix a Reserves i Reserves_Habitacions dins d'una transacció. L'INSERT a Reserves activa el trigger d'auditoria; l'INSERT a Reserves_Habitacions activa el trigger de disponibilitat, que crida comprova_disponibilitat.">
+<g class="svgtxt" font-size="13">
+<rect x="10" y="20" width="200" height="56" rx="10" style="fill:var(--goldbg)"/>
+<text x="110" y="44" text-anchor="middle" font-weight="700" font-family="JetBrains Mono, monospace">CALL fer_reserva</text>
+<text x="110" y="64" text-anchor="middle" font-size="12">valida R1–R4, R7–R9</text>
+<rect x="10" y="110" width="200" height="46" rx="10" style="fill:var(--skybg)"/>
+<text x="110" y="138" text-anchor="middle" font-family="JetBrains Mono, monospace">import_estada()</text>
+<path d="M110 76 V110" style="stroke:var(--mute)" stroke-width="2"/>
+<rect x="260" y="20" width="230" height="56" rx="10" style="fill:var(--greenbg)"/>
+<text x="375" y="44" text-anchor="middle" font-family="JetBrains Mono, monospace">INSERT Reserves</text>
+<text x="375" y="64" text-anchor="middle" font-size="12">transacció</text>
+<rect x="260" y="180" width="230" height="56" rx="10" style="fill:var(--greenbg)"/>
+<text x="375" y="204" text-anchor="middle" font-family="JetBrains Mono, monospace">INSERT Reserves_Habitacions</text>
+<text x="375" y="224" text-anchor="middle" font-size="12">mateixa transacció</text>
+<path d="M210 48 H260 M210 60 C235 60 235 208 260 208" style="stroke:var(--mute)" stroke-width="2" fill="none"/>
+<rect x="540" y="20" width="210" height="56" rx="10" style="fill:var(--pinkbg)"/>
+<text x="645" y="44" text-anchor="middle" font-family="JetBrains Mono, monospace">trg_reserves_audit_ins</text>
+<text x="645" y="64" text-anchor="middle" font-size="12">AFTER INSERT → Auditoria</text>
+<rect x="540" y="180" width="210" height="56" rx="10" style="fill:var(--pinkbg)"/>
+<text x="645" y="204" text-anchor="middle" font-family="JetBrains Mono, monospace">trg_rh_disponibilitat_ins</text>
+<text x="645" y="224" text-anchor="middle" font-size="12">BEFORE INSERT</text>
+<path d="M490 48 H540 M490 208 H540" style="stroke:var(--mute)" stroke-width="2"/>
+<rect x="540" y="110" width="210" height="46" rx="10" style="fill:var(--skybg)"/>
+<text x="645" y="138" text-anchor="middle" font-family="JetBrains Mono, monospace">comprova_disponibilitat</text>
+<path d="M645 180 V156" style="stroke:var(--mute)" stroke-width="2"/>
+</g>
+</svg>
+</div>
+<figcaption>Com encaixen les peces quan es fa una reserva.</figcaption>
+</figure>
+
+<h2 id="s7-2">7.2 Vista amb l'ocupació per hotel</h2>
+
+<p>L'<dfn>ocupació</dfn> d'un hotel en un període és el percentatge de nits-habitació venudes sobre les disponibles. En un any, les disponibles són <em>habitacions × 365</em>. Les venudes surten de <code>Reserves_Habitacions</code>: cada fila és una habitació durant unes nits.</p>
+
+<pre class="sql" data-t="SQL · cadena_programacio.sql">CREATE OR REPLACE VIEW v_ocupacio_hotel AS
+SELECT h.codi_hotel,
+       h.nom AS hotel,
+       h.ciutat,
+       YEAR(rh.data_entrada) AS any_estada,
+       hab.habitacions,
+       COUNT(DISTINCT r.codi_reserva) AS reserves,
+       SUM(DATEDIFF(rh.data_sortida, rh.data_entrada)) AS nits_venudes,
+       ROUND(100 * SUM(DATEDIFF(rh.data_sortida, rh.data_entrada))
+             / (hab.habitacions * 365), 1) AS ocupacio_pct
+FROM Hotels h
+JOIN (SELECT codi_hotel, COUNT(*) AS habitacions
+      FROM Habitacions GROUP BY codi_hotel) AS hab
+     ON hab.codi_hotel = h.codi_hotel
+JOIN Reserves r ON r.codi_hotel = h.codi_hotel
+JOIN Reserves_Habitacions rh ON rh.codi_reserva = r.codi_reserva
+WHERE r.estat NOT IN ('cancelada', 'no_show')
+GROUP BY h.codi_hotel, h.nom, h.ciutat, YEAR(rh.data_entrada), hab.habitacions;</pre>
+
+<p>Detalls del disseny:</p>
+<ul>
+<li>El nombre d'habitacions de cada hotel es calcula en una subconsulta (<code>hab</code>) agrupada per hotel. Si féssim <code>COUNT</code> directament sobre el <code>JOIN</code> amb <code>Reserves_Habitacions</code>, comptaríem files de reserva, no habitacions.</li>
+<li><code>COUNT(DISTINCT r.codi_reserva)</code>: una reserva de dues habitacions apareix dues vegades al <code>JOIN</code>; el <code>DISTINCT</code> la compta una sola vegada.</li>
+<li>Les reserves cancel·lades i els <em>no-show</em> no ocupen habitacions.</li>
+<li>Simplificació: cada estada s'assigna a l'any en què comença. Una estada del 28 de desembre al 3 de gener compta sencera a l'any de l'entrada. Per a un informe anual és una aproximació acceptable; per a un informe mensual exacte caldria repartir les nits entre períodes.</li>
+<li>És una vista amb <code>GROUP BY</code>: no és actualitzable, i MySQL la calcularà amb l'algorisme <code>TEMPTABLE</code> (apartat 2.3).</li>
+</ul>
+
+<pre class="sql" data-t="SQL">SELECT hotel, ciutat, habitacions, reserves, nits_venudes, ocupacio_pct
+FROM v_ocupacio_hotel
+WHERE any_estada = 2026
+ORDER BY ocupacio_pct DESC
+LIMIT 5;</pre>
+<pre class="out">+-----------------------------------+-----------+-------------+----------+--------------+--------------+
+| hotel                             | ciutat    | habitacions | reserves | nits_venudes | ocupacio_pct |
++-----------------------------------+-----------+-------------+----------+--------------+--------------+
+| Llevant Resort Cala Rajada        | Capdepera |          61 |       87 |         1262 |          5.7 |
+| Tramuntana Port de Pollença       | Pollença  |          12 |       21 |          247 |          5.6 |
+| Mediterrània Blava Cap Salou      | Salou     |          51 |       73 |          927 |          5.0 |
+| Tramuntana Platja d'Alcúdia       | Alcúdia   |          12 |       30 |          219 |          5.0 |
+| Tramuntana Eivissa Marina Botafoc | Eivissa   |          63 |       84 |          970 |          4.2 |
++-----------------------------------+-----------+-------------+----------+--------------+--------------+</pre>
+
+<p>Els percentatges són baixos perquè la base de dades del curs només conté una mostra de les reserves d'un hotel real. El que importa és que la vista calcula correctament. Ho comprovem amb un hotel concret, l'evolució per anys de l'hotel de Sóller:</p>
+
+<pre class="sql" data-t="SQL">SELECT * FROM v_ocupacio_hotel WHERE codi_hotel = 18 ORDER BY any_estada;</pre>
+<pre class="out">+------------+-----------------------------+---------+------------+-------------+----------+--------------+--------------+
+| codi_hotel | hotel                       | ciutat  | any_estada | habitacions | reserves | nits_venudes | ocupacio_pct |
++------------+-----------------------------+---------+------------+-------------+----------+--------------+--------------+
+|         18 | Tramuntana Centre històric  | Sóller  |       2025 |          68 |       91 |          842 |          3.4 |
+|         18 | Tramuntana Centre històric  | Sóller  |       2026 |          68 |       72 |          787 |          3.2 |
+|         18 | Tramuntana Centre històric  | Sóller  |       2027 |          68 |       15 |          143 |          0.6 |
++------------+-----------------------------+---------+------------+-------------+----------+--------------+--------------+</pre>
+
+<p>Comprovació a mà per al 2025: 842 / (68 × 365) = 842 / 24.820 = 3,39&nbsp;% → 3,4. Quadra. La vista permet també agrupar més, per exemple per ciutat:</p>
+
+<pre class="sql" data-t="SQL">SELECT ciutat, ROUND(AVG(ocupacio_pct), 1) AS ocupacio_mitjana, COUNT(*) AS hotels
+FROM v_ocupacio_hotel
+WHERE any_estada = 2025
+GROUP BY ciutat
+ORDER BY ocupacio_mitjana DESC, ciutat
+LIMIT 5;</pre>
+<pre class="out">+-----------------------+------------------+--------+
+| ciutat                | ocupacio_mitjana | hotels |
++-----------------------+------------------+--------+
+| Capdepera             |              3.7 |      2 |
+| Eivissa               |              3.7 |      3 |
+| Sóller                |              3.2 |      2 |
+| Ciutadella de Menorca |              3.1 |      2 |
+| Alcúdia               |              3.0 |      3 |
++-----------------------+------------------+--------+</pre>
+
+<div class="box compte"><b>Mitjana de percentatges</b>
+<p>La consulta anterior fa la mitjana dels percentatges dels hotels de cada ciutat, i així un hotel de 12 habitacions pesa igual que un de 63. Per a l'ocupació real de la ciutat caldria sumar nits venudes i habitacions de tots els hotels i dividir després. Una vista no et protegeix d'una consulta mal plantejada sobre la vista.</p>
+</div>
+
+<h2 id="s7-3">7.3 Triggers: impedir reserves encavalcades i auditar canvis</h2>
+
+<h3>Quan s'encavalquen dues estades</h3>
+
+<p>Dues estades d'una mateixa habitació, A i B, s'encavalquen si comparteixen almenys una nit. Amb les dates com a intervals semioberts (l'entrada compta, la sortida no), la condició és:</p>
+
+<div class="esq"><div><b>A.entrada &lt; B.sortida</b> <span class="ref">i</span> <b>A.sortida &gt; B.entrada</b></div></div>
+
+<div class="tw"><table>
+<thead><tr><th>Estada existent</th><th>Estada nova</th><th>S'encavalquen?</th><th>Per què</th></tr></thead>
+<tbody>
+<tr><td>24/06 → 08/07</td><td>01/07 → 03/07</td><td class="x">Sí</td><td>La nova és dins de l'existent.</td></tr>
+<tr><td>24/06 → 08/07</td><td>06/07 → 10/07</td><td class="x">Sí</td><td>Comparteixen les nits del 6 i del 7.</td></tr>
+<tr><td>24/06 → 08/07</td><td>08/07 → 10/07</td><td class="v">No</td><td>Una surt el 8 i l'altra entra el 8: no comparteixen cap nit.</td></tr>
+<tr><td>24/06 → 08/07</td><td>20/06 → 24/06</td><td class="v">No</td><td>La nova acaba quan comença l'existent.</td></tr>
+</tbody>
+</table></div>
+
+<h3>Un procediment comú per a la comprovació</h3>
+
+<p>La mateixa comprovació s'ha de fer en inserir i en modificar files de <code>Reserves_Habitacions</code>. En lloc de copiar el codi en dos triggers, el posem en un procediment i els dos triggers el criden. Si un dia la regla canvia, només es canvia en un lloc.</p>
+
+<pre class="sql" data-t="SQL · cadena_programacio.sql">DELIMITER //
+CREATE PROCEDURE comprova_disponibilitat(
+  IN p_habitacio INT, IN p_entrada DATE, IN p_sortida DATE, IN p_reserva INT)
+BEGIN
+  DECLARE v_conflicte VARCHAR(20);
+  DECLARE v_missatge VARCHAR(255);
+
+  IF p_sortida &lt;= p_entrada THEN
+    SIGNAL SQLSTATE '45000'
+      SET MESSAGE_TEXT = 'La data de sortida ha de ser posterior a la d''entrada';
+  END IF;
+
+  SELECT r.codi INTO v_conflicte
+  FROM Reserves_Habitacions rh
+  JOIN Reserves r ON r.codi_reserva = rh.codi_reserva
+  WHERE rh.codi_habitacio = p_habitacio
+    AND rh.codi_reserva &lt;&gt; p_reserva            -- no comparar-se amb ella mateixa
+    AND r.estat NOT IN ('cancelada', 'no_show')
+    AND rh.data_entrada &lt; p_sortida
+    AND rh.data_sortida &gt; p_entrada
+  LIMIT 1;
+
+  IF v_conflicte IS NOT NULL THEN
+    SET v_missatge = CONCAT('Habitació ocupada en aquestes dates (reserva ', v_conflicte, ')');
+    SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = v_missatge;
+  END IF;
+END //</pre>
+
+<ul>
+<li>El paràmetre <code>p_reserva</code> serveix per excloure la mateixa reserva: quan es modifiquen les dates d'una estada, la fila vella no s'ha de comparar amb la nova.</li>
+<li>El missatge diu amb quina reserva hi ha conflicte. És informació útil per a qui ho ha d'arreglar.</li>
+<li>Llegir <code>Reserves_Habitacions</code> des d'un trigger de la mateixa taula està permès; el que no es pot fer és modificar-la (error 1442).</li>
+</ul>
+
+<h3>Els triggers de disponibilitat</h3>
+
+<pre class="sql" data-t="SQL · cadena_programacio.sql">CREATE TRIGGER trg_rh_disponibilitat_ins BEFORE INSERT ON Reserves_Habitacions
+FOR EACH ROW
+BEGIN
+  CALL comprova_disponibilitat(NEW.codi_habitacio, NEW.data_entrada,
+                               NEW.data_sortida, NEW.codi_reserva);
+END //
+
+CREATE TRIGGER trg_rh_disponibilitat_upd BEFORE UPDATE ON Reserves_Habitacions
+FOR EACH ROW
+BEGIN
+  IF NEW.codi_habitacio &lt;&gt; OLD.codi_habitacio
+     OR NEW.data_entrada &lt;&gt; OLD.data_entrada
+     OR NEW.data_sortida &lt;&gt; OLD.data_sortida THEN
+    CALL comprova_disponibilitat(NEW.codi_habitacio, NEW.data_entrada,
+                                 NEW.data_sortida, NEW.codi_reserva);
+  END IF;
+END //</pre>
+
+<p>Són <code>BEFORE</code> perquè han de rebutjar la fila abans de desar-la. El d'<code>UPDATE</code> només fa la comprovació si canvia alguna cosa que hi influeix: modificar només el <code>preu_nit</code> no ha de fer cap consulta. (Les tres columnes són <code>NOT NULL</code>, per això aquí n'hi ha prou amb <code>&lt;&gt;</code>.)</p>
+
+<div class="box compte"><b>Una limitació d'aquest disseny</b>
+<p>Els triggers vigilen <code>Reserves_Habitacions</code>, però la condició també depèn de l'<code>estat</code> de <code>Reserves</code>. Si algú torna a posar <code>confirmada</code> una reserva <code>cancelada</code> després que la seva habitació s'hagi tornat a reservar, apareixeria un encavalcament sense que cap trigger de <code>Reserves_Habitacions</code> s'executés. Per tancar-ho del tot caldria un tercer trigger, <code>BEFORE UPDATE</code> a <code>Reserves</code>, que comprovés les habitacions de la reserva quan l'estat torna a ser actiu. És un bon exercici (apartat 8).</p>
+</div>
+
+<h3>Els triggers d'auditoria</h3>
+
+<pre class="sql" data-t="SQL · cadena_programacio.sql">CREATE TRIGGER trg_reserves_audit_ins AFTER INSERT ON Reserves
+FOR EACH ROW
+BEGIN
+  INSERT INTO Auditoria (taula, operacio, codi_registre, valors_nous, usuari)
+  VALUES ('Reserves', 'INSERT', NEW.codi_reserva,
+          JSON_OBJECT('codi', NEW.codi, 'codi_client', NEW.codi_client,
+                      'data_entrada', NEW.data_entrada, 'data_sortida', NEW.data_sortida,
+                      'estat', NEW.estat, 'import_final', NEW.import_final),
+          USER());
+END //
+
+CREATE TRIGGER trg_reserves_audit_upd AFTER UPDATE ON Reserves
+FOR EACH ROW
+BEGIN
+  IF NOT (OLD.estat &lt;=&gt; NEW.estat)
+     OR NOT (OLD.data_entrada &lt;=&gt; NEW.data_entrada)
+     OR NOT (OLD.data_sortida &lt;=&gt; NEW.data_sortida)
+     OR NOT (OLD.import_final &lt;=&gt; NEW.import_final) THEN
+    INSERT INTO Auditoria (taula, operacio, codi_registre, valors_anteriors, valors_nous, usuari)
+    VALUES ('Reserves', 'UPDATE', NEW.codi_reserva,
+            JSON_OBJECT('estat', OLD.estat, 'data_entrada', OLD.data_entrada,
+                        'data_sortida', OLD.data_sortida, 'import_final', OLD.import_final),
+            JSON_OBJECT('estat', NEW.estat, 'data_entrada', NEW.data_entrada,
+                        'data_sortida', NEW.data_sortida, 'import_final', NEW.import_final),
+            USER());
+  END IF;
+END //</pre>
+
+<ul>
+<li><code>AFTER INSERT</code>, perquè necessitem el valor autoincremental de <code>codi_reserva</code> i perquè escrivim en una altra taula.</li>
+<li><code>USER()</code> i no <code>CURRENT_USER()</code>: volem l'usuari connectat, no el propietari del trigger (apartat 3.7).</li>
+<li>Fem servir <code>&lt;=&gt;</code> perquè <code>import_final</code> pot ser <code>NULL</code>.</li>
+<li>No auditem <code>DELETE</code>: les reserves de la cadena no s'esborren, es cancel·len. Si s'haguessin d'esborrar, caldria un tercer trigger <code>AFTER DELETE</code> amb <code>OLD</code>.</li>
+</ul>
+
+<div class="test" data-k="y">
+<p class="q">Una habitació té una reserva del 24/06 al 08/07. Quina de les estades noves s'hi encavalca?</p>
+<ol class="op">
+<li>Del 08/07 al 10/07</li>
+<li>Del 20/06 al 24/06</li>
+<li>Del 06/07 al 10/07</li>
+<li>Del 10/07 al 12/07</li>
+</ol>
+<div class="exp"><p>Amb la condició <code>A.entrada &lt; B.sortida AND A.sortida &gt; B.entrada</code>: 06/07 &lt; 08/07 i 10/07 &gt; 24/06, per tant comparteixen les nits del 6 i del 7. Les estades que acaben o comencen just el dia que l'altra comença o acaba no comparteixen cap nit.</p></div>
+</div>
+
+<h2 id="s7-4">7.4 Procediment per fer una reserva, amb validacions i transacció</h2>
+
+<p>El procediment segueix el patró de l'apartat 4.5: validar, calcular, modificar dins d'una transacció i gestionar els errors.</p>
+
+<pre class="sql" data-t="SQL · cadena_programacio.sql">CREATE PROCEDURE fer_reserva(
+  IN  p_client     INT,
+  IN  p_habitacio  INT,
+  IN  p_entrada    DATE,
+  IN  p_sortida    DATE,
+  IN  p_adults     INT,
+  IN  p_nens       INT,
+  IN  p_canal      VARCHAR(20),
+  OUT p_codi       VARCHAR(20))
+BEGIN
+  DECLARE v_hotel INT;
+  DECLARE v_categoria INT;
+  DECLARE v_cap_adults INT;
+  DECLARE v_cap_nens INT;
+  DECLARE v_estat_hab VARCHAR(20);
+  DECLARE v_estat_client VARCHAR(20);
+  DECLARE v_nits INT;
+  DECLARE v_import DECIMAL(10,2);
+  DECLARE v_taxa DECIMAL(5,2);
+  DECLARE v_seguent INT;
+  DECLARE v_reserva INT;
+
+  -- Qualsevol error a partir d'aquí: desfer i retornar l'error
+  DECLARE EXIT HANDLER FOR SQLEXCEPTION
+  BEGIN
+    ROLLBACK;
+    SET p_codi = NULL;
+    RESIGNAL;
+  END;
+
+  SET p_codi = NULL;
+
+  -- R1 i R9: dates i canal
+  SET v_nits = DATEDIFF(p_sortida, p_entrada);
+  IF p_entrada IS NULL OR p_sortida IS NULL OR v_nits &lt;= 0 THEN
+    SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Dates incorrectes';
+  END IF;
+  IF p_entrada &lt; CURDATE() THEN
+    SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'No es poden fer reserves en dates passades';
+  END IF;
+  IF p_canal IS NULL OR p_canal NOT IN ('directa', 'web', 'telefon', 'email',
+                                        'agencia', 'booking', 'expedia') THEN
+    SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Canal de reserva desconegut';
+  END IF;
+
+  -- R2: client
+  SELECT estat INTO v_estat_client FROM Clients WHERE codi_client = p_client;
+  IF v_estat_client IS NULL THEN
+    SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'El client no existeix';
+  ELSEIF v_estat_client &lt;&gt; 'actiu' THEN
+    SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'El client no està actiu';
+  END IF;
+
+  -- R3: habitació (i dades de l'hotel)
+  SELECT h.codi_hotel, ho.categoria, h.capacitat_adults, h.capacitat_nens, h.estat
+    INTO v_hotel, v_categoria, v_cap_adults, v_cap_nens, v_estat_hab
+  FROM Habitacions h JOIN Hotels ho ON ho.codi_hotel = h.codi_hotel
+  WHERE h.codi_habitacio = p_habitacio;
+  IF v_hotel IS NULL THEN
+    SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'L''habitació no existeix';
+  ELSEIF v_estat_hab = 'fora_servei' THEN
+    SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'L''habitació està fora de servei';
+  END IF;
+
+  -- R4: capacitat
+  IF p_adults &lt; 1 OR p_adults &gt; v_cap_adults
+     OR p_nens &lt; 0 OR p_adults + p_nens &gt; v_cap_adults + v_cap_nens THEN
+    SIGNAL SQLSTATE '45000'
+      SET MESSAGE_TEXT = 'El nombre de persones supera la capacitat de l''habitació';
+  END IF;
+
+  -- R6 i R7: imports
+  SET v_import = import_estada(p_habitacio, p_entrada, p_sortida);
+  SET v_taxa = CASE
+                 WHEN v_categoria &gt;= 5 THEN 4.00
+                 WHEN v_categoria = 4 THEN 3.00
+                 WHEN v_categoria = 3 THEN 2.00
+                 ELSE 1.00
+               END;
+
+  START TRANSACTION;
+    -- R8: codi correlatiu dins de l'any (bloquejant per evitar duplicats)
+    SELECT COALESCE(MAX(CAST(SUBSTRING(codi, 10) AS UNSIGNED)), 0) + 1 INTO v_seguent
+    FROM Reserves
+    WHERE codi LIKE CONCAT('RES-', YEAR(CURDATE()), '-%')
+    FOR UPDATE;
+    SET p_codi = CONCAT('RES-', YEAR(CURDATE()), '-', LPAD(v_seguent, 6, '0'));
+
+    INSERT INTO Reserves (codi_client, codi_hotel, codi, data_entrada, data_sortida,
+                          nombre_adults, nombre_nens, nombre_habitacions, estat, canal_reserva,
+                          import_habitacions, import_taxes, import_final)
+    VALUES (p_client, v_hotel, p_codi, p_entrada, p_sortida,
+            p_adults, p_nens, 1, 'confirmada', p_canal,
+            v_import, p_adults * v_nits * v_taxa, v_import + p_adults * v_nits * v_taxa);
+    SET v_reserva = LAST_INSERT_ID();
+
+    -- R5: el trigger de Reserves_Habitacions comprova la disponibilitat
+    INSERT INTO Reserves_Habitacions (codi_reserva, codi_habitacio, data_entrada,
+                                      data_sortida, preu_nit)
+    VALUES (v_reserva, p_habitacio, p_entrada, p_sortida, ROUND(v_import / v_nits, 2));
+  COMMIT;
+END //
+DELIMITER ;</pre>
+
+<h3>Decisions de disseny</h3>
+
+<h4>L'ordre de les validacions</h4>
+<p>Primer les que no consulten cap taula (dates i canal), després les que sí. Si les dades d'entrada ja són incorrectes, no cal fer cap consulta. I totes les validacions es fan <strong>abans</strong> d'obrir la transacció: una validació que falla no ha de desfer res.</p>
+
+<h4>Validar el canal tot i que la columna és un <code>ENUM</code></h4>
+<p>Podríem pensar que l'<code>ENUM</code> ja ho controla. Però recorda l'apartat 4.6: un valor que no és a l'<code>ENUM</code> dona l'error 1265 amb <code>SQLSTATE 01000</code>, que <code>SQLEXCEPTION</code> no captura. Sense la validació, una crida amb el canal <code>'fax'</code> deixaria la transacció oberta sense fer <code>ROLLBACK</code>. Ho hem comprovat durant el desenvolupament d'aquesta pràctica.</p>
+
+<h4>La disponibilitat la comprova el trigger, no el procediment</h4>
+<p>El procediment no busca encavalcaments: insereix a <code>Reserves_Habitacions</code> i el trigger ho comprova. Si hi ha conflicte, el <code>SIGNAL</code> del trigger es converteix en un error de l'<code>INSERT</code>, el <em>handler</em> del procediment fa <code>ROLLBACK</code> (que desfà també l'<code>INSERT</code> a <code>Reserves</code> i la fila d'auditoria) i el <code>RESIGNAL</code> retorna el missatge del trigger a qui ha cridat. Una regla, un sol lloc.</p>
+
+<h4>El codi correlatiu i la concurrència</h4>
+<p>Calcular el número següent amb <code>MAX(...) + 1</code> té un risc: si dues persones fan una reserva al mateix instant, totes dues poden llegir el mateix màxim i generar el mateix codi. La columna <code>codi</code> és <code>UNIQUE</code>, de manera que la segona fallaria amb l'error 1062, però l'usuari veuria un error sense motiu. <code>SELECT … FOR UPDATE</code> dins de la transacció bloqueja les files llegides (i els espais entre elles) fins al <code>COMMIT</code>: la segona transacció espera que la primera acabi i llavors llegeix el màxim nou.</p>
+
+<h4>Els imports</h4>
+<p><code>import_habitacions</code> és el que retorna la funció; <code>import_taxes</code>, adults × nits × taxa; <code>import_final</code>, la suma de tots dos. No assignem <code>import_total</code> ni <code>nombre_nits</code>: són columnes generades (si ho intentéssim, error 3105). El preu per nit de <code>Reserves_Habitacions</code> és l'import dividit per les nits, amb el descompte ja aplicat.</p>
+
+<h4>El paràmetre <code>OUT</code></h4>
+<p>El procediment retorna el codi de la reserva creada a <code>p_codi</code>. Si falla, el posa a <code>NULL</code>. L'aplicació pot mostrar el codi al client o, si rep un error, el missatge.</p>
+
+<div class="test" data-tipus="practica" data-k="18">
+<p class="q">Si el trigger de disponibilitat rebutja l'<code>INSERT</code> a <code>Reserves_Habitacions</code>, què passa amb la fila que <code>fer_reserva</code> ja havia inserit a <code>Reserves</code>?</p>
+<ol class="op">
+<li>Queda a la taula com a reserva confirmada però sense cap habitació</li>
+<li>Desapareix, perquè el handler fa ROLLBACK de tota la transacció</li>
+<li>Queda a la taula, però el trigger d'auditoria la marca com a errònia</li>
+<li>Es converteix en una reserva pendent fins que algú la revisi a mà</li>
+</ol>
+<div class="exp"><p>L'error de l'<code>INSERT</code> activa l'<code>EXIT HANDLER</code>, que fa <code>ROLLBACK</code>: es desfà l'<code>INSERT</code> a <code>Reserves</code> i també la fila que hi havia escrit el trigger d'auditoria. Després, <code>RESIGNAL</code> retorna l'error. Ho comprovarem a les proves comptant files abans i després.</p></div>
+</div>
+
+<h2 id="s7-5">7.5 Funció que calcula l'import d'una estada</h2>
+
+<p>A l'apartat 5 vam fer una versió d'<code>import_estada</code> que rebia el preu per nit. Aquí la funció rep el codi de l'habitació i en llegeix ella mateixa el preu base. Així qui la crida no ha de saber d'on surt el preu:</p>
+
+<pre class="sql" data-t="SQL · cadena_programacio.sql">CREATE FUNCTION import_estada(p_habitacio INT, p_entrada DATE, p_sortida DATE)
+RETURNS DECIMAL(10,2)
+READS SQL DATA
+BEGIN
+  DECLARE v_preu DECIMAL(8,2);
+  DECLARE v_nits INT DEFAULT DATEDIFF(p_sortida, p_entrada);
+  DECLARE v_import DECIMAL(10,2);
+
+  SELECT preu_base INTO v_preu FROM Habitacions WHERE codi_habitacio = p_habitacio;
+  IF v_preu IS NULL OR v_nits &lt;= 0 THEN
+    RETURN NULL;
+  END IF;
+
+  SET v_import = v_preu * v_nits;
+  IF v_nits &gt;= 7 THEN
+    SET v_import = v_import * 0.90;
+  END IF;
+  RETURN ROUND(v_import, 2);
+END //</pre>
+
+<ul>
+<li><code>READS SQL DATA</code>: llegeix la taula <code>Habitacions</code>. No és <code>DETERMINISTIC</code>, perquè si canvia el preu base de l'habitació, la mateixa crida donarà un altre resultat.</li>
+<li>Retorna <code>NULL</code> si l'habitació no existeix o les dates són incorrectes. El procediment ja ho ha validat abans de cridar-la, però la funció també es pot fer servir en informes i ha de ser robusta pel seu compte.</li>
+</ul>
+
+<p>La funció es pot provar sola, abans del procediment:</p>
+
+<pre class="sql" data-t="SQL">SELECT import_estada(690, '2027-07-10', '2027-07-17') AS suite_7_nits,
+       import_estada(690, '2027-07-12', '2027-07-14') AS suite_2_nits,
+       import_estada(999999, '2027-07-12', '2027-07-14') AS no_existeix;</pre>
+<pre class="out">+--------------+--------------+-------------+
+| suite_7_nits | suite_2_nits | no_existeix |
++--------------+--------------+-------------+
+|      3658.73 |      1161.50 |        NULL |
++--------------+--------------+-------------+</pre>
+
+<p>Set nits de la suite (580,75&nbsp;€): 4.065,25 − 10&nbsp;% = 3.658,725 → 3.658,73. Dues nits: 1.161,50, sense descompte.</p>
+
+<div class="box nota"><b>L'ordre de creació</b>
+<p>Al fitxer <code>cadena_programacio.sql</code>, la funció es crea abans que el procediment. MySQL no comprova en fer <code>CREATE PROCEDURE</code> que les funcions que crida existeixin (només ho detecta en executar-lo, amb l'error 1305), però crear primer les peces que els altres fan servir és més clar i evita sorpreses si algú prova el procediment a mig script.</p>
+</div>
+
+<h2 id="s7-6">7.6 Proves: casos correctes i casos que han de fallar</h2>
+
+<p>Un objecte programat no està acabat fins que no s'ha provat. Les proves han de cobrir els camins correctes i, sobretot, els incorrectes: <strong>una validació que no s'ha vist fallar no està provada</strong>. Abans de començar, anotem quantes files hi ha a les tres taules que es modificaran:</p>
+
+<pre class="sql" data-t="SQL · cadena_proves.sql">SELECT COUNT(*) AS reserves,
+       (SELECT COUNT(*) FROM Reserves_Habitacions) AS linies,
+       (SELECT COUNT(*) FROM Auditoria) AS auditoria
+FROM Reserves;</pre>
+<pre class="out">+----------+--------+-----------+
+| reserves | linies | auditoria |
++----------+--------+-----------+
+|     5879 |   8257 |      3047 |
++----------+--------+-----------+</pre>
+
+<h3>Habitacions de prova</h3>
+
+<p>Fem servir habitacions de l'hotel 18 (Tramuntana Centre històric, Sóller, cinc estrelles):</p>
+
+<div class="tw"><table>
+<thead><tr><th><code>codi_habitacio</code></th><th>Número</th><th>Tipus</th><th>Capacitat</th><th>Preu base</th><th>Situació inicial</th></tr></thead>
+<tbody>
+<tr><td>690</td><td>511</td><td>Suite</td><td>2 adults + 2 infants</td><td>580,75</td><td>Lliure al juliol de 2027</td></tr>
+<tr><td>691</td><td>512</td><td>Suite presidencial</td><td>4 adults</td><td>1.366,20</td><td>—</td></tr>
+<tr><td>647</td><td>210</td><td>Doble twin</td><td>2 adults</td><td>154,10</td><td>Reserva <code>RES-2026-002805</code> del 24/06 al 08/07/2027</td></tr>
+</tbody>
+</table></div>
+
+<h3>Casos correctes</h3>
+
+<pre class="sql" data-t="SQL · cadena_proves.sql">-- Cas 1: suite, 7 nits, 2 adults i 1 infant
+CALL fer_reserva(1939, 690, '2027-07-10', '2027-07-17', 2, 1, 'web', @codi);
+SELECT @codi;</pre>
+<pre class="out">+-----------------+
+| @codi           |
++-----------------+
+| RES-2026-003112 |
++-----------------+</pre>
+
+<pre class="sql" data-t="SQL · cadena_proves.sql">SELECT codi_reserva, codi, codi_hotel, data_entrada, data_sortida, nombre_nits, estat,
+       import_habitacions, import_taxes, import_total, import_final
+FROM Reserves WHERE codi = @codi;</pre>
+<pre class="out">+--------------+-----------------+------------+--------------+--------------+-------------+------------+--------------------+--------------+--------------+--------------+
+| codi_reserva | codi            | codi_hotel | data_entrada | data_sortida | nombre_nits | estat      | import_habitacions | import_taxes | import_total | import_final |
++--------------+-----------------+------------+--------------+--------------+-------------+------------+--------------------+--------------+--------------+--------------+
+|         5880 | RES-2026-003112 |         18 | 2027-07-10   | 2027-07-17   |           7 | confirmada |            3658.73 |        56.00 |      3714.73 |      3714.73 |
++--------------+-----------------+------------+--------------+--------------+-------------+------------+--------------------+--------------+--------------+--------------+</pre>
+
+<p>Comprovem els càlculs: allotjament 3.658,73 (vist a l'apartat 7.5); taxa turística 2 adults × 7 nits × 4&nbsp;€ = 56; total 3.714,73. El codi és el següent a l'últim del 2026 (<code>RES-2026-003111</code>). La fila de <code>Reserves_Habitacions</code>:</p>
+
+<pre class="out">+--------------+----------------+--------------+--------------+----------+
+| codi_reserva | codi_habitacio | data_entrada | data_sortida | preu_nit |
++--------------+----------------+--------------+--------------+----------+
+|         5880 |            690 | 2027-07-10   | 2027-07-17   |   522.68 |
++--------------+----------------+--------------+--------------+----------+</pre>
+
+<pre class="sql" data-t="SQL · cadena_proves.sql">-- Cas 2: estada contigua (la reserva existent de la 647 surt el 08/07)
+CALL fer_reserva(1407, 647, '2027-07-08', '2027-07-10', 2, 0, 'telefon', @codi2);
+SELECT @codi2;</pre>
+<pre class="out">+-----------------+
+| @codi2          |
++-----------------+
+| RES-2026-003113 |
++-----------------+</pre>
+
+<p>Aquest cas és important: comprova que la regla d'encavalcament no és massa estricta. Un client que entra el dia que surt l'anterior no s'ha de rebutjar.</p>
+
+<h3>Casos que han de fallar</h3>
+
+<div class="tw"><table>
+<thead><tr><th>#</th><th>Crida</th><th>Regla</th><th>Resultat</th></tr></thead>
+<tbody>
+<tr><td>3</td><td><code>(1407, 647, '2027-07-01', '2027-07-03', 2, 0, 'web')</code></td><td>R5</td><td><code>Habitació ocupada en aquestes dates (reserva RES-2026-002805)</code></td></tr>
+<tr><td>4</td><td><code>(1407, 690, '2027-07-15', '2027-07-20', 2, 0, 'web')</code></td><td>R5</td><td><code>Habitació ocupada en aquestes dates (reserva RES-2026-003112)</code></td></tr>
+<tr><td>5</td><td><code>(1407, 691, '2027-07-20', '2027-07-15', 2, 0, 'web')</code></td><td>R1</td><td><code>Dates incorrectes</code></td></tr>
+<tr><td>6</td><td><code>(1407, 691, '2026-01-10', '2026-01-15', 2, 0, 'web')</code></td><td>R1</td><td><code>No es poden fer reserves en dates passades</code></td></tr>
+<tr><td>7</td><td><code>(1407, 690, '2027-08-01', '2027-08-05', 3, 0, 'web')</code></td><td>R4</td><td><code>El nombre de persones supera la capacitat de l'habitació</code></td></tr>
+<tr><td>8</td><td><code>(1407, 690, '2027-08-01', '2027-08-05', 2, 3, 'web')</code></td><td>R4</td><td><code>El nombre de persones supera la capacitat de l'habitació</code></td></tr>
+<tr><td>9</td><td><code>(999999, 690, '2027-08-01', '2027-08-05', 2, 0, 'web')</code></td><td>R2</td><td><code>El client no existeix</code></td></tr>
+<tr><td>10</td><td><code>(1407, 999999, '2027-08-01', '2027-08-05', 2, 0, 'web')</code></td><td>R3</td><td><code>L'habitació no existeix</code></td></tr>
+<tr><td>11</td><td><code>(1407, 690, '2027-08-01', '2027-08-05', 2, 0, 'fax')</code></td><td>R9</td><td><code>Canal de reserva desconegut</code></td></tr>
+<tr><td>12</td><td><code>(7, 690, '2027-08-01', '2027-08-05', 2, 0, 'web')</code></td><td>R2</td><td><code>El client no està actiu</code></td></tr>
+</tbody>
+</table></div>
+
+<p>La sortida real del client, executant l'script amb <code>--force</code>:</p>
+
+<pre class="err">ERROR 1644 (45000) at line 30: Habitació ocupada en aquestes dates (reserva RES-2026-002805)
+ERROR 1644 (45000) at line 32: Habitació ocupada en aquestes dates (reserva RES-2026-003112)
+ERROR 1644 (45000) at line 33: Dates incorrectes
+ERROR 1644 (45000) at line 34: No es poden fer reserves en dates passades
+ERROR 1644 (45000) at line 35: El nombre de persones supera la capacitat de l'habitació
+ERROR 1644 (45000) at line 36: El nombre de persones supera la capacitat de l'habitació
+ERROR 1644 (45000) at line 37: El client no existeix
+ERROR 1644 (45000) at line 38: L'habitació no existeix
+ERROR 1644 (45000) at line 39: Canal de reserva desconegut
+ERROR 1644 (45000) at line 40: El client no està actiu</pre>
+
+<p>Fixa't que el cas 4 xoca amb la reserva que acabem de crear al cas 1: la base de dades ja la té en compte. I el cas 3 rep el missatge del trigger, no del procediment, que el retorna gràcies al <code>RESIGNAL</code>.</p>
+
+<h3>Res a mitges</h3>
+
+<p>Els casos 3 i 4 han arribat a inserir a <code>Reserves</code> (i a <code>Auditoria</code>) abans que el trigger rebutgés la fila de <code>Reserves_Habitacions</code>. Si el <code>ROLLBACK</code> funciona, no n'ha de quedar rastre:</p>
+
+<pre class="sql" data-t="SQL · cadena_proves.sql">SELECT COUNT(*) AS reserves,
+       (SELECT COUNT(*) FROM Reserves_Habitacions) AS linies,
+       (SELECT COUNT(*) FROM Auditoria) AS auditoria
+FROM Reserves;</pre>
+<pre class="out">+----------+--------+-----------+
+| reserves | linies | auditoria |
++----------+--------+-----------+
+|     5881 |   8259 |      3049 |
++----------+--------+-----------+</pre>
+
+<p>Exactament dues files més a cada taula: les dels casos 1 i 2. Cap dels deu errors no ha deixat res a mitges.</p>
+
+<h3>Cancel·lar allibera l'habitació</h3>
+
+<pre class="sql" data-t="SQL · cadena_proves.sql">UPDATE Reserves SET estat = 'cancelada' WHERE codi = @codi;
+CALL fer_reserva(1407, 690, '2027-07-12', '2027-07-14', 2, 0, 'directa', @codi4);
+SELECT @codi4;</pre>
+<pre class="out">+-----------------+
+| @codi4          |
++-----------------+
+| RES-2026-003114 |
++-----------------+</pre>
+
+<p>Abans era el cas 4 (conflicte amb la reserva del cas 1); ara, amb aquella reserva cancel·lada, les dates estan lliures.</p>
+
+<h3>El rastre a l'auditoria</h3>
+
+<pre class="sql" data-t="SQL · cadena_proves.sql">SELECT codi_auditoria, operacio, codi_registre,
+       valors_anteriors-&gt;&gt;'$.estat' AS estat_abans,
+       valors_nous-&gt;&gt;'$.estat'      AS estat_nou,
+       valors_nous-&gt;&gt;'$.import_final' AS import_final
+FROM Auditoria
+ORDER BY codi_auditoria DESC LIMIT 4;</pre>
+<pre class="out">+----------------+----------+---------------+-------------+------------+--------------+
+| codi_auditoria | operacio | codi_registre | estat_abans | estat_nou  | import_final |
++----------------+----------+---------------+-------------+------------+--------------+
+|           3391 | INSERT   |          5884 | NULL        | confirmada | 1177.5       |
+|           3390 | UPDATE   |          5880 | confirmada  | cancelada  | 3714.73      |
+|           3387 | INSERT   |          5881 | NULL        | confirmada | 324.2        |
+|           3386 | INSERT   |          5880 | NULL        | confirmada | 3714.73      |
++----------------+----------+---------------+-------------+------------+--------------+</pre>
+
+<p>L'operador <code>-&gt;&gt;</code> extreu un valor d'un JSON com a text (és una abreviatura de <code>JSON_UNQUOTE(JSON_EXTRACT(...))</code>). Les quatre operacions correctes hi són: tres altes i una cancel·lació.</p>
+
+<div class="box idea"><b>Els forats en els comptadors</b>
+<p>Mira els codis: les auditories van de 3387 a 3390 i la reserva nova és la 5884, no la 5882. Els casos 3 i 4 van obtenir valors <code>AUTO_INCREMENT</code> (5882 i 5883 a <code>Reserves</code>, 3388 i 3389 a <code>Auditoria</code>) abans que el <code>ROLLBACK</code> en desfés les files. <strong>Un <code>ROLLBACK</code> no retorna els valors autoincrementals</strong>: per això no s'han de fer servir per numerar coses que no poden tenir forats, com les factures. En canvi, els codis <code>RES-2026-…</code> sí que són correlatius (003112, 003113, 003114), perquè es calculen a partir de les files que existeixen realment.</p>
+</div>
+
+<h3>La protecció funciona també sense el procediment</h3>
+
+<p>Finalment, provem el que els triggers havien de garantir: que ni tan sols una modificació directa pot crear un encavalcament.</p>
+
+<pre class="sql" data-t="SQL · cadena_proves.sql">-- Avançar l'entrada del cas 2 al 06/07 (xoca amb RES-2026-002805, que surt el 08/07)
+UPDATE Reserves_Habitacions rh JOIN Reserves r USING (codi_reserva)
+SET rh.data_entrada = '2027-07-06'
+WHERE r.codi = @codi2;
+
+-- Afegir directament una nit a la 647 per a una altra reserva
+INSERT INTO Reserves_Habitacions (codi_reserva, codi_habitacio, data_entrada, data_sortida)
+VALUES (5800, 647, '2027-07-05', '2027-07-06');</pre>
+<pre class="err">ERROR 1644 (45000) at line 62: Habitació ocupada en aquestes dates (reserva RES-2026-002805)
+ERROR 1644 (45000) at line 65: Habitació ocupada en aquestes dates (reserva RES-2026-002805)</pre>
+
+<p>Tots dos rebutjats. La regla R5 és ara una propietat de la base de dades, no d'un programa.</p>
+
+<div class="test" data-k="19">
+<p class="q">Per què el joc de proves inclou una estada que comença exactament el dia que acaba una altra (cas 2)?</p>
+<ol class="op">
+<li>Per comprovar que el codi de reserva es genera de manera correcta</li>
+<li>Perquè és el cas que activa el trigger d'auditoria d'UPDATE</li>
+<li>Perquè MySQL no admet dues reserves seguides a la mateixa habitació</li>
+<li>Per comprovar que la regla no rebutja casos vàlids del límit</li>
+</ol>
+<div class="exp"><p>Els límits són on s'equivoquen més les condicions (<code>&lt;</code> en lloc de <code>&lt;=</code>). Una prova ha de verificar que la regla rebutja el que ha de rebutjar i que accepta el que ha d'acceptar. El cas 2 és vàlid i ha de passar.</p></div>
+</div>
+
+<div class="test" data-k="19">
+<p class="q">Després de dues crides que fallen, la reserva següent rep el <code>codi_reserva</code> 5884 en lloc del 5882. Per què?</p>
+<ol class="op">
+<li>Els valors AUTO_INCREMENT consumits no es recuperen amb ROLLBACK</li>
+<li>El trigger d'auditoria suma dos al comptador de cada reserva nova</li>
+<li>El procediment fer_reserva incrementa el codi de dos en dos</li>
+<li>Les dues reserves errònies no s'han desfet i encara són a la taula</li>
+</ol>
+<div class="exp"><p>Les dues crides fallides van inserir a <code>Reserves</code> i van consumir els valors 5882 i 5883. El <code>ROLLBACK</code> va desfer les files però no el comptador. El recompte de files ens confirma que les reserves errònies no hi són.</p></div>
+</div>
+
+<h2 id="s7-7">7.7 Exportar-ho tot amb <code>mysqldump --routines</code></h2>
+
+<p>Al tema 6 vam fer còpies amb <code>mysqldump</code>. Ara que la base de dades té codi, cal saber què hi entra i què no per defecte.</p>
+
+<div class="tw"><table>
+<thead><tr><th>Objecte</th><th>S'inclou per defecte?</th><th>Opció</th></tr></thead>
+<tbody>
+<tr><td>Taules i dades</td><td class="v">Sí</td><td><code>--no-data</code> per excloure les dades; <code>--no-create-info</code> per excloure l'estructura</td></tr>
+<tr><td>Vistes</td><td class="v">Sí</td><td>(formen part de l'estructura)</td></tr>
+<tr><td>Triggers</td><td class="v">Sí</td><td><code>--skip-triggers</code> per excloure'ls</td></tr>
+<tr><td>Procediments i funcions</td><td class="x">No</td><td><code>--routines</code> (o <code>-R</code>)</td></tr>
+<tr><td>Esdeveniments</td><td class="x">No</td><td><code>--events</code> (o <code>-E</code>)</td></tr>
+</tbody>
+</table></div>
+
+<h3>Còpia completa</h3>
+
+<pre class="sh" data-t="Terminal">mysqldump -u root -p --routines --events CadenaHotelera &gt; cadena_completa.sql</pre>
+
+<p>Hem fet la còpia amb i sense <code>--routines</code> i hem comptat els objectes de cada fitxer:</p>
+
+<pre class="out">fitxer               mida          triggers  funcions  procediments  vistes
+complet.sql          17.419.111    4         1         2             1
+sense_routines.sql   17.411.269    4         0         0             1</pre>
+
+<p>Sense <code>--routines</code>, la còpia porta els triggers però no la funció ni els procediments. I els nostres triggers de disponibilitat <strong>criden</strong> el procediment <code>comprova_disponibilitat</code>. Restaurem la còpia incompleta en una base de dades nova i provem d'inserir:</p>
+
+<pre class="sh" data-t="Terminal">mysql -u root -p -e "CREATE DATABASE CadenaProva"
+mysql -u root -p CadenaProva &lt; sense_routines.sql</pre>
+<pre class="sql" data-t="SQL">USE CadenaProva;
+SELECT COUNT(*) AS rutines FROM information_schema.routines WHERE routine_schema = 'CadenaProva';
+SELECT COUNT(*) AS triggers FROM information_schema.triggers WHERE trigger_schema = 'CadenaProva';
+INSERT INTO Reserves_Habitacions (codi_reserva, codi_habitacio, data_entrada, data_sortida)
+VALUES (5800, 647, '2027-07-05', '2027-07-06');</pre>
+<pre class="out">+---------+
+| rutines |
++---------+
+|       0 |
++---------+
++----------+
+| triggers |
++----------+
+|        4 |
++----------+</pre>
+<pre class="err">ERROR 1305 (42000): PROCEDURE CadenaProva.comprova_disponibilitat does not exist</pre>
+
+<p>La base de dades restaurada <strong>no permet inserir cap habitació a cap reserva</strong>: el trigger existeix, però el procediment que crida no. És un error que no es veu en restaurar, sinó el primer cop que algú intenta treballar. Amb la còpia completa, en canvi:</p>
+
+<pre class="out">+--------------+----------+
+| ROUTINE_TYPE | COUNT(*) |
++--------------+----------+
+| FUNCTION     |        1 |
+| PROCEDURE    |        2 |
++--------------+----------+
++----------+
+| triggers |
++----------+
+|        4 |
++----------+
++--------+
+| vistes |
++--------+
+|      1 |
++--------+</pre>
+
+<div class="box compte"><b>Regla per a les còpies</b>
+<p>Si una base de dades té codi, les còpies s'han de fer sempre amb <code>--routines</code> i, si té esdeveniments, amb <code>--events</code>. Una còpia sense rutines pot semblar correcta i ser inservible.</p>
+</div>
+
+<h3>Exportar només el codi</h3>
+
+<p>De vegades interessa un fitxer només amb els objectes programats, per exemple per desar-lo al control de versions o per aplicar-lo a una altra base de dades amb la mateixa estructura:</p>
+
+<pre class="sh" data-t="Terminal">mysqldump -u root -p --no-data --no-create-info --routines --events CadenaHotelera &gt; nomes_codi.sql</pre>
+
+<pre class="out">fitxer          mida     triggers  funcions  procediments  vistes  INSERT
+nomes_codi.sql  14.583   4         1         2             0       0</pre>
+
+<p>Compte: amb <code>--no-create-info</code> tampoc no surten les vistes, perquè per a <code>mysqldump</code> formen part de l'estructura. Si les vols, fes <code>--no-data</code> sense <code>--no-create-info</code> (sortiran també els <code>CREATE TABLE</code>). Per al control de versions, la millor opció continua sent mantenir a mà els fitxers <code>.sql</code> originals, amb comentaris i en un ordre llegible, com <code>cadena_programacio.sql</code>.</p>
+
+<h3>Com es veu una rutina dins de la còpia</h3>
+
+<pre class="out">DELIMITER ;;
+CREATE DEFINER=`root`@`localhost` FUNCTION `import_estada`(p_habitacio INT, p_entrada DATE, p_sortida DATE) RETURNS decimal(10,2)
+    READS SQL DATA
+BEGIN
+  DECLARE v_preu DECIMAL(8,2);
+  ...</pre>
+
+<p>Hi reconeixeràs dues coses: <code>mysqldump</code> fa servir el delimitador <code>;;</code> (el mateix truc que el nostre <code>//</code>) i cada objecte porta el seu <code>DEFINER</code>. Recorda l'apartat 2.3: si l'usuari <code>root@localhost</code> no existeix al servidor de destinació, els objectes es creen però fallen en executar-se (error 1449). Per als triggers, la còpia els escriu amb comentaris especials (<code>/*!50003 CREATE*/ /*!50017 DEFINER=…*/</code>) que MySQL executa però altres sistemes ignoren.</p>
+
+<div class="test" data-k="1q">
+<p class="q">Restaures una còpia feta amb <code>mysqldump CadenaHotelera &gt; copia.sql</code>, sense cap opció. Què hi falta?</p>
+<ol class="op">
+<li>Les taules temporals i els usuaris que tenien permisos</li>
+<li>Els triggers de les taules i totes les vistes de la base</li>
+<li>Els procediments, les funcions i els esdeveniments programats</li>
+<li>Res: mysqldump copia per defecte tots els objectes de la base</li>
+</ol>
+<div class="exp"><p>Per defecte <code>mysqldump</code> inclou taules, dades, vistes i triggers, però no les rutines (<code>--routines</code>) ni els esdeveniments (<code>--events</code>). Els usuaris no formen part de cap base de dades i les taules temporals no es copien mai.</p></div>
+</div>
+
+<h2 id="s7-resum">Resum de la pràctica</h2>
+
+<div class="tw"><table>
+<thead><tr><th>Objecte</th><th>Tipus</th><th>Responsabilitat</th></tr></thead>
+<tbody>
+<tr><td><code>v_ocupacio_hotel</code></td><td>Vista</td><td>Ocupació anual per hotel per als informes.</td></tr>
+<tr><td><code>comprova_disponibilitat</code></td><td>Procediment</td><td>Regla R5 (i R1) en un sol lloc.</td></tr>
+<tr><td><code>trg_rh_disponibilitat_ins</code>, <code>_upd</code></td><td>Triggers <code>BEFORE</code></td><td>Apliquen R5 a qualsevol <code>INSERT</code> o <code>UPDATE</code> de <code>Reserves_Habitacions</code>.</td></tr>
+<tr><td><code>trg_reserves_audit_ins</code>, <code>_upd</code></td><td>Triggers <code>AFTER</code></td><td>Regla R10: auditoria amb JSON i <code>USER()</code>.</td></tr>
+<tr><td><code>import_estada</code></td><td>Funció</td><td>Regla R6: import de l'allotjament.</td></tr>
+<tr><td><code>fer_reserva</code></td><td>Procediment</td><td>Validacions, càlculs i alta atòmica en dues taules.</td></tr>
+</tbody>
+</table></div>
+
+<div class="box ok"><b>Recorda</b>
+<ul>
+<li>Abans de programar, assigna cada regla a l'objecte adequat i justifica-ho.</li>
+<li>Les regles que han de ser certes sempre van en triggers; el procediment se'n beneficia sense duplicar-les.</li>
+<li>Valida abans d'obrir la transacció i desfés-la sempre en cas d'error.</li>
+<li>Prova els casos correctes, els que han de fallar i els límits; compta files abans i després.</li>
+<li>Còpies amb <code>--routines</code> (i <code>--events</code>), sempre.</li>
+</ul>
+</div>
+
+<p>A l'últim apartat del tema repassarem tots els objectes en una taula comparativa i proposarem exercicis per consolidar-ho tot.</p>
+
+<nav class="pager" id="pager" aria-label="Apartats del tema"></nav>
+</article>
+</div>
+
+<script src="../../hotel-sql/config.js"></script>
+<script>document.write('<script src="../../curs.js?v=' + Date.now() + '"><\/script>')</script>
+<script>document.write('<script src="../teoria.js?v=' + Date.now() + '"><\/script>')</script>
+</body>
+</html>

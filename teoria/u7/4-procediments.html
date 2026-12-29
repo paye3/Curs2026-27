@@ -1,0 +1,1059 @@
+<!DOCTYPE html>
+<html lang="ca">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>4. Procediments emmagatzemats · Tema 7 · Bases de dades</title>
+<meta name="robots" content="noindex">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<script>document.write('<link rel="stylesheet" href="../teoria.css?v=' + Date.now() + '">')</script>
+</head>
+<body data-apartat="u7" data-sub="teoria" data-element="procediments">
+<header class="top"><div class="in">
+  <div class="crumbs"><a href="../../">← Curs</a><span>Tema 7 · Programació de bases de dades relacionals</span><span>Apartat 4 de 8</span></div>
+  <h1>4. Procediments emmagatzemats</h1>
+  <p class="lead">Un procediment emmagatzemat és un programa amb nom que viu dins del servidor i que s'executa amb <code>CALL</code>. A diferència d'una vista, pot tenir diversos passos; a diferència d'un trigger, s'executa quan algú el crida i pot rebre paràmetres i retornar-ne. Amb variables, condicionals, bucles, transaccions i gestió d'errors, un procediment pot fer una operació completa (per exemple, «afegeix un servei a una reserva») de manera segura i sempre igual, vingui d'on vingui la crida.</p>
+</div></header>
+
+<div class="wrap">
+<nav class="toc" id="toc" aria-label="Índex de l'apartat"></nav>
+<article>
+
+<section class="obj">
+  <h2>Objectius de l'apartat</h2>
+  <ul>
+    <li>Crear, executar, consultar i esborrar procediments amb <code>CREATE PROCEDURE</code>, <code>CALL</code> i <code>DROP PROCEDURE</code>.</li>
+    <li>Fer servir paràmetres d'entrada, de sortida i d'entrada i sortida.</li>
+    <li>Treballar amb variables locals (<code>DECLARE</code>) i de sessió (<code>@nom</code>), i desar resultats amb <code>SELECT … INTO</code>.</li>
+    <li>Controlar el flux amb <code>IF</code>, <code>CASE</code>, <code>WHILE</code>, <code>REPEAT</code> i <code>LOOP</code>.</li>
+    <li>Escriure procediments que modifiquen dades amb validacions prèvies i dins d'una transacció.</li>
+    <li>Capturar i gestionar errors amb <code>DECLARE … HANDLER</code>, <code>GET DIAGNOSTICS</code> i <code>RESIGNAL</code>.</li>
+  </ul>
+</section>
+
+<h2 id="s4-1">4.1 <code>CREATE PROCEDURE</code>, <code>CALL</code> i <code>DROP PROCEDURE</code></h2>
+
+<h3>Sintaxi</h3>
+
+<pre class="sql" data-t="Sintaxi">CREATE PROCEDURE [IF NOT EXISTS] nom_procediment ([paràmetre1 [, paràmetre2 ...]])
+  [característiques]
+  cos
+
+-- cada paràmetre:
+[IN | OUT | INOUT] nom tipus
+
+-- característiques (opcionals, en qualsevol ordre):
+COMMENT 'text'
+SQL SECURITY {DEFINER | INVOKER}
+{CONTAINS SQL | NO SQL | READS SQL DATA | MODIFIES SQL DATA}
+[NOT] DETERMINISTIC</pre>
+
+<p>Com amb els triggers, el cos sol ser un bloc <code>BEGIN … END</code>, i per això cal <code>DELIMITER</code>. Les característiques són informatives per a MySQL (tret de <code>SQL SECURITY</code>, que sí que canvia el comportament); en procediments no són obligatòries.</p>
+
+<h3>Un primer procediment</h3>
+
+<pre class="sql" data-t="SQL">DELIMITER //
+CREATE PROCEDURE llista_hotels_ciutat(IN p_ciutat VARCHAR(100))
+BEGIN
+  SELECT codi_hotel, nom, categoria, nombre_habitacions
+  FROM Hotels
+  WHERE ciutat = p_ciutat
+  ORDER BY categoria DESC, nom;
+END //
+DELIMITER ;
+
+CALL llista_hotels_ciutat('Barcelona');</pre>
+<pre class="out">+------------+-------------------------------------------+-----------+--------------------+
+| codi_hotel | nom                                       | categoria | nombre_habitacions |
++------------+-------------------------------------------+-----------+--------------------+
+|         36 | Mediterrània Blava Barcelona Barceloneta  |         5 |                 68 |
+|         38 | Urban Stay Barcelona Gràcia               |         5 |                 45 |
+|         40 | Mirador Barcelona Gòtic                   |         4 |                 22 |
+|         39 | Mirador Barcelona Poblenou                |         4 |                 15 |
+|         35 | Urban Stay Barcelona Eixample             |         4 |                 43 |
+|         37 | Urban Stay Barcelona Sants                |         4 |                 39 |
++------------+-------------------------------------------+-----------+--------------------+</pre>
+
+<p>Un <code>SELECT</code> sense <code>INTO</code> dins d'un procediment envia el resultat al client, com si l'haguessis executat directament. Un procediment pot tornar diversos resultats així, un per cada <code>SELECT</code>. (Recorda que un trigger no pot; un procediment, sí.)</p>
+
+<div class="box idea"><b>Prefix per als paràmetres</b>
+<p>Posem <code>p_</code> davant dels paràmetres i <code>v_</code> davant de les variables locals. No és cap capritx: si un paràmetre es digués igual que una columna, MySQL faria servir el paràmetre en lloc de la columna, i la consulta faria una cosa diferent de la que sembla. Ho veurem amb un exemple a l'apartat 4.3.</p>
+</div>
+
+<h3>Cridar procediments: <code>CALL</code></h3>
+
+<p><code>CALL</code> necessita el nombre exacte de paràmetres. Si el procediment no en té, els parèntesis són opcionals: <code>CALL nom()</code> i <code>CALL nom</code> són equivalents.</p>
+
+<pre class="sql" data-t="SQL">CALL llista_hotels_ciutat();</pre>
+<pre class="err">ERROR 1318 (42000): Incorrect number of arguments for PROCEDURE CadenaHotelera.llista_hotels_ciutat; expected 1, got 0</pre>
+
+<pre class="sql" data-t="SQL">CALL no_existeix();</pre>
+<pre class="err">ERROR 1305 (42000): PROCEDURE CadenaHotelera.no_existeix does not exist</pre>
+
+<p>MySQL no té paràmetres opcionals ni valors per defecte per als paràmetres. Si vols que un paràmetre sigui «opcional», la convenció és passar-hi <code>NULL</code> i que el procediment ho tracti (per exemple, <code>WHERE (p_ciutat IS NULL OR ciutat = p_ciutat)</code>).</p>
+
+<p>Un procediment es pot cridar des del client, des de Workbench, des d'una aplicació, des d'un altre procediment, des d'un trigger (amb les limitacions de l'apartat 3.8) o des d'un esdeveniment programat.</p>
+
+<h3>Consultar i modificar</h3>
+
+<pre class="sql" data-t="SQL">SHOW PROCEDURE STATUS WHERE Db = 'CadenaHotelera';   -- llista
+SHOW CREATE PROCEDURE resum_hotel\G                  -- codi</pre>
+<pre class="out">*************************** 1. row ***************************
+           Procedure: resum_hotel
+            sql_mode: ONLY_FULL_GROUP_BY,STRICT_TRANS_TABLES,NO_ZERO_IN_DATE,NO_ZERO_DATE,ERROR_FOR_DIVISION_BY_ZERO,NO_ENGINE_SUBSTITUTION
+    Create Procedure: CREATE DEFINER=`root`@`localhost` PROCEDURE `resum_hotel`(IN p_hotel INT, OUT p_reserves INT, OUT p_ingressos DECIMAL(12,2))
+BEGIN
+  SELECT COUNT(*), COALESCE(SUM(import_final), 0)
+  INTO p_reserves, p_ingressos
+  FROM Reserves
+  WHERE codi_hotel = p_hotel AND estat = 'check_out';
+END
+character_set_client: utf8mb4
+collation_connection: utf8mb4_0900_ai_ci
+  Database Collation: utf8mb4_0900_ai_ci</pre>
+
+<p>Els paràmetres de cada rutina són a <code>information_schema.PARAMETERS</code>:</p>
+
+<pre class="sql" data-t="SQL">SELECT specific_name, ordinal_position, parameter_mode, parameter_name, dtd_identifier
+FROM information_schema.parameters
+WHERE specific_schema = 'CadenaHotelera' AND specific_name = 'resum_hotel';</pre>
+<pre class="out">+---------------+------------------+----------------+----------------+----------------+
+| SPECIFIC_NAME | ORDINAL_POSITION | PARAMETER_MODE | PARAMETER_NAME | DTD_IDENTIFIER |
++---------------+------------------+----------------+----------------+----------------+
+| resum_hotel   |                1 | IN             | p_hotel        | int            |
+| resum_hotel   |                2 | OUT            | p_reserves     | int            |
+| resum_hotel   |                3 | OUT            | p_ingressos    | decimal(12,2)  |
++---------------+------------------+----------------+----------------+----------------+</pre>
+
+<p><code>ALTER PROCEDURE</code> existeix, però només canvia les característiques (comentari, <code>SQL SECURITY</code>…), <strong>no el codi</strong>:</p>
+
+<pre class="sql" data-t="SQL">ALTER PROCEDURE ocupacio_setmana COMMENT 'Habitacions ocupades cada dia d''una setmana';
+SELECT routine_name, routine_comment FROM information_schema.routines
+WHERE routine_name = 'ocupacio_setmana';</pre>
+<pre class="out">+------------------+---------------------------------------------+
+| ROUTINE_NAME     | ROUTINE_COMMENT                             |
++------------------+---------------------------------------------+
+| ocupacio_setmana | Habitacions ocupades cada dia d'una setmana |
++------------------+---------------------------------------------+</pre>
+
+<p>Per canviar el codi, igual que amb els triggers, cal esborrar i tornar a crear: <code>DROP PROCEDURE IF EXISTS</code> + <code>CREATE PROCEDURE</code>. Per això els scripts de rutines solen començar amb una línia <code>DROP … IF EXISTS</code> per a cada rutina.</p>
+
+<h3>Esborrar: <code>DROP PROCEDURE</code></h3>
+
+<pre class="sql" data-t="SQL">DROP PROCEDURE ocupacio_setmana;
+DROP PROCEDURE ocupacio_setmana;</pre>
+<pre class="err">ERROR 1305 (42000): PROCEDURE CadenaHotelera.ocupacio_setmana does not exist</pre>
+<pre class="sql" data-t="SQL">DROP PROCEDURE IF EXISTS ocupacio_setmana;   -- només una nota</pre>
+
+<h3>Permisos</h3>
+
+<p>Per crear rutines cal el privilegi <code>CREATE ROUTINE</code>; per modificar-les o esborrar-les, <code>ALTER ROUTINE</code>; per executar-les, <code>EXECUTE</code>. Com les vistes, els procediments són per defecte <code>SQL SECURITY DEFINER</code>: s'executen amb els permisos del propietari. Això permet que un usuari faci una tasca a través del procediment sense tenir permisos sobre les taules:</p>
+
+<pre class="sql" data-t="SQL">DELIMITER //
+CREATE PROCEDURE reserves_avui(IN p_hotel INT)
+SQL SECURITY DEFINER
+BEGIN
+  SELECT r.codi, c.nom_complet, r.data_sortida
+  FROM Reserves r JOIN Clients c USING (codi_client)
+  WHERE r.codi_hotel = p_hotel AND r.estat = 'check_in'
+  ORDER BY r.codi;
+END //
+DELIMITER ;
+
+GRANT EXECUTE ON PROCEDURE CadenaHotelera.reserves_avui TO 'recepcio'@'localhost';</pre>
+
+<pre class="sql" data-t="SQL · usuari recepcio">CALL reserves_avui(1);</pre>
+<pre class="out">+-----------------+--------------------+--------------+
+| codi            | nom_complet        | data_sortida |
++-----------------+--------------------+--------------+
+| RES-2026-002799 | Marta Pérez Ortiz  | 2026-12-04   |
++-----------------+--------------------+--------------+</pre>
+
+<pre class="sql" data-t="SQL · usuari recepcio">SELECT * FROM Reserves LIMIT 1;</pre>
+<pre class="err">ERROR 1142 (42000): SELECT command denied to user 'recepcio'@'localhost' for table 'Reserves'</pre>
+
+<p>El procediment és l'única porta. Si fa validacions, l'usuari no les pot saltar perquè no té cap altre camí per arribar a les dades. Aquest és un dels arguments més forts a favor dels procediments en aplicacions on la seguretat importa.</p>
+
+<div class="test" data-k="7">
+<p class="q">Vols modificar el codi del procediment <code>llista_hotels_ciutat</code> perquè també mostri la valoració. Què fas?</p>
+<ol class="op">
+<li><code>ALTER PROCEDURE llista_hotels_ciutat</code> amb el codi nou entre BEGIN i END</li>
+<li><code>CREATE OR REPLACE PROCEDURE llista_hotels_ciutat</code> amb el codi nou</li>
+<li><code>UPDATE information_schema.routines SET routine_definition = ...</code></li>
+<li><code>DROP PROCEDURE IF EXISTS</code> i després <code>CREATE PROCEDURE</code> amb el codi nou</li>
+</ol>
+<div class="exp"><p><code>ALTER PROCEDURE</code> només canvia característiques com el comentari o el <code>SQL SECURITY</code>. MySQL no té <code>CREATE OR REPLACE PROCEDURE</code> i <code>information_schema</code> és de només lectura. Cal esborrar-lo i crear-lo de nou.</p></div>
+</div>
+
+<h2 id="s4-2">4.2 Paràmetres <code>IN</code>, <code>OUT</code> i <code>INOUT</code></h2>
+
+<p>Cada paràmetre té un <dfn>mode</dfn> que diu en quin sentit viatja la informació:</p>
+
+<div class="tw"><table>
+<thead><tr><th>Mode</th><th>Sentit</th><th>A la crida es pot passar…</th><th>Exemple d'ús</th></tr></thead>
+<tbody>
+<tr><td><code>IN</code> (per defecte)</td><td>De qui crida cap al procediment.</td><td>Un valor, una expressió o una variable.</td><td>El codi de l'hotel que vols consultar.</td></tr>
+<tr><td><code>OUT</code></td><td>Del procediment cap a qui crida.</td><td>Només una variable.</td><td>Un total que el procediment calcula.</td></tr>
+<tr><td><code>INOUT</code></td><td>En tots dos sentits.</td><td>Només una variable, amb un valor inicial.</td><td>Un import que el procediment modifica.</td></tr>
+</tbody>
+</table></div>
+
+<h3>Paràmetres <code>OUT</code></h3>
+
+<pre class="sql" data-t="SQL">DELIMITER //
+CREATE PROCEDURE resum_hotel(IN p_hotel INT,
+                             OUT p_reserves INT,
+                             OUT p_ingressos DECIMAL(12,2))
+BEGIN
+  SELECT COUNT(*), COALESCE(SUM(import_final), 0)
+  INTO p_reserves, p_ingressos
+  FROM Reserves
+  WHERE codi_hotel = p_hotel AND estat = 'check_out';
+END //
+DELIMITER ;
+
+CALL resum_hotel(12, @n, @diners);
+SELECT @n AS reserves, @diners AS ingressos;</pre>
+<pre class="out">+----------+-----------+
+| reserves | ingressos |
++----------+-----------+
+|      154 | 501013.92 |
++----------+-----------+</pre>
+
+<p>A la crida, als paràmetres <code>OUT</code> hi posem <strong>variables de sessió</strong> (<code>@n</code>, <code>@diners</code>). Quan el procediment acaba, MySQL copia els valors dels paràmetres a aquestes variables, i les podem consultar amb un <code>SELECT</code>. Un paràmetre <code>OUT</code> comença valent <code>NULL</code> dins del procediment, encara que la variable tingués un valor abans de la crida.</p>
+
+<p>Per què fer-ho així i no amb un <code>SELECT</code> que mostri el resultat? Perquè un valor en una variable es pot fer servir després: en una altra consulta, en un <code>IF</code>, com a paràmetre d'un altre procediment… En canvi, un resultat mostrat amb <code>SELECT</code> només el pot llegir el client.</p>
+
+<h3>Paràmetres <code>INOUT</code></h3>
+
+<pre class="sql" data-t="SQL">DELIMITER //
+CREATE PROCEDURE aplica_descompte(INOUT p_import DECIMAL(10,2), IN p_percentatge DECIMAL(5,2))
+BEGIN
+  SET p_import = ROUND(p_import * (1 - p_percentatge / 100), 2);
+END //
+DELIMITER ;
+
+SET @preu = 840.00;
+CALL aplica_descompte(@preu, 15);
+SELECT @preu;</pre>
+<pre class="out">+--------+
+| @preu  |
++--------+
+| 714.00 |
++--------+</pre>
+
+<p>El procediment ha llegit 840 i hi ha deixat 714. Si en lloc d'una variable li passem un valor fix, MySQL protesta, perquè no tindria on deixar el resultat:</p>
+
+<pre class="sql" data-t="SQL">CALL aplica_descompte(840.00, 15);</pre>
+<pre class="err">ERROR 1414 (42000): OUT or INOUT argument 1 for routine CadenaHotelera.aplica_descompte is not a variable or NEW pseudo-variable in BEFORE trigger</pre>
+
+<p>El missatge ens recorda una cosa interessant: dins d'un trigger <code>BEFORE</code>, es pot passar <code>NEW.columna</code> com a paràmetre <code>OUT</code> o <code>INOUT</code>, i així un procediment pot modificar la fila que s'està desant.</p>
+
+<h3>Quan triar cada forma de retornar dades</h3>
+
+<div class="tw"><table>
+<thead><tr><th>Vols retornar…</th><th>Fes servir</th></tr></thead>
+<tbody>
+<tr><td>Una llista de files per mostrar-la</td><td>Un <code>SELECT</code> dins del procediment (conjunt de resultats).</td></tr>
+<tr><td>Un o pocs valors que es faran servir després</td><td>Paràmetres <code>OUT</code>.</td></tr>
+<tr><td>Un valor que el procediment ha de transformar</td><td>Un paràmetre <code>INOUT</code>.</td></tr>
+<tr><td>Un sol valor per fer servir dins d'una consulta</td><td>Millor una <strong>funció</strong> (apartat 5).</td></tr>
+</tbody>
+</table></div>
+
+<div class="test" data-k="17">
+<p class="q">El procediment <code>resum_hotel(IN p_hotel INT, OUT p_reserves INT, OUT p_ingressos DECIMAL(12,2))</code> s'ha de cridar així:</p>
+<ol class="op">
+<li><code>CALL resum_hotel(12, @n, @diners);</code></li>
+<li><code>CALL resum_hotel(12, 0, 0);</code></li>
+<li><code>SELECT resum_hotel(12) INTO @n, @diners;</code></li>
+<li><code>CALL resum_hotel(@n, @diners, 12);</code></li>
+</ol>
+<div class="exp"><p>Els paràmetres van en l'ordre de la definició, i als <code>OUT</code> s'hi ha de passar una variable perquè el procediment hi pugui deixar el valor. Amb valors fixos donaria l'error 1414. Els procediments no es poden fer servir dins d'un <code>SELECT</code>.</p></div>
+</div>
+
+<h2 id="s4-3">4.3 Variables: <code>DECLARE</code>, <code>SET</code>, <code>SELECT ... INTO</code> i variables de sessió</h2>
+
+<h3>Variables locals: <code>DECLARE</code></h3>
+
+<pre class="sql" data-t="Sintaxi">DECLARE nom1 [, nom2 ...] tipus [DEFAULT valor];</pre>
+
+<ul>
+<li>Només existeixen dins del bloc <code>BEGIN … END</code> on es declaren (i dels blocs que hi ha a dins).</li>
+<li>S'han de declarar al principi del bloc, abans de qualsevol altra instrucció.</li>
+<li>Sense <code>DEFAULT</code>, comencen valent <code>NULL</code>.</li>
+<li>Tenen un tipus de dades, com les columnes. Si hi assignes un valor que no hi cap, passa el mateix que en una columna (truncament o error, segons el mode SQL).</li>
+</ul>
+
+<p>L'ordre de les declaracions també està fixat: primer les variables i les condicions, després els cursors i, finalment, els <em>handlers</em> (apartat 4.6 i 6.1). Si no el respectes:</p>
+
+<pre class="sql" data-t="SQL">DELIMITER //
+CREATE PROCEDURE prova_ordre()
+BEGIN
+  DECLARE CONTINUE HANDLER FOR NOT FOUND SET @x = 1;
+  DECLARE v INT;
+END //
+DELIMITER ;</pre>
+<pre class="err">ERROR 1337 (42000): Variable or condition declaration after cursor or handler declaration</pre>
+
+<h3>Assignar valors: <code>SET</code> i <code>SELECT … INTO</code></h3>
+
+<p><code>SET</code> assigna el resultat d'una expressió. <code>SELECT … INTO</code> assigna el resultat d'una consulta:</p>
+
+<pre class="sql" data-t="SQL">SET v_nits = DATEDIFF(p_sortida, p_entrada);
+SET v_total = v_preu * v_nits, v_taxes = v_nits * 2.00;   -- diverses alhora
+
+SELECT preu_base, capacitat_adults
+INTO v_preu, v_capacitat
+FROM Habitacions
+WHERE codi_habitacio = p_habitacio;</pre>
+
+<p><code>SELECT … INTO</code> té una regla important: la consulta ha de retornar <strong>com a màxim una fila</strong>.</p>
+
+<div class="tw"><table>
+<thead><tr><th>Files que retorna la consulta</th><th>Què passa</th></tr></thead>
+<tbody>
+<tr><td>Una</td><td>Les variables reben els valors.</td></tr>
+<tr><td>Cap</td><td>Les variables <strong>no canvien</strong> (conserven el valor que tenien) i es genera l'avís 1329 «No data».</td></tr>
+<tr><td>Més d'una</td><td>Error 1172: <em>Result consisted of more than one row</em>.</td></tr>
+</tbody>
+</table></div>
+
+<pre class="sql" data-t="SQL">DELIMITER //
+CREATE PROCEDURE prova_into()
+BEGIN
+  DECLARE v_nom VARCHAR(100);
+  SELECT nom INTO v_nom FROM Hotels WHERE ciutat = 'Palma';    -- hi ha 9 hotels a Palma
+  SELECT v_nom;
+END //
+
+CREATE PROCEDURE prova_into2()
+BEGIN
+  DECLARE v_nom VARCHAR(100) DEFAULT 'cap';
+  SELECT nom INTO v_nom FROM Hotels WHERE ciutat = 'Lleida';   -- no n'hi ha cap
+  SELECT v_nom;
+END //
+DELIMITER ;
+
+CALL prova_into();</pre>
+<pre class="err">ERROR 1172 (42000): Result consisted of more than one row</pre>
+<pre class="sql" data-t="SQL">CALL prova_into2();</pre>
+<pre class="out">+-------+
+| v_nom |
++-------+
+| cap   |
++-------+</pre>
+
+<p>El segon cas és traïdor: no hi ha cap error i la variable conserva el valor anterior. Si no l'havies inicialitzat, valdrà <code>NULL</code>; si estàs dins d'un bucle, valdrà el de la volta anterior. Per això, en els procediments, sempre comprovarem si la variable és <code>NULL</code> després d'un <code>SELECT … INTO</code> que pot no trobar res.</p>
+
+<h3>El perill dels noms repetits</h3>
+
+<p>Si una variable o un paràmetre es diu igual que una columna, dins de les consultes del procediment <strong>guanya la variable</strong>:</p>
+
+<pre class="sql" data-t="SQL">DELIMITER //
+CREATE PROCEDURE prova_noms(IN codi_hotel INT)
+BEGIN
+  SELECT COUNT(*) AS habitacions FROM Habitacions WHERE codi_hotel = codi_hotel;
+END //
+DELIMITER ;
+
+CALL prova_noms(12);</pre>
+<pre class="out">+-------------+
+| habitacions |
++-------------+
+|        2327 |
++-------------+</pre>
+
+<p>L'hotel 12 té 60 habitacions, però el procediment en compta 2327, que són <strong>totes</strong> les de la cadena. La condició <code>codi_hotel = codi_hotel</code> compara el paràmetre amb ell mateix i sempre és certa. No hi ha cap error ni cap avís. Per això els prefixos <code>p_</code> i <code>v_</code> no són una qüestió d'estètica.</p>
+
+<h3>Variables de sessió: <code>@nom</code></h3>
+
+<p>Les variables que comencen per <code>@</code> són <dfn>variables de sessió</dfn> (o d'usuari). Són molt diferents de les locals:</p>
+
+<div class="tw"><table>
+<thead><tr><th></th><th>Variable local (<code>DECLARE v</code>)</th><th>Variable de sessió (<code>@v</code>)</th></tr></thead>
+<tbody>
+<tr><td>Es declara?</td><td>Sí, obligatòriament.</td><td>No: existeix en el moment que s'hi assigna un valor.</td></tr>
+<tr><td>Tipus</td><td>El que declares.</td><td>El del valor que conté en cada moment.</td></tr>
+<tr><td>Abast</td><td>El bloc <code>BEGIN … END</code>.</td><td>Tota la connexió, dins i fora dels procediments.</td></tr>
+<tr><td>Durada</td><td>Fins que s'acaba el bloc.</td><td>Fins que es tanca la connexió.</td></tr>
+<tr><td>Si no s'ha assignat mai</td><td>Val el <code>DEFAULT</code> o <code>NULL</code>.</td><td>Val <code>NULL</code>, sense cap error.</td></tr>
+</tbody>
+</table></div>
+
+<pre class="sql" data-t="SQL">SET @comptador = 10;
+
+DELIMITER //
+CREATE PROCEDURE prova_variables()
+BEGIN
+  DECLARE comptador INT DEFAULT 0;
+  SET comptador = comptador + 1;
+  SET @comptador = @comptador + 1;
+  SELECT comptador AS local_var, @comptador AS sessio_var;
+END //
+DELIMITER ;
+
+CALL prova_variables();
+CALL prova_variables();</pre>
+<pre class="out">+-----------+------------+
+| local_var | sessio_var |
++-----------+------------+
+|         1 |         11 |
++-----------+------------+
++-----------+------------+
+| local_var | sessio_var |
++-----------+------------+
+|         1 |         12 |
++-----------+------------+</pre>
+
+<p>La local torna a començar a cada crida; la de sessió continua comptant perquè viu tota la connexió. Les variables de sessió són útils per recollir paràmetres <code>OUT</code> i per fer proves des del client, però dins dels procediments és millor fer servir variables locals: no es barregen amb les d'altres crides i un error d'escriptura (<code>@comptdor</code>) no passa desapercebut com a <code>NULL</code>.</p>
+
+<div class="test" data-k="s">
+<p class="q">Un procediment fa <code>SELECT preu INTO v_preu FROM Serveis WHERE codi_servei = p_servei</code> i el servei no existeix. Què val <code>v_preu</code> després?</p>
+<ol class="op">
+<li>Zero, perquè MySQL inicialitza els números a zero</li>
+<li>No es pot saber, perquè el procediment s'atura amb l'error 1172</li>
+<li>El valor que tenia abans: si no s'havia assignat, NULL</li>
+<li>El preu del primer servei de la taula, perquè no hi ha filtre</li>
+</ol>
+<div class="exp"><p>Si la consulta no retorna cap fila, <code>SELECT … INTO</code> no modifica les variables i només genera l'avís 1329. L'error 1172 és per al cas contrari: més d'una fila. Per això convé comprovar si la variable és <code>NULL</code> després.</p></div>
+</div>
+
+<div class="test" data-tipus="practica" data-k="16">
+<p class="q">Dins d'un procediment amb el paràmetre <code>estat VARCHAR(20)</code> hi ha <code>UPDATE Reserves SET estat = 'cancelada' WHERE estat = estat AND codi_reserva = p_codi</code>. Què fa?</p>
+<ol class="op">
+<li>Cancel·la totes les reserves que tenen el mateix estat que la <code>p_codi</code></li>
+<li>Cancel·la la reserva <code>p_codi</code> sigui quin sigui el seu estat</li>
+<li>No fa res, perquè MySQL detecta l'ambigüitat i dona un error 1052</li>
+<li>Cancel·la la reserva només si el seu estat coincideix amb el paràmetre</li>
+</ol>
+<div class="exp"><p>Dins de la consulta, <code>estat</code> es refereix al paràmetre, no a la columna, en els dos costats de <code>estat = estat</code>. La condició és sempre certa (si el paràmetre no és <code>NULL</code>) i només queda el filtre per codi. MySQL no avisa. Per això els paràmetres porten el prefix <code>p_</code>.</p></div>
+</div>
+
+<h2 id="s4-4">4.4 Condicionals (<code>IF</code>, <code>CASE</code>) i bucles (<code>WHILE</code>, <code>REPEAT</code>, <code>LOOP</code>)</h2>
+
+<h3><code>IF … ELSEIF … ELSE</code></h3>
+
+<pre class="sql" data-t="SQL">DELIMITER //
+CREATE PROCEDURE classifica_reserva(IN p_codi INT, OUT p_tipus VARCHAR(20))
+BEGIN
+  DECLARE v_nits INT;
+  SELECT nombre_nits INTO v_nits FROM Reserves WHERE codi_reserva = p_codi;
+  IF v_nits IS NULL THEN
+    SET p_tipus = 'no existeix';
+  ELSEIF v_nits &lt;= 2 THEN
+    SET p_tipus = 'escapada';
+  ELSEIF v_nits &lt;= 6 THEN
+    SET p_tipus = 'estada curta';
+  ELSE
+    SET p_tipus = 'estada llarga';
+  END IF;
+END //
+DELIMITER ;
+
+CALL classifica_reserva(5097, @t1);
+CALL classifica_reserva(927, @t2);
+CALL classifica_reserva(2, @t3);
+CALL classifica_reserva(999999, @t4);
+SELECT @t1, @t2, @t3, @t4;</pre>
+<pre class="out">+----------+--------------+---------------+-------------+
+| @t1      | @t2          | @t3           | @t4         |
++----------+--------------+---------------+-------------+
+| escapada | estada curta | estada llarga | no existeix |
++----------+--------------+---------------+-------------+</pre>
+
+<p>Les condicions s'avaluen en ordre i només s'executa la branca de la primera que és certa. Fixa't que la primera comprovació és si la reserva existeix: ho sabem perquè <code>v_nits</code> s'ha quedat a <code>NULL</code>.</p>
+
+<h3><code>CASE</code></h3>
+
+<p>La sentència <code>CASE</code> té dues formes. La forma de cerca (amb <code>WHEN condició</code>) és equivalent a una cadena d'<code>IF … ELSEIF</code>; la forma simple (<code>CASE expressió WHEN valor</code>) compara una expressió amb diversos valors.</p>
+
+<pre class="sql" data-t="SQL">DELIMITER //
+CREATE PROCEDURE nom_temporada(IN p_data DATE, OUT p_temporada VARCHAR(10))
+BEGIN
+  CASE
+    WHEN MONTH(p_data) IN (7, 8) THEN SET p_temporada = 'alta';
+    WHEN MONTH(p_data) IN (5, 6, 9) THEN SET p_temporada = 'mitjana';
+    ELSE SET p_temporada = 'baixa';
+  END CASE;
+END //
+DELIMITER ;
+
+CALL nom_temporada('2027-08-15', @a);
+CALL nom_temporada('2027-05-01', @b);
+CALL nom_temporada('2027-12-01', @c);
+SELECT @a, @b, @c;</pre>
+<pre class="out">+------+---------+-------+
+| @a   | @b      | @c    |
++------+---------+-------+
+| alta | mitjana | baixa |
++------+---------+-------+</pre>
+
+<p>Compte amb una diferència respecte a l'expressió <code>CASE</code> d'un <code>SELECT</code>: si cap <code>WHEN</code> no es compleix i no hi ha <code>ELSE</code>, la <strong>sentència</strong> <code>CASE</code> dona error.</p>
+
+<pre class="sql" data-t="SQL">DELIMITER //
+CREATE PROCEDURE prova_case_sense_else(IN p INT)
+BEGIN
+  CASE p
+    WHEN 1 THEN SELECT 'u';
+    WHEN 2 THEN SELECT 'dos';
+  END CASE;
+END //
+DELIMITER ;
+
+CALL prova_case_sense_else(3);</pre>
+<pre class="err">ERROR 1339 (20000): Case not found for CASE statement</pre>
+
+<div class="box nota"><b>Sentència <code>CASE</code> i expressió <code>CASE</code></b>
+<p>L'expressió <code>CASE … END</code> retorna un valor i, sense <code>ELSE</code>, retorna <code>NULL</code>: es fa servir dins de consultes o d'un <code>SET</code> (<code>SET v = CASE WHEN … THEN 'a' ELSE 'b' END;</code>). La sentència <code>CASE … END CASE</code> executa instruccions i, sense <code>ELSE</code>, pot fallar. Fixa't en el final: <code>END</code> o <code>END CASE</code>.</p>
+</div>
+
+<h3>Bucles</h3>
+
+<p>MySQL té tres tipus de bucle. Tots poden portar una <dfn>etiqueta</dfn> (un nom seguit de dos punts) que permet sortir-ne amb <code>LEAVE</code> o saltar a la volta següent amb <code>ITERATE</code>.</p>
+
+<div class="tw"><table>
+<thead><tr><th>Bucle</th><th>Quan es comprova la condició</th><th>Mínim de voltes</th></tr></thead>
+<tbody>
+<tr><td><code>WHILE condició DO … END WHILE</code></td><td>Abans de cada volta. Continua mentre és certa.</td><td>0</td></tr>
+<tr><td><code>REPEAT … UNTIL condició END REPEAT</code></td><td>Després de cada volta. Para quan és certa.</td><td>1</td></tr>
+<tr><td><code>etiqueta: LOOP … END LOOP etiqueta</code></td><td>Mai: només surt amb <code>LEAVE</code>.</td><td>Infinit si no hi ha <code>LEAVE</code></td></tr>
+</tbody>
+</table></div>
+
+<h4><code>WHILE</code>: ocupació dia a dia</h4>
+
+<p>Aquest procediment calcula quantes habitacions d'un hotel estan ocupades cada dia d'una setmana. Fa servir una taula temporal per anar desant els resultats:</p>
+
+<pre class="sql" data-t="SQL">DELIMITER //
+CREATE PROCEDURE ocupacio_setmana(IN p_hotel INT, IN p_inici DATE)
+BEGIN
+  DECLARE v_dia DATE DEFAULT p_inici;
+  DECLARE v_fi DATE DEFAULT p_inici + INTERVAL 7 DAY;
+
+  DROP TEMPORARY TABLE IF EXISTS tmp_ocupacio;
+  CREATE TEMPORARY TABLE tmp_ocupacio (dia DATE, habitacions_ocupades INT);
+
+  WHILE v_dia &lt; v_fi DO
+    INSERT INTO tmp_ocupacio
+    SELECT v_dia, COUNT(*)
+    FROM Reserves_Habitacions rh
+    JOIN Reserves r ON r.codi_reserva = rh.codi_reserva
+    WHERE r.codi_hotel = p_hotel
+      AND r.estat NOT IN ('cancelada', 'no_show')
+      AND rh.data_entrada &lt;= v_dia AND rh.data_sortida &gt; v_dia;
+    SET v_dia = v_dia + INTERVAL 1 DAY;
+  END WHILE;
+
+  SELECT dia, DAYNAME(dia) AS dia_setmana, habitacions_ocupades
+  FROM tmp_ocupacio ORDER BY dia;
+END //
+DELIMITER ;
+
+SET lc_time_names = 'ca_ES';      -- noms de dies i mesos en català
+CALL ocupacio_setmana(12, '2026-08-03');</pre>
+<pre class="out">+------------+-------------+----------------------+
+| dia        | dia_setmana | habitacions_ocupades |
++------------+-------------+----------------------+
+| 2026-08-03 | dilluns     |                    6 |
+| 2026-08-04 | dimarts     |                    5 |
+| 2026-08-05 | dimecres    |                    5 |
+| 2026-08-06 | dijous      |                   11 |
+| 2026-08-07 | divendres   |                   12 |
+| 2026-08-08 | dissabte    |                   12 |
+| 2026-08-09 | diumenge    |                   11 |
++------------+-------------+----------------------+</pre>
+
+<p>Una habitació està ocupada la nit del dia <em>d</em> si l'estada ha començat com a molt aquell dia i encara no ha acabat (<code>data_sortida &gt; d</code>). El dia de sortida ja no compta: aquella nit la habitació torna a estar lliure.</p>
+
+<div class="box nota"><b>Taules temporals</b>
+<p>Una taula creada amb <code>CREATE TEMPORARY TABLE</code> només la veu la connexió que l'ha creada i desapareix quan es tanca. Són molt útils dins de procediments per desar resultats intermedis. A diferència de <code>CREATE TABLE</code>, <code>CREATE TEMPORARY TABLE</code> no fa <code>COMMIT</code> implícit.</p>
+</div>
+
+<h4><code>REPEAT</code>: quantes nits caben en un pressupost</h4>
+
+<pre class="sql" data-t="SQL">DELIMITER //
+CREATE PROCEDURE nits_fins_a_import(IN p_preu DECIMAL(8,2), IN p_pressupost DECIMAL(10,2))
+BEGIN
+  DECLARE v_nits INT DEFAULT 0;
+  DECLARE v_total DECIMAL(10,2) DEFAULT 0;
+  REPEAT
+    SET v_nits = v_nits + 1;
+    SET v_total = v_total + p_preu;
+  UNTIL v_total + p_preu &gt; p_pressupost END REPEAT;
+  SELECT v_nits AS nits, v_total AS cost;
+END //
+DELIMITER ;
+
+CALL nits_fins_a_import(95.00, 500);</pre>
+<pre class="out">+------+--------+
+| nits | cost   |
++------+--------+
+|    5 | 475.00 |
++------+--------+</pre>
+
+<p>El cos s'executa almenys una vegada. Aquí té un defecte: si el pressupost no arriba ni per a una nit, el procediment diria igualment «1 nit». Amb un <code>WHILE</code>, que comprova abans d'entrar, no passaria. Tria el bucle segons si el cos s'ha d'executar sempre almenys una vegada.</p>
+
+<h4><code>LOOP</code> amb <code>LEAVE</code> i <code>ITERATE</code>: buscar codis lliures</h4>
+
+<p>Els hotels de la cadena Tramuntana tenen codis <code>TRM-001</code>, <code>TRM-003</code>, <code>TRM-005</code>… amb forats. Volem trobar els primers codis lliures:</p>
+
+<pre class="sql" data-t="SQL">DELIMITER //
+CREATE PROCEDURE codis_lliures(IN p_prefix VARCHAR(10), IN p_quants INT)
+BEGIN
+  DECLARE v_n INT DEFAULT 0;
+  DECLARE v_trobats INT DEFAULT 0;
+  DECLARE v_llista TEXT DEFAULT '';
+
+  bucle: LOOP
+    SET v_n = v_n + 1;
+    IF v_n &gt; 1000 THEN
+      LEAVE bucle;                         -- protecció: no buscar per sempre
+    END IF;
+    IF EXISTS (SELECT 1 FROM Hotels
+               WHERE codi = CONCAT(p_prefix, '-', LPAD(v_n, 3, '0'))) THEN
+      ITERATE bucle;                       -- ocupat: següent número
+    END IF;
+    SET v_llista = CONCAT_WS(', ', NULLIF(v_llista, ''),
+                             CONCAT(p_prefix, '-', LPAD(v_n, 3, '0')));
+    SET v_trobats = v_trobats + 1;
+    IF v_trobats = p_quants THEN
+      LEAVE bucle;                         -- ja en tenim prou
+    END IF;
+  END LOOP bucle;
+
+  SELECT v_llista AS codis_disponibles;
+END //
+DELIMITER ;
+
+CALL codis_lliures('TRM', 3);</pre>
+<pre class="out">+---------------------------+
+| codis_disponibles         |
++---------------------------+
+| TRM-002, TRM-004, TRM-006 |
++---------------------------+</pre>
+
+<ul>
+<li><code>LEAVE etiqueta</code> surt del bucle (com <code>break</code> en altres llenguatges).</li>
+<li><code>ITERATE etiqueta</code> salta a la volta següent (com <code>continue</code>). Només es pot fer servir en bucles, no en blocs <code>BEGIN … END</code>.</li>
+<li><code>LEAVE</code> també serveix per sortir d'un bloc <code>BEGIN … END</code> etiquetat, i així acabar un procediment abans d'hora.</li>
+</ul>
+
+<div class="box compte"><b>Bucles i SQL</b>
+<p>Els bucles són útils, però SQL treballa millor amb conjunts que fila a fila. Abans d'escriure un bucle que fa una consulta per volta, pregunta't si una sola consulta amb <code>JOIN</code> o <code>GROUP BY</code> podria fer el mateix: gairebé sempre serà molt més ràpida. Al procediment <code>ocupacio_setmana</code>, set consultes són acceptables; per a un any sencer, 365 consultes ja serien una mala idea.</p>
+</div>
+
+<div class="test" data-k="1n">
+<p class="q">Quin bucle executa el cos com a mínim una vegada, encara que la condició ja es compleixi d'entrada?</p>
+<ol class="op">
+<li><code>WHILE condició DO … END WHILE</code></li>
+<li>Cap: tots comproven la condició abans d'entrar</li>
+<li>Tots: MySQL sempre fa una primera volta del bucle</li>
+<li><code>REPEAT … UNTIL condició END REPEAT</code></li>
+</ol>
+<div class="exp"><p><code>REPEAT</code> comprova la condició al final de cada volta, de manera que el cos s'executa sempre almenys una vegada. <code>WHILE</code> la comprova abans i pot no entrar-hi mai. <code>LOOP</code> no té condició: només en surt amb <code>LEAVE</code>.</p></div>
+</div>
+
+<h2 id="s4-5">4.5 Procediments que modifiquen dades: validacions i transaccions</h2>
+
+<p>Fins aquí els procediments consultaven. El seu ús més valuós, però, és fer operacions que modifiquen dades i que necessiten diversos passos. El patró general és sempre el mateix:</p>
+
+<ol class="passos">
+<li><strong>Validar</strong> els paràmetres i l'estat de les dades. Si alguna cosa no és correcta, aturar amb <code>SIGNAL</code> abans de modificar res.</li>
+<li><strong>Calcular</strong> els valors que s'han de desar.</li>
+<li><strong>Modificar</strong> les dades dins d'una transacció: <code>START TRANSACTION</code> … <code>COMMIT</code>.</li>
+<li><strong>Gestionar els errors</strong> que puguin aparèixer durant la modificació: desfer amb <code>ROLLBACK</code> i informar (apartat 4.6).</li>
+</ol>
+
+<h3>Exemple: afegir un servei a una reserva</h3>
+
+<p>Afegir un servei vol dir dues escriptures: una fila a <code>Reserves_Serveis</code> i l'actualització dels imports de <code>Reserves</code>. Totes dues han de passar o no ha de passar cap: si una falla, la reserva quedaria amb un import que no quadra.</p>
+
+<pre class="sql" data-t="SQL">DELIMITER //
+CREATE PROCEDURE afegeix_servei(IN p_reserva INT, IN p_servei INT, IN p_quantitat INT)
+BEGIN
+  DECLARE v_preu DECIMAL(8,2);
+  DECLARE v_estat VARCHAR(20);
+
+  -- 4. Si alguna sentència falla: desfer i tornar l'error a qui ha cridat
+  DECLARE EXIT HANDLER FOR SQLEXCEPTION
+  BEGIN
+    ROLLBACK;
+    RESIGNAL;
+  END;
+
+  -- 1. Validacions
+  IF p_quantitat IS NULL OR p_quantitat &lt; 1 THEN
+    SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'La quantitat ha de ser 1 o més';
+  END IF;
+
+  SELECT estat INTO v_estat FROM Reserves WHERE codi_reserva = p_reserva;
+  IF v_estat IS NULL THEN
+    SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'La reserva no existeix';
+  ELSEIF v_estat IN ('cancelada', 'no_show', 'check_out') THEN
+    SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'No es poden afegir serveis a una reserva tancada';
+  END IF;
+
+  -- 2. Càlcul
+  SELECT preu INTO v_preu FROM Serveis WHERE codi_servei = p_servei AND actiu = 1;
+  IF v_preu IS NULL THEN
+    SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'El servei no existeix o no està actiu';
+  END IF;
+
+  -- 3. Modificació, tot o res
+  START TRANSACTION;
+    INSERT INTO Reserves_Serveis (codi_reserva, codi_servei, quantitat, preu_unitari, import_total)
+    VALUES (p_reserva, p_servei, p_quantitat, v_preu, v_preu * p_quantitat);
+
+    UPDATE Reserves
+    SET import_serveis = import_serveis + v_preu * p_quantitat,
+        import_final   = import_final   + v_preu * p_quantitat
+    WHERE codi_reserva = p_reserva;
+  COMMIT;
+END //
+DELIMITER ;</pre>
+
+<p>Provem els casos correctes i incorrectes amb la reserva 5097 (confirmada) i la 927 (acabada):</p>
+
+<pre class="sql" data-t="SQL">CALL afegeix_servei(5097, 2, 2);     -- 2 esmorzars de 16 €
+SELECT codi_reserva, import_serveis, import_total, import_final
+FROM Reserves WHERE codi_reserva = 5097;</pre>
+<pre class="out">+--------------+----------------+--------------+--------------+
+| codi_reserva | import_serveis | import_total | import_final |
++--------------+----------------+--------------+--------------+
+|         5097 |          44.00 |       188.75 |       169.94 |
++--------------+----------------+--------------+--------------+</pre>
+
+<pre class="sql" data-t="SQL">CALL afegeix_servei(5097, 2, 1);     -- el mateix servei una altra vegada
+CALL afegeix_servei(927, 2, 1);      -- reserva acabada
+CALL afegeix_servei(5097, 2, 0);     -- quantitat incorrecta
+CALL afegeix_servei(999999, 2, 1);   -- reserva inexistent</pre>
+<pre class="err">ERROR 1062 (23000): Duplicate entry '5097-2' for key 'Reserves_Serveis.PRIMARY'
+ERROR 1644 (45000): No es poden afegir serveis a una reserva tancada
+ERROR 1644 (45000): La quantitat ha de ser 1 o més
+ERROR 1644 (45000): La reserva no existeix</pre>
+
+<pre class="sql" data-t="SQL">SELECT codi_reserva, import_serveis, import_total, import_final
+FROM Reserves WHERE codi_reserva = 5097;</pre>
+<pre class="out">+--------------+----------------+--------------+--------------+
+| codi_reserva | import_serveis | import_total | import_final |
++--------------+----------------+--------------+--------------+
+|         5097 |          44.00 |       188.75 |       169.94 |
++--------------+----------------+--------------+--------------+</pre>
+
+<p>Fixa't en la primera crida errònia. Les validacions han passat, s'ha obert la transacció i l'<code>INSERT</code> ha fallat per clau duplicada (la clau primària de <code>Reserves_Serveis</code> és <code>(codi_reserva, codi_servei)</code>). El <em>handler</em> ha fet <code>ROLLBACK</code> i ha retornat l'error amb <code>RESIGNAL</code>. Els imports no han canviat.</p>
+
+<div class="box idea"><b>Validar abans d'obrir la transacció</b>
+<p>Les comprovacions que només llegeixen es poden fer abans del <code>START TRANSACTION</code>. Així, quan falla una validació, no hi ha res a desfer i la transacció és tan curta com sigui possible (les transaccions llargues bloquegen files i alenteixen la resta d'usuaris).</p>
+</div>
+
+<h3>Què passa sense <em>handler</em></h3>
+
+<p>Per veure per què el <em>handler</em> és imprescindible, fem una versió sense, i amb l'<code>UPDATE</code> abans de l'<code>INSERT</code>:</p>
+
+<pre class="sql" data-t="SQL">DELIMITER //
+CREATE PROCEDURE afegeix_servei_sense_handler(IN p_reserva INT, IN p_servei INT)
+BEGIN
+  START TRANSACTION;
+  UPDATE Reserves SET import_serveis = import_serveis + 16 WHERE codi_reserva = p_reserva;
+  INSERT INTO Reserves_Serveis (codi_reserva, codi_servei, quantitat, preu_unitari, import_total)
+  VALUES (p_reserva, p_servei, 1, 16, 16);
+  COMMIT;
+END //
+DELIMITER ;
+
+CALL afegeix_servei_sense_handler(5097, 2);   -- el servei 2 ja hi és: l'INSERT fallarà</pre>
+<pre class="err">ERROR 1062 (23000): Duplicate entry '5097-2' for key 'Reserves_Serveis.PRIMARY'</pre>
+<pre class="sql" data-t="SQL">SELECT import_serveis FROM Reserves WHERE codi_reserva = 5097;</pre>
+<pre class="out">+----------------+
+| import_serveis |
++----------------+
+|          60.00 |
++----------------+</pre>
+
+<p>L'import ha passat de 44 a 60 tot i que l'operació ha fallat. Quan l'<code>INSERT</code> dona error, el procediment s'atura en aquell punt: no arriba al <code>COMMIT</code>, però tampoc no fa <code>ROLLBACK</code>. <strong>La transacció queda oberta</strong> amb l'<code>UPDATE</code> fet. Si ara la connexió fes qualsevol <code>COMMIT</code> (o una sentència que el faci implícitament, com un <code>CREATE TABLE</code>), l'error quedaria desat. Aquí ho podem desfer a mà:</p>
+
+<pre class="sql" data-t="SQL">ROLLBACK;
+SELECT import_serveis FROM Reserves WHERE codi_reserva = 5097;</pre>
+<pre class="out">+----------------+
+| import_serveis |
++----------------+
+|          44.00 |
++----------------+</pre>
+
+<div class="box compte"><b>Regla</b>
+<p>Tot procediment que obre una transacció ha de tenir un <code>EXIT HANDLER FOR SQLEXCEPTION</code> que faci <code>ROLLBACK</code>. Si no, un error deixa la transacció a mitges i la decisió de desfer-la o confirmar-la queda en mans de qui hagi cridat el procediment, que potser ni ho sap.</p>
+</div>
+
+<h3>Transaccions i <code>autocommit</code></h3>
+
+<p>Recorda que, per defecte, MySQL treballa amb <code>autocommit = 1</code>: cada sentència és una transacció que es confirma sola. Dins d'un procediment passa el mateix: sense <code>START TRANSACTION</code>, cada <code>INSERT</code> o <code>UPDATE</code> es confirma en acabar. Per agrupar diverses sentències en una unitat cal obrir la transacció explícitament.</p>
+
+<p>Algunes sentències fan un <code>COMMIT</code> implícit i tanquen la transacció en curs: <code>CREATE TABLE</code>, <code>ALTER TABLE</code>, <code>DROP</code>, <code>TRUNCATE</code>, <code>CREATE INDEX</code>… No les barregis dins d'una transacció que vols poder desfer. Les taules temporals són l'excepció: <code>CREATE TEMPORARY TABLE</code> no confirma la transacció.</p>
+
+<div class="test" data-tipus="practica" data-k="1b">
+<p class="q">Un procediment fa <code>START TRANSACTION</code>, un <code>UPDATE</code> correcte, un <code>INSERT</code> que falla i <code>COMMIT</code>. No té cap <em>handler</em>. En quin estat queda la connexió?</p>
+<ol class="op">
+<li>Amb la transacció oberta i l'UPDATE pendent de confirmar o desfer</li>
+<li>Amb l'UPDATE confirmat, perquè el COMMIT s'executa igualment al final</li>
+<li>Amb tot desfet, perquè MySQL fa ROLLBACK quan un procediment falla</li>
+<li>Bloquejada fins que algú reiniciï el servidor o tanqui la sessió</li>
+</ol>
+<div class="exp"><p>L'error atura el procediment abans del <code>COMMIT</code>, però MySQL no fa <code>ROLLBACK</code> automàticament: la transacció continua oberta amb l'<code>UPDATE</code> fet. Es confirmarà o es desfarà segons el que faci després la connexió. Per això cal un <code>EXIT HANDLER</code> amb <code>ROLLBACK</code>.</p></div>
+</div>
+
+<h2 id="s4-6">4.6 Captura d'errors amb <code>DECLARE ... HANDLER</code></h2>
+
+<h3>Sintaxi</h3>
+
+<pre class="sql" data-t="Sintaxi">DECLARE {CONTINUE | EXIT} HANDLER
+  FOR condició [, condició ...]
+  instrucció;          -- o un bloc BEGIN … END</pre>
+
+<p>Un <dfn>handler</dfn> (gestor d'errors) diu què ha de fer el procediment quan es produeix una condició determinada en qualsevol sentència del bloc on s'ha declarat. Té dues parts:</p>
+
+<div class="tw"><table>
+<thead><tr><th>Tipus</th><th>Després d'executar el handler…</th></tr></thead>
+<tbody>
+<tr><td><code>EXIT</code></td><td>Surt del bloc <code>BEGIN … END</code> on s'ha declarat. Si és el bloc principal, el procediment acaba.</td></tr>
+<tr><td><code>CONTINUE</code></td><td>Continua amb la instrucció següent a la que ha fallat, com si no hagués passat res.</td></tr>
+</tbody>
+</table></div>
+
+<div class="tw"><table>
+<thead><tr><th>Condició</th><th>Què captura</th></tr></thead>
+<tbody>
+<tr><td>Un número d'error: <code>1062</code></td><td>Només aquell error de MySQL (aquí, clau duplicada).</td></tr>
+<tr><td><code>SQLSTATE '23000'</code></td><td>Els errors amb aquell codi estàndard (violacions d'integritat).</td></tr>
+<tr><td><code>SQLEXCEPTION</code></td><td>Tots els errors: <code>SQLSTATE</code> que no comencen per <code>00</code>, <code>01</code> ni <code>02</code>.</td></tr>
+<tr><td><code>SQLWARNING</code></td><td>Els avisos: <code>SQLSTATE</code> que comencen per <code>01</code>.</td></tr>
+<tr><td><code>NOT FOUND</code></td><td><code>SQLSTATE</code> que comencen per <code>02</code>: cap fila trobada (cursors, <code>SELECT … INTO</code>).</td></tr>
+<tr><td>Una condició amb nom</td><td>La que s'hagi declarat amb <code>DECLARE nom CONDITION FOR …</code>.</td></tr>
+</tbody>
+</table></div>
+
+<p>Si hi ha diversos handlers que podrien capturar un error, MySQL tria el més específic: primer el que indica el número d'error, després el de <code>SQLSTATE</code> i, finalment, els generals (<code>SQLEXCEPTION</code>, <code>SQLWARNING</code>, <code>NOT FOUND</code>).</p>
+
+<h3><code>CONTINUE HANDLER</code>: tractar un error previst</h3>
+
+<p>Volem un procediment que doni d'alta un client i que, si el DNI ja existeix, no doni error sinó un missatge explicatiu en un paràmetre <code>OUT</code>:</p>
+
+<pre class="sql" data-t="SQL">DELIMITER //
+CREATE PROCEDURE afegeix_client_segur(
+  IN p_nom VARCHAR(100), IN p_cognoms VARCHAR(150), IN p_email VARCHAR(100),
+  IN p_dni VARCHAR(20), OUT p_resultat VARCHAR(100))
+BEGIN
+  DECLARE v_duplicat BOOLEAN DEFAULT FALSE;
+  DECLARE CONTINUE HANDLER FOR 1062 SET v_duplicat = TRUE;
+
+  INSERT INTO Clients (tipus, nom, cognoms, email, dni_nif)
+  VALUES ('particular', p_nom, p_cognoms, p_email, p_dni);
+
+  IF v_duplicat THEN
+    SET p_resultat = CONCAT('Ja existeix un client amb el DNI ', p_dni);
+  ELSE
+    SET p_resultat = CONCAT('Client creat amb el codi ', LAST_INSERT_ID());
+  END IF;
+END //
+DELIMITER ;
+
+CALL afegeix_client_segur('Aina', 'Riera Vich', 'aina.riera@exemple.cat', '10064271T', @r1);
+CALL afegeix_client_segur('Aina', 'Riera Vich', 'aina.riera@exemple.cat', '43123456K', @r2);
+CALL afegeix_client_segur('Aina', 'Riera Vich', 'aina.riera2@exemple.cat', '43123456K', @r3);
+SELECT @r1, @r2, @r3;</pre>
+<pre class="out">+--------------------------------------------+-------------------------------+--------------------------------------------+
+| @r1                                        | @r2                           | @r3                                        |
++--------------------------------------------+-------------------------------+--------------------------------------------+
+| Ja existeix un client amb el DNI 10064271T | Client creat amb el codi 2602 | Ja existeix un client amb el DNI 43123456K |
++--------------------------------------------+-------------------------------+--------------------------------------------+</pre>
+
+<p>Quan l'<code>INSERT</code> falla amb l'error 1062, el <em>handler</em> posa <code>v_duplicat</code> a <code>TRUE</code> i l'execució continua amb l'<code>IF</code>. Hi ha un detall de disseny: la taula <code>Clients</code> té dues claus úniques (<code>email</code> i <code>dni_nif</code>), i el <em>handler</em> no distingeix quina ha fallat. Si el correu estigués repetit, el missatge parlaria igualment del DNI. Per afinar-ho caldria llegir el missatge de l'error amb <code>GET DIAGNOSTICS</code>.</p>
+
+<h3><code>GET DIAGNOSTICS</code>: saber quin error ha passat</h3>
+
+<p>Dins d'un <em>handler</em> general, <code>GET DIAGNOSTICS</code> permet llegir el codi i el missatge de l'error que l'ha activat:</p>
+
+<pre class="sql" data-t="SQL">DELIMITER //
+CREATE PROCEDURE canvia_estat_reserva(IN p_reserva INT, IN p_estat VARCHAR(20),
+                                      OUT p_missatge VARCHAR(255))
+BEGIN
+  DECLARE v_codi CHAR(5);
+  DECLARE v_num INT;
+  DECLARE v_text VARCHAR(255);
+
+  DECLARE EXIT HANDLER FOR SQLEXCEPTION
+  BEGIN
+    GET DIAGNOSTICS CONDITION 1
+      v_codi = RETURNED_SQLSTATE, v_num = MYSQL_ERRNO, v_text = MESSAGE_TEXT;
+    ROLLBACK;
+    SET p_missatge = CONCAT('Error ', v_num, ' (', v_codi, '): ', v_text);
+  END;
+
+  START TRANSACTION;
+  UPDATE Reserves SET estat = p_estat WHERE codi_reserva = p_reserva;
+  IF ROW_COUNT() = 0 THEN
+    SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Cap reserva amb aquest codi';
+  END IF;
+  COMMIT;
+  SET p_missatge = 'Estat canviat';
+END //
+DELIMITER ;
+
+CALL canvia_estat_reserva(999999, 'cancelada', @m2);
+CALL canvia_estat_reserva(5800, 'cancelada', @m3);
+SELECT @m2, @m3;</pre>
+<pre class="out">+-------------------------------------------------+---------------+
+| @m2                                             | @m3           |
++-------------------------------------------------+---------------+
+| Error 1644 (45000): Cap reserva amb aquest codi | Estat canviat |
++-------------------------------------------------+---------------+</pre>
+
+<p><code>ROW_COUNT()</code> retorna quantes files ha modificat la sentència anterior. Si val 0, el codi no existia (o l'estat ja era aquell). El <code>SIGNAL</code> d'error activa el mateix <em>handler</em> que capturaria un error de MySQL, i el missatge arriba a <code>p_missatge</code>.</p>
+
+<h3>Un parany: errors que no són <code>SQLEXCEPTION</code></h3>
+
+<p>Provem ara un estat que no existeix a l'<code>ENUM</code>:</p>
+
+<pre class="sql" data-t="SQL">CALL canvia_estat_reserva(5800, 'perduda', @m1);</pre>
+<pre class="err">ERROR 1265 (01000): Data truncated for column 'estat' at row 1</pre>
+<pre class="sql" data-t="SQL">SELECT @m1;</pre>
+<pre class="out">+------+
+| @m1  |
++------+
+| NULL |
++------+</pre>
+
+<p>El <em>handler</em> no s'ha executat! Fixa't en el <code>SQLSTATE</code>: <code>01000</code>. En mode estricte, MySQL converteix l'avís de truncament en un error que atura la sentència, però el codi continua sent de la classe <code>01</code> (avisos), i <code>SQLEXCEPTION</code> no el captura. El procediment s'ha aturat sense <code>ROLLBACK</code> i amb la transacció oberta.</p>
+
+<p>Hi ha dues solucions, i convé aplicar-les totes dues:</p>
+<ul>
+<li><strong>Validar abans</strong> els valors que poden no ser vàlids (<code>IF p_estat NOT IN ('pendent', 'confirmada', …) THEN SIGNAL …</code>). És el que farem al procediment de la pràctica (apartat 7.4).</li>
+<li><strong>Capturar també els avisos</strong>: <code>DECLARE EXIT HANDLER FOR SQLEXCEPTION, SQLWARNING</code>. Amb aquest canvi, la crida anterior dona <code>@m1 = 'Error 1265 (01000): Data truncated for column 'estat' at row 1'</code> i la transacció es desfà.</li>
+</ul>
+
+<div class="box compte"><b>Però <code>SQLWARNING</code> també té el seu parany</b>
+<p>A MySQL 8.0 hem comprovat que un <em>handler</em> <code>SQLWARNING</code> també captura l'avís 1329 (<code>SQLSTATE 02000</code>, «cap fila») que genera un <code>SELECT … INTO</code> que no troba res, si no hi ha cap <em>handler</em> <code>NOT FOUND</code>. Si el teu procediment fa servir <code>SELECT … INTO</code> i comprova després si la variable és <code>NULL</code>, un <code>EXIT HANDLER FOR SQLWARNING</code> l'aturarà abans d'arribar a la comprovació. En aquests casos, valida els valors abans i deixa el <em>handler</em> només amb <code>SQLEXCEPTION</code>.</p>
+</div>
+
+<h3><code>NOT FOUND</code></h3>
+
+<p>Un <em>handler</em> <code>NOT FOUND</code> s'activa quan un <code>SELECT … INTO</code> no troba cap fila (i, sobretot, quan un cursor arriba al final, apartat 6.1):</p>
+
+<pre class="sql" data-t="SQL">DELIMITER //
+CREATE PROCEDURE preu_servei(IN p_servei INT)
+BEGIN
+  DECLARE v_preu DECIMAL(8,2);
+  DECLARE CONTINUE HANDLER FOR NOT FOUND SET v_preu = -1;
+  SELECT preu INTO v_preu FROM Serveis WHERE codi_servei = p_servei;
+  SELECT v_preu;
+END //
+DELIMITER ;
+
+CALL preu_servei(2);
+CALL preu_servei(999);</pre>
+<pre class="out">+--------+
+| v_preu |
++--------+
+|  16.00 |
++--------+
++--------+
+| v_preu |
++--------+
+|  -1.00 |
++--------+</pre>
+
+<h3>Condicions amb nom i <code>RESIGNAL</code></h3>
+
+<p>Per fer el codi més llegible, es pot donar nom a un número d'error amb <code>DECLARE … CONDITION</code>. I dins d'un <em>handler</em>, <code>RESIGNAL</code> torna a llançar l'error que s'està tractant; opcionalment, n'hi pots canviar el missatge:</p>
+
+<pre class="sql" data-t="SQL">DELIMITER //
+CREATE PROCEDURE prova_condicio(IN p_dni VARCHAR(20))
+BEGIN
+  DECLARE clau_duplicada CONDITION FOR 1062;
+  DECLARE EXIT HANDLER FOR clau_duplicada
+  BEGIN
+    RESIGNAL SET MESSAGE_TEXT = 'Aquest DNI ja és d''un altre client';
+  END;
+  INSERT INTO Clients (tipus, nom, email, dni_nif)
+  VALUES ('particular', 'Prova', CONCAT('prova', RAND(), '@x.cat'), p_dni);
+END //
+DELIMITER ;
+
+CALL prova_condicio('10064271T');</pre>
+<pre class="err">ERROR 1062 (23000): Aquest DNI ja és d'un altre client</pre>
+
+<p>L'error manté el número (1062) i el <code>SQLSTATE</code> (23000) originals, però el missatge és el nostre. Recorda la diferència: <code>SIGNAL</code> crea un error nou; <code>RESIGNAL</code> (només dins d'un <em>handler</em>) torna a llançar el que s'està gestionant.</p>
+
+<h3>Resum de patrons</h3>
+
+<div class="tw"><table>
+<thead><tr><th>Situació</th><th>Patró</th></tr></thead>
+<tbody>
+<tr><td>Operació amb transacció</td><td><code>DECLARE EXIT HANDLER FOR SQLEXCEPTION BEGIN ROLLBACK; RESIGNAL; END;</code></td></tr>
+<tr><td>Error previst que no ha d'aturar</td><td><code>DECLARE CONTINUE HANDLER FOR 1062 SET v_flag = TRUE;</code></td></tr>
+<tr><td>Informar de l'error en un paràmetre</td><td><code>EXIT HANDLER</code> + <code>GET DIAGNOSTICS</code> + <code>ROLLBACK</code></td></tr>
+<tr><td>Recórrer un cursor</td><td><code>DECLARE CONTINUE HANDLER FOR NOT FOUND SET v_fi = TRUE;</code></td></tr>
+<tr><td>Valors que poden donar avisos convertits en error</td><td>Validar-los abans amb <code>IF</code> i <code>SIGNAL</code></td></tr>
+</tbody>
+</table></div>
+
+<div class="test" data-k="27">
+<p class="q">Quina diferència hi ha entre un <em>handler</em> <code>EXIT</code> i un <code>CONTINUE</code>?</p>
+<ol class="op">
+<li>EXIT desfà la transacció tot sol; CONTINUE la confirma automàticament al final</li>
+<li>EXIT surt del bloc on és declarat; CONTINUE segueix amb la instrucció següent</li>
+<li>EXIT només captura errors; CONTINUE només captura avisos i NOT FOUND</li>
+<li>EXIT atura tot el servidor; CONTINUE atura només la connexió afectada</li>
+</ol>
+<div class="exp"><p>Després d'executar les seves instruccions, un <code>EXIT</code> abandona el bloc <code>BEGIN … END</code> on s'ha declarat i un <code>CONTINUE</code> reprèn l'execució a la instrucció següent a la que ha fallat. Cap dels dos fa <code>ROLLBACK</code> ni <code>COMMIT</code> per si sol: ho has d'escriure tu.</p></div>
+</div>
+
+<div class="test" data-k="1n">
+<p class="q">Un procediment té <code>DECLARE EXIT HANDLER FOR SQLEXCEPTION BEGIN ROLLBACK; RESIGNAL; END;</code>. Per què hi ha el <code>RESIGNAL</code>?</p>
+<ol class="op">
+<li>Perquè el procediment torni a provar la sentència que ha fallat</li>
+<li>Perquè sense RESIGNAL el ROLLBACK del handler no s'arribaria a executar mai</li>
+<li>Perquè qui ha cridat el procediment rebi l'error i sàpiga que ha fallat</li>
+<li>Perquè MySQL obliga a acabar tots els handlers amb un RESIGNAL</li>
+</ol>
+<div class="exp"><p>Sense <code>RESIGNAL</code>, el <em>handler</em> «s'empassaria» l'error: el procediment acabaria sense error i qui l'ha cridat creuria que tot ha anat bé. <code>RESIGNAL</code> torna a llançar l'error original després d'haver desfet la transacció.</p></div>
+</div>
+
+<h2 id="s4-resum">Resum de l'apartat</h2>
+
+<div class="tw"><table>
+<thead><tr><th>Element</th><th>Idea clau</th></tr></thead>
+<tbody>
+<tr><td><code>CREATE PROCEDURE</code> / <code>CALL</code></td><td>Programa amb nom que s'executa a demanda. Pot retornar resultats amb <code>SELECT</code>.</td></tr>
+<tr><td>Modificar</td><td><code>ALTER PROCEDURE</code> només canvia característiques; per al codi, <code>DROP</code> + <code>CREATE</code>.</td></tr>
+<tr><td><code>IN</code>, <code>OUT</code>, <code>INOUT</code></td><td><code>OUT</code> i <code>INOUT</code> necessiten una variable a la crida (error 1414).</td></tr>
+<tr><td>Variables locals</td><td><code>DECLARE</code> al principi del bloc (variables → cursors → handlers). Prefix <code>v_</code>.</td></tr>
+<tr><td><code>SELECT … INTO</code></td><td>0 files: no canvia la variable. Més d'una: error 1172.</td></tr>
+<tr><td>Variables de sessió</td><td><code>@nom</code>: viuen tota la connexió; valen <code>NULL</code> si no s'han assignat.</td></tr>
+<tr><td>Control de flux</td><td><code>IF</code>, <code>CASE</code> (sense <code>ELSE</code> pot donar 1339), <code>WHILE</code>, <code>REPEAT</code>, <code>LOOP</code> + <code>LEAVE</code>/<code>ITERATE</code>.</td></tr>
+<tr><td>Transaccions</td><td>Validar → calcular → <code>START TRANSACTION</code> … <code>COMMIT</code>, amb <code>EXIT HANDLER</code> que faci <code>ROLLBACK</code>.</td></tr>
+<tr><td>Handlers</td><td><code>EXIT</code>/<code>CONTINUE</code> per a un número, un <code>SQLSTATE</code>, <code>SQLEXCEPTION</code>, <code>SQLWARNING</code> o <code>NOT FOUND</code>. <code>GET DIAGNOSTICS</code> i <code>RESIGNAL</code>.</td></tr>
+</tbody>
+</table></div>
+
+<div class="box ok"><b>Recorda</b>
+<ul>
+<li>Prefixos <code>p_</code> i <code>v_</code>: un paràmetre amb nom de columna canvia el sentit de les consultes sense avisar.</li>
+<li>Després d'un <code>SELECT … INTO</code> que pot no trobar res, comprova si la variable és <code>NULL</code>.</li>
+<li>Transacció sense <em>handler</em> = transacció que pot quedar oberta a mitges.</li>
+<li>Un <em>handler</em> sense <code>RESIGNAL</code> amaga l'error a qui ha cridat.</li>
+<li>Valida els valors d'<code>ENUM</code> i similars abans: els seus errors (classe <code>01</code>) s'escapen de <code>SQLEXCEPTION</code>.</li>
+</ul>
+</div>
+
+<p>Un procediment no es pot fer servir dins d'una consulta. Quan el que necessitem és un càlcul que retorni un valor per fer-lo servir en un <code>SELECT</code>, l'eina és la funció emmagatzemada.</p>
+
+<nav class="pager" id="pager" aria-label="Apartats del tema"></nav>
+</article>
+</div>
+
+<script src="../../hotel-sql/config.js"></script>
+<script>document.write('<script src="../../curs.js?v=' + Date.now() + '"><\/script>')</script>
+<script>document.write('<script src="../teoria.js?v=' + Date.now() + '"><\/script>')</script>
+</body>
+</html>

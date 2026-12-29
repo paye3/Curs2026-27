@@ -1,0 +1,1119 @@
+<!DOCTYPE html>
+<html lang="ca">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>3. Triggers · Tema 7 · Bases de dades</title>
+<meta name="robots" content="noindex">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<script>document.write('<link rel="stylesheet" href="../teoria.css?v=' + Date.now() + '">')</script>
+</head>
+<body data-apartat="u7" data-sub="teoria" data-element="triggers">
+<header class="top"><div class="in">
+  <div class="crumbs"><a href="../../">← Curs</a><span>Tema 7 · Programació de bases de dades relacionals</span><span>Apartat 3 de 8</span></div>
+  <h1>3. Triggers</h1>
+  <p class="lead">Un trigger (en català també <em>disparador</em>) és un bloc de codi que el servidor executa automàticament quan es modifica una taula: abans o després de cada fila inserida, modificada o esborrada. Ningú no el crida i no es pot saltar. Per això és l'eina per a regles que s'han de complir sempre, com validar dades que una restricció no pot comprovar, deixar constància de cada canvi o mantenir al dia valors calculats. També és l'eina que més fàcilment es fa servir malament, i ho veurem.</p>
+</div></header>
+
+<div class="wrap">
+<nav class="toc" id="toc" aria-label="Índex de l'apartat"></nav>
+<article>
+
+<section class="obj">
+  <h2>Objectius de l'apartat</h2>
+  <ul>
+    <li>Entendre els tres elements d'un trigger: l'esdeveniment, el moment i l'execució per a cada fila.</li>
+    <li>Crear, consultar i esborrar triggers amb <code>CREATE TRIGGER</code>, <code>SHOW TRIGGERS</code> i <code>DROP TRIGGER</code>.</li>
+    <li>Fer servir els valors <code>OLD</code> i <code>NEW</code> i saber quan estan disponibles i quan es poden modificar.</li>
+    <li>Triar entre <code>BEFORE</code> i <code>AFTER</code> segons el que ha de fer el trigger.</li>
+    <li>Escriure triggers de diverses instruccions amb <code>DELIMITER</code> i <code>BEGIN … END</code>.</li>
+    <li>Validar dades i aturar operacions amb <code>IF</code> i <code>SIGNAL</code>.</li>
+    <li>Fer servir triggers per auditar canvis i mantenir dades calculades, i conèixer-ne les limitacions i els riscos.</li>
+  </ul>
+</section>
+
+<h2 id="s3-1">3.1 Concepte: esdeveniment, moment i <code>FOR EACH ROW</code></h2>
+
+<p>Un <dfn>trigger</dfn> és un objecte de la base de dades associat a <strong>una taula</strong> que conté codi que s'executa automàticament quan es produeix una operació concreta sobre aquella taula. Per definir-lo cal respondre tres preguntes:</p>
+
+<div class="tw"><table>
+<thead><tr><th>Pregunta</th><th>Element</th><th>Valors possibles</th></tr></thead>
+<tbody>
+<tr><td>Quina operació l'activa?</td><td>Esdeveniment (<em>event</em>)</td><td><code>INSERT</code>, <code>UPDATE</code> o <code>DELETE</code></td></tr>
+<tr><td>Quan s'executa respecte a l'operació?</td><td>Moment (<em>timing</em>)</td><td><code>BEFORE</code> (abans) o <code>AFTER</code> (després)</td></tr>
+<tr><td>Quantes vegades s'executa?</td><td>Abast</td><td><code>FOR EACH ROW</code>: una vegada per cada fila afectada</td></tr>
+</tbody>
+</table></div>
+
+<p>Combinant esdeveniment i moment surten sis tipus de trigger per taula: <code>BEFORE INSERT</code>, <code>AFTER INSERT</code>, <code>BEFORE UPDATE</code>, <code>AFTER UPDATE</code>, <code>BEFORE DELETE</code> i <code>AFTER DELETE</code>. Una taula en pot tenir diversos de cada tipus.</p>
+
+<h3>Què vol dir «per a cada fila»</h3>
+
+<p>A MySQL tots els triggers són <strong>de fila</strong>: si una sentència afecta 500 files, el trigger s'executa 500 vegades, una per fila. (Altres sistemes, com Oracle o PostgreSQL, tenen també triggers <em>de sentència</em>, que s'executen una sola vegada per sentència; MySQL no.) Per veure-ho, fem un trigger que anota cada inserció en una taula de registre i copiem els hotels de Barcelona amb un sol <code>INSERT … SELECT</code>:</p>
+
+<pre class="sql" data-t="SQL">CREATE TABLE Log_Prova (n INT AUTO_INCREMENT PRIMARY KEY, codi INT);
+CREATE TABLE Copia_Hotels (codi_hotel INT PRIMARY KEY, nom VARCHAR(100));
+
+CREATE TRIGGER trg_copia AFTER INSERT ON Copia_Hotels
+FOR EACH ROW
+INSERT INTO Log_Prova (codi) VALUES (NEW.codi_hotel);
+
+INSERT INTO Copia_Hotels
+SELECT codi_hotel, nom FROM Hotels WHERE ciutat = 'Barcelona';
+
+SELECT n, codi FROM Log_Prova;</pre>
+<pre class="out">+---+------+
+| n | codi |
++---+------+
+| 1 |   35 |
+| 2 |   36 |
+| 3 |   37 |
+| 4 |   38 |
+| 5 |   39 |
+| 6 |   40 |
++---+------+</pre>
+
+<p>Una sola sentència <code>INSERT</code>, sis files inserides, sis execucions del trigger. Dins de cada execució, <code>NEW.codi_hotel</code> val el codi de la fila que s'està inserint en aquell moment.</p>
+
+<h3>Quines sentències activen cada trigger</h3>
+
+<p>L'esdeveniment no és la paraula de la sentència, sinó el que li passa a la fila. Per això:</p>
+
+<div class="tw"><table>
+<thead><tr><th>Sentència</th><th>Triggers que activa</th></tr></thead>
+<tbody>
+<tr><td><code>INSERT</code>, <code>INSERT … SELECT</code>, <code>LOAD DATA</code></td><td><code>INSERT</code></td></tr>
+<tr><td><code>UPDATE</code></td><td><code>UPDATE</code></td></tr>
+<tr><td><code>DELETE</code></td><td><code>DELETE</code></td></tr>
+<tr><td><code>REPLACE</code> (fila nova)</td><td><code>INSERT</code></td></tr>
+<tr><td><code>REPLACE</code> (si ja existia una fila amb la mateixa clau)</td><td><code>DELETE</code> de la vella i <code>INSERT</code> de la nova</td></tr>
+<tr><td><code>INSERT … ON DUPLICATE KEY UPDATE</code></td><td><code>INSERT</code> o, si la clau ja existeix, <code>BEFORE INSERT</code> i després els d'<code>UPDATE</code></td></tr>
+<tr><td><code>TRUNCATE TABLE</code></td><td><strong>Cap</strong>: no esborra fila a fila</td></tr>
+<tr><td>Accions de clau forana (<code>ON DELETE CASCADE</code>, <code>ON UPDATE CASCADE</code>…)</td><td><strong>Cap</strong> a la taula filla</td></tr>
+</tbody>
+</table></div>
+
+<p>Les dues últimes files són importants i les tornarem a veure a l'apartat 3.8: hi ha maneres de modificar files que <em>no</em> passen pels triggers.</p>
+
+<h3>Per a què serveixen</h3>
+
+<ul>
+<li><strong>Validar</strong> dades amb regles que una restricció no pot expressar (per exemple, comparant amb altres files).</li>
+<li><strong>Completar o normalitzar</strong> dades abans de desar-les: passar un correu a minúscules, posar una data automàticament.</li>
+<li><strong>Auditar</strong>: deixar constància de qui ha canviat què i quan.</li>
+<li><strong>Mantenir dades derivades</strong>: totals, comptadors o còpies que depenen d'altres taules.</li>
+</ul>
+
+<div class="test" data-k="h">
+<p class="q">Un <code>UPDATE</code> modifica 120 files d'una taula que té un trigger <code>AFTER UPDATE … FOR EACH ROW</code>. Quantes vegades s'executa el trigger?</p>
+<ol class="op">
+<li>Una sola vegada, al final de la sentència UPDATE</li>
+<li>120 vegades, una per a cada fila modificada</li>
+<li>Dues vegades: abans i després de la sentència</li>
+<li>Cap ni una, perquè els AFTER UPDATE no s'executen mai sols</li>
+</ol>
+<div class="exp"><p>A MySQL els triggers són sempre de fila (<code>FOR EACH ROW</code>): s'executen una vegada per cada fila afectada. MySQL no té triggers de sentència.</p></div>
+</div>
+
+<h2 id="s3-2">3.2 Primer trigger d'una sola instrucció: <code>CREATE TRIGGER</code>, <code>SHOW TRIGGERS</code> i <code>DROP TRIGGER</code></h2>
+
+<h3>Sintaxi</h3>
+
+<pre class="sql" data-t="Sintaxi">CREATE TRIGGER [IF NOT EXISTS] nom_trigger
+  {BEFORE | AFTER} {INSERT | UPDATE | DELETE}
+  ON nom_taula
+  FOR EACH ROW
+  [{FOLLOWS | PRECEDES} altre_trigger]
+  cos_del_trigger;</pre>
+
+<p>El cos pot ser una sola instrucció SQL o un bloc <code>BEGIN … END</code> amb diverses instruccions. Comencem pel cas més senzill, d'una sola instrucció, que no necessita <code>DELIMITER</code>.</p>
+
+<h3>Exemple: normalitzar el correu dels clients</h3>
+
+<p>Els correus electrònics no distingeixen majúscules i minúscules, però si es desen tal com els escriu l'usuari, <code>Aina.Riera@Exemple.CAT</code> i <code>aina.riera@exemple.cat</code> semblarien dos correus diferents. Aquest trigger els desa sempre en minúscules i sense espais als extrems:</p>
+
+<pre class="sql" data-t="SQL">CREATE TRIGGER trg_clients_email BEFORE INSERT ON Clients
+FOR EACH ROW
+SET NEW.email = LOWER(TRIM(NEW.email));
+
+INSERT INTO Clients (tipus, nom, cognoms, email)
+VALUES ('particular', 'Aina', 'Riera Vich', '  Aina.Riera@Exemple.CAT ');
+
+SELECT codi_client, nom_complet, email
+FROM Clients
+WHERE codi_client = LAST_INSERT_ID();</pre>
+<pre class="out">+-------------+-----------------+------------------------+
+| codi_client | nom_complet     | email                  |
++-------------+-----------------+------------------------+
+|        2601 | Aina Riera Vich | aina.riera@exemple.cat |
++-------------+-----------------+------------------------+</pre>
+
+<p>Analitzem-lo per parts:</p>
+<ul>
+<li><code>trg_clients_email</code>: el nom. Un bon costum és incloure-hi la taula i el que fa. Els noms de trigger són únics dins de cada base de dades.</li>
+<li><code>BEFORE INSERT ON Clients</code>: s'executa abans d'inserir cada fila a <code>Clients</code>.</li>
+<li><code>FOR EACH ROW</code>: obligatori a MySQL.</li>
+<li><code>SET NEW.email = …</code>: <code>NEW</code> representa la fila que s'està a punt d'inserir. Com que el trigger és <code>BEFORE</code>, encara som a temps de canviar-ne els valors. En l'apartat 3.3 veurem <code>NEW</code> i <code>OLD</code> amb detall.</li>
+</ul>
+
+<div class="box idea"><b>Convenció de noms</b>
+<p>En aquest tema farem servir <code>trg_taula_quèfa</code> o <code>trg_taula_moment</code>, amb el moment abreujat: <code>bi</code> (<em>before insert</em>), <code>ai</code>, <code>bu</code>, <code>au</code>, <code>bd</code>, <code>ad</code>. Per exemple, <code>trg_reserves_bu</code> és el <code>BEFORE UPDATE</code> de <code>Reserves</code>. No és obligatori, però ajuda molt quan una taula té diversos triggers.</p>
+</div>
+
+<h3>Veure els triggers: <code>SHOW TRIGGERS</code></h3>
+
+<pre class="sql" data-t="SQL">SHOW TRIGGERS LIKE 'Clients'\G</pre>
+<pre class="out">*************************** 1. row ***************************
+             Trigger: trg_clients_email
+               Event: INSERT
+               Table: Clients
+           Statement: SET NEW.email = LOWER(TRIM(NEW.email))
+              Timing: BEFORE
+             Created: 2026-12-29 10:33:56.60
+            sql_mode: ONLY_FULL_GROUP_BY,STRICT_TRANS_TABLES,NO_ZERO_IN_DATE,NO_ZERO_DATE,ERROR_FOR_DIVISION_BY_ZERO,NO_ENGINE_SUBSTITUTION
+             Definer: root@localhost
+character_set_client: utf8mb4
+collation_connection: utf8mb4_0900_ai_ci
+  Database Collation: utf8mb4_0900_ai_ci</pre>
+
+<p>Compte: el <code>LIKE</code> de <code>SHOW TRIGGERS</code> filtra pel nom de la <strong>taula</strong>, no pel nom del trigger. Sense <code>LIKE</code>, mostra tots els triggers de la base de dades actual.</p>
+
+<p>Fixa't també en el camp <code>sql_mode</code>: el trigger es desa amb el mode SQL que hi havia en crear-lo i sempre s'executa amb aquell mode, encara que la sessió que fa l'<code>INSERT</code> en tingui un altre.</p>
+
+<p>Per veure el codi tal com es va escriure, o per filtrar per altres criteris, hi ha <code>SHOW CREATE TRIGGER</code> i la taula <code>information_schema.TRIGGERS</code>:</p>
+
+<pre class="sql" data-t="SQL">SHOW CREATE TRIGGER trg_clients_email\G
+
+SELECT trigger_name, event_manipulation, action_timing, action_order
+FROM information_schema.triggers
+WHERE trigger_schema = 'CadenaHotelera';</pre>
+<pre class="out">+-------------------+--------------------+---------------+--------------+
+| TRIGGER_NAME      | EVENT_MANIPULATION | ACTION_TIMING | ACTION_ORDER |
++-------------------+--------------------+---------------+--------------+
+| trg_clients_email | INSERT             | BEFORE        |            1 |
++-------------------+--------------------+---------------+--------------+</pre>
+
+<p>La columna <code>ACTION_ORDER</code> indica l'ordre d'execució quan hi ha diversos triggers per al mateix esdeveniment i moment (apartat 3.4).</p>
+
+<h3>Errors en crear triggers</h3>
+
+<pre class="sql" data-t="SQL">CREATE TRIGGER trg_clients_email BEFORE INSERT ON Clients
+FOR EACH ROW SET NEW.email = LOWER(NEW.email);</pre>
+<pre class="err">ERROR 1359 (HY000): Trigger already exists</pre>
+
+<p>No existeix <code>CREATE OR REPLACE TRIGGER</code> a MySQL. Per modificar un trigger cal esborrar-lo i tornar-lo a crear. Sí que hi ha <code>CREATE TRIGGER IF NOT EXISTS</code> (des de MySQL 8.0.29), que no fa res si ja existeix i deixa una nota:</p>
+
+<pre class="sql" data-t="SQL">CREATE TRIGGER IF NOT EXISTS trg_clients_email BEFORE INSERT ON Clients
+FOR EACH ROW SET NEW.email = LOWER(NEW.email);
+SHOW WARNINGS;</pre>
+<pre class="out">+-------+------+-------------------------------------------------------------------------------------+
+| Level | Code | Message                                                                             |
++-------+------+-------------------------------------------------------------------------------------+
+| Note  | 4099 | Trigger 'trg_clients_email' already exists on the table 'CadenaHotelera'.'Clients'. |
++-------+------+-------------------------------------------------------------------------------------+</pre>
+
+<div class="box compte"><b><code>IF NOT EXISTS</code> no actualitza</b>
+<p>Si has canviat el codi del trigger i fas <code>CREATE TRIGGER IF NOT EXISTS</code>, el canvi <strong>no</strong> s'aplica: continua el trigger vell. Per actualitzar-lo, <code>DROP TRIGGER IF EXISTS</code> i després <code>CREATE TRIGGER</code>.</p>
+</div>
+
+<p>Els triggers només es poden crear sobre taules permanents. No sobre vistes ni sobre taules temporals:</p>
+
+<pre class="sql" data-t="SQL">CREATE VIEW v_h AS SELECT codi_hotel, nom FROM Hotels;
+CREATE TRIGGER trg_vista BEFORE INSERT ON v_h FOR EACH ROW SET NEW.nom = UPPER(NEW.nom);</pre>
+<pre class="err">ERROR 1347 (HY000): 'CadenaHotelera.v_h' is not BASE TABLE</pre>
+
+<h3>Esborrar triggers: <code>DROP TRIGGER</code></h3>
+
+<pre class="sql" data-t="SQL">DROP TRIGGER trg_clients_email;
+DROP TRIGGER trg_clients_email;</pre>
+<pre class="err">ERROR 1360 (HY000): Trigger does not exist</pre>
+
+<pre class="sql" data-t="SQL">DROP TRIGGER IF EXISTS trg_clients_email;   -- sense error</pre>
+
+<p><code>DROP TRIGGER</code> no necessita el nom de la taula, perquè el nom del trigger ja és únic dins la base de dades. Si vols ser explícit amb la base de dades, pots escriure <code>DROP TRIGGER CadenaHotelera.trg_clients_email</code>.</p>
+
+<div class="box nota"><b>Si s'esborra la taula, s'esborren els triggers</b>
+<p>Els triggers pertanyen a la taula. <code>DROP TABLE</code> els esborra tots sense avisar. En canvi, <code>ALTER TABLE</code> no els toca: si esborres una columna que un trigger fa servir, el trigger continuarà existint i fallarà la pròxima vegada que s'executi.</p>
+</div>
+
+<h3>Permisos</h3>
+
+<p>Per crear o esborrar triggers d'una taula cal el privilegi <code>TRIGGER</code> sobre la taula. Com les vistes, un trigger té un <code>DEFINER</code> i s'executa amb els permisos d'aquest usuari. Per això un usuari que només té <code>INSERT</code> sobre <code>Reserves</code> pot provocar, a través d'un trigger d'auditoria, una escriptura a <code>Auditoria</code> sense tenir-hi permís directe.</p>
+
+<div class="test" data-k="h">
+<p class="q">Has creat <code>trg_clients_email</code> i ara vols canviar-ne el codi. Què has de fer?</p>
+<ol class="op">
+<li>Executar CREATE OR REPLACE TRIGGER amb el codi nou del trigger</li>
+<li>Executar CREATE TRIGGER IF NOT EXISTS amb el codi nou del trigger</li>
+<li>Esborrar-lo amb DROP TRIGGER i tornar-lo a crear amb el codi nou</li>
+<li>Fer ALTER TRIGGER trg_clients_email i escriure-hi el cos nou</li>
+</ol>
+<div class="exp"><p>MySQL no té <code>CREATE OR REPLACE TRIGGER</code> ni <code>ALTER TRIGGER</code>. <code>CREATE TRIGGER IF NOT EXISTS</code> no fa res si el trigger ja existeix. L'única manera és <code>DROP TRIGGER</code> i <code>CREATE TRIGGER</code>.</p></div>
+</div>
+
+<h2 id="s3-3">3.3 Els valors <code>OLD</code> i <code>NEW</code></h2>
+
+<p>Dins d'un trigger, MySQL posa a la nostra disposició dues «files virtuals» amb les mateixes columnes que la taula:</p>
+
+<ul>
+<li><code>OLD</code>: la fila tal com era <strong>abans</strong> de l'operació.</li>
+<li><code>NEW</code>: la fila tal com serà (o ha quedat) <strong>després</strong> de l'operació.</li>
+</ul>
+
+<p>S'hi accedeix amb un punt: <code>OLD.estat</code>, <code>NEW.data_entrada</code>. No sempre existeixen totes dues: depèn de l'esdeveniment.</p>
+
+<div class="tw"><table>
+<thead><tr><th>Esdeveniment</th><th><code>OLD</code></th><th><code>NEW</code></th></tr></thead>
+<tbody>
+<tr><td><code>INSERT</code></td><td class="x">No existeix (la fila és nova)</td><td class="v">La fila que s'insereix</td></tr>
+<tr><td><code>UPDATE</code></td><td class="v">La fila abans del canvi</td><td class="v">La fila amb els valors nous</td></tr>
+<tr><td><code>DELETE</code></td><td class="v">La fila que s'esborra</td><td class="x">No existeix (no queda fila)</td></tr>
+</tbody>
+</table></div>
+
+<figure>
+<div class="fbox">
+<svg viewBox="0 0 720 200" width="720" role="img" aria-label="En un UPDATE de la reserva 5097, OLD conté estat confirmada i NEW conté estat cancelada. En un INSERT només hi ha NEW; en un DELETE només hi ha OLD.">
+<g class="svgtxt" font-size="13">
+<text x="20" y="28" font-weight="700">UPDATE Reserves SET estat = 'cancelada' WHERE codi_reserva = 5097</text>
+<rect x="20" y="45" width="300" height="70" rx="8" style="fill:var(--pinkbg)"/>
+<text x="35" y="68" font-weight="700">OLD</text>
+<text x="35" y="90" font-family="JetBrains Mono, monospace" font-size="12">codi_reserva = 5097</text>
+<text x="35" y="106" font-family="JetBrains Mono, monospace" font-size="12">estat = 'confirmada'</text>
+<path d="M330 80 H390" style="stroke:var(--mute)" stroke-width="2"/>
+<path d="M382 74 L392 80 L382 86 Z" style="fill:var(--mute)"/>
+<rect x="400" y="45" width="300" height="70" rx="8" style="fill:var(--greenbg)"/>
+<text x="415" y="68" font-weight="700">NEW</text>
+<text x="415" y="90" font-family="JetBrains Mono, monospace" font-size="12">codi_reserva = 5097</text>
+<text x="415" y="106" font-family="JetBrains Mono, monospace" font-size="12">estat = 'cancelada'</text>
+<text x="20" y="150">INSERT: només <tspan font-weight="700">NEW</tspan> (la fila que arriba).</text>
+<text x="20" y="175">DELETE: només <tspan font-weight="700">OLD</tspan> (la fila que se'n va).</text>
+</g>
+</svg>
+</div>
+<figcaption>OLD i NEW en cada tipus d'operació.</figcaption>
+</figure>
+
+<h3>Llegir i modificar</h3>
+
+<p>Les dues files virtuals no tenen els mateixos permisos:</p>
+
+<div class="tw"><table>
+<thead><tr><th></th><th>Es pot llegir?</th><th>Es pot modificar amb <code>SET</code>?</th></tr></thead>
+<tbody>
+<tr><td><code>OLD</code></td><td class="v">Sí</td><td class="x">Mai: el passat no es pot canviar</td></tr>
+<tr><td><code>NEW</code> en un trigger <code>BEFORE</code></td><td class="v">Sí</td><td class="v">Sí: encara no s'ha desat</td></tr>
+<tr><td><code>NEW</code> en un trigger <code>AFTER</code></td><td class="v">Sí</td><td class="x">No: la fila ja s'ha desat</td></tr>
+</tbody>
+</table></div>
+
+<p>MySQL comprova aquestes regles en el moment de crear el trigger. Mira els errors:</p>
+
+<pre class="sql" data-t="SQL">CREATE TRIGGER trg_x BEFORE INSERT ON Clients
+FOR EACH ROW SET NEW.email = OLD.email;</pre>
+<pre class="err">ERROR 1363 (HY000): There is no OLD row in on INSERT trigger</pre>
+
+<pre class="sql" data-t="SQL">CREATE TRIGGER trg_y AFTER INSERT ON Clients
+FOR EACH ROW SET NEW.email = 'x';</pre>
+<pre class="err">ERROR 1362 (HY000): Updating of NEW row is not allowed in after trigger</pre>
+
+<pre class="sql" data-t="SQL">CREATE TRIGGER trg_z BEFORE UPDATE ON Clients
+FOR EACH ROW SET OLD.email = 'x';</pre>
+<pre class="err">ERROR 1362 (HY000): Updating of OLD row is not allowed in trigger</pre>
+
+<p>Per tant, si un trigger ha de <strong>canviar</strong> els valors que es desaran, ha de ser <code>BEFORE</code> i ha de modificar <code>NEW</code>.</p>
+
+<h3>Què hi ha a <code>NEW</code> en un <code>UPDATE</code></h3>
+
+<p>En un <code>UPDATE</code>, <code>NEW</code> conté <strong>totes</strong> les columnes de la fila, no només les que apareixen al <code>SET</code>. Les columnes que l'<code>UPDATE</code> no toca tenen a <code>NEW</code> el mateix valor que a <code>OLD</code>. Això permet saber si una columna concreta ha canviat:</p>
+
+<pre class="sql" data-t="SQL">IF NEW.estat &lt;&gt; OLD.estat THEN
+  -- l'estat ha canviat
+END IF;</pre>
+
+<p>Compte amb els <code>NULL</code>: si <code>OLD.import_final</code> és <code>NULL</code> i <code>NEW.import_final</code> és 100, la comparació <code>NEW.import_final &lt;&gt; OLD.import_final</code> dona <code>NULL</code>, no <code>TRUE</code>, i l'<code>IF</code> no entraria. Per comparar valors que poden ser nuls, fes servir l'operador <code>&lt;=&gt;</code> (igualtat segura amb <code>NULL</code>):</p>
+
+<pre class="sql" data-t="SQL">IF NOT (OLD.import_final &lt;=&gt; NEW.import_final) THEN
+  -- l'import ha canviat, també si abans o ara és NULL
+END IF;</pre>
+
+<div class="tw"><table>
+<thead><tr><th><code>OLD</code></th><th><code>NEW</code></th><th><code>OLD &lt;&gt; NEW</code></th><th><code>NOT (OLD &lt;=&gt; NEW)</code></th></tr></thead>
+<tbody>
+<tr><td>10</td><td>20</td><td>1</td><td>1</td></tr>
+<tr><td>10</td><td>10</td><td>0</td><td>0</td></tr>
+<tr><td><code>NULL</code></td><td>20</td><td class="nul"><code>NULL</code></td><td>1</td></tr>
+<tr><td><code>NULL</code></td><td><code>NULL</code></td><td class="nul"><code>NULL</code></td><td>0</td></tr>
+</tbody>
+</table></div>
+
+<h3>Columnes autoincrementals i generades</h3>
+
+<p>Dos detalls que sorprenen sovint:</p>
+<ul>
+<li>En un <code>BEFORE INSERT</code>, la columna <code>AUTO_INCREMENT</code> encara no té valor: <code>NEW.codi_client</code> val 0 (ho hem comprovat). El valor definitiu només el pots llegir en un <code>AFTER INSERT</code>.</li>
+<li>Les columnes generades (com <code>nombre_nits</code> o <code>import_total</code> de <code>Reserves</code>) no es poden assignar amb <code>SET NEW.…</code>. El servidor les calcula a partir de les altres columnes.</li>
+</ul>
+
+<div class="test" data-k="1e">
+<p class="q">Volem un trigger que, en esborrar un client, en desi el nom i el correu en una taula d'històric. Quina fila virtual hem de fer servir?</p>
+<ol class="op">
+<li><code>OLD</code>, perquè conté la fila que s'esborra</li>
+<li><code>NEW</code>, perquè és la fila que s'ha de desar</li>
+<li>Totes dues: <code>OLD</code> per al nom i <code>NEW</code> per al correu</li>
+<li>Cap: en un DELETE no hi ha accés als valors de la fila</li>
+</ol>
+<div class="exp"><p>En un <code>DELETE</code> només existeix <code>OLD</code>, que conté els valors de la fila que s'està esborrant. <code>NEW</code> no existeix perquè després de l'operació no queda cap fila.</p></div>
+</div>
+
+<div class="test" data-k="1g">
+<p class="q">En un trigger <code>BEFORE UPDATE</code> de <code>Reserves</code>, l'<code>UPDATE</code> només canvia <code>estat</code>. Quin valor té <code>NEW.data_entrada</code>?</p>
+<ol class="op">
+<li><code>NULL</code>, perquè la columna no apareix a l'UPDATE</li>
+<li>La data d'avui, perquè MySQL la reinicia en cada UPDATE</li>
+<li>No es pot llegir: dona error si no és al SET de l'UPDATE</li>
+<li>El mateix que <code>OLD.data_entrada</code>, perquè no ha canviat</li>
+</ol>
+<div class="exp"><p><code>NEW</code> conté la fila sencera tal com quedarà. Les columnes que l'<code>UPDATE</code> no modifica conserven el valor que tenien, que és el mateix que hi ha a <code>OLD</code>.</p></div>
+</div>
+
+<h2 id="s3-4">3.4 <code>BEFORE</code> i <code>AFTER</code> amb <code>INSERT</code>, <code>UPDATE</code> i <code>DELETE</code></h2>
+
+<h3>En quin ordre passen les coses</h3>
+
+<p>Quan executes una sentència que modifica una fila d'una taula amb triggers, MySQL segueix aquest ordre per a cada fila:</p>
+
+<ol class="passos">
+<li>S'executen els triggers <code>BEFORE</code>. Poden modificar <code>NEW</code> o aturar l'operació amb un error.</li>
+<li>Es comproven les restriccions de la taula (<code>NOT NULL</code>, <code>CHECK</code>, claus primàries, úniques i foranes) amb els valors finals de <code>NEW</code>.</li>
+<li>Es desa (o s'esborra) la fila.</li>
+<li>S'executen els triggers <code>AFTER</code>. La fila ja és a la taula. Poden escriure en altres taules o aturar l'operació amb un error.</li>
+</ol>
+
+<p>Si alguna cosa falla en qualsevol pas, MySQL desfà <strong>tota la sentència</strong> (amb taules InnoDB, que són les de <code>CadenaHotelera</code>): la fila no es desa i tot el que hagin escrit els triggers en altres taules també es desfà.</p>
+
+<h3>Com triar</h3>
+
+<div class="tw"><table>
+<thead><tr><th>Si el trigger ha de…</th><th>Fes servir</th><th>Per què</th></tr></thead>
+<tbody>
+<tr><td>Modificar els valors de la fila que es desa</td><td><code>BEFORE</code></td><td>Només en <code>BEFORE</code> es pot fer <code>SET NEW.columna</code>.</td></tr>
+<tr><td>Validar i rebutjar dades</td><td><code>BEFORE</code></td><td>S'atura abans de desar res i abans de les restriccions; és més eficient.</td></tr>
+<tr><td>Escriure en una altra taula (auditoria, històric, totals)</td><td><code>AFTER</code></td><td>Només s'executa si la fila s'ha desat correctament i ja es coneix el valor autoincremental.</td></tr>
+<tr><td>Necessitar el valor de l'<code>AUTO_INCREMENT</code></td><td><code>AFTER INSERT</code></td><td>En <code>BEFORE</code> encara val 0.</td></tr>
+</tbody>
+</table></div>
+
+<div class="box idea"><b>Una regla senzilla</b>
+<p><strong>BEFORE</strong> per a la fila mateixa (validar-la o completar-la); <strong>AFTER</strong> per a la resta del món (altres taules).</p>
+</div>
+
+<h3>Exemple <code>BEFORE UPDATE</code>: anotar l'hora del check-in</h3>
+
+<p>La taula <code>Reserves</code> té les columnes <code>data_check_in</code> i <code>data_check_out</code>. En lloc de confiar que el programa de recepció les ompli, un trigger les pot omplir automàticament quan l'estat canvia:</p>
+
+<pre class="sql" data-t="SQL">DELIMITER //
+CREATE TRIGGER trg_reserves_bu BEFORE UPDATE ON Reserves
+FOR EACH ROW
+BEGIN
+  IF NEW.estat = 'check_in' AND OLD.estat &lt;&gt; 'check_in' THEN
+    SET NEW.data_check_in = NOW();
+  END IF;
+  IF NEW.estat = 'check_out' AND OLD.estat &lt;&gt; 'check_out' THEN
+    SET NEW.data_check_out = NOW();
+  END IF;
+END //
+DELIMITER ;</pre>
+
+<p>(El <code>DELIMITER</code> i el <code>BEGIN … END</code> són necessaris perquè el cos té més d'una instrucció; ho expliquem a l'apartat 3.5.) Provem-ho amb una reserva confirmada:</p>
+
+<pre class="sql" data-t="SQL">UPDATE Reserves SET estat = 'check_in' WHERE codi_reserva = 5096;
+
+SELECT codi_reserva, estat, data_check_in IS NOT NULL AS te_hora
+FROM Reserves WHERE codi_reserva = 5096;</pre>
+<pre class="out">+--------------+----------+---------+
+| codi_reserva | estat    | te_hora |
++--------------+----------+---------+
+|         5096 | check_in |       1 |
++--------------+----------+---------+</pre>
+
+<p>L'<code>UPDATE</code> només canviava l'estat, i la base de dades ha anotat l'hora. Fixa't en la condició <code>OLD.estat &lt;&gt; 'check_in'</code>: sense ella, qualsevol altre <code>UPDATE</code> sobre una reserva que ja estigués en <code>check_in</code> (per exemple, per afegir-hi un comentari) tornaria a canviar l'hora.</p>
+
+<h3>Exemple <code>BEFORE DELETE</code> i <code>AFTER DELETE</code>: ressenyes</h3>
+
+<p>Les ressenyes dels clients tenen una columna <code>verificada</code>. La cadena decideix que les ressenyes verificades no es poden esborrar mai, i que de les altres s'ha de guardar una còpia quan s'esborren. Són dues regles diferents i, per tant, dos triggers: un <code>BEFORE</code> que valida i un <code>AFTER</code> que escriu en una altra taula.</p>
+
+<pre class="sql" data-t="SQL">CREATE TABLE Ressenyes_Esborrades (
+  codi_ressenya INT PRIMARY KEY,
+  codi_hotel    INT,
+  valoracio     INT,
+  titol         VARCHAR(200),
+  esborrada_per VARCHAR(100),
+  data_esborrat DATETIME
+);
+
+DELIMITER //
+CREATE TRIGGER trg_ressenyes_bd BEFORE DELETE ON Ressenyes
+FOR EACH ROW
+BEGIN
+  IF OLD.verificada = 1 THEN
+    SIGNAL SQLSTATE '45000'
+      SET MESSAGE_TEXT = 'No es pot esborrar una ressenya verificada';
+  END IF;
+END //
+
+CREATE TRIGGER trg_ressenyes_ad AFTER DELETE ON Ressenyes
+FOR EACH ROW
+BEGIN
+  INSERT INTO Ressenyes_Esborrades
+  VALUES (OLD.codi_ressenya, OLD.codi_hotel, OLD.valoracio, OLD.titol,
+          USER(), NOW());
+END //
+DELIMITER ;</pre>
+
+<pre class="sql" data-t="SQL">DELETE FROM Ressenyes WHERE codi_ressenya = 103;   -- verificada</pre>
+<pre class="err">ERROR 1644 (45000): No es pot esborrar una ressenya verificada</pre>
+
+<pre class="sql" data-t="SQL">DELETE FROM Ressenyes WHERE codi_ressenya = 104;   -- no verificada
+SELECT * FROM Ressenyes_Esborrades;</pre>
+<pre class="out">+---------------+------------+-----------+------------------------------+----------------+---------------------+
+| codi_ressenya | codi_hotel | valoracio | titol                        | esborrada_per  | data_esborrat       |
++---------------+------------+-----------+------------------------------+----------------+---------------------+
+|           104 |         42 |         2 | No compleix les expectatives | root@localhost | 2026-12-29 10:50:25 |
++---------------+------------+-----------+------------------------------+----------------+---------------------+</pre>
+
+<p><code>SIGNAL</code> atura l'operació amb un error que nosaltres definim; el veurem a l'apartat 3.6. I què passa si un sol <code>DELETE</code> afecta ressenyes verificades i no verificades alhora?</p>
+
+<pre class="sql" data-t="SQL">DELETE FROM Ressenyes WHERE codi_hotel = 7;   -- n'hi ha de verificades i una que no</pre>
+<pre class="err">ERROR 1644 (45000): No es pot esborrar una ressenya verificada</pre>
+
+<p>No se n'esborra cap, ni tan sols la no verificada que s'hauria pogut processar abans: quan un trigger falla, es desfà la sentència sencera, i també les còpies que hagués fet el trigger <code>AFTER</code>.</p>
+
+<h3>Un trigger <code>AFTER</code> que falla també desfà la fila</h3>
+
+<p>Podria semblar que, com que en un <code>AFTER</code> la fila ja s'ha desat, un error en aquell moment ja no la pot desfer. No és així: l'error desfà tota la sentència.</p>
+
+<pre class="sql" data-t="SQL">DELIMITER //
+CREATE TRIGGER trg_after_falla AFTER INSERT ON Copia_Hotels
+FOR EACH ROW
+BEGIN
+  IF NEW.codi_hotel &gt; 900 THEN
+    SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Codi massa gran';
+  END IF;
+END //
+DELIMITER ;
+
+INSERT INTO Copia_Hotels VALUES (901, 'Prova');</pre>
+<pre class="err">ERROR 1644 (45000): Codi massa gran</pre>
+<pre class="sql" data-t="SQL">SELECT COUNT(*) FROM Copia_Hotels WHERE codi_hotel = 901;</pre>
+<pre class="out">+----------+
+| COUNT(*) |
++----------+
+|        0 |
++----------+</pre>
+
+<p>Igualment, l'entrada que <code>trg_copia</code> havia escrit a <code>Log_Prova</code> per a aquesta fila també ha desaparegut. Tot o res. (Això és cert amb taules InnoDB; amb taules MyISAM, que no tenen transaccions, el que ja s'hagués escrit es quedaria escrit.)</p>
+
+<h3>Diversos triggers per al mateix esdeveniment</h3>
+
+<p>Una taula pot tenir més d'un trigger amb el mateix moment i esdeveniment. Per defecte s'executen en l'ordre en què es van crear, però es pot indicar amb <code>FOLLOWS</code> (després de) i <code>PRECEDES</code> (abans de). L'ordre importa quan tots modifiquen <code>NEW</code>:</p>
+
+<pre class="sql" data-t="SQL">CREATE TABLE Prova_T (id INT PRIMARY KEY, nom VARCHAR(20));
+
+CREATE TRIGGER trg_p1 BEFORE INSERT ON Prova_T
+FOR EACH ROW SET NEW.nom = TRIM(NEW.nom);
+
+CREATE TRIGGER trg_p2 BEFORE INSERT ON Prova_T
+FOR EACH ROW FOLLOWS trg_p1 SET NEW.nom = UPPER(NEW.nom);
+
+CREATE TRIGGER trg_p0 BEFORE INSERT ON Prova_T
+FOR EACH ROW PRECEDES trg_p1 SET NEW.nom = CONCAT('[', NEW.nom, ']');
+
+INSERT INTO Prova_T VALUES (1, '  aina  ');
+SELECT * FROM Prova_T;</pre>
+<pre class="out">+----+------------+
+| id | nom        |
++----+------------+
+|  1 | [  AINA  ] |
++----+------------+</pre>
+
+<p>Com que <code>trg_p0</code> s'executa primer i posa els claudàtors, quan arriba <code>trg_p1</code> els espais ja no són als extrems i <code>TRIM</code> no en treu cap. L'ordre és <code>trg_p0</code>, <code>trg_p1</code>, <code>trg_p2</code>, com mostra <code>ACTION_ORDER</code>:</p>
+
+<pre class="sql" data-t="SQL">SELECT trigger_name, action_order FROM information_schema.triggers
+WHERE event_object_table = 'Prova_T' ORDER BY action_order;</pre>
+<pre class="out">+--------------+--------------+
+| TRIGGER_NAME | ACTION_ORDER |
++--------------+--------------+
+| trg_p0       |            1 |
+| trg_p1       |            2 |
+| trg_p2       |            3 |
++--------------+--------------+</pre>
+
+<div class="box compte"><b>Millor un que tres</b>
+<p>Diversos triggers sobre el mateix esdeveniment fan que el resultat depengui d'un ordre que no es veu a primera vista. Si la lògica està relacionada, és més clar posar-la en un sol trigger amb <code>BEGIN … END</code>.</p>
+</div>
+
+<div class="test" data-tipus="practica" data-k="y">
+<p class="q">Cada vegada que s'insereix una reserva, volem afegir una fila a <code>Auditoria</code> amb el <code>codi_reserva</code> que MySQL ha assignat automàticament. Quin trigger cal?</p>
+<ol class="op">
+<li><code>BEFORE INSERT</code>, perquè així l'auditoria es fa abans de desar res</li>
+<li><code>BEFORE UPDATE</code>, perquè l'autoincrement s'assigna en un UPDATE intern</li>
+<li><code>AFTER INSERT</code>, perquè llavors ja es coneix el valor autoincremental</li>
+<li><code>AFTER DELETE</code>, perquè és quan ja s'ha acabat de processar tota la fila</li>
+</ol>
+<div class="exp"><p>En un <code>BEFORE INSERT</code> la columna <code>AUTO_INCREMENT</code> encara val 0. A l'<code>AFTER INSERT</code> la fila ja s'ha desat i <code>NEW.codi_reserva</code> té el valor definitiu. A més, escriure en una altra taula és feina típica d'un trigger <code>AFTER</code>.</p></div>
+</div>
+
+<h2 id="s3-5">3.5 Triggers amb més d'una instrucció: <code>DELIMITER</code> i <code>BEGIN ... END</code></h2>
+
+<h3>El bloc <code>BEGIN … END</code></h3>
+
+<p>Quan el cos d'un trigger necessita diverses instruccions, s'agrupen dins d'un bloc <code>BEGIN … END</code>. Cada instrucció de dins acaba amb punt i coma:</p>
+
+<pre class="sql" data-t="SQL">CREATE TRIGGER nom BEFORE UPDATE ON Taula
+FOR EACH ROW
+BEGIN
+  instrucció1;
+  instrucció2;
+  instrucció3;
+END</pre>
+
+<p>Dins d'un <code>BEGIN … END</code> s'hi poden posar sentències SQL (<code>INSERT</code>, <code>UPDATE</code>, <code>SELECT … INTO</code>…), assignacions (<code>SET</code>), declaracions de variables (<code>DECLARE</code>), condicionals (<code>IF</code>, <code>CASE</code>) i bucles. Tot això ho veurem amb detall als procediments (apartat 4), però ja ho pots fer servir als triggers.</p>
+
+<h3>El problema del punt i coma</h3>
+
+<p>El client <code>mysql</code> (i l'editor de Workbench) llegeix el que escrius i, cada vegada que troba un <code>;</code>, envia al servidor tot el que hi ha fins allà com una sentència. Si escrius directament:</p>
+
+<pre class="sql" data-t="SQL · sense DELIMITER (incorrecte)">CREATE TRIGGER trg_reserves_bu BEFORE UPDATE ON Reserves
+FOR EACH ROW
+BEGIN
+  IF NEW.estat = 'check_in' AND OLD.estat &lt;&gt; 'check_in' THEN
+    SET NEW.data_check_in = NOW();</pre>
+
+<p>…en arribar al primer <code>;</code> (després de <code>NOW()</code>) el client envia aquest tros incomplet al servidor, que respon amb un error de sintaxi (<code>ERROR 1064</code>), perquè hi falta el final de l'<code>IF</code> i del <code>BEGIN</code>. El servidor no ha arribat a veure la resta.</p>
+
+<h3>La solució: <code>DELIMITER</code></h3>
+
+<p><code>DELIMITER</code> no és una sentència SQL: és una ordre <strong>del client</strong> que canvia el caràcter que fa servir per saber on acaba cada sentència. El patró és sempre el mateix:</p>
+
+<pre class="sql" data-t="SQL">DELIMITER //                 -- 1. a partir d'ara, les sentències acaben amb //
+
+CREATE TRIGGER trg_reserves_bu BEFORE UPDATE ON Reserves
+FOR EACH ROW
+BEGIN
+  IF NEW.estat = 'check_in' AND OLD.estat &lt;&gt; 'check_in' THEN
+    SET NEW.data_check_in = NOW();         -- aquest ; ja no talla
+  END IF;
+  IF NEW.estat = 'check_out' AND OLD.estat &lt;&gt; 'check_out' THEN
+    SET NEW.data_check_out = NOW();
+  END IF;
+END //                       -- 2. aquí s'acaba la sentència CREATE TRIGGER
+
+DELIMITER ;                  -- 3. tornem al punt i coma de sempre</pre>
+
+<p>Entre <code>DELIMITER //</code> i <code>DELIMITER ;</code>, els punts i comes es tracten com a text normal i s'envien al servidor junt amb la resta del trigger. El servidor sí que entén els <code>;</code> de dins del <code>BEGIN … END</code>.</p>
+
+<div class="tw"><table>
+<thead><tr><th>Error habitual</th><th>Què passa</th></tr></thead>
+<tbody>
+<tr><td>Oblidar <code>DELIMITER ;</code> al final</td><td>Les sentències següents no s'executen fins que escrius <code>//</code>. Sembla que el client «s'ha penjat».</td></tr>
+<tr><td>Escriure <code>END;</code> en lloc d'<code>END //</code></td><td>El client no sap que s'ha acabat i espera més text.</td></tr>
+<tr><td>Fer servir <code>//</code> dins del codi (en un text o comentari)</td><td>El client talla allà. Si cal, tria un altre delimitador, com <code>$$</code>.</td></tr>
+<tr><td>Posar el delimitador nou enganxat a una paraula</td><td>Funciona, però és fàcil confondre's. Deixa'l sol al final de línia: <code>END //</code>.</td></tr>
+</tbody>
+</table></div>
+
+<div class="box nota"><b><code>//</code> o <code>$$</code>?</b>
+<p>Qualsevol seqüència de caràcters que no aparegui dins del codi serveix. Els més habituals són <code>//</code> i <code>$$</code>. En aquest curs fem servir <code>//</code>. El que importa és ser coherent dins de cada fitxer.</p>
+</div>
+
+<div class="box nota"><b>Quan no cal <code>DELIMITER</code></b>
+<ul>
+<li>Si el cos és una sola instrucció, sense <code>BEGIN … END</code> (com <code>trg_clients_email</code>), no hi ha cap <code>;</code> intern i no cal.</li>
+<li>Si envies el codi des d'un programa (PHP, Java, Python…) amb una crida que executa una sentència, tampoc: <code>DELIMITER</code> només existeix als clients de text com <code>mysql</code> i Workbench. Des d'un programa s'envia el <code>CREATE TRIGGER … END</code> sencer, sense cap <code>DELIMITER</code>.</li>
+</ul>
+</div>
+
+<h3>Comentaris dins del codi</h3>
+
+<p>Dins de triggers i rutines pots fer servir comentaris de línia (<code>-- text</code>, amb un espai després dels guions) i de bloc (<code>/* text */</code>). Tingues present que <code>SHOW CREATE TRIGGER</code> els conserva, però que algunes eines els poden perdre en copiar el codi. El lloc segur per als comentaris importants és el fitxer <code>.sql</code> original.</p>
+
+<div class="test" data-k="18">
+<p class="q">Per què fem <code>DELIMITER //</code> abans de crear un trigger amb <code>BEGIN … END</code>?</p>
+<ol class="op">
+<li>Perquè el servidor MySQL no accepta punts i comes dins de cap trigger</li>
+<li>Perquè el client no enviï el codi al servidor en trobar el primer <code>;</code> de dins</li>
+<li>Perquè els triggers s'han d'escriure sempre entre dues barres inclinades</li>
+<li>Perquè així el trigger s'executa abans que les altres sentències de l'script</li>
+</ol>
+<div class="exp"><p><code>DELIMITER</code> és una ordre del client. Canvia el símbol de final de sentència perquè els <code>;</code> interns no tallin el <code>CREATE TRIGGER</code>. El servidor sí que entén els <code>;</code> de dins del bloc.</p></div>
+</div>
+
+<h2 id="s3-6">3.6 Validar dades amb <code>IF</code> i <code>SIGNAL</code></h2>
+
+<h3>La sentència <code>IF</code></h3>
+
+<pre class="sql" data-t="Sintaxi">IF condició THEN
+  instruccions;
+[ELSEIF altra_condició THEN
+  instruccions;]
+[ELSE
+  instruccions;]
+END IF;</pre>
+
+<p>No confonguis la sentència <code>IF … END IF</code>, que controla quines instruccions s'executen, amb la funció <code>IF(condició, valor_si, valor_no)</code>, que retorna un valor dins d'una expressió. Dins de triggers i rutines faràs servir sobretot la primera.</p>
+
+<h3>La sentència <code>SIGNAL</code></h3>
+
+<p><code>SIGNAL</code> genera un error. L'operació s'atura i el client rep l'error com si l'hagués produït el servidor per qualsevol altre motiu:</p>
+
+<pre class="sql" data-t="Sintaxi">SIGNAL SQLSTATE '45000'
+  SET MESSAGE_TEXT = 'Text de l''error' [, MYSQL_ERRNO = número];</pre>
+
+<ul>
+<li><code>SQLSTATE '45000'</code>: és el codi estàndard per a «excepció definida per l'usuari» (<em>unhandled user-defined exception</em>). Fes servir sempre aquest per als teus errors.</li>
+<li><code>MESSAGE_TEXT</code>: el missatge que veurà el client. Com a màxim 128 caràcters.</li>
+<li><code>MYSQL_ERRNO</code> (opcional): el número d'error. Si no l'indiques, MySQL hi posa el 1644.</li>
+</ul>
+
+<h3>Exemple: validar les reserves en inserir-les</h3>
+
+<pre class="sql" data-t="SQL">DELIMITER //
+CREATE TRIGGER trg_reserves_bi BEFORE INSERT ON Reserves
+FOR EACH ROW
+BEGIN
+  IF NEW.data_sortida &lt;= NEW.data_entrada THEN
+    SIGNAL SQLSTATE '45000'
+      SET MESSAGE_TEXT = 'La data de sortida ha de ser posterior a la d''entrada';
+  END IF;
+  IF NEW.nombre_adults &lt; 1 THEN
+    SIGNAL SQLSTATE '45000'
+      SET MESSAGE_TEXT = 'Una reserva ha de tenir almenys un adult', MYSQL_ERRNO = 5001;
+  END IF;
+END //
+DELIMITER ;
+
+INSERT INTO Reserves (codi_client, codi_hotel, codi, data_entrada, data_sortida,
+                      nombre_adults, canal_reserva, import_habitacions)
+VALUES (927, 2, 'RES-PROVA-2', '2027-07-10', '2027-07-12', 0, 'web', 300);</pre>
+<pre class="err">ERROR 5001 (45000): Una reserva ha de tenir almenys un adult</pre>
+
+<p>Observa el número d'error: és el 5001 que hem indicat. Pot ser útil perquè una aplicació distingeixi els errors i mostri missatges diferents. Si no posem <code>MYSQL_ERRNO</code>, l'error és el 1644 (com en la primera validació).</p>
+
+<div class="box compte"><b>Apòstrofs dins del missatge</b>
+<p>El missatge és un text entre cometes simples. Si conté un apòstrof (<em>d'entrada</em>), s'ha de doblar: <code>'d''entrada'</code>. Si no, el text s'acaba a l'apòstrof i el que ve després és un error de sintaxi.</p>
+</div>
+
+<h3>Missatges amb dades</h3>
+
+<p><code>MESSAGE_TEXT</code> no admet expressions directament: no pots escriure <code>SET MESSAGE_TEXT = CONCAT('...', NEW.codi)</code>. Has de construir el text abans en una variable i passar la variable:</p>
+
+<pre class="sql" data-t="SQL">DELIMITER //
+CREATE TRIGGER trg_reserves_bi2 BEFORE INSERT ON Reserves
+FOR EACH ROW
+BEGIN
+  DECLARE v_missatge VARCHAR(128);
+  IF NEW.nombre_nens &gt; 4 THEN
+    SET v_missatge = CONCAT('Massa infants a la reserva ', NEW.codi,
+                            ': ', NEW.nombre_nens, ' (màxim 4)');
+    SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = v_missatge;
+  END IF;
+END //
+DELIMITER ;
+
+INSERT INTO Reserves (codi_client, codi_hotel, codi, data_entrada, data_sortida,
+                      nombre_adults, nombre_nens, canal_reserva, import_habitacions)
+VALUES (927, 2, 'RES-PROVA-3', '2027-07-10', '2027-07-12', 2, 5, 'web', 300);</pre>
+<pre class="err">ERROR 1644 (45000): Massa infants a la reserva RES-PROVA-3: 5 (màxim 4)</pre>
+
+<p><code>DECLARE</code> crea una variable local dins del bloc. Les declaracions han d'anar just després del <code>BEGIN</code>, abans de qualsevol altra instrucció. Ho veurem amb detall a l'apartat 4.3.</p>
+
+<p>Si el missatge supera els 128 caràcters, el problema no és el teu error sinó un altre:</p>
+<pre class="err">ERROR 1648 (HY000): Data too long for condition item 'MESSAGE_TEXT'</pre>
+
+<h3>Validacions que necessiten consultar altres taules</h3>
+
+<p>Aquí és on un trigger supera un <code>CHECK</code>: pot fer consultes. Per exemple, impedir que es reservi en un hotel que no està actiu:</p>
+
+<pre class="sql" data-t="SQL">DELIMITER //
+CREATE TRIGGER trg_reserves_hotel_actiu BEFORE INSERT ON Reserves
+FOR EACH ROW
+BEGIN
+  DECLARE v_estat VARCHAR(20);
+  SELECT estat INTO v_estat FROM Hotels WHERE codi_hotel = NEW.codi_hotel;
+  IF v_estat &lt;&gt; 'actiu' THEN
+    SIGNAL SQLSTATE '45000'
+      SET MESSAGE_TEXT = 'No es poden fer reserves en un hotel que no està actiu';
+  END IF;
+END //
+DELIMITER ;</pre>
+
+<p><code>SELECT … INTO</code> desa el resultat d'una consulta en una variable. A l'apartat 7 farem servir aquesta idea per a la regla més important de la cadena: que una habitació no tingui reserves encavalcades.</p>
+
+<h3>Què veu l'aplicació</h3>
+
+<p>Per al programa que ha fet l'<code>INSERT</code>, un <code>SIGNAL</code> és un error de base de dades com qualsevol altre: rep el codi <code>SQLSTATE</code>, el número i el missatge. En PHP, per exemple, saltaria una excepció <code>PDOException</code> amb el text que hem escrit. Per això els missatges han de ser clars i entenedors: sovint acaben davant de l'usuari.</p>
+
+<div class="test" data-k="1o">
+<p class="q">Quin <code>SQLSTATE</code> s'ha de fer servir amb <code>SIGNAL</code> per a un error de validació propi?</p>
+<ol class="op">
+<li><code>'00000'</code>, que indica que l'operació ha anat bé</li>
+<li><code>'01000'</code>, que és la classe dels avisos generals</li>
+<li><code>'45000'</code>, excepció definida per l'usuari</li>
+<li><code>'23000'</code>, que és la classe de les violacions de clau</li>
+</ol>
+<div class="exp"><p><code>45000</code> és el codi genèric per a excepcions definides per l'usuari. <code>00000</code> vol dir èxit, la classe <code>01</code> són avisos (no aturen l'operació) i <code>23000</code> és per a violacions de restriccions d'integritat generades pel servidor.</p></div>
+</div>
+
+<div class="test" data-k="1h">
+<p class="q">Què passa si escrivim <code>SET MESSAGE_TEXT = CONCAT('Error a ', NEW.codi)</code> en un <code>SIGNAL</code>?</p>
+<ol class="op">
+<li>No és vàlid: cal desar el text en una variable i passar la variable</li>
+<li>Funciona sense problemes i mostra el codi de la fila al missatge</li>
+<li>Funciona, però MySQL ignora el CONCAT i mostra el text tal com és escrit</li>
+<li>No és vàlid perquè un SIGNAL no pot fer servir la fila virtual NEW</li>
+</ol>
+<div class="exp"><p><code>SIGNAL … SET MESSAGE_TEXT</code> només accepta un literal o una variable, no una expressió. Cal fer abans <code>SET v_missatge = CONCAT(…)</code> i després <code>SET MESSAGE_TEXT = v_missatge</code>.</p></div>
+</div>
+
+<h2 id="s3-7">3.7 Usos: auditar canvis i mantenir dades calculades</h2>
+
+<h3>Auditoria</h3>
+
+<p>La base de dades ja té una taula <code>Auditoria</code> preparada per a aquesta feina. Les seves columnes més importants són:</p>
+
+<div class="tw"><table>
+<thead><tr><th>Columna</th><th>Contingut</th></tr></thead>
+<tbody>
+<tr><td><code>taula</code></td><td>Nom de la taula modificada.</td></tr>
+<tr><td><code>operacio</code></td><td><code>ENUM('INSERT','UPDATE','DELETE')</code>.</td></tr>
+<tr><td><code>codi_registre</code></td><td>Clau primària de la fila afectada.</td></tr>
+<tr><td><code>valors_anteriors</code>, <code>valors_nous</code></td><td>Text JSON (amb un <code>CHECK (json_valid(...))</code>) amb les dades abans i després.</td></tr>
+<tr><td><code>usuari</code></td><td>Qui ha fet el canvi.</td></tr>
+<tr><td><code>data_operacio</code></td><td>Quan (s'omple sola).</td></tr>
+</tbody>
+</table></div>
+
+<p>Un trigger <code>AFTER UPDATE</code> pot omplir-la cada vegada que canvia l'estat o l'import d'una reserva. Per construir el JSON fem servir <code>JSON_OBJECT</code>, que rep parelles nom-valor:</p>
+
+<pre class="sql" data-t="SQL">DELIMITER //
+CREATE TRIGGER trg_reserves_auditoria AFTER UPDATE ON Reserves
+FOR EACH ROW
+BEGIN
+  IF NOT (OLD.estat &lt;=&gt; NEW.estat) OR NOT (OLD.import_final &lt;=&gt; NEW.import_final) THEN
+    INSERT INTO Auditoria (taula, operacio, codi_registre, valors_anteriors, valors_nous, usuari)
+    VALUES ('Reserves', 'UPDATE', NEW.codi_reserva,
+            JSON_OBJECT('estat', OLD.estat, 'import_final', OLD.import_final),
+            JSON_OBJECT('estat', NEW.estat, 'import_final', NEW.import_final),
+            USER());
+  END IF;
+END //
+DELIMITER ;
+
+UPDATE Reserves SET estat = 'cancelada' WHERE codi_reserva = 5097;
+UPDATE Reserves SET peticions_especials = 'Planta alta' WHERE codi_reserva = 5097;
+
+SELECT codi_auditoria, operacio, codi_registre, valors_anteriors, valors_nous, usuari
+FROM Auditoria ORDER BY codi_auditoria DESC LIMIT 1;</pre>
+<pre class="out">+----------------+----------+---------------+-------------------------------------------------+------------------------------------------------+----------------+
+| codi_auditoria | operacio | codi_registre | valors_anteriors                                | valors_nous                                    | usuari         |
++----------------+----------+---------------+-------------------------------------------------+------------------------------------------------+----------------+
+|           3386 | UPDATE   |          5097 | {"estat": "confirmada", "import_final": 137.94} | {"estat": "cancelada", "import_final": 137.94} | root@localhost |
++----------------+----------+---------------+-------------------------------------------------+------------------------------------------------+----------------+</pre>
+
+<p>Dues observacions:</p>
+<ul>
+<li>El segon <code>UPDATE</code> (canviar les peticions especials) no ha deixat rastre, perquè la condició de l'<code>IF</code> filtra els canvis que ens interessen. Sense filtre, la taula d'auditoria creixeria amb canvis irrellevants.</li>
+<li>Per saber qui ha fet el canvi fem servir <code>USER()</code> i no <code>CURRENT_USER()</code>. La diferència és important dins d'un trigger, com mostra el quadre següent.</li>
+</ul>
+
+<div class="box compte"><b><code>USER()</code> o <code>CURRENT_USER()</code>?</b>
+<p>Un trigger s'executa amb els permisos del seu <code>DEFINER</code>, i dins del trigger <code>CURRENT_USER()</code> retorna aquest propietari, no qui ha fet l'operació. Ho hem comprovat amb un usuari <code>prova</code> que només té permís d'<code>INSERT</code> a <code>Serveis</code>, i un trigger que anota les dues funcions:</p>
+<pre class="out">+----------------+-----------------+
+| CURRENT_USER() | USER()          |
++----------------+-----------------+
+| root@localhost | prova@localhost |
++----------------+-----------------+</pre>
+<p>Si l'auditoria fes servir <code>CURRENT_USER()</code>, tots els canvis semblarien fets per <code>root</code>. Per registrar qui s'ha connectat, fes servir <code>USER()</code>.</p>
+</div>
+
+<div class="box idea"><b>Per què a la base de dades?</b>
+<p>Una auditoria només té valor si és completa. Si la fes l'aplicació, els canvis fets des de Workbench, des d'un script o des d'una altra aplicació no hi quedarien. Amb un trigger, cap canvi a <code>Reserves</code> se n'escapa (tret dels casos de l'apartat 3.8).</p>
+</div>
+
+<h3>Mantenir dades calculades</h3>
+
+<p>La taula <code>Reserves</code> té una columna <code>import_serveis</code> que hauria de ser la suma dels serveis contractats (<code>Reserves_Serveis</code>) i una <code>import_final</code> que inclou aquests serveis. Si algú afegeix un esmorzar a una reserva i oblida actualitzar <code>Reserves</code>, els imports deixen de quadrar. Tres triggers mantenen la coherència automàticament:</p>
+
+<pre class="sql" data-t="SQL">DELIMITER //
+CREATE TRIGGER trg_rs_ai AFTER INSERT ON Reserves_Serveis
+FOR EACH ROW
+BEGIN
+  UPDATE Reserves
+  SET import_serveis = import_serveis + NEW.import_total,
+      import_final   = import_final   + NEW.import_total
+  WHERE codi_reserva = NEW.codi_reserva;
+END //
+
+CREATE TRIGGER trg_rs_ad AFTER DELETE ON Reserves_Serveis
+FOR EACH ROW
+BEGIN
+  UPDATE Reserves
+  SET import_serveis = import_serveis - OLD.import_total,
+      import_final   = import_final   - OLD.import_total
+  WHERE codi_reserva = OLD.codi_reserva;
+END //
+
+CREATE TRIGGER trg_rs_au AFTER UPDATE ON Reserves_Serveis
+FOR EACH ROW
+BEGIN
+  IF NOT (OLD.import_total &lt;=&gt; NEW.import_total) THEN
+    UPDATE Reserves
+    SET import_serveis = import_serveis - OLD.import_total + NEW.import_total,
+        import_final   = import_final   - OLD.import_total + NEW.import_total
+    WHERE codi_reserva = NEW.codi_reserva;
+  END IF;
+END //
+DELIMITER ;</pre>
+
+<p>Provem-ho amb la reserva 5097, que ja tenia un servei de 12&nbsp;€:</p>
+
+<pre class="sql" data-t="SQL">SELECT codi_reserva, import_serveis, import_total, import_final
+FROM Reserves WHERE codi_reserva = 5097;</pre>
+<pre class="out">+--------------+----------------+--------------+--------------+
+| codi_reserva | import_serveis | import_total | import_final |
++--------------+----------------+--------------+--------------+
+|         5097 |          12.00 |       156.75 |       137.94 |
++--------------+----------------+--------------+--------------+</pre>
+
+<pre class="sql" data-t="SQL">-- Dos esmorzars (servei 2, 16 € cadascun)
+INSERT INTO Reserves_Serveis (codi_reserva, codi_servei, quantitat, preu_unitari, import_total)
+VALUES (5097, 2, 2, 16.00, 32.00);</pre>
+<pre class="out">+--------------+----------------+--------------+--------------+
+| codi_reserva | import_serveis | import_total | import_final |
++--------------+----------------+--------------+--------------+
+|         5097 |          44.00 |       188.75 |       169.94 |
++--------------+----------------+--------------+--------------+</pre>
+
+<pre class="sql" data-t="SQL">-- Un esmorzar més: ara en són 3
+UPDATE Reserves_Serveis SET quantitat = 3, import_total = 48.00
+WHERE codi_reserva = 5097 AND codi_servei = 2;</pre>
+<pre class="out">+--------------+----------------+--------------+--------------+
+| codi_reserva | import_serveis | import_total | import_final |
++--------------+----------------+--------------+--------------+
+|         5097 |          60.00 |       204.75 |       185.94 |
++--------------+----------------+--------------+--------------+</pre>
+
+<pre class="sql" data-t="SQL">-- Anul·lem els esmorzars
+DELETE FROM Reserves_Serveis WHERE codi_reserva = 5097 AND codi_servei = 2;</pre>
+<pre class="out">+--------------+----------------+--------------+--------------+
+| codi_reserva | import_serveis | import_total | import_final |
++--------------+----------------+--------------+--------------+
+|         5097 |          12.00 |       156.75 |       137.94 |
++--------------+----------------+--------------+--------------+</pre>
+
+<p>Després de cada operació hem consultat la reserva (no repetim el <code>SELECT</code> per estalviar espai). Fixa't que <code>import_total</code> també canvia sol: és una columna generada que suma <code>import_habitacions + import_serveis + import_taxes</code>. El trigger actualitza <code>import_serveis</code> i MySQL recalcula <code>import_total</code>. En canvi, <code>import_final</code> és una columna normal i l'hem d'actualitzar nosaltres.</p>
+
+<div class="box compte"><b>Calen els tres triggers</b>
+<p>Un total mantingut per triggers necessita cobrir <strong>tots</strong> els camins pels quals pot canviar: inserir, modificar i esborrar. Si n'oblides un, el total es desquadra sense que ningú se n'adoni. I recorda que <code>TRUNCATE</code> no activa els triggers de <code>DELETE</code>.</p>
+</div>
+
+<div class="box nota"><b>Desnormalització controlada</b>
+<p>Desar <code>import_serveis</code> a <code>Reserves</code> és una redundància: el valor es pot calcular sumant <code>Reserves_Serveis</code>. Al tema 6 vam veure que una redundància d'aquest tipus es pot acceptar si millora el rendiment, sempre que hi hagi un mecanisme que la mantingui coherent. Els triggers són aquest mecanisme.</p>
+</div>
+
+<div class="test" data-tipus="practica" data-k="2f">
+<p class="q">La taula <code>Hotels</code> té una columna <code>nombre_ressenyes</code>. Per mantenir-la al dia amb triggers sobre <code>Ressenyes</code>, quins cal crear com a mínim?</p>
+<ol class="op">
+<li>Només AFTER INSERT, perquè les ressenyes de clients no s'esborren mai de la taula</li>
+<li>Només BEFORE INSERT, perquè així el comptador s'actualitza abans de desar la fila</li>
+<li>Un AFTER DELETE i un BEFORE UPDATE, perquè els INSERT ja els compta l'hotel mateix</li>
+<li>AFTER INSERT, AFTER DELETE i AFTER UPDATE (per si canvia el codi_hotel)</li>
+</ol>
+<div class="exp"><p>Un valor derivat s'ha de mantenir en tots els camins pels quals pot canviar: una ressenya nova suma, una d'esborrada resta i, si una ressenya passa d'un hotel a un altre, cal restar a un i sumar a l'altre. A més, escriure en una altra taula és feina d'un trigger <code>AFTER</code>.</p></div>
+</div>
+
+<h2 id="s3-8">3.8 Limitacions i riscos</h2>
+
+<h3>Un trigger no pot modificar la seva pròpia taula</h3>
+
+<p>Pot semblar natural voler actualitzar la mateixa taula des d'un trigger, per exemple per posar la data de modificació:</p>
+
+<pre class="sql" data-t="SQL">DELIMITER //
+CREATE TRIGGER trg_mal AFTER UPDATE ON Reserves
+FOR EACH ROW
+BEGIN
+  UPDATE Reserves SET data_modificacio = NOW() WHERE codi_reserva = NEW.codi_reserva;
+END //
+DELIMITER ;
+
+UPDATE Reserves SET peticions_especials = 'Bressol' WHERE codi_reserva = 5096;</pre>
+<pre class="err">ERROR 1442 (HY000): Can't update table 'Reserves' in stored function/trigger because it is already used by statement which invoked this stored function/trigger.</pre>
+
+<p>MySQL ho impedeix per evitar bucles infinits (l'<code>UPDATE</code> del trigger tornaria a activar el trigger…). Fixa't que l'error no surt en crear el trigger sinó en executar-lo. La solució correcta per a aquest cas és un trigger <code>BEFORE UPDATE</code> amb <code>SET NEW.data_modificacio = NOW()</code>, que modifica la fila que s'està desant sense fer cap <code>UPDATE</code>. (Tot i que aquí no cal: la columna ja té <code>ON UPDATE CURRENT_TIMESTAMP</code>.) Sí que es pot <strong>llegir</strong> la mateixa taula des d'un trigger; ho farem a l'apartat 7 per buscar reserves encavalcades.</p>
+
+<h3>Coses que un trigger no pot fer</h3>
+
+<pre class="sql" data-t="SQL">DELIMITER //
+CREATE TRIGGER trg_sel BEFORE INSERT ON Copia_Hotels
+FOR EACH ROW BEGIN SELECT NEW.nom; END //
+DELIMITER ;</pre>
+<pre class="err">ERROR 1415 (0A000): Not allowed to return a result set from a trigger</pre>
+
+<pre class="sql" data-t="SQL">DELIMITER //
+CREATE TRIGGER trg_com BEFORE INSERT ON Copia_Hotels
+FOR EACH ROW BEGIN COMMIT; END //
+DELIMITER ;</pre>
+<pre class="err">ERROR 1422 (HY000): Explicit or implicit commit is not allowed in stored function or trigger.</pre>
+
+<div class="tw"><table>
+<thead><tr><th>Restricció</th><th>Motiu</th></tr></thead>
+<tbody>
+<tr><td>No pot retornar resultats (<code>SELECT</code> sense <code>INTO</code>).</td><td>No hi ha ningú que els reculli: el trigger no l'ha cridat ningú.</td></tr>
+<tr><td>No pot fer <code>COMMIT</code>, <code>ROLLBACK</code> ni <code>START TRANSACTION</code>, ni sentències que en facin implícitament (<code>CREATE</code>, <code>ALTER</code>, <code>DROP</code>…).</td><td>El trigger forma part de la sentència que l'ha activat; no pot tancar-ne la transacció.</td></tr>
+<tr><td>No pot modificar la taula que l'ha activat.</td><td>Evitar bucles (error 1442).</td></tr>
+<tr><td>No pot fer servir SQL dinàmic (<code>PREPARE</code>, <code>EXECUTE</code>).</td><td>Restricció de MySQL (error 1336).</td></tr>
+<tr><td>Pot cridar procediments amb <code>CALL</code>, però el procediment tampoc no pot retornar resultats ni fer transaccions.</td><td>S'executa dins del trigger.</td></tr>
+</tbody>
+</table></div>
+
+<h3>Operacions que no activen triggers</h3>
+
+<p>Ja ho hem anticipat: els triggers no són infal·libles. Hi ha maneres de modificar dades que no hi passen.</p>
+
+<pre class="sql" data-t="SQL">-- Prova amb TRUNCATE: trg_del és un AFTER DELETE que anota a Log_Prova
+DELETE FROM Copia_Hotels WHERE codi_hotel = 35;    -- s'anota (Log_Prova passa de 6 a 7 files)
+TRUNCATE TABLE Copia_Hotels;                      -- s'esborren 5 files i no s'anota res (continua amb 7)</pre>
+
+<pre class="sql" data-t="SQL">-- Prova amb ON DELETE CASCADE
+CREATE TABLE Pare (id INT PRIMARY KEY);
+CREATE TABLE Fill (id INT PRIMARY KEY, pare INT,
+                   FOREIGN KEY (pare) REFERENCES Pare(id) ON DELETE CASCADE);
+CREATE TRIGGER trg_fill AFTER DELETE ON Fill
+FOR EACH ROW INSERT INTO Log_Prova (codi) VALUES (-1000 - OLD.id);
+
+INSERT INTO Pare VALUES (1);
+INSERT INTO Fill VALUES (1, 1), (2, 1);
+DELETE FROM Pare WHERE id = 1;
+
+SELECT COUNT(*) AS fills FROM Fill;                       -- 0: s'han esborrat en cascada
+SELECT COUNT(*) FROM Log_Prova WHERE codi &lt; -999;         -- 0: el trigger no s'ha executat</pre>
+<pre class="out">+-------+
+| fills |
++-------+
+|     0 |
++-------+
++----------+
+| COUNT(*) |
++----------+
+|        0 |
++----------+</pre>
+
+<p>Els dos fills s'han esborrat (per la clau forana amb <code>CASCADE</code>) i el trigger <code>AFTER DELETE</code> de <code>Fill</code> no s'ha executat cap vegada. És una limitació coneguda de MySQL: les accions en cascada de les claus foranes no activen triggers. Si una taula té triggers importants (d'auditoria, per exemple), cal pensar si les seves files es poden esborrar en cascada.</p>
+
+<div class="box compte"><b>Altres camins que no passen pels triggers</b>
+<ul>
+<li><code>TRUNCATE TABLE</code> i <code>DROP TABLE</code>.</li>
+<li>Accions en cascada de claus foranes.</li>
+<li>Canvis fets amb el trigger esborrat temporalment, o restauracions de còpies fetes sense triggers.</li>
+</ul>
+</div>
+
+<h3>Riscos de disseny</h3>
+
+<h4>Lògica amagada</h4>
+<p>Qui executa un <code>INSERT</code> no veu els triggers. Si un trigger modifica altres taules, rebutja dades o canvia valors, el comportament sorprèn. Documenta'ls i fes-los fer coses previsibles.</p>
+
+<h4>Cadenes de triggers</h4>
+<p>Un trigger pot modificar una altra taula que té els seus propis triggers, que en modifiquen una altra… Una sola sentència pot desencadenar una reacció difícil de seguir i lenta. Mantén les cadenes curtes (un o dos nivells).</p>
+
+<h4>Rendiment en operacions massives</h4>
+<p>Un trigger s'executa per a cada fila. Un <code>UPDATE</code> de 100.000 files amb un trigger que fa un <code>INSERT</code> a <code>Auditoria</code> en fa 100.000 més. Un trigger amb una consulta lenta multiplica aquest cost per cada fila. Per a càrregues massives (importacions, migracions), de vegades cal desactivar la lògica (esborrant i tornant a crear el trigger) i recalcular després.</p>
+
+<h4>Errors que apareixen tard</h4>
+<p>MySQL comprova la sintaxi en crear el trigger, però no que existeixin les taules, columnes o procediments que fa servir. Un trigger que fa referència a una taula que algú ha reanomenat només falla quan s'executa, és a dir, quan un usuari intenta desar una dada.</p>
+
+<div class="tw"><table>
+<thead><tr><th>Fes servir triggers per a…</th><th>Evita'ls per a…</th></tr></thead>
+<tbody>
+<tr><td>Regles d'integritat que han de ser certes sempre.</td><td>Lògica de negoci que canvia sovint.</td></tr>
+<tr><td>Auditoria i històrics.</td><td>Processos llargs o amb moltes consultes.</td></tr>
+<tr><td>Mantenir valors derivats senzills.</td><td>Enviar correus, cridar serveis externs (no poden).</td></tr>
+<tr><td>Completar valors per defecte que depenen d'altres columnes.</td><td>Coses que una restricció declarativa ja pot fer.</td></tr>
+</tbody>
+</table></div>
+
+<pre class="sql" data-t="SQL">-- Neteja dels exemples de l'apartat
+DROP TRIGGER IF EXISTS trg_reserves_bu;
+DROP TRIGGER IF EXISTS trg_reserves_bi;
+DROP TRIGGER IF EXISTS trg_reserves_bi2;
+DROP TRIGGER IF EXISTS trg_reserves_hotel_actiu;
+DROP TRIGGER IF EXISTS trg_reserves_auditoria;
+DROP TRIGGER IF EXISTS trg_mal;
+DROP TRIGGER IF EXISTS trg_rs_ai;
+DROP TRIGGER IF EXISTS trg_rs_ad;
+DROP TRIGGER IF EXISTS trg_rs_au;
+DROP TRIGGER IF EXISTS trg_ressenyes_bd;
+DROP TRIGGER IF EXISTS trg_ressenyes_ad;
+DROP TABLE IF EXISTS Log_Prova, Copia_Hotels, Prova_T, Fill, Pare, Ressenyes_Esborrades;
+DROP VIEW IF EXISTS v_h;</pre>
+
+<div class="test" data-k="1w">
+<p class="q">Un trigger <code>AFTER UPDATE</code> de <code>Clients</code> fa <code>UPDATE Clients SET …</code> sobre la mateixa fila. Què passa?</p>
+<ol class="op">
+<li>No es pot crear: MySQL detecta el problema en el CREATE</li>
+<li>Es crea bé, però en executar-se dona l'error 1442</li>
+<li>Funciona, però el trigger s'executa dues vegades per fila</li>
+<li>Entra en un bucle infinit fins que el servidor es reinicia</li>
+</ol>
+<div class="exp"><p>MySQL no comprova a la creació què fa el cos del trigger amb les taules. L'error 1442 apareix en executar-lo, quan intenta modificar la taula que ha activat el trigger. Si cal canviar valors de la mateixa fila, s'ha de fer amb un <code>BEFORE</code> i <code>SET NEW.columna</code>.</p></div>
+</div>
+
+<div class="test" data-tipus="practica" data-k="2e">
+<p class="q">Tenim un trigger d'auditoria <code>AFTER DELETE</code> a <code>Reserves_Serveis</code>. Un administrador buida la taula amb <code>TRUNCATE TABLE Reserves_Serveis</code>. Què queda a l'auditoria?</p>
+<ol class="op">
+<li>Res: TRUNCATE no activa els triggers de DELETE</li>
+<li>Una fila per a cada servei esborrat amb el TRUNCATE</li>
+<li>Una sola fila que indica que s'ha buidat tota la taula</li>
+<li>Res, perquè MySQL no permet TRUNCATE en taules amb triggers</li>
+</ol>
+<div class="exp"><p><code>TRUNCATE</code> buida la taula de cop, sense esborrar fila a fila, i per això no activa els triggers. MySQL sí que el permet en taules amb triggers. És un dels camins que s'escapen de l'auditoria.</p></div>
+</div>
+
+<h2 id="s3-resum">Resum de l'apartat</h2>
+
+<div class="tw"><table>
+<thead><tr><th>Concepte</th><th>Idea clau</th></tr></thead>
+<tbody>
+<tr><td>Trigger</td><td>Codi lligat a una taula que s'executa sol per a cada fila (<code>FOR EACH ROW</code>).</td></tr>
+<tr><td>Esdeveniment i moment</td><td><code>INSERT</code>/<code>UPDATE</code>/<code>DELETE</code> × <code>BEFORE</code>/<code>AFTER</code>.</td></tr>
+<tr><td><code>OLD</code> i <code>NEW</code></td><td><code>INSERT</code>: només <code>NEW</code>. <code>DELETE</code>: només <code>OLD</code>. <code>UPDATE</code>: tots dos. <code>NEW</code> només es modifica en <code>BEFORE</code>.</td></tr>
+<tr><td><code>BEFORE</code> / <code>AFTER</code></td><td><code>BEFORE</code> per validar o completar la fila; <code>AFTER</code> per escriure en altres taules.</td></tr>
+<tr><td><code>DELIMITER</code></td><td>Ordre del client per poder escriure <code>BEGIN … END</code> amb <code>;</code> interns.</td></tr>
+<tr><td><code>SIGNAL SQLSTATE '45000'</code></td><td>Atura l'operació amb un error propi; tota la sentència es desfà.</td></tr>
+<tr><td>Gestió</td><td><code>SHOW TRIGGERS</code>, <code>SHOW CREATE TRIGGER</code>, <code>DROP TRIGGER [IF EXISTS]</code>; no hi ha <code>ALTER TRIGGER</code>.</td></tr>
+<tr><td>Limitacions</td><td>No modifica la seva taula (1442), no retorna resultats (1415), no fa transaccions (1422); <code>TRUNCATE</code> i les cascades no l'activen.</td></tr>
+</tbody>
+</table></div>
+
+<div class="box ok"><b>Recorda</b>
+<ul>
+<li>BEFORE per a la fila; AFTER per a la resta del món.</li>
+<li>Compara amb <code>&lt;=&gt;</code> quan els valors poden ser <code>NULL</code>.</li>
+<li>Un error en qualsevol trigger desfà tota la sentència.</li>
+<li>Per mantenir un valor derivat calen triggers d'<code>INSERT</code>, <code>UPDATE</code> i <code>DELETE</code>.</li>
+<li>Pocs triggers, curts i documentats.</li>
+</ul>
+</div>
+
+<p>Els triggers no es poden cridar: reaccionen. Quan volem codi que s'executi a demanda, amb paràmetres i amb el control de la transacció, necessitem procediments emmagatzemats, el tema de l'apartat següent.</p>
+
+<nav class="pager" id="pager" aria-label="Apartats del tema"></nav>
+</article>
+</div>
+
+<script src="../../hotel-sql/config.js"></script>
+<script>document.write('<script src="../../curs.js?v=' + Date.now() + '"><\/script>')</script>
+<script>document.write('<script src="../teoria.js?v=' + Date.now() + '"><\/script>')</script>
+</body>
+</html>

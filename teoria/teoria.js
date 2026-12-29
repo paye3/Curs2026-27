@@ -15,8 +15,12 @@
     'database schema use show describe explain if case when then else end union intersect except with recursive cascade restrict no action ' +
     'begin commit rollback start transaction lock unlock tables grant revoke load data local infile outfile dumpfile fields terminated enclosed optionally escaped lines starting ignore rows character ' +
     'source truncate replace engine charset collate int integer varchar char text date datetime timestamp decimal numeric float double boolean tinyint smallint bigint enum year time json ' +
-    'true false over partition row_number rank').split(' '));
-  const FN = new Set('count sum avg min max concat concat_ws coalesce ifnull nullif round floor ceil trim upper lower substring substring_index left right length char_length str_to_date date_format year month day now curdate datediff cast convert replace group_concat if lpad rpad md5 sha2 uuid last_insert_id'.split(' '));
+    'true false over partition row_number rank ' +
+    'procedure function trigger before after each for returns return declare handler continue exit signal resignal sqlstate message_text mysql_errno ' +
+    'while do repeat until loop leave iterate cursor open fetch close call out inout deterministic reads modifies contains sql definer invoker security ' +
+    'event events schedule every at starts ends enable disable delimiter elseif new old algorithm merge temptable undefined option cascaded condition found ' +
+    'sqlexception sqlwarning get diagnostics comment routine routines triggers status preserve completion follows precedes interval hour minute second week').split(' '));
+  const FN = new Set('count sum avg min max concat concat_ws coalesce ifnull nullif round floor ceil trim upper lower substring substring_index left right length char_length str_to_date date_format year month day now curdate datediff cast convert replace group_concat if lpad rpad md5 sha2 uuid last_insert_id row_count json_object json_array current_user user timestampdiff date_add date_sub greatest least abs mod truncate weekday dayofweek monthname datediff format'.split(' '));
   function hl(code) {
     const re = /(--[^\n]*|#[^\n]*|\/\*[\s\S]*?\*\/)|('(?:[^'\\]|\\.)*'|"(?:[^"\\]|\\.)*")|(\b\d+(?:\.\d+)?\b)|([A-Za-z_][A-Za-z0-9_]*)|([\s\S])/g;
     let out = '', m;
