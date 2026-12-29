@@ -505,7 +505,7 @@
   function lit(v, num, cond) {
     if (v === null || v === undefined) return 'NULL';
     if (num && /^-?\d+(\.\d+)?([eE][+-]?\d+)?$/.test(String(v))) return String(v);
-    return cond ? '(' + escLit(v) + ' COLLATE NOCASE)' : escLit(v);
+    return cond && !/^\d{4}-\d\d-\d\d( \d\d:\d\d:\d\d(\.\d+)?)?$/.test(String(v)) ? '(' + escLit(v) + ' COLLATE NOCASE)' : escLit(v); // les dates no necessiten la col·lació (i així funciona + INTERVAL)
   }
   class Salt { constructor(tipus, label) { this.tipus = tipus; this.label = label; } }
   class SaltExit { constructor(frame) { this.frame = frame; } }   // un handler EXIT surt del bloc on es va declarar

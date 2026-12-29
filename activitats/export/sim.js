@@ -443,6 +443,24 @@
     s = s.replace(/\bLIMIT\s+(\d+)\s*,\s*(\d+)/gi, 'LIMIT $2 OFFSET $1');
     return root.MySQLCompat ? root.MySQLCompat.rewrite(s) : s;
   }
+  // MySQL ordena les columnes ENUM per la posició del valor a la definició, no alfabèticament
+  function enumsOrdre(sql, db) {
+    const h = amagaLiterals(sql);
+    const o = posNivell0(h, /ORDER\s+BY\b/i); if (o < 0) return sql;
+    const al = taulesFrom(sql, db), enums = {};
+    for (const t of new Set(Object.values(al))) db.taules[t].cols.forEach(c => { if (c.k === 'enum' && c.enumv && !enums[c.c.toLowerCase()]) enums[c.c.toLowerCase()] = c.enumv; });
+    if (!Object.keys(enums).length) return sql;
+    const ini = o + h.slice(o).match(/^ORDER\s+BY\s*/i)[0].length;
+    const fiRel = h.slice(ini).search(/\b(LIMIT|FOR|LOCK|INTO)\b|\)\s*$/i);
+    const fi = fiRel < 0 ? sql.length : ini + fiRel;
+    const items = trossos(sql.slice(ini, fi)).map(it => {
+      const m = it.match(/^(?:`?(\w+)`?\.)?`?(\w+)`?(\s+(?:ASC|DESC))?$/i);
+      if (!m || !enums[m[2].toLowerCase()] || (m[1] && !al[m[1].toLowerCase()])) return it;
+      const col = (m[1] ? m[1] + '.' : '') + m[2];
+      return 'CASE ' + col + ' ' + enums[m[2].toLowerCase()].map((v, k) => 'WHEN \'' + v.replace(/'/g, '\'\'') + '\' THEN ' + (k + 1)).join(' ') + ' ELSE 0 END' + (m[3] || '');
+    });
+    return sql.slice(0, ini) + items.join(', ') + ' ' + sql.slice(fi);
+  }
   // MySQL converteix un DECIMAL a text amb totes les xifres (16.00); SQLite el guarda com a REAL (16).
   // Dins de funcions de text, les columnes decimals s'embolcallen amb printf perquè el resultat sigui el de MySQL.
   function decimalsEnText(sql, db) {
@@ -527,7 +545,7 @@
     }
     let r;
     try {
-      const sq = preparaSqlite(decimalsEnText(cons, db));
+      const sq = preparaSqlite(enumsOrdre(decimalsEnText(cons, db), db));
       const rr = db.sql.exec(sq);
       if (!rr.length) { const cols = []; r = { cols, rows: [] }; try { const stt = db.sql.prepare(sq); r.cols = stt.getColumnNames(); stt.free(); } catch (e) { /* res */ } }
       else r = { cols: rr[rr.length - 1].columns, rows: rr[rr.length - 1].values };
