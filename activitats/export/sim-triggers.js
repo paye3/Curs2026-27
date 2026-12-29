@@ -139,7 +139,7 @@
       if (esW(i, 'SIGNAL')) return signal(false);
       if (esW(i, 'RESIGNAL')) return signal(true);
       if (esW(i, 'GET') && (esW(i + 1, 'DIAGNOSTICS') || (esW(i + 1, ['CURRENT', 'STACKED']) && esW(i + 2, 'DIAGNOSTICS')))) return getdiag();
-      if (esW(i, 'RETURN')) throw E(1313, '42000', 'RETURN is only allowed in a FUNCTION');
+      if (esW(i, 'RETURN')) { if (!base.funcio) throw E(1313, '42000', 'RETURN is only allowed in a FUNCTION'); i++; return { t: 'return', e: expr(fiSent), ini }; }
       // sentència SQL fins al ;
       const r = expr(k => fiSent(k) || (esW(k) && PARAULES_FI.has(tk[k].u) && !esW(k, 'END') && false));
       return classifica(r);
@@ -248,6 +248,7 @@
         let d = 0, into = -1;
         let fitxer = false;
         for (let k = r.a; k < r.b; k++) { const t = tk[k]; if (t.k === 'p' && t.v === '(') d++; else if (t.k === 'p' && t.v === ')') d--; else if (!d && esW(k, 'INTO')) { if (esW(k + 1, ['OUTFILE', 'DUMPFILE'])) { fitxer = true; continue; } into = k; break; } }
+        if (into < 0 && base.funcio && !fitxer) throw E(1415, '0A000', 'Not allowed to return a result set from a function');
         if (into < 0 && base.rutina) { n.t = fitxer ? 'sql' : 'result'; return n; }
         if (into < 0) throw E(1415, '0A000', 'Not allowed to return a result set from a trigger');
         const vars = []; let k = into + 1;
@@ -264,10 +265,11 @@
           if (u === 'CREATE') throw E(1303, '2F003', 'Can\'t create a ' + tk[k].u + ' from within another stored routine');
           throw E(1357, 'HY000', 'Can\'t drop or alter a ' + tk[k].u + ' from within another stored routine');
         }
+        if (base.funcio && !(['CREATE', 'DROP'].includes(u) && esW(r.a + 1, 'TEMPORARY'))) throw E(1422, 'HY000', 'Explicit or implicit commit is not allowed in stored function or trigger.');
         return n;
       }
-      if (['PREPARE', 'EXECUTE', 'DEALLOCATE'].includes(u)) { if (base.rutina) throw E(1235, '42000', 'This version of MySQL doesn\'t yet support \'' + u + '\' (laboratori: el SQL dinàmic no forma part d\'aquestes activitats)'); throw E(1336, '0A000', 'Dynamic SQL is not allowed in stored function or trigger'); }
-      if (['SHOW', 'DESCRIBE', 'DESC', 'EXPLAIN', 'CHECK', 'CHECKSUM', 'TABLE', 'VALUES', 'HELP'].includes(u)) { if (base.rutina) { n.t = 'result'; return n; } throw E(1415, '0A000', 'Not allowed to return a result set from a trigger'); }
+      if (['PREPARE', 'EXECUTE', 'DEALLOCATE'].includes(u)) { if (base.rutina && !base.funcio) throw E(1235, '42000', 'This version of MySQL doesn\'t yet support \'' + u + '\' (laboratori: el SQL dinàmic no forma part d\'aquestes activitats)'); throw E(1336, '0A000', 'Dynamic SQL is not allowed in stored function or trigger'); }
+      if (['SHOW', 'DESCRIBE', 'DESC', 'EXPLAIN', 'CHECK', 'CHECKSUM', 'TABLE', 'VALUES', 'HELP'].includes(u)) { if (base.funcio) throw E(1415, '0A000', 'Not allowed to return a result set from a function'); if (base.rutina) { n.t = 'result'; return n; } throw E(1415, '0A000', 'Not allowed to return a result set from a trigger'); }
       if (u === 'LOAD') throw E(1314, '0A000', 'LOAD DATA is not allowed in stored procedures');
       if (u === 'USE') throw E(1314, '0A000', 'USE is not allowed in stored procedures');
       throw errAt(r.a);
@@ -433,6 +435,7 @@
           if (n.cond && n.cond.k === 'w' && !declarada(scope, n.cond.v)) throw E(1327, '42000', 'Undeclared variable: ' + n.cond.v);
           break;
         }
+        case 'return': o.teReturn = true; rang(n.e); break;
         case 'selinto': rang(n.r); n.vars.forEach(v => { if (v.k === 'w' && !declarada(scope, v.v)) throw E(1327, '42000', 'Undeclared variable: ' + v.v); }); break;
         default: if (n.r) rang(n.r);
       }
@@ -508,7 +511,8 @@
     return cond && !/^\d{4}-\d\d-\d\d( \d\d:\d\d:\d\d(\.\d+)?)?$/.test(String(v)) ? '(' + escLit(v) + ' COLLATE NOCASE)' : escLit(v); // les dates no necessiten la col·lació (i així funciona + INTERVAL)
   }
   class Salt { constructor(tipus, label) { this.tipus = tipus; this.label = label; } }
-  class SaltExit { constructor(frame) { this.frame = frame; } }   // un handler EXIT surt del bloc on es va declarar
+  class SaltExit { constructor(frame) { this.frame = frame; } }
+  class Retorn { constructor(x) { this.x = x; } }   // RETURN d'una funció   // un handler EXIT surt del bloc on es va declarar
   const MAX_ITER = 20000;
   function cercaVar(env, nom) { for (let k = env.scopes.length - 1; k >= 0; k--) { const v = env.scopes[k].get(low(nom)); if (v) return v; } return null; }
   const PREV_NO_VAR = new Set(['AS', 'FROM', 'JOIN', 'INTO', 'UPDATE', 'TABLE', 'EXISTS']);
@@ -606,14 +610,21 @@
     const res = sql(env, 'SELECT ' + txt);
     const v = res.rows && res.rows[0] ? res.rows[0][0] : null;
     const k = res.kinds && res.kinds[0] ? res.kinds[0].k : 'str';
-    return { v, num: NUM.has(k) };
+    const x = { v, num: NUM.has(k) };
+    if (div0(env)) x.div0 = true;
+    return x;
   }
+  // una divisió per zero en una assignació dins d'una rutina és un error amb el mode estricte (no ho és en un IF)
+  const div0 = env => !!(env.da && env.da.some(c => +c.codi === 1365));
+  const estricteDiv = env => { const m = (env.c2 && env.c2.sqlMode) || SQL_MODE; return /STRICT_(TRANS|ALL)_TABLES/.test(m) && /ERROR_FOR_DIVISION_BY_ZERO/.test(m); };
   const cert = x => x.v !== null && (parseFloat(x.v) || 0) !== 0;
   function assignaVar(env, nom, x) {
     const v = cercaVar(env, nom); if (!v) throw E(1193, 'HY000', 'Unknown system variable \'' + nom + '\'');
+    if (x.div0 && estricteDiv(env)) throw E(1365, '22012', 'Division by 0');
     if (x.v === null) { v.v = null; return; }
     const cv = I.converteix(Object.assign({}, v.tc, { c: v.nom }), String(x.v), 1, 'E', '');
     const e = cv.av.find(a => a[0] === 'Error'); if (e) throw E(e[1], ESTATS[e[1]] || 'HY000', e[2]);
+    if (env.avisConv) cv.av.forEach(a => env.avisConv.push(a)); // arguments i valor de retorn d'una funció
     v.v = cv.v;
     if (v.tc.k === 'dec' && v.v !== null && v.v !== '' && !isNaN(+v.v)) v.v = (+v.v).toFixed(v.tc.s || 0); // DECIMAL: conserva l'escala
   }
@@ -755,6 +766,7 @@
           if (n.t === 'repeat' && cert(valor(env, n.c, true))) return;
         }
       }
+      case 'return': { const x = valor(env, n.e); throw new Retorn(env.retorna ? env.retorna(x) : x); } // la conversió al tipus de RETURNS pot fallar dins de l'abast dels handlers
       case 'leave': case 'iterate': throw new Salt(n.t, n.label);
       case 'signal': case 'resignal': {
         let estat, errno, msg;
@@ -795,7 +807,8 @@
         if (res.cols.length !== n.vars.length) throw E(1222, '21000', 'The used SELECT statements have a different number of columns');
         if (res.rows.length > 1) throw E(1172, '42000', 'Result consisted of more than one row');
         if (!res.rows.length) { env.rc = 0; env.da = [{ codi: 1329, estat: '02000', msg: 'No data - zero rows fetched, selected, or processed', nivell: 'Warning' }]; return; } // les variables no canvien
-        n.vars.forEach((t, k) => desa(env, t, { v: res.rows[0][k], num: res.kinds && res.kinds[k] && NUM.has(res.kinds[k].k) }));
+        const d0 = div0(env);
+        n.vars.forEach((t, k) => desa(env, t, { v: res.rows[0][k], num: res.kinds && res.kinds[k] && NUM.has(res.kinds[k].k), div0: d0 && t.k !== '@' }));
         env.rc = 1;
         return;
       }
@@ -871,7 +884,7 @@
     parser, lex
   };
   // l'intèrpret, per als procediments (sim-rutines.js)
-  S._prog = { parser, valida, run, pas, Salt, SaltExit, E, ErrMy, NUM, lit, escLit, subst, sql, valor, assignaVar, cercaVar, cert, simpleVal, desa, sintaxi, SQL_MODE, ESTATS, qn, unq, RE_ID, dbDe, estatAvis };
+  S._prog = { parser, valida, run, pas, Salt, SaltExit, Retorn, E, ErrMy, NUM, lit, escLit, subst, sql, valor, assignaVar, cercaVar, cert, simpleVal, desa, sintaxi, SQL_MODE, ESTATS, qn, unq, RE_ID, dbDe, estatAvis };
 
   /* ================= despatx ================= */
   function fet(ctx, r, av) {

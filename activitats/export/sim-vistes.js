@@ -133,7 +133,7 @@
   function dbTipus(db) {
     const taules = Object.assign({}, db.taules);
     Object.values(vistes(db)).forEach(v => { taules[v.nom] = { cols: v.cols }; });
-    return { nom: db.nom, taules };
+    return { nom: db.nom, taules, rutines: db.rutines };
   }
   function corregeixTipus(st, ctx, sqlOrig, r) {
     const db = dbDe(st, ctx); if (!db || !r || !r.rows || !r.cols) return r;

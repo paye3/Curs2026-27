@@ -910,6 +910,17 @@ SELECT @m2, @m3;</pre>
 
 <p><code>ROW_COUNT()</code> retorna quantes files ha modificat la sentència anterior. Si val 0, el codi no existia (o l'estat ja era aquell). El <code>SIGNAL</code> d'error activa el mateix <em>handler</em> que capturaria un error de MySQL, i el missatge arriba a <code>p_missatge</code>.</p>
 
+<div class="box compte"><b>GET DIAGNOSTICS ha de ser la primera sentència del <em>handler</em></b>
+<p><code>GET DIAGNOSTICS</code> (o <code>GET CURRENT DIAGNOSTICS</code>) llegeix l'àrea de diagnòstic de la sentència anterior, i qualsevol altra sentència la substitueix. Si abans fas un <code>ROLLBACK</code>, un <code>SET</code> o fins i tot un <code>DECLARE</code> (per exemple, declarant les variables dins del bloc <code>BEGIN … END</code> del <em>handler</em>), l'àrea ja no té cap condició: <code>CONDITION 1</code> no existeix, no hi ha cap error i les variables es queden com estaven (sovint, a NULL). Ho hem comprovat a MySQL 8.0:</p>
+<pre class="sql" data-t="SQL">DECLARE EXIT HANDLER FOR SQLEXCEPTION
+BEGIN
+  DECLARE v_text TEXT;                                -- aquesta declaració ja buida l'àrea
+  GET DIAGNOSTICS CONDITION 1 v_text = MESSAGE_TEXT;  -- v_text continua a NULL
+  …
+END;</pre>
+<p>Hi ha dues solucions: declarar les variables al bloc principal del procediment i posar <code>GET DIAGNOSTICS</code> com a primera sentència del <em>handler</em> (com a l'exemple d'abans), o fer servir <code>GET STACKED DIAGNOSTICS</code>, que llegeix l'àrea de l'error que ha activat el <em>handler</em> i la conserva fins que el <em>handler</em> acaba.</p>
+</div>
+
 <h3>Un parany: errors que no són <code>SQLEXCEPTION</code></h3>
 
 <p>Provem ara un estat que no existeix a l'<code>ENUM</code>:</p>

@@ -549,7 +549,7 @@
     if (e instanceof ErrMy) return e;
     const m = String(e && e.message !== undefined ? e.message : e);
     const mm = m.match(/MYSQLERR\|(\d+)\|([\s\S]*)$/);
-    if (mm) return E(+mm[1], +mm[1] === 3144 || +mm[1] === 3141 || +mm[1] === 3140 ? '22032' : 'HY000', mm[2]);
+    if (mm) { const u = _.errUdf; return E(+mm[1], u && +u.codi === +mm[1] ? u.estat : +mm[1] === 3144 || +mm[1] === 3141 || +mm[1] === 3140 ? '22032' : 'HY000', mm[2]); }
     const r = _.errSqlite(e, db); return E(r.codi, r.estat, r.msg);
   }
   const valSql = x => x instanceof Uint8Array ? decLaxe(x, 0, x.length) : (typeof x === 'number' ? (Number.isInteger(x) ? String(x) : String(+x.toPrecision(15))) : x);

@@ -140,6 +140,11 @@
     IF: (c, a, b) => (truthy(c) ? a : b),
     FORMAT: (n, d) => { if (n == null) return null; return Number(n).toLocaleString('en-US', { minimumFractionDigits: d || 0, maximumFractionDigits: d || 0 }); },
     REGEXP: (pat, s) => (pat == null || s == null ? null : new RegExp(pat, 'i').test(String(s)) ? 1 : 0),
+    REGEXP_LIKE: (s, pat, mt) => (pat == null || s == null ? null : new RegExp(pat, /c/.test(mt || '') ? '' : 'i').test(String(s)) ? 1 : 0),
+    REGEXP_REPLACE: (s, pat, rep, pos, occ, mt) => { if (s == null || pat == null || rep == null) return null; s = String(s); const p0 = Math.max(1, pos || 1) - 1; const fl = /c/.test(mt || '') ? '' : 'i'; let n = 0; const tail = s.slice(p0).replace(new RegExp(pat, 'g' + fl), m => { n++; return !occ || n === +occ ? String(rep) : m; }); return s.slice(0, p0) + tail; },
+    REGEXP_SUBSTR: (s, pat, pos, occ, mt) => { if (s == null || pat == null) return null; const t = String(s).slice(Math.max(1, pos || 1) - 1); const all = t.match(new RegExp(pat, 'g' + (/c/.test(mt || '') ? '' : 'i'))) || []; const k = (occ || 1) - 1; return k < all.length ? all[k] : null; },
+    REGEXP_INSTR: (s, pat) => { if (s == null || pat == null) return null; const m = new RegExp(pat, 'i').exec(String(s)); return m ? m.index + 1 : 0; },
+    ELT: (n, ...a) => (n == null || n < 1 || n > a.length ? null : a[Math.trunc(n) - 1]),
     RAND: () => Math.random()
   };
   function truthy(c) { if (c === null || c === undefined) return false; const n = Number(c); return isNaN(n) ? false : n !== 0; }

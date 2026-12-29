@@ -318,7 +318,7 @@
         case 'JSON_OBJECT': { const claus = {}; for (let i = 0; i + 1 < args.length; i += 2) { const kk = args[i].match(/^'([^']*)'$|^"([^"]*)"$/); if (kk) claus[kk[1] !== undefined ? kk[1] : kk[2]] = ka(i + 1); } return { k: 'json', claus }; }
         case 'JSON_ARRAYAGG': { const a = ka(0); return { k: 'json', claus: a && a.claus, arr: true }; }
         case 'JSON_ARRAY': return { k: 'json' };
-        default: return { k: 'str' };
+        default: { const kf = root.ExportSim._ && root.ExportSim._.kindFn; return (kf && kf(f, db)) || { k: 'str' }; } // funció emmagatzemada: el tipus de RETURNS
       }
     }
     if (/^CAST\s*\(/i.test(e)) return /AS\s+(SIGNED|UNSIGNED|INTEGER)\b/i.test(e) ? { k: 'int' } : /AS\s+DECIMAL\s*\(\s*\d+\s*,\s*(\d+)/i.test(e) ? { k: 'dec', s: +e.match(/AS\s+DECIMAL\s*\(\s*\d+\s*,\s*(\d+)/i)[1] } : { k: 'str' };
@@ -351,7 +351,7 @@
       s = s.slice(u).replace(/^UNION\s+(ALL\s+|DISTINCT\s+)?/i, '').trim();
       if (s.startsWith('(')) s = s.slice(1, s.lastIndexOf(')'));
     }
-    const per = branques.map(b => { const b2 = b.trim().replace(/^\(/, '').replace(/\)$/, ''); const al = taulesFrom(b2, db); let its = itemsSelect(b2); const out = []; its.forEach(it => { const m = it.match(/^(?:`?(\w+)`?\.)?\*$/); if (m) { const ts = m[1] ? [al[m[1].toLowerCase()]] : [...new Set(Object.values(al))]; ts.forEach(t => db.taules[t].cols.forEach(c => out.push({ k: c.k, s: c.s }))); } else out.push(kindExpr(it, db, al)); }); return out; });
+    const per = branques.map(b => { const b0 = b.trim(); const b2 = /^\(/.test(b0) && /\)$/.test(b0) ? b0.slice(1, -1) : b0; const al = taulesFrom(b2, db); let its = itemsSelect(b2); const out = []; its.forEach(it => { const m = it.match(/^(?:`?(\w+)`?\.)?\*$/); if (m) { const ts = m[1] ? [al[m[1].toLowerCase()]] : [...new Set(Object.values(al))]; ts.forEach(t => db.taules[t].cols.forEach(c => out.push({ k: c.k, s: c.s }))); } else out.push(kindExpr(it, db, al)); }); return out; });
     const res = [];
     for (let i = 0; i < ncol; i++) {
       const ks = per.map(p => p[i]).filter(Boolean).filter(k => k.k !== 'null');
@@ -466,7 +466,9 @@
   function decimalsEnText(sql, db) {
     const al = taulesFrom(sql, db), decs = {};
     for (const t of new Set(Object.values(al))) db.taules[t].cols.forEach(c => { if (c.k === 'dec') decs[c.c.toLowerCase()] = c.s; });
-    if (!Object.keys(decs).length) return sql;
+    const kf = root.ExportSim._ && root.ExportSim._.kindFn;
+    const fnDec = kf && db.rutines && db.rutines.some(R => R.tipus === 'FUNCTION' && R.ret && R.ret.k === 'dec');
+    if (!Object.keys(decs).length && !fnDec) return sql;
     const h = amagaLiterals(sql); let out = '', i = 0;
     const re = /\b(REPLACE|CONCAT|CONCAT_WS|LEFT|RIGHT|SUBSTRING|SUBSTR|MID|LPAD|RPAD|LENGTH|CHAR_LENGTH|TRIM|LOCATE|INSTR)\s*\(/gi;
     let m;
@@ -475,16 +477,44 @@
       for (let j = ini; j < h.length; j++) { if (h[j] === '(') d++; else if (h[j] === ')') { d--; if (!d) { fi = j; break; } } }
       if (fi < 0 || ini < i) continue;
       const tros = sql.slice(ini, fi + 1), htros = h.slice(ini, fi + 1);
-      let nou = '', k = 0;
-      htros.replace(/(?:`?(\w+)`?\.)?`?(\w+)`?/g, (x, a2, c, off) => { const sc = decs[c.toLowerCase()]; if (sc !== undefined && (!a2 || al[a2.toLowerCase()]) && !/\(\s*$/.test(htros.slice(off + x.length, off + x.length + 2)) && htros[off + x.length] !== '(') { nou += tros.slice(k, off) + "printf('%." + sc + "f', " + tros.slice(off, off + x.length) + ')'; k = off + x.length; } return x; });
+      let nou = '', k = 0, w; const reW = /(?:`?(\w+)`?\.)?`?(\w+)`?/g;
+      while ((w = reW.exec(htros))) {
+        const x = w[0], a2 = w[1], c = w[2], off = w.index, fiW = off + x.length;
+        if (/^\s*\(/.test(htros.slice(fiW))) {
+          // crida a una funció emmagatzemada que retorna DECIMAL: dins d'un text conserva els decimals (15.00)
+          const kd = fnDec && !a2 && kf(c.toUpperCase(), db);
+          if (kd && kd.k === 'dec') {
+            const ob = htros.indexOf('(', fiW); let dd = 0, tanca = -1;
+            for (let j = ob; j < htros.length; j++) { if (htros[j] === '(') dd++; else if (htros[j] === ')') { dd--; if (!dd) { tanca = j; break; } } }
+            if (tanca > 0) { nou += tros.slice(k, off) + "printf('%." + (kd.s || 0) + "f', " + tros.slice(off, tanca + 1) + ')'; k = tanca + 1; reW.lastIndex = tanca + 1; }
+          }
+          continue;
+        }
+        const sc = decs[c.toLowerCase()];
+        if (sc !== undefined && (!a2 || al[a2.toLowerCase()])) { nou += tros.slice(k, off) + "printf('%." + sc + "f', " + tros.slice(off, fiW) + ')'; k = fiW; }
+      }
       nou += tros.slice(k);
       out += sql.slice(i, ini) + nou; i = fi + 1; re.lastIndex = fi + 1;
     }
     return out + sql.slice(i);
   }
+  // MySQL compara un text amb un nombre com a nombres ('1' = 1 és cert); SQLite no, si el text no ve d'una columna numèrica.
+  // Amb CAST(n AS NUMERIC) el literal té afinitat numèrica i SQLite converteix l'altre operand.
+  function numComparacions(sql) {
+    const h = amagaLiterals(sql); const ed = [];
+    const reD = /(<=|>=|<>|!=|=|<|>)(\s*)(-?\d+(?:\.\d+)?)(?![\w.])/g; let m;
+    while ((m = reD.exec(h))) { const ant = h[m.index - 1]; if (m[1] === '=' && (ant === ':' || ant === '<' || ant === '>' || ant === '!')) continue; if ((m[1] === '<' || m[1] === '>') && h[m.index + 1] === '=') continue; if (m[1] === '<' && h[m.index + 1] === '>') continue; const a = m.index + m[1].length + m[2].length; ed.push([a, a + m[3].length]); }
+    const reE = /(^|[^\w.])(-?\d+(?:\.\d+)?)(\s*)(<=|>=|<>|!=|=|<|>)(?![=>])/g;
+    while ((m = reE.exec(h))) { if (m[4] === '<' && h[m.index + m[0].length] === '=') continue; const a = m.index + m[1].length; if (!ed.some(x => x[0] === a)) ed.push([a, a + m[2].length]); reE.lastIndex = a + m[2].length; }
+    if (!ed.length) return sql;
+    ed.sort((x, y) => y[0] - x[0]).forEach(([a, b]) => { sql = sql.slice(0, a) + 'CAST(' + sql.slice(a, b) + ' AS NUMERIC)' + sql.slice(b); });
+    return sql;
+  }
   function errSqlite(e, db) {
     const m = String(e && e.message || e);
     let r;
+    // error d'una funció emmagatzemada (sim-rutines.js): el codi i el missatge viatgen dins el text de l'error de SQLite
+    if ((r = m.match(/MYSQLERR\|(\d+)\|([\s\S]*)$/))) { const u = root.ExportSim._ && root.ExportSim._.errUdf; return { codi: +r[1], estat: u && +u.codi === +r[1] ? u.estat : 'HY000', msg: r[2] }; }
     if ((r = m.match(/^no such column: (.*)$/))) return { codi: 1054, estat: '42S22', msg: 'Unknown column \'' + r[1].replace(/^\w+\./, '') + '\' in \'field list\'' };
     if ((r = m.match(/^no such table: (?:\w+\.)?(.*)$/))) return { codi: 1146, estat: '42S02', msg: 'Table \'' + (db ? db.nom : 'cadena') + '.' + r[1] + '\' doesn\'t exist' };
     if ((r = m.match(/^no such function: (.*)$/))) return { codi: 1305, estat: '42000', msg: 'FUNCTION ' + (db ? db.nom : 'cadena') + '.' + r[1] + ' does not exist' };
@@ -545,13 +575,13 @@
     }
     let r;
     try {
-      const sq = preparaSqlite(enumsOrdre(decimalsEnText(cons, db), db));
+      const sq = preparaSqlite(numComparacions(enumsOrdre(decimalsEnText(cons, db), db)));
       const rr = db.sql.exec(sq);
       if (!rr.length) { const cols = []; r = { cols, rows: [] }; try { const stt = db.sql.prepare(sq); r.cols = stt.getColumnNames(); stt.free(); } catch (e) { /* res */ } }
       else r = { cols: rr[rr.length - 1].columns, rows: rr[rr.length - 1].values };
     } catch (e) { return { err: errSqlite(e, db) }; }
     const kinds = tipusResultat(cons, db, r.cols.length).map((k, i) => k || (r.rows.length ? (typeof r.rows[0][i] === 'number' ? (Number.isInteger(r.rows[0][i]) ? { k: 'int' } : { k: 'real' }) : { k: 'str' }) : { k: 'str' }));
-    const res = { cols: r.cols.map(c => c.replace(/\*1\.0\//g, '/').replace(/printf\('%\.\d+f', ([^()]*)\)/g, '$1')).map(c => /^'(?:[^']|'')*'$/.test(c) ? c.slice(1, -1).replace(/''/g, '\'') : /^"(?:[^"]|"")*"$/.test(c) ? c.slice(1, -1) : c), kinds, rows: r.rows.map(row => row.map((v, i) => formata(v, kinds[i]))) };
+    const res = { cols: r.cols.map(c => c.replace(/CAST\((-?\d+(?:\.\d+)?) AS NUMERIC\)/g, '$1').replace(/\*1\.0\//g, '/').replace(/printf\('%\.\d+f', ([^()]*)\)/g, '$1')).map(c => /^'(?:[^']|'')*'$/.test(c) ? c.slice(1, -1).replace(/''/g, '\'') : /^"(?:[^"]|"")*"$/.test(c) ? c.slice(1, -1) : c), kinds, rows: r.rows.map(row => row.map((v, i) => formata(v, kinds[i]))) };
     if (!of) return res;
     // escriure el fitxer al servidor
     const path = abs(of.path, '/var/lib/mysql/' + db.nom);
@@ -629,7 +659,7 @@
       let m;
       if (/^\/\*!/.test(s) && !/CREATE\*\/|CREATE DATABASE|DROP DATABASE/i.test(s)) {
         if (/TRIGGER/i.test(s) && /CREATE/i.test(s)) n.triggers++;
-        if (/^DROP\s+PROCEDURE\b/i.test(net) && root.ExportSim._rutines && root.ExportSim._ext) { ctx.db = db ? db.nom : null; sentencia(st, net, ctx); continue; }
+        if (/^DROP\s+(PROCEDURE|FUNCTION)\b/i.test(net) && root.ExportSim._rutines && root.ExportSim._ext) { ctx.db = db ? db.nom : null; sentencia(st, net, ctx); continue; }
         if (/DROP EVENT/i.test(s)) continue;
         continue; // SET ... condicionals
       }
@@ -657,7 +687,7 @@
         }
         continue;
       }
-      if (/^CREATE DEFINER=.* PROCEDURE/i.test(s) || /PROCEDURE/i.test(s) && /CREATE/i.test(s) && /^(\/\*!\d+\s*)?CREATE\b/i.test(s)) {
+      if (/^CREATE DEFINER=.* (PROCEDURE|FUNCTION)/i.test(s) || /^(\/\*!\d+\s*)?CREATE\s+(DEFINER\s*=\s*\S+\s+)?(PROCEDURE|FUNCTION)\b/i.test(s) || /PROCEDURE/i.test(s) && /CREATE/i.test(s) && /^(\/\*!\d+\s*)?CREATE\b/i.test(s)) {
         n.rutines++;
         if (root.ExportSim._rutines && root.ExportSim._ext) {
           ctx.db = db ? db.nom : null; ctx.on = ctx.on || 'mysql';
@@ -677,7 +707,7 @@
         }
         continue;
       }
-      if (/^\/\*!|^ALTER TABLE|^DROP PROCEDURE|^DROP EVENT/i.test(s)) continue;
+      if (/^\/\*!|^ALTER TABLE|^DROP PROCEDURE|^DROP FUNCTION|^DROP EVENT/i.test(s)) continue;
       if (root.ExportSim._ext) { // un script SQL qualsevol (no un bolcat): cada sentència al servidor
         ctx.db = db ? db.nom : null; ctx.on = ctx.on || 'mysql';
         const r = sentencia(st, s, ctx);
@@ -1165,7 +1195,7 @@
       dadesDe: [...new Set(ins.map(x => x.match(/`(\w+)`/)[1]))], files,
       dropTable: /^DROP TABLE IF EXISTS/m.test(t), lock: /^LOCK TABLES/m.test(t),
       extended: ins.length > 0 && Object.keys(files).every(k => (t.match(new RegExp('^INSERT INTO `' + k + '`', 'gm')) || []).length < files[k] || files[k] === 1),
-      complete: /^INSERT INTO `\w+` \(`/m.test(t), triggers: /TRIGGER `/.test(t), rutines: /PROCEDURE `/.test(t) && /CREATE DEFINER/.test(t), events: /EVENT `\w+` ON SCHEDULE/.test(t),
+      complete: /^INSERT INTO `\w+` \(`/m.test(t), triggers: /TRIGGER `/.test(t), rutines: /(PROCEDURE|FUNCTION) `/.test(t) && /CREATE DEFINER/.test(t), events: /EVENT `\w+` ON SCHEDULE/.test(t),
       setNames: (t.match(/SET NAMES (\w+)/) || [])[1] || null, where: (t.match(/^-- WHERE:\s+(.*)$/m) || [])[1] || null
     };
   }
