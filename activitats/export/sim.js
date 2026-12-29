@@ -597,7 +597,7 @@
       else r = { cols: rr[rr.length - 1].columns, rows: rr[rr.length - 1].values };
     } catch (e) { return { err: errSqlite(e, db) }; }
     const kinds = tipusResultat(cons, db, r.cols.length).map((k, i) => k || (r.rows.length ? (typeof r.rows[0][i] === 'number' ? (Number.isInteger(r.rows[0][i]) ? { k: 'int' } : { k: 'real' }) : { k: 'str' }) : { k: 'str' }));
-    const res = { cols: r.cols.map(c => c.replace(/CAST\((-?\d+(?:\.\d+)?) AS NUMERIC\)/g, '$1').replace(/\*1\.0\//g, '/').replace(/printf\('%\.\d+f', ([^()]*)\)/g, '$1')).map(c => /^'(?:[^']|'')*'$/.test(c) ? c.slice(1, -1).replace(/''/g, '\'') : /^"(?:[^"]|"")*"$/.test(c) ? c.slice(1, -1) : c), kinds, rows: r.rows.map(row => row.map((v, i) => formata(v, kinds[i]))) };
+    const res = { cols: r.cols.map(c => (root.MySQLCompat && root.MySQLCompat.undoInterval ? root.MySQLCompat.undoInterval(c) : c).replace(/CAST\((-?\d+(?:\.\d+)?) AS NUMERIC\)/g, '$1').replace(/\*1\.0\//g, '/').replace(/printf\('%\.\d+f', ([^()]*)\)/g, '$1')).map(c => /^'(?:[^']|'')*'$/.test(c) ? c.slice(1, -1).replace(/''/g, '\'') : /^"(?:[^"]|"")*"$/.test(c) ? c.slice(1, -1) : c), kinds, rows: r.rows.map(row => row.map((v, i) => formata(v, kinds[i]))) };
     if (!of) return res;
     // escriure el fitxer al servidor
     const path = abs(of.path, '/var/lib/mysql/' + db.nom);
@@ -676,6 +676,7 @@
       if (/^\/\*!/.test(s) && !/CREATE\*\/|CREATE DATABASE|DROP DATABASE/i.test(s)) {
         if (/TRIGGER/i.test(s) && /CREATE/i.test(s)) n.triggers++;
         if (/^DROP\s+(PROCEDURE|FUNCTION)\b/i.test(net) && root.ExportSim._rutines && root.ExportSim._ext) { ctx.db = db ? db.nom : null; sentencia(st, net, ctx); continue; }
+        if (/^DROP\s+EVENT\b/i.test(net) && root.ExportSim._esd && root.ExportSim._ext) { ctx.db = db ? db.nom : null; sentencia(st, net, ctx); continue; }
         if (/DROP EVENT/i.test(s)) continue;
         continue; // SET ... condicionals
       }
@@ -712,7 +713,15 @@
         }
         continue;
       }
-      if (/EVENT/i.test(s) && /CREATE/i.test(s)) { n.events++; continue; }
+      if (/EVENT/i.test(s) && /CREATE/i.test(s)) {
+        n.events++;
+        if (root.ExportSim._esd && root.ExportSim._ext) { // sim-esdeveniments.js: es crea l'esdeveniment
+          ctx.db = db ? db.nom : null; ctx.on = ctx.on || 'mysql';
+          const r = sentencia(st, root.ExportSim._esd.desBolcat(s), ctx);
+          if (r.err) { if (ctx.force) { (ctx.errors = ctx.errors || []).push('ERROR ' + r.err.codi + ' (' + r.err.estat + ') at line ' + l + ': ' + r.err.msg); continue; } return { err: 'ERROR ' + r.err.codi + ' (' + r.err.estat + ') at line ' + l + ': ' + r.err.msg, n, db: db && db.nom }; }
+        }
+        continue;
+      }
       if (/TRIGGER/i.test(s) && /CREATE/i.test(s) && /^(\/\*!\d+\s*)?CREATE\b/i.test(s)) {
         n.triggers++;
         if (root.ExportSim._trig && root.ExportSim._ext) {

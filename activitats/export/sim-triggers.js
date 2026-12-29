@@ -96,13 +96,14 @@
       const label = etiqueta();
       if (esW(i, 'BEGIN')) {
         i++;
-        const n = { t: 'bloc', label, decls: [], conds: [], handlers: [], cos: [], ini };
-        let ambCos = false, fase = 0; // 0: variables i condicions, 2: handlers
+        const n = { t: 'bloc', label, decls: [], conds: [], cursors: [], handlers: [], cos: [], ini };
+        let ambCos = false, fase = 0; // 0: variables i condicions, 1: cursors, 2: handlers
         while (i < tk.length && !esW(i, 'END')) {
           if (esW(i, 'DECLARE')) {
             if (ambCos) throw errAt(i);
             const d = declare();
             if (d.t === 'handler') { fase = 2; n.handlers.push(d); }
+            else if (d.t === 'cursor') { if (fase === 2) throw E(1338, '42000', 'Cursor declaration after handler declaration'); fase = 1; n.cursors.push(d); }
             else { if (fase) throw E(1337, '42000', 'Variable or condition declaration after cursor or handler declaration'); (d.t === 'cond' ? n.conds : n.decls).push(d); }
           } else { ambCos = true; n.cos.push(sentencia()); }
           if (!fiSent(i)) throw errAt(i);
@@ -139,6 +140,15 @@
       if (esW(i, 'SIGNAL')) return signal(false);
       if (esW(i, 'RESIGNAL')) return signal(true);
       if (esW(i, 'GET') && (esW(i + 1, 'DIAGNOSTICS') || (esW(i + 1, ['CURRENT', 'STACKED']) && esW(i + 2, 'DIAGNOSTICS')))) return getdiag();
+      if (esW(i, ['OPEN', 'CLOSE']) && tk[i + 1] && tk[i + 1].k === 'w' && (!tk[i + 2] || esP(i + 2, ';'))) { const t = tk[i].u === 'OPEN' ? 'open' : 'close'; i++; const nom = tk[i].v; i++; return { t, nom, ini }; }
+      if (esW(i, 'FETCH')) {
+        i++; if (esW(i, 'NEXT')) { i++; espera('FROM'); } else if (esW(i, 'FROM')) i++;
+        if (!tk[i] || tk[i].k !== 'w') throw errAt(i);
+        const nom = tk[i].v; i++; espera('INTO');
+        const vars = [];
+        for (;;) { const t = tk[i]; if (!t || t.k !== 'w') throw errAt(i); vars.push(t); i++; if (esP(i, ',')) { i++; continue; } break; }
+        return { t: 'fetch', nom, vars, ini };
+      }
       if (esW(i, 'RETURN')) { if (!base.funcio) throw E(1313, '42000', 'RETURN is only allowed in a FUNCTION'); i++; return { t: 'return', e: expr(fiSent), ini }; }
       // sentència SQL fins al ;
       const r = expr(k => fiSent(k) || (esW(k) && PARAULES_FI.has(tk[k].u) && !esW(k, 'END') && false));
@@ -165,7 +175,13 @@
         return { t: 'handler', tipus, conds, cos: sentencia(), ini };
       }
       if (tk[i] && tk[i].k === 'w' && esW(i + 1, 'CONDITION')) { const nom = tk[i].v; i += 2; espera('FOR'); return { t: 'cond', nom, c: condValor(false), ini }; }
-      if (esW(i + 1, 'CURSOR')) throw E(1235, '42000', 'This version of MySQL doesn\'t yet support \'DECLARE CURSOR\' (laboratori: els cursors són a l\'apartat 7.6 i no formen part d\'aquestes activitats)');
+      if (tk[i] && tk[i].k === 'w' && esW(i + 1, 'CURSOR')) {
+        const nom = tk[i].v; i += 2; espera('FOR');
+        if (!esW(i, ['SELECT', 'WITH']) && !esP(i, '(')) throw errAt(i);
+        const r = expr(fiSent);
+        let d = 0; for (let k = r.a; k < r.b; k++) { if (esP(k, '(')) d++; else if (esP(k, ')')) d--; else if (!d && esW(k, 'INTO') && !esW(k + 1, ['OUTFILE', 'DUMPFILE'])) throw E(1323, '42000', 'Cursor SELECT must not have INTO'); }
+        return { t: 'cursor', nom, r, ini };
+      }
       if (esW(i, 'UNDO')) throw errAt(i);
       const noms = [];
       for (;;) { if (!tk[i] || tk[i].k !== 'w') throw errAt(i); noms.push(tk[i].v); i++; if (esP(i, ',')) { i++; continue; } break; }
@@ -262,6 +278,8 @@
         if (!base.rutina) throw E(1422, 'HY000', 'Explicit or implicit commit is not allowed in stored function or trigger.');
         let k = r.a + 1; if (u === 'CREATE' && esW(k, 'DEFINER')) { while (k < r.b && !esW(k, ['PROCEDURE', 'FUNCTION', 'TRIGGER', 'EVENT'])) k++; }
         if (['CREATE', 'ALTER', 'DROP'].includes(u) && esW(k, ['PROCEDURE', 'FUNCTION', 'TRIGGER', 'EVENT'])) {
+          if (tk[k].u === 'EVENT' && u === 'CREATE') throw E(1576, 'HY000', 'Recursion of EVENT DDL statements is forbidden when body is present');
+          if (tk[k].u === 'EVENT' && !base.funcio && base.rutina) return n; // ALTER i DROP EVENT dins d'un procediment
           if (u === 'CREATE') throw E(1303, '2F003', 'Can\'t create a ' + tk[k].u + ' from within another stored routine');
           throw E(1357, 'HY000', 'Can\'t drop or alter a ' + tk[k].u + ' from within another stored routine');
         }
@@ -385,7 +403,8 @@
     function node(n, scope, labels) {
       switch (n.t) {
         case 'bloc': {
-          const sc = { pare: scope, noms: new Set(), conds: new Map() };
+          const sc = { pare: scope, noms: new Set(), conds: new Map(), cursors: new Set() };
+          (n.cursors || []).forEach(c => { if (sc.cursors.has(low(c.nom))) throw E(1333, '42000', 'Duplicate cursor: ' + c.nom); sc.cursors.add(low(c.nom)); rang(c.r); });
           const lb = n.label ? labels.concat([{ l: n.label, bucle: false }]) : labels;
           n.decls.forEach(d => { if (d.def) rang(d.def); d.noms.forEach(x => { if (sc.noms.has(low(x))) throw E(1331, '42000', 'Duplicate variable: ' + x); sc.noms.add(low(x)); }); });
           (n.conds || []).forEach(c => {
@@ -436,6 +455,12 @@
           break;
         }
         case 'return': o.teReturn = true; rang(n.e); break;
+        case 'open': case 'close': case 'fetch': {
+          let x = scope; while (x && !(x.cursors && x.cursors.has(low(n.nom)))) x = x.pare;
+          if (!x) throw E(1324, '42000', 'Undefined CURSOR: ' + n.nom);
+          if (n.t === 'fetch') n.vars.forEach(v => { if (!declarada(scope, v.v)) throw E(1327, '42000', 'Undeclared variable: ' + v.v); });
+          break;
+        }
         case 'selinto': rang(n.r); n.vars.forEach(v => { if (v.k === 'w' && !declarada(scope, v.v)) throw E(1327, '42000', 'Undeclared variable: ' + v.v); }); break;
         default: if (n.r) rang(n.r);
       }
@@ -701,7 +726,7 @@
     if (++env.passos > 200000) throw E(1235, 'HY000', 'El programa fa massa operacions (laboratori: possible bucle infinit)');
     switch (n.t) {
       case 'bloc': {
-        const sc = new Map(); env.scopes.push(sc);
+        const sc = new Map(); env.scopes.push(sc); let cursorsBloc = null;
         const fr = { handlers: [], actiu: true };
         if (env.frames) env.frames.push(fr);
         try {
@@ -711,13 +736,32 @@
             d.noms.forEach(nom => { sc.set(low(nom), { nom, tc: d.tc, num: NUM.has(d.tc.k), v: null }); if (x.v !== null) assignaVar(env, nom, x); });
           }
           fr.handlers = n.handlers || [];
+          if (n.cursors && n.cursors.length) { const cm = new Map(); n.cursors.forEach(c => cm.set(low(c.nom), { decl: c, obert: false, files: null, pos: 0 })); (env.cursors || (env.cursors = [])).push(cm); cursorsBloc = cm; }
           llistaPas(env, n.cos);
         } catch (e) {
           if (e instanceof SaltExit && e.frame === fr) return;
           if (e instanceof Salt && e.tipus === 'leave' && n.label && low(e.label) === low(n.label)) return;
           throw e;
         }
-        finally { env.scopes.pop(); if (env.frames) env.frames.pop(); }
+        finally { env.scopes.pop(); if (env.frames) env.frames.pop(); if (cursorsBloc) env.cursors.splice(env.cursors.indexOf(cursorsBloc), 1); } // els cursors es tanquen en sortir del bloc
+        return;
+      }
+      case 'open': case 'close': case 'fetch': {
+        let c = null; for (let k = (env.cursors || []).length - 1; k >= 0 && !c; k--) c = env.cursors[k].get(low(n.nom)) || null;
+        if (!c) throw E(1324, '42000', 'Undefined CURSOR: ' + n.nom);
+        if (n.t === 'open') {
+          if (c.obert) throw E(1325, '24000', 'Cursor is already open');
+          const res = sql(env, subst(env, c.decl.r)); // la consulta s'avalua en obrir-lo (amb els valors de les variables d'aquell moment)
+          c.files = res.rows || []; c.nums = (res.cols || []).map((x, k) => !!(res.kinds && res.kinds[k] && NUM.has(res.kinds[k].k))); c.ncols = (res.cols || []).length; c.pos = 0; c.obert = true;
+          return;
+        }
+        if (!c.obert) throw E(1326, '24000', 'Cursor is not open');
+        if (n.t === 'close') { c.obert = false; c.files = null; return; }
+        if (n.vars.length !== c.ncols) throw E(1328, 'HY000', 'Incorrect number of FETCH variables');
+        if (c.pos >= c.files.length) throw E(1329, '02000', 'No data - zero rows fetched, selected, or processed');
+        const f = c.files[c.pos++];
+        n.vars.forEach((t, k) => desa(env, t, { v: f[k], num: c.nums[k] }));
+        env.da = [];
         return;
       }
       case 'set':

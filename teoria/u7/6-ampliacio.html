@@ -701,6 +701,10 @@ DROP TABLE IF EXISTS Resum_Ocupacio, Registre_Tasques;</pre>
 <div class="exp"><p>Un esdeveniment periòdic que crida un procediment permet executar la tasca automàticament i també a mà, i el codi és en un sol lloc. Un trigger no pot modificar la seva pròpia taula (error 1442), un esdeveniment <code>AT</code> només s'executa una vegada i una vista amaga files però no n'esborra cap.</p></div>
 </div>
 
+<div class="box idea"><b>Practica-ho a les Activitats 5 del Tema 7</b>
+<p>A les <a href="../../activitats/u7/ampliacio/">Activitats 5 · Ampliació: cursors i esdeveniments</a> hi ha trenta-cinc pràctiques, de més fàcil a més difícil, sobre tot aquest apartat i una mica més enllà: els paranys dels cursors (l'última fila repetida, el <code>NOT FOUND</code> compartit), cursors niuats, dins de funcions i que comparen cada fila amb l'anterior; quan és millor una sola sentència de conjunt; i esdeveniments que fan feina de veritat, amb els seus errors, permisos i còpies. Totes es fan en un laboratori amb un terminal i un MySQL Workbench connectats a un servidor MySQL simulat amb una mostra de la base de dades <code>cadena</code>. El rellotge d'aquest servidor està aturat: avança amb <code>SELECT SLEEP(n)</code> o amb els botons del rellotge del laboratori, i així pots veure en un moment què farien els teus esdeveniments durant dies o setmanes. Tot passa dins del teu navegador: no es modifica cap base de dades real. El professorat obre les activitats.</p>
+</div>
+
 <h2 id="s6-resum">Resum de l'apartat</h2>
 
 <div class="tw"><table>

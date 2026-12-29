@@ -36,10 +36,25 @@
     root.appendChild(L);
     const NOMS = { terminal: '⌨ Terminal', workbench: '🐬 MySQL Workbench', fitxers: '🗂 Fitxers' };
     L.innerHTML = '<div class="xl-bar" role="tablist" aria-label="Eines del laboratori">' + op.eines.map(e => '<button type="button" role="tab" data-e="' + e + '">' + NOMS[e] + '</button>').join('') +
-      '<span class="xl-esp"></span><button type="button" class="xl-info" aria-expanded="false">ℹ Connexió</button></div>' +
+      '<span class="xl-esp"></span>' + (S._esd ? '<button type="button" class="xl-rel" aria-expanded="false" title="Rellotge del servidor simulat">🕒 <span class="xl-ara"></span></button>' : '') + '<button type="button" class="xl-info" aria-expanded="false">ℹ Connexió</button></div>' +
+      (S._esd ? '<div class="xl-relbox" hidden><p>El rellotge del servidor simulat només avança quan tu ho dius: amb <code>SELECT SLEEP(n);</code> o amb aquests botons. En avançar, el planificador executa, per ordre, els esdeveniments que toquen.</p><div class="xl-relbtn"><button type="button" data-ms="60000">+1 minut</button><button type="button" data-ms="3600000">+1 hora</button><button type="button" data-ms="86400000">+1 dia</button><button type="button" data-ms="604800000">+1 setmana</button><button type="button" data-ms="proper">⏭ Fins al proper esdeveniment</button></div><p class="xl-relmsg" aria-live="polite"></p></div>' : '') +
       '<div class="xl-infobox" hidden><b>Servidor MySQL:</b> <code>' + S.SRV + '</code>, port 3306 (MySQL ' + S.VER + '). <b>El teu ordinador:</b> <code>' + S.CLI + '</code>, usuari <code>alumne</code>.<br><b>Usuaris de MySQL:</b> <code>root</code> (contrasenya <code>root</code>, tots els permisos) · <code>copies</code> (<code>copies</code>, pot fer còpies però no té FILE) · <code>app</code> (<code>app</code>, només SELECT).<br>El fitxer <code>~/.my.cnf</code> ja indica el servidor: no cal posar <code>-h</code>. <code>secure_file_priv</code> = <code>' + esc(st.server.secure === null ? 'NULL' : st.server.secure) + '</code>' + (S.imp ? ' · <code>local_infile</code> del servidor: <code class="xl-li">' + (st.server.localInfile ? 'ON' : 'OFF') + '</code>' : '') + '.<br><small>Tot passa dins del teu navegador: no es modifica cap base de dades real i cada alumne té el seu propi servidor simulat.</small></div>' +
       '<div class="xl-panes"></div>';
     const panes = L.querySelector('.xl-panes');
+    if (S._esd) {
+      const etq = L.querySelector('.xl-ara'), box = L.querySelector('.xl-relbox'), msg = L.querySelector('.xl-relmsg');
+      const pinta = () => { etq.textContent = S._esd.ara(st); const p = S._esd.properEsdeveniment(st); const b = box.querySelector('[data-ms="proper"]'); b.disabled = p === null; b.title = p === null ? (S._esd.actiu(st) ? 'No hi ha cap esdeveniment programat' : 'El planificador està aturat (event_scheduler = OFF)') : 'Proper: ' + S._esd.fmt(p); };
+      pinta();
+      const iv = setInterval(() => { if (!document.body.contains(L)) { clearInterval(iv); return; } pinta(); }, 800);
+      L.querySelector('.xl-rel').onclick = e => { box.hidden = !box.hidden; e.currentTarget.setAttribute('aria-expanded', String(!box.hidden)); pinta(); };
+      box.querySelectorAll('[data-ms]').forEach(b => b.onclick = () => {
+        const abans = S._esd.ara(st);
+        const n = b.dataset.ms === 'proper' ? (S._esd.properEsdeveniment(st) === null ? 0 : S._esd.fins(st, S._esd.properEsdeveniment(st))) : S._esd.avanca(st, +b.dataset.ms);
+        msg.textContent = 'Rellotge: de ' + abans + ' a ' + S._esd.ara(st) + '. ' + (n === 1 ? 'S\'ha executat 1 esdeveniment.' : n ? 'S\'han fet ' + n + ' execucions d\'esdeveniments.' : 'No s\'ha executat cap esdeveniment.');
+        S._.registra(st, { tipus: 'rellotge', de: abans, a: S._esd.ara(st), execucions: n, on: 'lab' });
+        pinta(); if (wb.refresca) wb.refresca(); avisa();
+      });
+    }
     L.querySelector('.xl-info').onclick = e => { const b = L.querySelector('.xl-infobox'); b.hidden = !b.hidden; e.target.setAttribute('aria-expanded', String(!b.hidden)); };
     const P = {};
     op.eines.forEach(e => { P[e] = el('<div class="xl-pane" role="tabpanel" data-e="' + e + '" hidden></div>'); panes.appendChild(P[e]); });
@@ -110,7 +125,9 @@
       const pintaTree = () => {
         tree.innerHTML = dbs().map(d => '<li><details' + (d === 'cadena' ? ' open' : '') + '><summary>🛢 ' + esc(d) + '</summary><ul>' + Object.keys(st.dbs[d].taules).filter(t => !/^__/.test(t)).sort().map(t => '<li><button type="button" class="wb-t" data-db="' + esc(d) + '" data-t="' + esc(t) + '" title="Clic: menú de la taula">▦ ' + esc(t) + '</button></li>').join('') +
           Object.values(st.dbs[d].vistes || {}).map(v => v.nom).sort().map(v => '<li><button type="button" class="wb-v" data-db="' + esc(d) + '" data-t="' + esc(v) + '" title="Vista. Clic: consulta-la">◫ ' + esc(v) + '</button></li>').join('') +
+          (st.dbs[d].esdeveniments || []).map(e => e.nom).sort().map(e => '<li><button type="button" class="wb-ev" data-db="' + esc(d) + '" data-t="' + esc(e) + '" title="Esdeveniment. Clic: prepara un SHOW CREATE EVENT a l\'editor">⏰ ' + esc(e) + '</button></li>').join('') +
           (st.dbs[d].rutines || []).slice().sort((x, y) => (x.tipus === 'FUNCTION') - (y.tipus === 'FUNCTION') || (x.nom < y.nom ? -1 : 1)).map(r => r.tipus === 'FUNCTION' ? '<li><button type="button" class="wb-p" data-db="' + esc(d) + '" data-t="' + esc(r.nom) + '" data-f="1" title="Funció. Clic: prepara un SELECT a l\'editor">ƒ ' + esc(r.nom) + '</button></li>' : '<li><button type="button" class="wb-p" data-db="' + esc(d) + '" data-t="' + esc(r.nom) + '" title="Procediment. Clic: prepara un CALL a l\'editor">⚙ ' + esc(r.nom) + '</button></li>').join('') + '</ul></details></li>').join('');
+        tree.querySelectorAll('.wb-ev').forEach(b => b.onclick = () => { if (!op.wb.includes('sql')) return; obre('sql'); const ta = pane.querySelector('textarea'); ta.value = 'SHOW CREATE EVENT ' + b.dataset.db + '.' + b.dataset.t + ';'; sqlText = ta.value; ta.focus(); });
         tree.querySelectorAll('.wb-p').forEach(b => b.onclick = () => { if (!op.wb.includes('sql')) return; obre('sql'); const fn = !!b.dataset.f; const R = (st.dbs[b.dataset.db].rutines || []).find(x => x.nom === b.dataset.t && (x.tipus === 'FUNCTION') === fn); const ta = pane.querySelector('textarea'); ta.value = fn ? 'SELECT ' + b.dataset.db + '.' + b.dataset.t + '(' + (R ? R.params.map(p => p.nom).join(', ') : '') + ');' : 'CALL ' + b.dataset.db + '.' + b.dataset.t + '(' + (R ? R.params.map(p => p.mode === 'IN' ? p.nom : '@' + p.nom).join(', ') : '') + ');'; sqlText = ta.value; ta.focus(); });
         tree.querySelectorAll('.wb-t').forEach(b => b.onclick = ev => menuTaula(b, ev));
         tree.querySelectorAll('.wb-v').forEach(b => b.onclick = () => { if (op.wb.includes('sql')) { obre('sql'); pane.querySelector('textarea').value = 'SELECT * FROM ' + b.dataset.db + '.' + b.dataset.t + ';'; executaSql(); } });

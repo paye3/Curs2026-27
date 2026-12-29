@@ -9,7 +9,8 @@
  *   Tema 7: Activitats 2 (50 activitats de triggers) .......... ~3.160 XP
  *   Tema 7: Activitats 3 (50 activitats de procediments) ...... ~3.780 XP
  *   Tema 7: Activitats 4 (50 activitats de funcions) .......... ~3.920 XP
- *   Insígnies del mòdul (19) ................................. 5.550 XP
+ *   Tema 7: Activitats 5 (35 de cursors i esdeveniments) ...... ~3.420 XP
+ *   Insígnies del mòdul (21) ................................. 6.050 XP
  *   Resta dels temes 7 i 8 (previstos) ....................... ~9.000 XP cadascun
  * L'últim rang (41.000 XP) només s'assoleix amb gairebé tot el mòdul fet.
  *
@@ -26,11 +27,11 @@
     [26000, 'Llegenda de l\'hoteleria'], [29000, 'Ambaixador/a del turisme'], [32000, 'Fundador/a d\'un imperi hoteler'],
     [35000, 'Icona mundial de l\'hostaleria'], [38000, 'Mite de l\'hostaleria'], [41000, 'Immortal de l\'hostaleria']
   ];
-  const NOMS = { 'hotel-sql': 'Hotel SQL', 'u6-normalitzar': 'Tema 6 · Activitats 1', 'u6-dependencies': 'Tema 6 · Activitats 2', 'u6-formes-normals': 'Tema 6 · Activitats 3', 'u6-pas-a-pas': 'Tema 6 · Activitats 4', 'u6-exportacio': 'Tema 6 · Activitats 5', 'u6-importacio': 'Tema 6 · Activitats 6', 'u7-vistes': 'Tema 7 · Activitats 1', 'u7-triggers': 'Tema 7 · Activitats 2', 'u7-procediments': 'Tema 7 · Activitats 3', 'u7-funcions': 'Tema 7 · Activitats 4', modul: 'Insígnies del mòdul' };
+  const NOMS = { 'hotel-sql': 'Hotel SQL', 'u6-normalitzar': 'Tema 6 · Activitats 1', 'u6-dependencies': 'Tema 6 · Activitats 2', 'u6-formes-normals': 'Tema 6 · Activitats 3', 'u6-pas-a-pas': 'Tema 6 · Activitats 4', 'u6-exportacio': 'Tema 6 · Activitats 5', 'u6-importacio': 'Tema 6 · Activitats 6', 'u7-vistes': 'Tema 7 · Activitats 1', 'u7-triggers': 'Tema 7 · Activitats 2', 'u7-procediments': 'Tema 7 · Activitats 3', 'u7-funcions': 'Tema 7 · Activitats 4', 'u7-ampliacio': 'Tema 7 · Activitats 5', modul: 'Insígnies del mòdul' };
   // nombre d'exercicis o activitats de cada sèrie (per saber si està completa)
-  const SERIES = { 'hotel-sql': 349, 'u6-normalitzar': 10, 'u6-dependencies': 13, 'u6-formes-normals': 20, 'u6-pas-a-pas': 20, 'u6-exportacio': 15, 'u6-importacio': 20, 'u7-vistes': 10, 'u7-triggers': 50, 'u7-procediments': 50, 'u7-funcions': 50 };
+  const SERIES = { 'hotel-sql': 349, 'u6-normalitzar': 10, 'u6-dependencies': 13, 'u6-formes-normals': 20, 'u6-pas-a-pas': 20, 'u6-exportacio': 15, 'u6-importacio': 20, 'u7-vistes': 10, 'u7-triggers': 50, 'u7-procediments': 50, 'u7-funcions': 50, 'u7-ampliacio': 35 };
   const U6 = ['u6-normalitzar', 'u6-dependencies', 'u6-formes-normals', 'u6-pas-a-pas', 'u6-exportacio', 'u6-importacio'];
-  const U7 = ['u7-vistes', 'u7-triggers', 'u7-procediments', 'u7-funcions'];
+  const U7 = ['u7-vistes', 'u7-triggers', 'u7-procediments', 'u7-funcions', 'u7-ampliacio'];
   const ACTS = Object.keys(SERIES).filter(k => k !== 'hotel-sql');   // totes les sèries d'activitats
   const fets = (d, id) => { const x = d && d[id]; return x ? +(id === 'hotel-sql' ? x.resolts : x.fets) || 0 : 0; };
   const complet = (d, id) => fets(d, id) >= SERIES[id];
@@ -51,6 +52,8 @@
     { id: 'sense-esquerdes', ab: '🧱', nom: 'Sense esquerdes', desc: '35 activitats de procediments sense cap errada', xp: 250, p: d => [Math.min(+(d && d['u7-procediments'] && d['u7-procediments'].perfectes) || 0, 35), 35] },
     { id: 'una-regla', ab: '📍', nom: 'Una regla, un lloc', desc: 'Completa les Activitats 4 del Tema 7 (funcions emmagatzemades)', xp: 400, p: d => [Math.min(fets(d, 'u7-funcions'), 50), 50] },
     { id: 'calcul-exacte', ab: '🧮', nom: 'Càlcul exacte', desc: '35 activitats de funcions sense cap errada', xp: 250, p: d => [Math.min(+(d && d['u7-funcions'] && d['u7-funcions'].perfectes) || 0, 35), 35] },
+    { id: 'rellotger', ab: '⏰', nom: 'Rellotger/a', desc: 'Completa les Activitats 5 del Tema 7 (cursors i esdeveniments)', xp: 300, p: d => [Math.min(fets(d, 'u7-ampliacio'), 35), 35] },
+    { id: 'fila-a-fila', ab: '👉', nom: 'Cap fila perduda', desc: '25 activitats de cursors i esdeveniments sense cap errada', xp: 200, p: d => [Math.min(+(d && d['u7-ampliacio'] && d['u7-ampliacio'].perfectes) || 0, 25), 25] },
     { id: 'sense-xuleta', ab: '🙈', nom: 'Sense xuleta', desc: 'Completa 3 sèries d\'activitats sense mirar cap solució', xp: 300, p: d => [ACTS.filter(k => complet(d, k) && !(+(d[k] && d[k].solucions) || 0)).length, 3] },
     { id: 'perfeccionista', ab: '💎', nom: 'Perfeccionista', desc: '50 activitats sense cap errada, sumant totes les sèries', xp: 300, p: d => [Math.min(sumaActs(d, 'perfectes'), 50), 50] },
     { id: 'centenari', ab: '💯', nom: 'Centenari/ària', desc: '100 activitats completades, sumant totes les sèries', xp: 300, p: d => [Math.min(sumaActs(d, 'fets'), 100), 100] },

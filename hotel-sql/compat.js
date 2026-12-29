@@ -205,11 +205,10 @@
     s = s.replace(new RegExp('\\b(TIMESTAMPDIFF|TIMESTAMPADD)\\s*\\(\\s*(' + UNITS + ')\\s*,', 'gi'), (m, f, u) => f + "('" + u.toUpperCase() + "',");
     s = s.replace(new RegExp('\\bEXTRACT\\s*\\(\\s*(' + UNITS + ')\\s+FROM\\b', 'gi'), (m, u) => "EXTRACT('" + u.toUpperCase() + "',");
     // expr +/- INTERVAL n UNITAT  ->  DATE_ADD(expr, +/-n, 'UNITAT')
-    const operand = "((?:\\b\\w+\\s*\\([^()]*\\))|\\u0001\\d+\\u0002|[\\w.`]+)";
-    s = s.replace(new RegExp(operand + '\\s*([+-])\\s*INTERVAL\\s+(-?\\d+(?:\\.\\d+)?|\\([^()]*\\)|[\\w.`]+)\\s+(' + UNITS + ')\\b', 'gi'),
-      (m, a, sign, n, u) => 'DATE_ADD(' + a + ', ' + (sign === '-' ? '-' : '') + '(' + n + "), '" + u.toUpperCase() + "')");
+    s = rewriteInterval(s);   // també encadenats (x + INTERVAL 1 DAY + INTERVAL 3 HOUR) i amb operands niuats
     s = s.replace(new RegExp('\\bINTERVAL\\s+(-?\\d+(?:\\.\\d+)?|\\([^()]*\\)|[\\w.`]+)\\s+(' + UNITS + ')\\b', 'gi'), (m, n, u) => n + ", '" + u.toUpperCase() + "'");
     s = s.replace(/\b(ADDDATE)\s*\(/gi, 'DATE_ADD(').replace(/\b(SUBDATE)\s*\(/gi, 'DATE_SUB(');
+    s = rewriteGroupConcat(s);
     s = s.replace(/\bSEPARATOR\s+(\u0001\d+\u0002)/gi, ', $1');
     s = s.replace(/(\S+)\s+DIV\s+(\S+)/gi, 'CAST($1 / $2 AS INTEGER)');
     s = rewriteAllAny(s);
@@ -220,6 +219,79 @@
 
   // x OP ALL (SELECT e ...)  ->  NOT EXISTS (SELECT 1 FROM (SELECT e AS _v ...) _q WHERE NOT (x OP _q._v))
   // x OP ANY|SOME (SELECT e ...)  ->  EXISTS (SELECT 1 FROM (SELECT e AS _v ...) _q WHERE x OP _q._v)
+  // expr +/- INTERVAL n UNITAT  ->  DATE_ADD(expr, +/-n, 'UNITAT'); l'operand pot ser una crida amb parèntesis niuats
+  function openParen(s, close) {
+    let d = 0;
+    for (let i = close; i >= 0; i--) { if (s[i] === ')') d++; else if (s[i] === '(') { d--; if (d === 0) return i; } }
+    return -1;
+  }
+  function rewriteInterval(s) {
+    const re = /([+-])\s*INTERVAL\s+/gi, U = new RegExp('^\\s+(' + UNITS + ')\\b', 'i');
+    for (let guard = 0; guard < 100; guard++) {
+      re.lastIndex = 0; let m, canvi = false;
+      while ((m = re.exec(s))) {
+        let k = m.index + m[0].length, n;
+        if (s[k] === '(') { const e = matchParen(s, k); if (e < 0) continue; n = s.slice(k, e + 1); k = e + 1; }
+        else { const mm = /^(-?\d+(?:\.\d+)?|\u0001\d+\u0002|[\w.`]+)/.exec(s.slice(k)); if (!mm) continue; n = mm[1]; k += mm[1].length; }
+        const mu = U.exec(s.slice(k)); if (!mu) continue;
+        const fi = k + mu[0].length;
+        let j = m.index - 1; while (j >= 0 && /\s/.test(s[j])) j--;
+        if (j < 0) continue;
+        let ini;
+        if (s[j] === ')') { const o = openParen(s, j); if (o < 0) continue; let t = o - 1; while (t >= 0 && /\w/.test(s[t])) t--; ini = t + 1; }
+        else if (s[j] === '\u0002') { ini = s.lastIndexOf('\u0001', j); if (ini < 0) continue; }
+        else { let t = j; while (t >= 0 && /[\w.`]/.test(s[t])) t--; ini = t + 1; if (ini > j) continue; }
+        const a = s.slice(ini, j + 1);
+        s = s.slice(0, ini) + 'DATE_ADD(' + a + ', ' + (m[1] === '-' ? '-' : '') + '(' + n + ')' + ", '" + mu[1].toUpperCase() + "')" + s.slice(fi);
+        canvi = true; break;
+      }
+      if (!canvi) break;
+    }
+    return s;
+  }
+  // GROUP_CONCAT(expr ORDER BY … SEPARATOR 's')  ->  GROUP_CONCAT(expr, 's' ORDER BY …)   (SQLite >= 3.44)
+  function rewriteGroupConcat(s) {
+    const re = /\bGROUP_CONCAT\s*\(/gi; let m, out = '', last = 0;
+    while ((m = re.exec(s))) {
+      const o = m.index + m[0].length - 1, e = matchParen(s, o); if (e < 0) break;
+      let cos = s.slice(o + 1, e);
+      let d = 0, ob = -1, sp = -1;
+      for (let i = 0; i < cos.length; i++) {
+        const c = cos[i]; if (c === '(') d++; else if (c === ')') d--;
+        else if (d === 0 && /\W/.test(cos[i - 1] || ' ')) {
+          if (ob < 0 && /^ORDER\s+BY\b/i.test(cos.slice(i))) ob = i;
+          if (sp < 0 && /^SEPARATOR\s+\u0001\d+\u0002/i.test(cos.slice(i))) sp = i;
+        }
+      }
+      if (ob < 0) continue;
+      let sepTxt = '';
+      if (sp > ob) { const mm = /^SEPARATOR\s+(\u0001\d+\u0002)/i.exec(cos.slice(sp)); sepTxt = mm[1]; cos = cos.slice(0, sp) + cos.slice(sp + mm[0].length); }
+      const expr = cos.slice(0, ob).trim(), ord = cos.slice(ob).trim();
+      if (/^DISTINCT\b/i.test(expr) && sepTxt) continue;   // SQLite no admet DISTINCT amb separador
+      out += s.slice(last, o + 1) + expr + (sepTxt ? ', ' + sepTxt : '') + ' ' + ord + ')';
+      last = e + 1; re.lastIndex = e + 1;
+    }
+    return out + s.slice(last);
+  }
+  // per als noms de columna: DATE_ADD(x, (n), 'U') -> x + INTERVAL n U (només els que ha fet rewriteInterval)
+  function undoInterval(c) {
+    for (let guard = 0; guard < 50; guard++) {
+      let fet = false, i = -1;
+      while ((i = c.indexOf('DATE_ADD(', i + 1)) >= 0) {
+        const o = i + 8, e = matchParen(c, o); if (e < 0) break;
+        let d = 0, coma = -1;
+        for (let k = o + 1; k < e; k++) { const ch = c[k]; if (ch === '(') d++; else if (ch === ')') d--; else if (ch === ',' && !d) { coma = k; break; } }
+        if (coma < 0) continue;
+        const resta = c.slice(coma + 1, e), m = /^\s(-?)\(([\s\S]*)\), '(\w+)'$/.exec(resta);
+        if (!m || matchParen(resta, resta.indexOf('(')) !== resta.length - (m[3].length + 5)) continue;
+        if (c.slice(o + 1, coma).includes('DATE_ADD(')) continue;   // primer els interiors
+        c = c.slice(0, i) + c.slice(o + 1, coma) + (m[1] ? ' - ' : ' + ') + 'INTERVAL ' + m[2] + ' ' + m[3] + c.slice(e + 1);
+        fet = true; break;
+      }
+      if (!fet) break;
+    }
+    return c;
+  }
   function matchParen(s, open) {
     let d = 0;
     for (let i = open; i < s.length; i++) { if (s[i] === '(') d++; else if (s[i] === ')') { d--; if (d === 0) return i; } }
@@ -322,6 +394,6 @@
     return { ok: true };
   }
 
-  const api = { install, rewrite, compare, TODAY, splitCode };
+  const api = { install, rewrite, compare, TODAY, splitCode, undoInterval };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.MySQLCompat = api;
 })(typeof window !== 'undefined' ? window : globalThis);

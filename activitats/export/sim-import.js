@@ -697,7 +697,7 @@
     T.cols.forEach((c, i) => {
       if (vals[i] !== undefined) return;
       if (c.ai) { vals[i] = null; return; }
-      if (c.teDef) { vals[i] = c.def === null ? null : c.def === 'CURRENT_TIMESTAMP' ? S.avuiISO() + ' 12:00:00' : converteix(c, c.def, fila, 'W').v; return; }
+      if (c.teDef) { vals[i] = c.def === null ? null : c.def === 'CURRENT_TIMESTAMP' ? (S.araServidor ? S.araServidor() : S.avuiISO() + ' 12:00:00') : converteix(c, c.def, fila, 'W').v; return; }
       if (!c.nn) { vals[i] = null; return; }
       if (opts.load && opts.falten && opts.falten.has(c.c.toLowerCase())) { av.push([mode === 'E' ? 'Error' : 'Warning', 1263, 'Column set to default value; NULL supplied to NOT NULL column \'' + c.c + '\' at row ' + fila]); vals[i] = implicit(c); return; }
       if (opts.load) { vals[i] = implicit(c); return; }
@@ -1125,9 +1125,12 @@
     return o;
   }
   function refsTaules(st, ctx, refs) { // alias -> {db,t}
-    const h = amagaLiterals(refs).replace(/\bON\b[\s\S]*?(?=\b(?:JOIN|LEFT|RIGHT|INNER|CROSS|STRAIGHT_JOIN)\b|,|$)/gi, ' ');
+    // les taules derivades (JOIN (SELECT …) t) no són taules a modificar: es tapen abans de cercar noms
+    let h0 = amagaLiterals(refs), hp = '', dp = 0;
+    for (const ch of h0) { if (ch === '(') { if (!dp++) hp += ' __DERIVADA__ '; } else if (ch === ')') dp--; else if (!dp) hp += ch; }
+    const h = hp.replace(/\bON\b[\s\S]*?(?=\b(?:JOIN|LEFT|RIGHT|INNER|CROSS|STRAIGHT_JOIN)\b|,|$)/gi, ' ');
     const out = []; const re = /(?:^|,|\bJOIN\b)\s*((?:`?\w+`?\.)?`?\w+`?)(?:\s+(?:AS\s+)?(?!(?:JOIN|LEFT|RIGHT|INNER|CROSS|ON|USING|WHERE|SET|STRAIGHT_JOIN)\b)`?(\w+)`?)?/gi; let m;
-    while ((m = re.exec(h))) { const x = taulaDe(st, ctx, m[1]); out.push(Object.assign({ alias: (m[2] || x.t) }, x)); }
+    while ((m = re.exec(h))) { if (m[1] === '__DERIVADA__') continue; const x = taulaDe(st, ctx, m[1]); out.push(Object.assign({ alias: (m[2] || x.t) }, x)); }
     return out;
   }
   function safeUpd(ctx, T, o, tipus) {
