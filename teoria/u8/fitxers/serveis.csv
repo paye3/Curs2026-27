@@ -1,0 +1,41 @@
+codi_servei,nom,preu,tipus,categoria,actiu
+1,Wi-Fi d'alta velocitat,0.00,inclòs,Connectivitat,1
+2,Esmorzar bufet,16.00,opcional,Restauració,1
+3,Mitja pensió,38.00,opcional,Restauració,1
+4,Pensió completa,58.00,opcional,Restauració,1
+5,Tot inclòs,85.00,premium,Restauració,1
+6,Servei d'habitacions,5.00,opcional,Restauració,1
+7,Aparcament,18.00,opcional,Transport,1
+8,Carregador de vehicle elèctric,12.00,opcional,Transport,1
+9,Trasllat a l'aeroport,35.00,opcional,Transport,1
+10,Trasllat privat VIP,95.00,premium,Transport,1
+11,Lloguer de bicicletes,15.00,opcional,Esport,1
+12,Circuit spa,30.00,opcional,Benestar,1
+13,Massatge relaxant 50 min,75.00,premium,Benestar,1
+14,Tractament facial,85.00,premium,Benestar,1
+15,Accés al gimnàs,0.00,inclòs,Esport,1
+16,Entrenador personal,50.00,premium,Esport,1
+17,Piscina exterior,0.00,inclòs,Oci,1
+18,Llit balinès a la piscina,45.00,premium,Oci,1
+19,Bugaderia,14.00,opcional,Habitació,1
+20,Planxat exprés,9.00,opcional,Habitació,1
+21,Late check-out,30.00,opcional,Recepció,1
+22,Early check-in,25.00,opcional,Recepció,1
+23,Bressol,0.00,inclòs,Habitació,1
+24,Suplement mascota,20.00,opcional,Habitació,1
+25,Consigna d'equipatge,0.00,inclòs,Recepció,1
+26,Servei de despertador,0.00,inclòs,Recepció,1
+27,Recepció 24 hores,0.00,inclòs,Recepció,1
+28,Premsa diària,0.00,inclòs,Habitació,1
+29,Servei de cangur,15.00,opcional,Família,1
+30,Club infantil,0.00,inclòs,Família,1
+31,Business center,0.00,inclòs,Negocis,1
+32,Ampolla de cava de benvinguda,35.00,premium,Habitació,1
+33,Pack romàntic,95.00,premium,Habitació,1
+34,Servei de majordom,150.00,premium,Habitació,1
+35,Lloguer de patinet elèctric,20.00,opcional,Transport,1
+36,Guarda-esquís,6.00,opcional,Esport,1
+37,Forfet d'esquí,62.00,opcional,Esport,1
+38,Lloguer de tovalloles de platja,5.00,opcional,Oci,1
+39,Dutxa i vestidor post check-out,15.00,opcional,Recepció,1
+40,Pàrquing de bicicletes,0.00,inclòs,Transport,1

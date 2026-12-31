@@ -1,0 +1,714 @@
+<!DOCTYPE html>
+<html lang="ca">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>5. Preparar l'entorn · Tema 8 · Bases de dades</title>
+<meta name="robots" content="noindex">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<script>document.write('<link rel="stylesheet" href="../teoria.css?v=' + Date.now() + '">')</script>
+</head>
+<body data-apartat="u8" data-sub="teoria" data-element="entorn" data-msh-db="test">
+<header class="top"><div class="in">
+  <div class="crumbs"><a href="../../">← Curs</a><span>Tema 8 · Bases de dades no relacionals</span><span>Part II · Apartat 5 de 13</span></div>
+  <h1>5. Preparar l'entorn</h1>
+  <p class="lead">Ara toca tenir MongoDB funcionant. En aquest apartat l'instal·larem de dues maneres a la màquina Kali Linux: directament amb el gestor de paquetes i dins d'un contenidor Docker. Després coneixerem les dues eines amb què hi treballarem, Compass (gràfica) i <code>mongosh</code> (línia d'ordres), crearem usuaris amb permisos i hi carregarem les dades de <code>CadenaHotelera</code> que hem fet servir a l'apartat anterior.</p>
+</div></header>
+
+<div class="wrap">
+<nav class="toc" id="toc" aria-label="Índex de l'apartat"></nav>
+<article>
+
+<section class="obj">
+  <h2>Objectius de l'apartat</h2>
+  <ul>
+    <li>Instal·lar i posar en marxa MongoDB a Kali Linux amb <code>apt</code> i amb Docker, i saber triar entre les dues opcions.</li>
+    <li>Conèixer les peces d'una instal·lació: el servidor <code>mongod</code>, el client <code>mongosh</code>, Compass i les eines de dades.</li>
+    <li>Explorar bases de dades i col·leccions amb Compass i amb les primeres ordres de <code>mongosh</code>.</li>
+    <li>Activar l'autenticació, crear usuaris amb rols i escriure cadenes de connexió.</li>
+    <li>Importar i exportar dades en JSON i CSV amb <code>mongoimport</code> i <code>mongoexport</code>.</li>
+  </ul>
+</section>
+
+<h2 id="s5-1">5.1 Instal·lació</h2>
+
+<h3>Les peces</h3>
+
+<p>Igual que amb MySQL, una instal·lació de MongoDB té un <strong>servidor</strong>, que guarda les dades i atén les peticions, i uns <strong>clients</strong>, que s'hi connecten per enviar-li ordres. Aquestes són les peces que farem servir:</p>
+
+<div class="tw"><table>
+<thead><tr><th>Peça</th><th>Què és</th><th>Equivalent a MySQL</th></tr></thead>
+<tbody>
+<tr><td><code>mongod</code></td><td>El servidor. Escolta, per defecte, al port <strong>27017</strong>.</td><td><code>mysqld</code> (port 3306)</td></tr>
+<tr><td><code>mongosh</code></td><td>L'intèrpret d'ordres (<em>MongoDB Shell</em>). És un intèrpret de JavaScript connectat al servidor.</td><td>El client <code>mysql</code></td></tr>
+<tr><td>MongoDB Compass</td><td>L'aplicació gràfica oficial per explorar i consultar les dades.</td><td>MySQL Workbench</td></tr>
+<tr><td>Database Tools</td><td><code>mongoimport</code>, <code>mongoexport</code>, <code>mongodump</code>, <code>mongorestore</code>…</td><td><code>mysqlimport</code>, <code>mysqldump</code></td></tr>
+</tbody>
+</table></div>
+
+<p>Farem servir la versió <strong>MongoDB 9.0 Community Edition</strong>, que és gratuïta. Tots els exemples d'aquest tema s'han executat amb MongoDB 9.0 i <code>mongosh</code> 2.14.</p>
+
+<p>Hi ha dues maneres de tenir el servidor a la màquina Kali: instal·lar-lo directament al sistema o executar-lo dins d'un contenidor Docker. Convé que en coneguis totes dues, perquè a la feina trobaràs les dues situacions. Abans d'instal·lar, compara-les:</p>
+
+<div class="tw"><table>
+<thead><tr><th></th><th>Instal·lació amb <code>apt</code></th><th>Contenidor Docker</th></tr></thead>
+<tbody>
+<tr><td>On s'executa</td><td>Com un servei més del sistema (<code>systemd</code>)</td><td>Dins d'un contenidor aïllat</td></tr>
+<tr><td>Configuració</td><td>Fitxer <code>/etc/mongod.conf</code></td><td>Opcions de <code>docker run</code> o un <code>compose.yaml</code></td></tr>
+<tr><td>On són les dades</td><td><code>/var/lib/mongodb</code></td><td>En un volum de Docker</td></tr>
+<tr><td>Canviar de versió</td><td>Cal desinstal·lar i tornar a instal·lar</td><td>Canviar l'etiqueta de la imatge (<code>mongo:9.0</code>)</td></tr>
+<tr><td>Diverses versions alhora</td><td>Complicat</td><td>Fàcil: un contenidor per versió, en ports diferents</td></tr>
+<tr><td>Esborrar-ho tot</td><td><code>apt purge</code> i esborrar directoris</td><td><code>docker rm</code> i <code>docker volume rm</code></td></tr>
+<tr><td>Ideal per a…</td><td>Entendre com funciona un servidor; servidors de producció tradicionals</td><td>Desenvolupament, proves i entorns que s'han de reproduir igual a tot arreu</td></tr>
+</tbody>
+</table></div>
+
+<div class="box compte"><b>Si fas servir les dues opcions, no les engeguis alhora</b>
+<p>Les dues escolten al port 27017. Si el servei <code>mongod</code> ja és en marxa, el contenidor no podrà publicar el port (o a l'inrevés). Atura el que no facis servir (<code>sudo systemctl stop mongod</code> o <code>docker stop mongo</code>), o publica el contenidor en un altre port, per exemple <code>-p 27018:27017</code>.</p>
+</div>
+
+<h3>Opció A: instal·lació a Kali Linux amb <code>apt</code></h3>
+
+<p>MongoDB no està als repositoris de Kali (ni als de Debian): el paquet s'instal·la des del <strong>repositori oficial de MongoDB</strong>. Kali no és una distribució suportada oficialment, però està basada en Debian, i el repositori de <strong>Debian 13 «Trixie»</strong>, que és el que MongoDB 9.0 admet per a Debian, hi funciona. El procés té quatre passos: afegir la clau de signatura, afegir el repositori, instal·lar i engegar.</p>
+
+<ol class="passos">
+<li><p><strong>Instal·la les eines necessàries i la clau GPG.</strong> La clau permet a <code>apt</code> comprovar que els paquets són realment de MongoDB:</p>
+<pre class="sh" data-t="Terminal">sudo apt-get update
+sudo apt-get install -y gnupg curl
+curl -fsSL https://pgp.mongodb.com/server-9.asc | \
+  sudo gpg -o /usr/share/keyrings/mongodb-server-9.gpg --dearmor</pre></li>
+<li><p><strong>Afegeix el repositori.</strong> Aquesta línia crea un fitxer a <code>/etc/apt/sources.list.d/</code> que diu a <code>apt</code> on són els paquets i amb quina clau estan signats:</p>
+<pre class="sh" data-t="Terminal">echo "deb [ signed-by=/usr/share/keyrings/mongodb-server-9.gpg ] https://repo.mongodb.org/apt/debian trixie/mongodb-org/9.0 main" | \
+  sudo tee /etc/apt/sources.list.d/mongodb-org-9.0.list</pre></li>
+<li><p><strong>Instal·la el paquet <code>mongodb-org</code>.</strong> És un paquet que n'arrossega uns altres: el servidor, <code>mongosh</code> i les eines de dades:</p>
+<pre class="sh" data-t="Terminal">sudo apt-get update
+sudo apt-get install -y mongodb-org</pre></li>
+<li><p><strong>Engega el servei</strong> i fes que s'engegui sol cada vegada que arrenquis la màquina:</p>
+<pre class="sh" data-t="Terminal">sudo systemctl start mongod
+sudo systemctl enable mongod
+sudo systemctl status mongod</pre>
+<p>Si tot ha anat bé, <code>status</code> mostrarà <code>Active: active (running)</code>. Surt de la pantalla amb la tecla <kbd>q</kbd>.</p></li>
+</ol>
+
+<p>Per comprovar que el servidor respon, connecta-t'hi amb <code>mongosh</code>. Sense paràmetres, es connecta a <code>localhost</code>, al port 27017:</p>
+
+<pre class="sh" data-t="Terminal">mongosh</pre>
+<pre class="out">Current Mongosh Log ID:	6b3625aeb410b0bf22022975
+Connecting to:		mongodb://127.0.0.1:27017/?directConnection=true&amp;serverSelectionTimeoutMS=2000&amp;appName=mongosh+2.14.4
+Using MongoDB:		9.0.8
+Using Mongosh:		2.14.4
+
+For mongosh info see: https://www.mongodb.com/docs/mongodb-shell/
+
+------
+   The server generated these startup warnings when booting
+   2026-12-31T10:51:06.725+01:00: Access control is not enabled for the database. Read and write access to data and configuration is unrestricted
+   …
+------
+
+test&gt;</pre>
+
+<p>L'indicador <code>test&gt;</code> vol dir que ja ets dins, connectat a la base de dades <code>test</code>. Fixa't en l'avís que destaca el servidor: <em>Access control is not enabled</em>. Vol dir que qualsevol que es connecti pot fer-ho tot. Ho arreglarem a l'apartat 5.4. Per sortir, escriu <code>exit</code> o prem <kbd>Ctrl</kbd>+<kbd>D</kbd>.</p>
+
+<h4>On és cada cosa</h4>
+
+<div class="tw"><table>
+<thead><tr><th>Element</th><th>Ubicació</th></tr></thead>
+<tbody>
+<tr><td>Fitxer de configuració</td><td><code>/etc/mongod.conf</code></td></tr>
+<tr><td>Dades</td><td><code>/var/lib/mongodb</code></td></tr>
+<tr><td>Registre (<em>log</em>)</td><td><code>/var/log/mongodb/mongod.log</code></td></tr>
+<tr><td>Servei</td><td><code>mongod</code> (<code>systemctl start|stop|restart|status mongod</code>)</td></tr>
+</tbody>
+</table></div>
+
+<p>El fitxer de configuració està escrit en YAML, on els espais de l'esquerra indiquen què va dins de què (com la indentació de Python). Aquestes són les parts més importants del fitxer que instal·la el paquet:</p>
+
+<pre data-t="/etc/mongod.conf">storage:
+  dbPath: /var/lib/mongodb
+
+systemLog:
+  destination: file
+  logAppend: true
+  path: /var/log/mongodb/mongod.log
+
+net:
+  port: 27017
+  bindIp: 127.0.0.1
+
+#security:</pre>
+
+<p>La línia <code>bindIp: 127.0.0.1</code> és important: vol dir que el servidor només accepta connexions <strong>des de la mateixa màquina</strong>. És la configuració segura per a un ordinador de pràctiques. Si algun dia cal accedir-hi des d'una altra màquina, abans d'obrir-lo s'ha d'activar l'autenticació (apartat 5.4).</p>
+
+<div class="box compte"><b>Si el servei no arrenca</b>
+<p>Mira primer el que diu el sistema i el registre del servidor:</p>
+<pre class="sh">sudo systemctl status mongod
+sudo journalctl -u mongod -n 30
+sudo tail -n 30 /var/log/mongodb/mongod.log</pre>
+<p>Tres causes habituals:</p>
+<ul>
+<li><strong>Error de sintaxi al <code>mongod.conf</code></strong>, normalment per una indentació mal feta o per haver fet servir tabuladors. El YAML només admet espais.</li>
+<li><strong>Permisos</strong>: si has engegat <code>mongod</code> a mà com a <code>root</code>, els fitxers de <code>/var/lib/mongodb</code> poden haver quedat de <code>root</code> i el servei (que s'executa com l'usuari <code>mongodb</code>) no els pot obrir. Es soluciona amb <code>sudo chown -R mongodb:mongodb /var/lib/mongodb /var/log/mongodb</code>.</li>
+<li><strong>Una màquina virtual sense AVX</strong>: MongoDB necessita un processador amb les instruccions AVX. Si la màquina virtual no les passa al sistema convidat, el servei s'atura amb un error <code>ILL</code> (<em>illegal instruction</em>). Cal activar-les a la configuració de la màquina virtual o fer servir Docker en una màquina que les tingui.</li>
+</ul>
+</div>
+
+<h3>Opció B: MongoDB amb Docker</h3>
+
+<p>Docker ja el coneixes: una <strong>imatge</strong> és una plantilla amb un programa i tot el que necessita, i un <strong>contenidor</strong> és una còpia en execució d'aquesta imatge. Hi ha una imatge oficial, <code>mongo</code>, que inclou el servidor, <code>mongosh</code> i les eines de dades. Amb una sola ordre tenim MongoDB funcionant:</p>
+
+<pre class="sh" data-t="Terminal">docker run -d --name mongo \
+  -p 27017:27017 \
+  -v mongo-dades:/data/db \
+  mongo:9.0</pre>
+
+<p>Cada opció té una funció concreta:</p>
+
+<div class="tw"><table>
+<thead><tr><th>Opció</th><th>Què fa</th></tr></thead>
+<tbody>
+<tr><td><code>-d</code></td><td>Executa el contenidor en segon pla (<em>detached</em>).</td></tr>
+<tr><td><code>--name mongo</code></td><td>Li dona un nom, per fer-hi referència a les ordres següents.</td></tr>
+<tr><td><code>-p 27017:27017</code></td><td>Publica el port: el 27017 de Kali (esquerra) porta al 27017 del contenidor (dreta). Sense aquesta opció, Compass no s'hi podria connectar des de fora.</td></tr>
+<tr><td><code>-v mongo-dades:/data/db</code></td><td>Guarda les dades del contenidor (que són a <code>/data/db</code>) en un <strong>volum</strong> de Docker anomenat <code>mongo-dades</code>.</td></tr>
+<tr><td><code>mongo:9.0</code></td><td>La imatge i l'etiqueta: MongoDB 9.0. Sense etiqueta (<code>mongo</code>) agafaria la darrera versió, que pot canviar sense avisar.</td></tr>
+</tbody>
+</table></div>
+
+<div class="box idea"><b>Per què cal el volum</b>
+<p>Un contenidor és d'usar i llençar: si l'esborres amb <code>docker rm</code>, tot el que hi havia a dins desapareix. El volum <code>mongo-dades</code> viu fora del contenidor, i si en crees un de nou amb el mateix <code>-v mongo-dades:/data/db</code>, hi tornaràs a trobar les dades. Sense volum, cada contenidor nou començaria buit.</p>
+</div>
+
+<p>Les ordres de cada dia:</p>
+
+<pre class="sh" data-t="Terminal">docker ps                          # contenidors en marxa
+docker logs mongo                  # registre del servidor
+docker stop mongo                  # aturar-lo
+docker start mongo                 # tornar-lo a engegar (amb les mateixes opcions i dades)
+docker exec -it mongo mongosh      # obrir mongosh dins del contenidor</pre>
+
+<p>La darrera ordre és la més útil: <code>docker exec</code> executa un programa <strong>dins</strong> del contenidor, i <code>-it</code> fa que sigui interactiu. Així no cal instal·lar <code>mongosh</code> a Kali. Si el tens instal·lat (per exemple, perquè també has fet l'opció A), també pots escriure simplement <code>mongosh</code> a Kali: com que el port està publicat, es connectarà al contenidor.</p>
+
+<h4>El mateix amb Docker Compose</h4>
+
+<p>Quan les opcions creixen, és més còmode escriure-les en un fitxer <code>compose.yaml</code>, que a més es pot guardar amb el projecte. Aquest fitxer crea el mateix contenidor i, a més, munta la carpeta <code>./dades</code> de Kali dins del contenidor a <code>/dades</code>, cosa que ens anirà bé per importar fitxers (apartat 5.5):</p>
+
+<pre data-t="compose.yaml">services:
+  mongo:
+    image: mongo:9.0
+    container_name: mongo
+    ports:
+      - "27017:27017"
+    volumes:
+      - mongo-dades:/data/db
+      - ./dades:/dades
+
+volumes:
+  mongo-dades:</pre>
+
+<pre class="sh" data-t="Terminal">docker compose up -d       # crea i engega
+docker compose down        # atura i esborra el contenidor (el volum es conserva)</pre>
+
+<h3>Opció C: MongoDB Atlas</h3>
+
+<p>MongoDB també es pot fer servir sense instal·lar res, al núvol, amb <strong>MongoDB Atlas</strong>, el servei de l'empresa que el desenvolupa. Té un pla gratuït amb un clúster petit, suficient per a proves. Et dones d'alta a la seva web, crees el clúster, un usuari i una llista d'adreces IP des de les quals t'hi pots connectar, i Atlas et dona una cadena de connexió que comença per <code>mongodb+srv://</code> (apartat 5.4). Tot el que farem en aquest tema hi funciona igual. A classe treballarem amb la instal·lació local, però és bo saber que existeix: moltes empreses no administren els seus servidors de MongoDB, sinó que els contracten així.</p>
+
+<div class="test" data-k="i">
+<p class="q">Crees un contenidor amb <code>docker run -d --name mongo -p 27017:27017 mongo:9.0</code>, hi carregues dades i després l'esborres amb <code>docker rm -f mongo</code>. Què passa amb les dades?</p>
+<ol class="op">
+<li>Es conserven a <code>/var/lib/mongodb</code> de la màquina Kali</li>
+<li>Es conserven dins de la imatge <code>mongo:9.0</code> per al proper contenidor</li>
+<li>Es perden, perquè no hi havia cap volum per guardar <code>/data/db</code></li>
+<li>Docker no permet esborrar un contenidor que té dades guardades</li>
+</ol>
+<div class="exp"><p>Sense l'opció <code>-v</code>, les dades són dins del contenidor i desapareixen amb ell. La imatge no canvia mai quan s'executa un contenidor, i <code>/var/lib/mongodb</code> només es fa servir amb la instal·lació amb <code>apt</code>. Per això sempre s'ha de crear el contenidor amb un volum.</p></div>
+</div>
+
+<div class="test" data-k="v">
+<p class="q">El servei <code>mongod</code> instal·lat amb <code>apt</code> té <code>bindIp: 127.0.0.1</code> al fitxer de configuració. Què vol dir?</p>
+<ol class="op">
+<li>Que només accepta connexions que vénen de la mateixa màquina</li>
+<li>Que només s'hi pot connectar l'usuari <code>root</code> de la màquina</li>
+<li>Que el servidor escolta al port 127, en lloc del 27017</li>
+<li>Que accepta connexions de qualsevol adreça de la xarxa local</li>
+</ol>
+<div class="exp"><p><code>127.0.0.1</code> és l'adreça de bucle local (<em>localhost</em>): el servidor només escolta en aquesta adreça, i per tant només hi poden arribar programes de la mateixa màquina. No té res a veure amb els usuaris del sistema ni amb el port, que es configura a <code>net.port</code>.</p></div>
+</div>
+
+<h2 id="s5-2">5.2 MongoDB Compass</h2>
+
+<p><strong>Compass</strong> és l'aplicació gràfica oficial de MongoDB. És l'equivalent de MySQL Workbench: serveix per explorar les dades, provar consultes i veure'n l'estructura sense haver d'escriure ordres. No ve amb el paquet <code>mongodb-org</code>: es baixa de la web de MongoDB (secció <em>Download Compass</em>) com un paquet <code>.deb</code> per a Debian i Ubuntu, i s'instal·la a Kali amb:</p>
+
+<pre class="sh" data-t="Terminal">sudo apt install ./mongodb-compass_*_amd64.deb</pre>
+
+<p>En obrir-lo, demana una <strong>cadena de connexió</strong>. Per a un servidor local sense usuaris, n'hi ha prou amb <code>mongodb://localhost:27017</code>, que és el valor que proposa per defecte. Funciona igual tant si el servidor és el servei instal·lat amb <code>apt</code> com si és el contenidor amb el port publicat.</p>
+
+<h3>Què hi trobaràs</h3>
+
+<div class="tw"><table>
+<thead><tr><th>Zona de Compass</th><th>Per a què serveix</th></tr></thead>
+<tbody>
+<tr><td>Barra lateral</td><td>Llista les bases de dades i, dins de cada una, les col·leccions. Permet crear-ne i esborrar-ne.</td></tr>
+<tr><td>Pestanya <strong>Documents</strong></td><td>Mostra els documents d'una col·lecció en tres vistes: llista, JSON i taula. Permet afegir, editar, clonar i esborrar documents.</td></tr>
+<tr><td>Barra de filtre</td><td>A dalt de la vista de documents. Hi escrius un filtre com <code>{ "adreca.ciutat": "Palma" }</code> i, amb <em>Options</em>, la projecció, l'ordre i el límit. És el <code>find()</code> de l'apartat 6, en gràfic.</td></tr>
+<tr><td>Pestanya <strong>Schema</strong></td><td>Analitza una mostra de documents i et diu quins camps hi ha, de quins tipus i en quin percentatge de documents apareixen. Molt útil en una col·lecció que no coneixes.</td></tr>
+<tr><td>Pestanya <strong>Aggregations</strong></td><td>Construeix agregacions etapa per etapa i en mostra el resultat parcial (apartat 9).</td></tr>
+<tr><td>Pestanya <strong>Indexes</strong> i <strong>Explain Plan</strong></td><td>Crea índexs i mostra com s'executa una consulta (apartat 10).</td></tr>
+<tr><td>Botó <strong>Import / Export</strong></td><td>Importa i exporta JSON i CSV des d'un formulari (apartat 5.5).</td></tr>
+<tr><td>Panell <strong>mongosh</strong></td><td>A la part inferior hi ha un <code>mongosh</code> integrat, connectat al mateix servidor.</td></tr>
+</tbody>
+</table></div>
+
+<p>La pestanya <em>Schema</em> és especialment interessant per entendre l'esquema flexible. Si l'obres a la col·lecció <code>clients</code>, veuràs que camps com <code>nom</code> o <code>email</code> surten al 100 % dels documents, mentre que <code>fidelitat</code> només surt en una part. És la mateixa informació que obtindrem a l'apartat 7.6 amb consultes.</p>
+
+<div class="box nota"><b>Compass o <code>mongosh</code>?</b>
+<p>Compass és ideal per mirar i per aprendre, però en aquest tema escriurem les ordres a <code>mongosh</code>, com fèiem amb SQL al client <code>mysql</code>. Les ordres es poden copiar, guardar en fitxers i repetir, i són exactament les mateixes que escriuràs dins d'un programa a l'apartat 11.</p>
+</div>
+
+<h2 id="s5-3">5.3 <code>mongosh</code>: primeres ordres</h2>
+
+<p><code>mongosh</code> és un intèrpret de <strong>JavaScript</strong> amb una variable especial, <code>db</code>, que representa la base de dades activa. Tot el que hi escrius és JavaScript: pots fer càlculs, crear variables i cridar funcions. A més, té unes quantes ordres pròpies, sense parèntesis, per orientar-se.</p>
+
+<h3>On soc i què hi ha</h3>
+
+<p>L'ordre <code>show dbs</code> llista les bases de dades del servidor, amb l'espai que ocupen al disc:</p>
+
+<pre class="js" data-run>show dbs</pre>
+<pre class="out">admin   40.00 KiB
+cadena   2.01 MiB
+config  12.00 KiB
+local   40.00 KiB</pre>
+
+<p><code>admin</code>, <code>config</code> i <code>local</code> són bases de dades internes del servidor. Per triar la base de dades activa es fa servir <code>use</code>, com a MySQL:</p>
+
+<pre class="js" data-run>use cadena</pre>
+<pre class="out">switched to db cadena</pre>
+
+<pre class="js" data-run>show collections</pre>
+<pre class="out">clients
+hotels
+reserves
+ressenyes
+serveis</pre>
+
+<pre class="js" data-run>db</pre>
+<pre class="out">cadena</pre>
+
+<p>La variable <code>db</code> conté la base de dades activa, i a través d'ella s'arriba a les col·leccions: <code>db.hotels</code> és la col·lecció <code>hotels</code>. Sobre una col·lecció es criden <strong>mètodes</strong>, sempre amb parèntesis:</p>
+
+<pre class="js" data-run>db.hotels.countDocuments()</pre>
+<pre class="out">64</pre>
+
+<pre class="js" data-run>db.reserves.countDocuments({ estat: "pendent" })</pre>
+<pre class="out">32</pre>
+
+<h3>Les bases de dades i les col·leccions es creen soles</h3>
+
+<p>A MongoDB no hi ha <code>CREATE DATABASE</code> ni <code>CREATE TABLE</code>. Pots fer <code>use</code> d'una base de dades que no existeix: queda seleccionada, però no es crea fins que hi guardes el primer document.</p>
+
+<pre class="js" data-run>use botiga</pre>
+<pre class="out">switched to db botiga</pre>
+
+<pre class="js" data-run>db.productes.insertOne({ nom: "Tassa de ceràmica", preu: 9.5 })</pre>
+<pre class="out">{
+  acknowledged: true,
+  insertedId: ObjectId('6b3626aa04b61c19be20687e')
+}</pre>
+
+<pre class="js" data-run>show collections</pre>
+<pre class="out">productes</pre>
+
+<p>En inserir el primer document, s'han creat alhora la base de dades <code>botiga</code> i la col·lecció <code>productes</code>. Ara mateix, això és pràctic; d'aquí a uns dies, quan una errada d'escriptura (<code>db.prodcutes.insertOne(…)</code>) et creï una col·lecció nova sense cap avís, ja no ho serà tant. Per esborrar-ho tot:</p>
+
+<pre class="js" data-run>db.dropDatabase()</pre>
+<pre class="out">{ ok: 1, dropped: 'botiga' }</pre>
+
+<pre class="js" data-run>use cadena</pre>
+<pre class="out">switched to db cadena</pre>
+
+<h3>Altres ordres útils</h3>
+
+<div class="tw"><table>
+<thead><tr><th>Ordre</th><th>Què fa</th></tr></thead>
+<tbody>
+<tr><td><code>show dbs</code>, <code>show collections</code></td><td>Llisten bases de dades i col·leccions.</td></tr>
+<tr><td><code>use nom</code></td><td>Canvia de base de dades activa.</td></tr>
+<tr><td><code>db.getName()</code></td><td>Diu el nom de la base de dades activa.</td></tr>
+<tr><td><code>help</code>, <code>db.help()</code>, <code>db.hotels.help()</code></td><td>Ajuda general, de la base de dades i d'una col·lecció.</td></tr>
+<tr><td><code>it</code></td><td>Mostra els 20 documents següents d'un resultat llarg.</td></tr>
+<tr><td>Tecla <kbd>Tab</kbd></td><td>Completa noms de col·leccions i mètodes: escriu <code>db.ho</code> i prem <kbd>Tab</kbd>.</td></tr>
+<tr><td>Fletxes <kbd>↑</kbd> <kbd>↓</kbd></td><td>Recuperen ordres anteriors.</td></tr>
+<tr><td><code>cls</code></td><td>Neteja la pantalla.</td></tr>
+<tr><td><code>exit</code></td><td>Surt de <code>mongosh</code>.</td></tr>
+</tbody>
+</table></div>
+
+<p>També pots indicar la base de dades en obrir <code>mongosh</code>, o executar una sola ordre i sortir, cosa útil en scripts:</p>
+
+<pre class="sh" data-t="Terminal">mongosh cadena                                       # obre mongosh amb «cadena» activa
+mongosh cadena --quiet --eval "db.hotels.countDocuments()"
+docker exec -it mongo mongosh cadena                 # el mateix, dins del contenidor</pre>
+
+<div class="test" data-k="19">
+<p class="q">A <code>mongosh</code> escrius <code>use magatzem</code> i després <code>show dbs</code>. La base de dades <code>magatzem</code> no apareix a la llista. Per què?</p>
+<ol class="op">
+<li>Perquè <code>use</code> només funciona amb bases de dades que ja existeixen</li>
+<li>Perquè cal executar abans <code>CREATE DATABASE magatzem</code></li>
+<li>Perquè <code>show dbs</code> només mostra les bases de dades del sistema</li>
+<li>Perquè no es crea fins que hi guardes el primer document</li>
+</ol>
+<div class="exp"><p><code>use</code> selecciona la base de dades encara que no existeixi, però MongoDB no la crea fins que hi ha dades. Quan hi insereixis el primer document, apareixerà a <code>show dbs</code>. A MongoDB no hi ha <code>CREATE DATABASE</code>.</p></div>
+</div>
+
+<h2 id="s5-4">5.4 Usuaris, permisos i cadena de connexió</h2>
+
+<h3>Per defecte, sense control d'accés</h3>
+
+<p>Ja ho deia l'avís en entrar a <code>mongosh</code>: després d'instal·lar MongoDB, <strong>no hi ha usuaris ni contrasenyes</strong>, i qualsevol connexió pot llegir, modificar i esborrar-ho tot. És acceptable en un ordinador de pràctiques que només escolta a <code>127.0.0.1</code>, però mai en un servidor accessible des de la xarxa. Hi ha hagut molts casos reals de bases de dades MongoDB obertes a Internet que han estat copiades o esborrades per atacants.</p>
+
+<p>Activar el control d'accés té tres passos: crear un usuari administrador, activar l'autenticació i tornar-hi a entrar amb usuari i contrasenya.</p>
+
+<h3>Pas 1: l'administrador</h3>
+
+<p>Els usuaris es creen <strong>en una base de dades</strong>, que és on s'autenticaran. Els administradors es creen a la base de dades <code>admin</code>. Mentre encara no hi ha autenticació, ho fem així:</p>
+
+<pre class="js" data-t="mongosh">use admin
+db.createUser({
+  user: "admin",
+  pwd: "Adm1n-2026",
+  roles: [
+    { role: "userAdminAnyDatabase", db: "admin" },
+    { role: "readWriteAnyDatabase", db: "admin" }
+  ]
+})</pre>
+<pre class="out">{ ok: 1 }</pre>
+
+<p>A la pràctica, no escriguis la contrasenya a la vista: si poses <code>pwd: passwordPrompt()</code>, <code>mongosh</code> te la demanarà sense mostrar-la a la pantalla ni guardar-la a l'historial.</p>
+
+<h3>Pas 2: activar l'autenticació</h3>
+
+<p>Amb la <strong>instal·lació amb <code>apt</code></strong>, s'activa al fitxer <code>/etc/mongod.conf</code>, substituint la línia <code>#security:</code> per aquestes dues (amb dos espais davant de la segona), i reiniciant el servei:</p>
+
+<pre data-t="/etc/mongod.conf">security:
+  authorization: enabled</pre>
+
+<pre class="sh" data-t="Terminal">sudo systemctl restart mongod</pre>
+
+<p>Amb <strong>Docker</strong> és més senzill: si en crear el contenidor li passes dues variables d'entorn, la imatge crea l'usuari administrador (amb el rol <code>root</code>) i activa l'autenticació sola. Només funciona amb un volum buit, la primera vegada:</p>
+
+<pre class="sh" data-t="Terminal">docker run -d --name mongo -p 27017:27017 \
+  -v mongo-dades:/data/db \
+  -e MONGO_INITDB_ROOT_USERNAME=admin \
+  -e MONGO_INITDB_ROOT_PASSWORD=Adm1n-2026 \
+  mongo:9.0</pre>
+
+<h3>Pas 3: entrar amb usuari</h3>
+
+<p>Ara, si et connectes sense usuari, pots entrar a <code>mongosh</code>, però el servidor rebutja qualsevol operació:</p>
+
+<pre class="js" data-t="mongosh cadena">db.hotels.countDocuments()</pre>
+<pre class="err">MongoServerError[Unauthorized]: Command aggregate requires authentication</pre>
+
+<p>Cal indicar l'usuari, la contrasenya i la base de dades on es va crear l'usuari (<code>--authenticationDatabase</code>):</p>
+
+<pre class="sh" data-t="Terminal">mongosh -u admin -p --authenticationDatabase admin cadena</pre>
+
+<p>Amb <code>-p</code> sense valor, <code>mongosh</code> demana la contrasenya sense mostrar-la.</p>
+
+<h3>Rols i usuaris per a cada ús</h3>
+
+<p>Igual que a MySQL donàvem permisos amb <code>GRANT</code>, a MongoDB els usuaris tenen <strong>rols</strong>. Un rol és un conjunt de permisos sobre una base de dades. Els més habituals són aquests:</p>
+
+<div class="tw"><table>
+<thead><tr><th>Rol</th><th>Què permet</th><th>Equivalent aproximat a MySQL</th></tr></thead>
+<tbody>
+<tr><td><code>read</code></td><td>Llegir totes les col·leccions d'una base de dades</td><td><code>GRANT SELECT ON bd.*</code></td></tr>
+<tr><td><code>readWrite</code></td><td>Llegir i modificar dades, i crear col·leccions i índexs</td><td><code>GRANT SELECT, INSERT, UPDATE, DELETE, CREATE ON bd.*</code></td></tr>
+<tr><td><code>dbAdmin</code></td><td>Tasques d'administració (índexs, estadístiques), sense llegir dades</td><td>—</td></tr>
+<tr><td><code>userAdmin</code></td><td>Crear usuaris i donar rols en aquella base de dades</td><td><code>CREATE USER</code>, <code>GRANT OPTION</code></td></tr>
+<tr><td><code>dbOwner</code></td><td>Tot el que es pot fer en una base de dades</td><td><code>GRANT ALL ON bd.*</code></td></tr>
+<tr><td><code>readAnyDatabase</code>, <code>readWriteAnyDatabase</code>…</td><td>El mateix, per a totes les bases de dades (es donen a <code>admin</code>)</td><td><code>GRANT … ON *.*</code></td></tr>
+<tr><td><code>root</code></td><td>Tot</td><td>L'usuari <code>root</code></td></tr>
+</tbody>
+</table></div>
+
+<p>Seguint el <strong>principi de mínim privilegi</strong>, una aplicació no s'ha de connectar mai amb l'administrador. Com a administradors, creem a la base de dades <code>cadena</code> un usuari per a l'aplicació, que pot llegir i escriure, i un altre per a consultes, que només pot llegir:</p>
+
+<pre class="js" data-t="mongosh (com a admin)">use cadena
+db.createUser({ user: "appcadena", pwd: "C4dena-app", roles: [ { role: "readWrite", db: "cadena" } ] })
+db.createUser({ user: "consulta", pwd: "Nom3s-llegir", roles: [ "read" ] })</pre>
+<pre class="out">{ ok: 1 }
+{ ok: 1 }</pre>
+
+<p>Al segon usuari hem escrit el rol abreujat (<code>"read"</code>): quan no s'indica la base de dades, s'entén la base de dades on es crea l'usuari. Per veure els usuaris d'una base de dades:</p>
+
+<pre class="js" data-t="mongosh">db.getUsers()</pre>
+<pre class="out">{
+  users: [
+    {
+      _id: 'cadena.appcadena',
+      userId: UUID('a2fd917d-345e-4d2e-a381-40819e6a7eed'),
+      user: 'appcadena',
+      db: 'cadena',
+      roles: [ { role: 'readWrite', db: 'cadena' } ],
+      mechanisms: [ 'SCRAM-SHA-1', 'SCRAM-SHA-256' ]
+    },
+    {
+      _id: 'cadena.consulta',
+      userId: UUID('f0b299ff-fe96-4a14-bf7a-bb2eda1c680c'),
+      user: 'consulta',
+      db: 'cadena',
+      roles: [ { role: 'read', db: 'cadena' } ],
+      mechanisms: [ 'SCRAM-SHA-1', 'SCRAM-SHA-256' ]
+    }
+  ],
+  ok: 1
+}</pre>
+
+<p>Si entrem com a <code>consulta</code>, podem llegir, però no escriure:</p>
+
+<pre class="js" data-t="mongosh (com a consulta)">db.hotels.countDocuments()</pre>
+<pre class="out">64</pre>
+<pre class="js" data-t="mongosh (com a consulta)">db.hotels.insertOne({ _id: 99, nom: "Hotel de prova" })</pre>
+<pre class="err">MongoServerError[Unauthorized]: not authorized on cadena to execute command { insert: "hotels", documents: [ { _id: 99, nom: "Hotel de prova" } ], ordered: true, lsid: { id: UUID("cd9cf859-a612-4b3c-b4e4-c1d0a4aef67e") }, $db: "cadena" }</pre>
+
+<p>Per canviar els rols d'un usuari existent hi ha <code>db.grantRolesToUser()</code> i <code>db.revokeRolesFromUser()</code>, i per esborrar-lo, <code>db.dropUser("nom")</code>.</p>
+
+<h3>La cadena de connexió</h3>
+
+<p>Els programes, Compass i el mateix <code>mongosh</code> es poden connectar amb una sola línia que ho diu tot: la <strong>cadena de connexió</strong> (<em>connection string</em> o URI). Té aquest format:</p>
+
+<pre data-t="Format">mongodb://usuari:contrasenya@servidor:port/basededades?opcions</pre>
+
+<div class="tw"><table>
+<thead><tr><th>Cas</th><th>Cadena de connexió</th></tr></thead>
+<tbody>
+<tr><td>Local, sense autenticació</td><td><code>mongodb://localhost:27017</code></td></tr>
+<tr><td>L'usuari <code>consulta</code>, creat a <code>cadena</code></td><td><code>mongodb://consulta:Nom3s-llegir@localhost:27017/cadena</code></td></tr>
+<tr><td>L'administrador, creat a <code>admin</code>, treballant a <code>cadena</code></td><td><code>mongodb://admin:Adm1n-2026@localhost:27017/cadena?authSource=admin</code></td></tr>
+<tr><td>MongoDB Atlas</td><td><code>mongodb+srv://usuari:contrasenya@cluster0.xxxxx.mongodb.net/cadena</code></td></tr>
+</tbody>
+</table></div>
+
+<p>La base de dades que va després de la barra és la que queda activa i, si no es diu altra cosa, també on s'autentica l'usuari. Per això l'administrador necessita <code>?authSource=admin</code>: treballa a <code>cadena</code>, però el seu usuari és a <code>admin</code>. Si t'equivoques de contrasenya o de base de dades d'autenticació, el missatge és el mateix:</p>
+
+<pre class="sh" data-t="Terminal">mongosh "mongodb://consulta:malament@localhost:27017/cadena"</pre>
+<pre class="err">MongoServerError: Authentication failed.</pre>
+
+<div class="box compte"><b>Caràcters especials i contrasenyes al codi</b>
+<p>Si la contrasenya conté caràcters com <code>@</code>, <code>:</code>, <code>/</code> o <code>%</code>, s'han d'escriure codificats (<code>@</code> és <code>%40</code>), perquè si no es confonen amb les parts de la cadena. I sobretot: una cadena de connexió amb contrasenya <strong>no s'ha de posar mai dins del codi</strong> que es puja a un repositori. A l'apartat 11.10 veurem com guardar-la a part.</p>
+</div>
+
+<div class="test" data-k="y">
+<p class="q">L'usuari <code>admin</code> es va crear a la base de dades <code>admin</code>. Quina cadena el connecta correctament per treballar amb la base de dades <code>cadena</code>?</p>
+<ol class="op">
+<li><code>mongodb://admin:Adm1n-2026@localhost:27017/cadena?ssl=false</code></li>
+<li><code>mongodb://admin:Adm1n-2026@localhost/cadena?authSource=admin</code></li>
+<li><code>mongodb://localhost:27017/cadena?user=admin&amp;password=Adm1n-2026</code></li>
+<li><code>mongodb://cadena:admin@localhost:27017/Adm1n-2026?authSource=x</code></li>
+</ol>
+<div class="exp"><p>Si no s'indica el port, es fa servir el 27017. Sense <code>authSource</code>, el servidor buscaria l'usuari a la base de dades de la ruta (<code>cadena</code>) i no el trobaria: «Authentication failed». L'usuari i la contrasenya van abans de l'arrova, i el nom de la base de dades, després de la barra.</p></div>
+</div>
+
+<div class="test" data-k="1a">
+<p class="q">Quin rol hauria de tenir l'usuari amb què es connecta una pàgina que només mostra les ressenyes dels hotels?</p>
+<ol class="op">
+<li><code>root</code>, perquè així no hi haurà mai errors de permisos</li>
+<li><code>readWriteAnyDatabase</code>, per si un dia ha d'escriure</li>
+<li><code>read</code> a la base de dades <code>cadena</code></li>
+<li><code>dbAdmin</code>, perquè ha de poder consultar les col·leccions</li>
+</ol>
+<div class="exp"><p>Pel principi de mínim privilegi, només ha de poder fer el que necessita: llegir dades d'una base de dades. Si algú aconsegueix les credencials, només podrà llegir. <code>dbAdmin</code> serveix per administrar (índexs, estadístiques), però no dona permís per llegir documents.</p></div>
+</div>
+
+<h2 id="s5-5">5.5 Importar i exportar JSON i CSV</h2>
+
+<p>Al tema 6 vam importar i exportar dades a MySQL amb <code>LOAD DATA INFILE</code>, <code>SELECT … INTO OUTFILE</code> i Workbench. A MongoDB, les eines equivalents són <code>mongoimport</code> i <code>mongoexport</code>, que s'executen des del terminal (no des de <code>mongosh</code>) i treballen amb JSON, CSV i TSV.</p>
+
+<h3>Les dades del curs</h3>
+
+<p>Baixa el fitxer <a href="fitxers/cadena-mongodb.zip">cadena-mongodb.zip</a>. Conté un fitxer JSON per a cada col·lecció (<code>hotels</code>, <code>clients</code>, <code>reserves</code>, <code>ressenyes</code> i <code>serveis</code>), el fitxer <code>serveis.csv</code> i un petit script, <code>carrega.sh</code>, que les importa totes. Són les dades de <code>CadenaHotelera</code> convertides a documents, les mateixes que surten als exemples.</p>
+
+<pre class="sh" data-t="Terminal">unzip cadena-mongodb.zip
+cd cadena-mongodb
+bash carrega.sh</pre>
+
+<p>Si has activat l'autenticació, passa-li la cadena de connexió d'un usuari que pugui escriure: <code>bash carrega.sh "mongodb://admin:Adm1n-2026@localhost:27017/?authSource=admin"</code>.</p>
+
+<h3>Importar JSON</h3>
+
+<p>L'script, per a cada col·lecció, executa una ordre com aquesta:</p>
+
+<pre class="sh" data-t="Terminal">mongoimport --db cadena --collection hotels --drop --file hotels.json</pre>
+<pre class="out">2026-12-31T10:51:48.946+0100	connected to: mongodb://localhost/
+2026-12-31T10:51:48.946+0100	dropping: cadena.hotels
+2026-12-31T10:51:48.953+0100	64 document(s) imported successfully. 0 document(s) failed to import.</pre>
+
+<p><code>--drop</code> esborra la col·lecció abans d'importar, perquè puguis repetir la càrrega sense duplicar documents. Sense aquesta opció, els documents s'afegeixen als que ja hi ha (i els que tenen un <code>_id</code> repetit fallen).</p>
+
+<p>Per defecte, <code>mongoimport</code> espera <strong>un document per línia</strong>. Si mires <code>hotels.json</code>, veuràs que és així, i també que les dates i els decimals estan escrits en <strong>Extended JSON</strong>, la manera de representar en JSON els tipus BSON que no existeixen a JSON (apartat 4.2):</p>
+
+<pre class="js" data-t="hotels.json (fragment d'una línia)">{"_id": 2, "nom": "Urban Stay Palma Catedral", "estrelles": 4, …, "obertura": {"$date": "2005-04-16T00:00:00Z"}, …}</pre>
+
+<div class="tw"><table>
+<thead><tr><th>Tipus BSON</th><th>A <code>mongosh</code></th><th>En Extended JSON</th></tr></thead>
+<tbody>
+<tr><td>Date</td><td><code>ISODate('2005-04-16T00:00:00.000Z')</code></td><td><code>{"$date": "2005-04-16T00:00:00Z"}</code></td></tr>
+<tr><td>Decimal128</td><td><code>Decimal128('2663.80')</code></td><td><code>{"$numberDecimal": "2663.80"}</code></td></tr>
+<tr><td>ObjectId</td><td><code>ObjectId('6b36…')</code></td><td><code>{"$oid": "6b36…"}</code></td></tr>
+</tbody>
+</table></div>
+
+<p>Si el fitxer és un únic array JSON (<code>[ {…}, {…} ]</code>), com el que generen moltes API web, cal afegir l'opció <code>--jsonArray</code>.</p>
+
+<h3>Importar CSV</h3>
+
+<p>Amb un CSV, cal dir el tipus de fitxer i d'on surten els noms dels camps. Si la primera línia té els noms, s'indica amb <code>--headerline</code>:</p>
+
+<pre class="sh" data-t="Terminal">head -3 serveis.csv</pre>
+<pre class="out">codi_servei,nom,preu,tipus,categoria,actiu
+1,Wi-Fi d'alta velocitat,0.00,inclòs,Connectivitat,1
+2,Esmorzar bufet,16.00,opcional,Restauració,1</pre>
+
+<pre class="sh" data-t="Terminal">mongoimport --db proves --collection serveis_csv --type csv --headerline --file serveis.csv</pre>
+<pre class="out">2026-12-31T10:51:48.961+0100	connected to: mongodb://localhost/
+2026-12-31T10:51:48.967+0100	40 document(s) imported successfully. 0 document(s) failed to import.</pre>
+
+<pre class="js" data-t="mongosh">db.getSiblingDB("proves").serveis_csv.findOne()</pre>
+<pre class="out">{
+  _id: ObjectId('6b3625b472f27fc997ee6c97'),
+  codi_servei: 1,
+  nom: "Wi-Fi d'alta velocitat",
+  preu: 0,
+  tipus: 'inclòs',
+  categoria: 'Connectivitat',
+  actiu: 1
+}</pre>
+
+<p>Ha funcionat, però mira el resultat amb ulls crítics: com que el CSV no diu de quin tipus és cada columna, <code>mongoimport</code> ho ha endevinat. El preu <code>0.00</code> s'ha convertit en el número <code>0</code> (un <code>Double</code>), l'indicador <code>actiu</code> és el número <code>1</code> en lloc de <code>true</code> i, com que no hi havia <code>_id</code>, s'ha generat un <code>ObjectId</code> en lloc de fer servir el codi del servei. Per controlar els tipus, s'indiquen els camps amb el tipus al costat i l'opció <code>--columnsHaveTypes</code>. Com que ara els noms els donem nosaltres, cal saltar-se la primera línia del fitxer, cosa que fem amb <code>tail -n +2</code> (que escriu el fitxer a partir de la línia 2) i un conducte (<code>|</code>) cap a <code>mongoimport</code>:</p>
+
+<pre class="sh" data-t="Terminal">tail -n +2 serveis.csv | mongoimport --db proves --collection serveis_tipus --drop \
+  --type csv --columnsHaveTypes \
+  --fields "_id.int32(),nom.string(),preu.decimal(),tipus.string(),categoria.string(),actiu.boolean()"</pre>
+<pre class="out">2026-12-31T10:51:57.943+0100	connected to: mongodb://localhost/
+2026-12-31T10:51:57.943+0100	dropping: proves.serveis_tipus
+2026-12-31T10:51:57.948+0100	40 document(s) imported successfully. 0 document(s) failed to import.</pre>
+
+<pre class="js" data-t="mongosh">db.getSiblingDB("proves").serveis_tipus.findOne()</pre>
+<pre class="out">{
+  _id: 1,
+  nom: "Wi-Fi d'alta velocitat",
+  preu: Decimal128('0.00'),
+  tipus: 'inclòs',
+  categoria: 'Connectivitat',
+  actiu: true
+}</pre>
+
+<p>Ara sí: el codi és l'<code>_id</code>, el preu és un <code>Decimal128</code> exacte i <code>actiu</code> és un booleà. És la mateixa lliçó del tema 6: <strong>una importació no s'acaba quan diu «imported successfully», sinó quan has comprovat que els tipus són els correctes</strong>.</p>
+
+<h3>Exportar</h3>
+
+<p><code>mongoexport</code> fa el camí contrari. Pot exportar tota una col·lecció o només els documents que compleixen un filtre (<code>--query</code>), en JSON o en CSV. Per a CSV cal dir quins camps es volen (<code>--fields</code>), i es poden indicar camps interns amb la notació amb punt:</p>
+
+<pre class="sh" data-t="Terminal">mongoexport --db cadena --collection hotels \
+  --query '{"adreca.ciutat": "Sóller"}' \
+  --fields nom,estrelles,adreca.ciutat --type csv --out hotels_soller.csv
+cat hotels_soller.csv</pre>
+<pre class="out">2026-12-31T10:51:59.177+0100	connected to: mongodb://localhost/
+2026-12-31T10:51:59.178+0100	exported 2 records
+nom,estrelles,adreca.ciutat
+Tramuntana Centre històric,5,Sóller
+Mirador Port de Sóller,5,Sóller</pre>
+
+<p>En JSON, cada document va en una línia, i amb <code>--jsonArray --pretty</code> s'obté un array ben indentat, llest per enviar a una aplicació web. Fixa't que els tipus es conserven en Extended JSON:</p>
+
+<pre class="sh" data-t="Terminal">mongoexport --db cadena --collection hotels --query '{"adreca.ciutat": "Sóller"}' \
+  --fields nom,obertura --jsonArray --pretty</pre>
+<pre class="out">[{
+	"_id": 18,
+	"nom": "Tramuntana Centre històric",
+	"obertura": {
+		"$date": "2006-08-25T00:00:00Z"
+	}
+},
+{
+	"_id": 19,
+	"nom": "Mirador Port de Sóller",
+	"obertura": {
+		"$date": "2009-12-14T00:00:00Z"
+	}
+}]</pre>
+
+<h3>I amb Docker?</h3>
+
+<p>Si el servidor és dins d'un contenidor i no tens les eines instal·lades a Kali, executa-les dins del contenidor. El problema és que el contenidor no veu els fitxers de Kali. Hi ha dues solucions:</p>
+
+<ul>
+<li>Haver creat el contenidor amb la carpeta muntada, com al <code>compose.yaml</code> de l'apartat 5.1 (<code>./dades:/dades</code>). Si poses els fitxers a <code>dades</code>, dins del contenidor seran a <code>/dades</code>:
+<pre class="sh">docker exec mongo mongoimport --db cadena --collection hotels --drop --file /dades/hotels.json</pre></li>
+<li>Copiar-los dins del contenidor amb <code>docker cp</code>:
+<pre class="sh">docker cp cadena-mongodb mongo:/tmp/
+docker exec mongo bash /tmp/cadena-mongodb/carrega.sh</pre></li>
+</ul>
+
+<p>També pots importar i exportar des de Compass, amb el botó <em>Import</em> o <em>Export</em> de cada col·lecció, que mostra un formulari amb les mateixes opcions.</p>
+
+<div class="tw"><table>
+<thead><tr><th>Tasca</th><th>MySQL (tema 6)</th><th>MongoDB</th></tr></thead>
+<tbody>
+<tr><td>Importar CSV</td><td><code>LOAD DATA INFILE … FIELDS TERMINATED BY ','</code></td><td><code>mongoimport --type csv --headerline</code></td></tr>
+<tr><td>Importar JSON</td><td>Workbench o funcions <code>JSON_TABLE</code></td><td><code>mongoimport</code> (un document per línia o <code>--jsonArray</code>)</td></tr>
+<tr><td>Exportar CSV</td><td><code>SELECT … INTO OUTFILE</code></td><td><code>mongoexport --type csv --fields …</code></td></tr>
+<tr><td>Filtrar en exportar</td><td><code>WHERE</code></td><td><code>--query '{ … }'</code></td></tr>
+<tr><td>Còpia de seguretat completa</td><td><code>mysqldump</code></td><td><code>mongodump</code> (apartat 10.4)</td></tr>
+</tbody>
+</table></div>
+
+<div class="test" data-k="16">
+<p class="q">Importes un CSV de clients amb <code>--headerline</code> i el camp <code>codi_postal</code> queda com a número: <code>7610</code> en lloc de <code>"07610"</code>. Com ho soluciones?</p>
+<ol class="op">
+<li>Afegint l'opció <code>--drop</code> perquè la col·lecció es torni a crear</li>
+<li>Fent servir <code>--jsonArray</code>, que conserva els zeros de l'esquerra</li>
+<li>No té solució: MongoDB guarda sempre els números sense zeros</li>
+<li>Amb <code>--columnsHaveTypes</code> i el tipus <code>codi_postal.string()</code></li>
+</ol>
+<div class="exp"><p>Quan no se li diu el tipus, <code>mongoimport</code> converteix en número tot el que ho sembla, i perd el zero inicial. Amb <code>--columnsHaveTypes</code> i un tipus per a cada camp, el codi postal es guarda com a text. <code>--drop</code> només esborra la col·lecció i <code>--jsonArray</code> és per a fitxers JSON.</p></div>
+</div>
+
+<h2 id="s5-resum">Resum de l'apartat</h2>
+
+<div class="tw"><table>
+<thead><tr><th>Tasca</th><th>Com</th></tr></thead>
+<tbody>
+<tr><td>Instal·lar a Kali</td><td>Repositori de Debian 13, <code>apt-get install mongodb-org</code>, <code>systemctl start|enable mongod</code></td></tr>
+<tr><td>Executar amb Docker</td><td><code>docker run -d --name mongo -p 27017:27017 -v mongo-dades:/data/db mongo:9.0</code></td></tr>
+<tr><td>Entrar a l'intèrpret</td><td><code>mongosh</code> o <code>docker exec -it mongo mongosh</code></td></tr>
+<tr><td>Orientar-se</td><td><code>show dbs</code>, <code>use</code>, <code>show collections</code>, <code>db.col.countDocuments()</code></td></tr>
+<tr><td>Control d'accés</td><td>Usuari a <code>admin</code>, <code>security.authorization: enabled</code> (o les variables <code>MONGO_INITDB_ROOT_*</code>)</td></tr>
+<tr><td>Usuaris d'aplicació</td><td><code>db.createUser()</code> amb el rol mínim: <code>read</code> o <code>readWrite</code></td></tr>
+<tr><td>Cadena de connexió</td><td><code>mongodb://usuari:contrasenya@servidor:port/bd?authSource=admin</code></td></tr>
+<tr><td>Importar i exportar</td><td><code>mongoimport</code> i <code>mongoexport</code>, comprovant sempre els tipus</td></tr>
+</tbody>
+</table></div>
+
+<div class="box ok"><b>Recorda</b>
+<ul>
+<li>Fes servir sempre un volum amb Docker, o perdràs les dades amb el contenidor.</li>
+<li>Un servidor sense autenticació només és acceptable si escolta a <code>127.0.0.1</code>.</li>
+<li>Cada aplicació, el seu usuari, amb el mínim de permisos.</li>
+<li>Les bases de dades i les col·leccions es creen soles: compte amb les errades d'escriptura.</li>
+<li>Després d'importar, comprova els tipus amb <code>findOne()</code> o amb la pestanya <em>Schema</em> de Compass.</li>
+</ul>
+</div>
+
+<p>Amb l'entorn a punt i les dades carregades, a l'apartat següent començarem a inserir, consultar, modificar i esborrar documents.</p>
+
+<nav class="pager" id="pager" aria-label="Apartats del tema"></nav>
+</article>
+</div>
+
+<script src="../../hotel-sql/config.js"></script>
+<script>document.write('<script src="../../curs.js?v=' + Date.now() + '"><\/script>')</script>
+<script>document.write('<script src="../teoria.js?v=' + Date.now() + '"><\/script>')</script>
+</body>
+</html>
