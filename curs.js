@@ -76,7 +76,8 @@ self.CURS = {
         { id: 'entorn', titol: '5. Preparar l\'entorn', desc: 'Instal·lació, MongoDB Compass, primeres ordres de mongosh, usuaris i cadena de connexió, importar i exportar JSON i CSV.', url: 'teoria/u8/5-entorn.html' },
         { id: 'crud', titol: '6. Operacions bàsiques (CRUD)', desc: 'insertOne i insertMany, find i findOne, updateOne i updateMany amb $set, $inc, $unset, $push, $pull i $addToSet, deleteOne i deleteMany, i els errors perillosos.', url: 'teoria/u8/6-crud.html' },
         { id: 'consultes', titol: '7. Consultes amb més detall', desc: 'Operadors de comparació i lògics, projecció, sort, limit, skip i countDocuments, subdocuments i arrays amb $elemMatch, camps absents, nuls i expressions regulars.', url: 'teoria/u8/7-consultes.html' },
-        { id: 'disseny', titol: '8. Dissenyar una base de dades documental', desc: 'Dissenyar segons les consultes, incrustar o referenciar, relacions 1:1, 1:N i N:M, duplicació controlada, errors típics, $jsonSchema i CadenaHotelera en documents.', url: 'teoria/u8/8-disseny.html' }
+        { id: 'disseny', titol: '8. Dissenyar una base de dades documental', desc: 'Dissenyar segons les consultes, incrustar o referenciar, relacions 1:1, 1:N i N:M, duplicació controlada, errors típics, $jsonSchema i CadenaHotelera en documents.', url: 'teoria/u8/8-disseny.html' },
+        { id: 'agregacions', titol: '9. Agregacions', desc: 'La canonada d\'etapes: $match, $project, $sort, $limit, $group (GROUP BY), $unwind i $lookup (JOIN).', url: 'teoria/u8/9-agregacions.html' }
       ],
       activitats: []
     }

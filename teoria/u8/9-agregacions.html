@@ -1,0 +1,803 @@
+<!DOCTYPE html>
+<html lang="ca">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>9. Agregacions · Tema 8 · Bases de dades</title>
+<meta name="robots" content="noindex">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<script>document.write('<link rel="stylesheet" href="../teoria.css?v=' + Date.now() + '">')</script>
+</head>
+<body data-apartat="u8" data-sub="teoria" data-element="agregacions">
+<header class="top"><div class="in">
+  <div class="crumbs"><a href="../../">← Curs</a><span>Tema 8 · Bases de dades no relacionals</span><span>Part II · Apartat 9 de 13</span></div>
+  <h1>9. Agregacions</h1>
+  <p class="lead">Amb <code>find</code> podem filtrar, triar camps i ordenar, però no podem respondre preguntes com «quants ingressos ha tingut cada hotel?» o «quin és el servei més contractat?». A SQL les responíem amb <code>GROUP BY</code>, funcions d'agregat i <code>JOIN</code>. A MongoDB, l'eina és el <strong>marc d'agregació</strong> (<em>aggregation framework</em>): una seqüència d'etapes per on passen els documents, cada una fent una transformació. És la part més potent de MongoDB per analitzar dades.</p>
+</div></header>
+
+<div class="wrap">
+<nav class="toc" id="toc" aria-label="Índex de l'apartat"></nav>
+<article>
+
+<section class="obj">
+  <h2>Objectius de l'apartat</h2>
+  <ul>
+    <li>Entendre una agregació com una canonada d'etapes.</li>
+    <li>Filtrar, transformar, ordenar i limitar amb <code>$match</code>, <code>$project</code>, <code>$sort</code> i <code>$limit</code>.</li>
+    <li>Agrupar i calcular totals, mitjanes, mínims i màxims amb <code>$group</code>, i relacionar-ho amb <code>GROUP BY</code>.</li>
+    <li>Desplegar arrays amb <code>$unwind</code> per analitzar-ne els elements.</li>
+    <li>Combinar col·leccions amb <code>$lookup</code> i relacionar-ho amb <code>JOIN</code>.</li>
+  </ul>
+</section>
+
+<h2 id="s9-1">9.1 La idea de canonada</h2>
+
+<p>Al terminal de Kali segur que has fet servir conductes (<em>pipes</em>): la sortida d'una ordre és l'entrada de la següent. Per exemple, <code>cat accessos.log | grep "404" | sort | head -5</code> llegeix un fitxer, es queda amb les línies que contenen «404», les ordena i en mostra les cinc primeres. Cada ordre fa una sola cosa i no sap res de les altres.</p>
+
+<p>Una agregació de MongoDB funciona exactament igual. És una <strong>canonada</strong> (<em>pipeline</em>): un array d'<strong>etapes</strong> per on passen els documents d'una col·lecció. Cada etapa rep els documents que surten de l'anterior, els transforma i en passa el resultat a la següent.</p>
+
+<figure>
+<div class="fbox">
+<svg viewBox="0 0 740 170" width="740" role="img" aria-label="Els documents de la col·lecció reserves passen per quatre etapes: $match (5879 documents en entren, 5392 en surten), $group (en surten 7, un per canal), $sort i $limit (en surten 3).">
+<g class="svgtxt" font-size="13">
+<rect x="5" y="55" width="110" height="60" rx="10" style="fill:var(--tint);stroke:var(--mute)" stroke-width="2"/><text x="60" y="80" text-anchor="middle" font-weight="700">reserves</text><text x="60" y="100" text-anchor="middle" font-size="12">5 879 docs</text>
+<path d="M115 85 H140" style="stroke:var(--ink)" stroke-width="2" marker-end="url(#fl9)"/>
+<rect x="145" y="55" width="130" height="60" rx="10" style="fill:var(--skybg);stroke:var(--sky)" stroke-width="2"/><text x="210" y="80" text-anchor="middle" font-weight="700">$match</text><text x="210" y="100" text-anchor="middle" font-size="11">no cancel·lades</text>
+<text x="300" y="75" text-anchor="middle" font-size="11">5 392</text>
+<path d="M275 85 H320" style="stroke:var(--ink)" stroke-width="2" marker-end="url(#fl9)"/>
+<rect x="325" y="55" width="130" height="60" rx="10" style="fill:var(--goldbg);stroke:var(--gold)" stroke-width="2"/><text x="390" y="80" text-anchor="middle" font-weight="700">$group</text><text x="390" y="100" text-anchor="middle" font-size="11">per canal</text>
+<text x="475" y="75" text-anchor="middle" font-size="11">7</text>
+<path d="M455 85 H495" style="stroke:var(--ink)" stroke-width="2" marker-end="url(#fl9)"/>
+<rect x="500" y="55" width="100" height="60" rx="10" style="fill:var(--greenbg);stroke:var(--green)" stroke-width="2"/><text x="550" y="80" text-anchor="middle" font-weight="700">$sort</text><text x="550" y="100" text-anchor="middle" font-size="11">més reserves</text>
+<path d="M600 85 H620" style="stroke:var(--ink)" stroke-width="2" marker-end="url(#fl9)"/>
+<rect x="625" y="55" width="105" height="60" rx="10" style="fill:var(--pinkbg);stroke:var(--pink)" stroke-width="2"/><text x="677" y="80" text-anchor="middle" font-weight="700">$limit</text><text x="677" y="100" text-anchor="middle" font-size="11">3 primers</text>
+<text x="370" y="150" text-anchor="middle" font-size="12">Cada etapa només veu el que li arriba de l'anterior.</text>
+</g>
+<defs><marker id="fl9" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10 z" style="fill:var(--ink)"/></marker></defs>
+</svg>
+</div>
+<figcaption>Una agregació: quatre etapes encadenades. Els números són els documents que passen d'una etapa a la següent.</figcaption>
+</figure>
+
+<p>S'executa amb el mètode <code>aggregate</code>, que rep l'array d'etapes. Cada etapa és un objecte amb un sol operador que comença per <code>$</code>:</p>
+
+<pre class="js" data-t="Forma general">db.col·lecció.aggregate([
+  { $etapa1: { … } },
+  { $etapa2: { … } },
+  …
+])</pre>
+
+<p>Aquesta és l'agregació de la figura: els tres canals amb més reserves no cancel·lades.</p>
+
+<pre class="js" data-run>db.reserves.aggregate([
+  { $match: { estat: { $ne: "cancelada" } } },
+  { $group: { _id: "$canal", reserves: { $sum: 1 } } },
+  { $sort: { reserves: -1 } },
+  { $limit: 3 }
+])</pre>
+<pre class="out">[
+  { _id: 'web', reserves: 1302 },
+  { _id: 'booking', reserves: 1029 },
+  { _id: 'agencia', reserves: 785 }
+]</pre>
+
+<p>Encara no hem explicat cap etapa, però segur que l'entens: és molt semblant a una consulta SQL. La diferència és que a SQL l'ordre en què s'executen les clàusules el decideix el llenguatge (primer <code>FROM</code>, després <code>WHERE</code>, <code>GROUP BY</code>, <code>HAVING</code>, <code>SELECT</code>, <code>ORDER BY</code> i <code>LIMIT</code>), i en una agregació l'ordre <strong>el decideixes tu</strong>, escrivint les etapes en l'ordre que vols.</p>
+
+<div class="tw"><table>
+<thead><tr><th>Etapa</th><th>Què fa</th><th>Equivalent a SQL</th></tr></thead>
+<tbody>
+<tr><td><code>$match</code></td><td>Deixa passar només els documents que compleixen un filtre</td><td><code>WHERE</code> (o <code>HAVING</code>, si va després de <code>$group</code>)</td></tr>
+<tr><td><code>$project</code>, <code>$set</code></td><td>Tria, reanomena o calcula camps</td><td>La llista del <code>SELECT</code></td></tr>
+<tr><td><code>$group</code></td><td>Agrupa i calcula valors per grup</td><td><code>GROUP BY</code> amb <code>COUNT</code>, <code>SUM</code>…</td></tr>
+<tr><td><code>$sort</code></td><td>Ordena</td><td><code>ORDER BY</code></td></tr>
+<tr><td><code>$limit</code>, <code>$skip</code></td><td>Limita i salta</td><td><code>LIMIT</code>, <code>OFFSET</code></td></tr>
+<tr><td><code>$unwind</code></td><td>Desplega un array: un document per element</td><td>(el <code>JOIN</code> amb una taula 1:N)</td></tr>
+<tr><td><code>$lookup</code></td><td>Afegeix documents d'una altra col·lecció</td><td><code>LEFT JOIN</code></td></tr>
+<tr><td><code>$count</code></td><td>Compta els documents que hi arriben</td><td><code>COUNT(*)</code></td></tr>
+<tr><td><code>$out</code></td><td>Desa el resultat en una col·lecció</td><td><code>CREATE TABLE … AS SELECT</code></td></tr>
+</tbody>
+</table></div>
+
+<div class="box idea"><b>Construeix-les a poc a poc</b>
+<p>La millor manera d'escriure una agregació és fer-la etapa per etapa: escriu la primera, executa-la i mira què en surt; afegeix la segona, torna-la a executar… Així sempre saps quins documents arriben a cada etapa. La pestanya <em>Aggregations</em> de Compass està pensada per treballar d'aquesta manera.</p>
+</div>
+
+<h2 id="s9-2">9.2 <code>$match</code>, <code>$project</code>, <code>$sort</code> i <code>$limit</code></h2>
+
+<h3><code>$match</code></h3>
+
+<p><code>$match</code> rep un filtre exactament igual que el de <code>find</code>, amb tots els operadors de l'apartat 7. Convé posar-lo <strong>tan aviat com es pugui</strong>: com menys documents arribin a les etapes següents, menys feina hauran de fer, i si és la primera etapa pot fer servir els índexs (apartat 10).</p>
+
+<h3><code>$project</code> i <code>$set</code></h3>
+
+<p><code>$project</code> funciona com la projecció de <code>find</code> (camps a <code>1</code> o a <code>0</code>), però a més pot <strong>calcular camps nous</strong> amb expressions. Un text que comença per <code>$</code> és el valor d'un camp, i hi ha operadors per a gairebé tot: aritmètica, textos, dates, condicions… Les reserves d'agències de més de 15.000 euros, amb el nom del client en majúscules i l'any d'entrada:</p>
+
+<pre class="js" data-run>db.reserves.aggregate([
+  { $match: { canal: "agencia", "imports.final": { $gt: 15000 } } },
+  { $project: {
+      _id: 0,
+      client: { $toUpper: "$client.nom" },
+      any: { $year: "$entrada" },
+      hotel: "$hotel.nom",
+      total: "$imports.final"
+  } },
+  { $sort: { total: -1 } },
+  { $limit: 4 }
+])</pre>
+<pre class="out">[
+  {
+    client: 'MIGJORN TOURS S.L.',
+    any: 2026,
+    hotel: 'Tramuntana Eivissa Marina Botafoc',
+    total: Decimal128('29944.35')
+  },
+  {
+    client: 'NEXUS TOURS S.L.',
+    any: 2026,
+    hotel: 'Tramuntana Centre històric',
+    total: Decimal128('27032.80')
+  },
+  {
+    client: 'ALBA TOURS S.L.',
+    any: 2025,
+    hotel: 'Mirador Formentor',
+    total: Decimal128('22635.72')
+  },
+  {
+    client: 'SONNENREISEN MALLORCA GMBH',
+    any: 2025,
+    hotel: 'Tramuntana Eivissa Marina Botafoc',
+    total: Decimal128('22587.57')
+  }
+]</pre>
+
+<p>Algunes expressions útils:</p>
+
+<div class="tw"><table>
+<thead><tr><th>Tipus</th><th>Operadors</th><th>Equivalent a MySQL</th></tr></thead>
+<tbody>
+<tr><td>Aritmètica</td><td><code>$add</code>, <code>$subtract</code>, <code>$multiply</code>, <code>$divide</code>, <code>$round</code></td><td><code>+ - * /</code>, <code>ROUND</code></td></tr>
+<tr><td>Text</td><td><code>$concat</code>, <code>$toUpper</code>, <code>$toLower</code>, <code>$substrCP</code>, <code>$strLenCP</code></td><td><code>CONCAT</code>, <code>UPPER</code>, <code>LOWER</code>, <code>SUBSTRING</code>, <code>CHAR_LENGTH</code></td></tr>
+<tr><td>Dates</td><td><code>$year</code>, <code>$month</code>, <code>$dayOfWeek</code>, <code>$dateToString</code>, <code>$dateDiff</code></td><td><code>YEAR</code>, <code>MONTH</code>, <code>DAYOFWEEK</code>, <code>DATE_FORMAT</code>, <code>DATEDIFF</code></td></tr>
+<tr><td>Condicions</td><td><code>$cond</code>, <code>$ifNull</code>, <code>$switch</code></td><td><code>IF</code>, <code>IFNULL</code>, <code>CASE</code></td></tr>
+<tr><td>Arrays</td><td><code>$size</code>, <code>$filter</code>, <code>$map</code>, <code>$sum</code> d'un array</td><td>—</td></tr>
+</tbody>
+</table></div>
+
+<p><code>$set</code> (o el seu sinònim <code>$addFields</code>) fa el mateix que <code>$project</code> amb camps calculats, però <strong>conserva tots els altres camps</strong>. És útil quan només vols afegir un camp. Per exemple, calculem quantes habitacions té cada reserva i ens quedem amb la més gran de l'hotel 36:</p>
+
+<pre class="js" data-run>db.reserves.aggregate([
+  { $match: { "hotel._id": 36 } },
+  { $set: { n_habitacions: { $size: "$habitacions" } } },
+  { $sort: { n_habitacions: -1, entrada: 1 } },
+  { $limit: 1 },
+  { $project: { client: 1, entrada: 1, n_habitacions: 1 } }
+])</pre>
+<pre class="out">[
+  {
+    _id: 'RES-2025-000619',
+    client: { _id: 1034, nom: 'Mar Blau Tours S.L.', pais: 'Espanya' },
+    entrada: ISODate('2025-05-21T00:00:00.000Z'),
+    n_habitacions: 6
+  }
+]</pre>
+
+<p>Les condicions permeten classificar. Amb <code>$cond</code> (l'<code>IF</code> de MySQL) etiquetem com a llargues les estades de 5 nits o més:</p>
+
+<pre class="js" data-run>db.reserves.aggregate([
+  { $match: { "client._id": 494 } },
+  { $project: { _id: 1, nits: 1, durada: { $cond: [ { $gte: ["$nits", 5] }, "llarga", "curta" ] } } }
+])</pre>
+<pre class="out">[
+  { _id: 'RES-2024-000001', nits: 3, durada: 'curta' },
+  { _id: 'RES-2025-000567', nits: 1, durada: 'curta' },
+  { _id: 'RES-2026-000990', nits: 5, durada: 'llarga' },
+  { _id: 'RES-2026-001634', nits: 5, durada: 'llarga' },
+  { _id: 'RES-2026-001954', nits: 4, durada: 'curta' }
+]</pre>
+
+<div class="test" data-k="h">
+<p class="q">Quina diferència hi ha entre <code>{ $project: { total: { $multiply: ["$nits", 2] } } }</code> i <code>{ $set: { total: { $multiply: ["$nits", 2] } } }</code>?</p>
+<ol class="op">
+<li><code>$set</code> calcula al servidor i <code>$project</code>, al client</li>
+<li><code>$project</code> només deixa l'<code>_id</code> i <code>total</code>; <code>$set</code> conserva la resta</li>
+<li><code>$project</code> modifica els documents de la col·lecció i <code>$set</code>, no</li>
+<li>Cap: les dues etapes són sinònims i fan exactament el mateix</li>
+</ol>
+<div class="exp"><p><code>$project</code> defineix com serà el document de sortida: només hi haurà els camps que hi posis (i l'<code>_id</code>). <code>$set</code> afegeix o substitueix camps i deixa la resta tal com estaven. Cap de les dues no modifica la col·lecció: les agregacions només llegeixen (excepte <code>$out</code> i <code>$merge</code>).</p></div>
+</div>
+
+<h2 id="s9-3">9.3 <code>$group</code> comparat amb <code>GROUP BY</code></h2>
+
+<h3>La forma de <code>$group</code></h3>
+
+<p><code>$group</code> agrupa els documents que tenen el mateix valor en una expressió i en treu <strong>un document per grup</strong>. L'expressió d'agrupació va al camp <code>_id</code> (obligatori), i la resta de camps són <strong>acumuladors</strong>, que calculen un valor per a cada grup:</p>
+
+<div class="cols">
+<div><pre class="sql" data-t="SQL">SELECT canal_reserva,
+       COUNT(*) AS reserves,
+       ROUND(AVG(import_final), 2) AS mitjana
+FROM Reserves
+WHERE estat &lt;&gt; 'cancelada'
+GROUP BY canal_reserva
+ORDER BY reserves DESC;</pre></div>
+<div><pre class="js" data-t="MongoDB">db.reserves.aggregate([
+  { $match: { estat: { $ne: "cancelada" } } },
+  { $group: {
+      _id: "$canal",
+      reserves: { $sum: 1 },
+      mitjana: { $avg: "$imports.final" }
+  } },
+  { $set: { mitjana: { $round: ["$mitjana", 2] } } },
+  { $sort: { reserves: -1 } }
+])</pre></div>
+</div>
+
+<pre class="js" data-run>db.reserves.aggregate([
+  { $match: { estat: { $ne: "cancelada" } } },
+  { $group: { _id: "$canal", reserves: { $sum: 1 }, mitjana: { $avg: "$imports.final" } } },
+  { $set: { mitjana: { $round: ["$mitjana", 2] } } },
+  { $sort: { reserves: -1 } }
+])</pre>
+<pre class="out">[
+  { _id: 'web', reserves: 1302, mitjana: Decimal128('1197.12') },
+  { _id: 'booking', reserves: 1029, mitjana: Decimal128('1425.17') },
+  { _id: 'agencia', reserves: 785, mitjana: Decimal128('5151.69') },
+  { _id: 'telefon', reserves: 699, mitjana: Decimal128('1067.39') },
+  { _id: 'email', reserves: 647, mitjana: Decimal128('954.85') },
+  { _id: 'directa', reserves: 577, mitjana: Decimal128('964.46') },
+  { _id: 'expedia', reserves: 353, mitjana: Decimal128('1617.70') }
+]</pre>
+
+<p>I aquest és el resultat de la consulta SQL a MySQL, amb les mateixes dades:</p>
+
+<pre class="out">+---------------+----------+---------+
+| canal_reserva | reserves | mitjana |
++---------------+----------+---------+
+| web           |     1302 | 1197.12 |
+| booking       |     1029 | 1425.17 |
+| agencia       |      785 | 5151.69 |
+| telefon       |      699 | 1067.39 |
+| email         |      647 |  954.85 |
+| directa       |      577 |  964.46 |
+| expedia       |      353 | 1617.70 |
++---------------+----------+---------+</pre>
+
+<p>Els mateixos números. Fixa't en alguns detalls: el canal surt al camp <code>_id</code> (el pots reanomenar amb un <code>$project</code> posterior); <code>{ $sum: 1 }</code> suma 1 per cada document, és a dir, compta (com <code>COUNT(*)</code>); i com que els imports són <code>Decimal128</code>, la mitjana també ho és, i la sortida mostra tots els decimals fins que l'arrodonim amb <code>$round</code>.</p>
+
+<h3>Acumuladors</h3>
+
+<div class="tw"><table>
+<thead><tr><th>Acumulador</th><th>Què calcula</th><th>SQL</th></tr></thead>
+<tbody>
+<tr><td><code>{ $sum: 1 }</code></td><td>Nombre de documents del grup</td><td><code>COUNT(*)</code></td></tr>
+<tr><td><code>{ $sum: "$camp" }</code></td><td>Suma</td><td><code>SUM(camp)</code></td></tr>
+<tr><td><code>{ $avg: "$camp" }</code></td><td>Mitjana</td><td><code>AVG(camp)</code></td></tr>
+<tr><td><code>{ $min: "$camp" }</code>, <code>{ $max: "$camp" }</code></td><td>Mínim, màxim</td><td><code>MIN</code>, <code>MAX</code></td></tr>
+<tr><td><code>{ $push: "$camp" }</code></td><td>Array amb tots els valors</td><td>(semblant a <code>GROUP_CONCAT</code>)</td></tr>
+<tr><td><code>{ $addToSet: "$camp" }</code></td><td>Array amb els valors diferents</td><td><code>GROUP_CONCAT(DISTINCT …)</code></td></tr>
+<tr><td><code>{ $first: "$camp" }</code>, <code>{ $last: "$camp" }</code></td><td>El primer o l'últim valor (segons l'ordre d'arribada)</td><td>—</td></tr>
+</tbody>
+</table></div>
+
+<h3>Agrupar per diversos camps i per dates</h3>
+
+<p>Per agrupar per més d'un camp, l'<code>_id</code> és un <strong>objecte</strong>. Els ingressos de les estades acabades de l'any 2025, per hotel, amb els cinc hotels que han ingressat més:</p>
+
+<pre class="js" data-run>db.reserves.aggregate([
+  { $match: { estat: "check_out", entrada: { $gte: new Date("2025-01-01"), $lt: new Date("2026-01-01") } } },
+  { $group: {
+      _id: { hotel: "$hotel.nom", ciutat: "$hotel.ciutat" },
+      estades: { $sum: 1 },
+      ingressos: { $sum: "$imports.final" }
+  } },
+  { $sort: { ingressos: -1 } },
+  { $limit: 5 }
+])</pre>
+<pre class="out">[
+  {
+    _id: { hotel: 'Tramuntana Centre històric', ciutat: 'Sóller' },
+    estades: 91,
+    ingressos: Decimal128('348042.04')
+  },
+  {
+    _id: { hotel: 'Tramuntana Eivissa Marina Botafoc', ciutat: 'Eivissa' },
+    estades: 85,
+    ingressos: Decimal128('321550.98')
+  },
+  {
+    _id: { hotel: 'Tramuntana Magaluf', ciutat: 'Calvià' },
+    estades: 90,
+    ingressos: Decimal128('300896.26')
+  },
+  {
+    _id: {
+      hotel: 'Mediterrània Blava Barcelona Barceloneta',
+      ciutat: 'Barcelona'
+    },
+    estades: 58,
+    ingressos: Decimal128('253625.31')
+  },
+  {
+    _id: { hotel: 'Llevant Resort Cala Rajada', ciutat: 'Capdepera' },
+    estades: 90,
+    ingressos: Decimal128('251905.63')
+  }
+]</pre>
+
+<p>Amb els operadors de dates es pot agrupar per any, per mes o per dia de la setmana, com amb <code>GROUP BY YEAR(…), MONTH(…)</code>. Les reserves que entren a l'hotel 18 cada mes de 2026:</p>
+
+<pre class="js" data-run>db.reserves.aggregate([
+  { $match: { "hotel._id": 18, entrada: { $gte: new Date("2026-01-01"), $lt: new Date("2027-01-01") } } },
+  { $group: { _id: { $month: "$entrada" }, reserves: { $sum: 1 } } },
+  { $sort: { _id: 1 } }
+])</pre>
+<pre class="out">[
+  { _id: 1, reserves: 1 },
+  { _id: 2, reserves: 2 },
+  { _id: 3, reserves: 4 },
+  { _id: 4, reserves: 3 },
+  { _id: 5, reserves: 8 },
+  { _id: 6, reserves: 12 },
+  { _id: 7, reserves: 14 },
+  { _id: 8, reserves: 14 },
+  { _id: 9, reserves: 15 },
+  { _id: 10, reserves: 7 },
+  { _id: 11, reserves: 2 }
+]</pre>
+
+<h3>Totals generals i <code>HAVING</code></h3>
+
+<p>Si l'<code>_id</code> és <code>null</code>, tots els documents formen un sol grup: és com una agregació sense <code>GROUP BY</code>. Per exemple, el resum de les ressenyes de l'hotel 18:</p>
+
+<pre class="js" data-run>db.ressenyes.aggregate([
+  { $match: { "hotel._id": 18 } },
+  { $group: { _id: null, ressenyes: { $sum: 1 }, mitjana: { $avg: "$valoracio" },
+              pitjor: { $min: "$valoracio" }, millor: { $max: "$valoracio" } } }
+])</pre>
+<pre class="out">[
+  {
+    _id: null,
+    ressenyes: 55,
+    mitjana: 3.5454545454545454,
+    pitjor: 1,
+    millor: 5
+  }
+]</pre>
+
+<p>Per filtrar els grups, com fa el <code>HAVING</code> de SQL, es posa un <code>$match</code> <strong>després</strong> del <code>$group</code>, sobre els camps que ha calculat. Els clients que han fet més de 15 reserves no cancel·lades:</p>
+
+<div class="cols">
+<div><pre class="sql" data-t="SQL">SELECT codi_client, COUNT(*) AS reserves
+FROM Reserves
+WHERE estat &lt;&gt; 'cancelada'
+GROUP BY codi_client
+HAVING COUNT(*) &gt; 15
+ORDER BY reserves DESC;</pre></div>
+<div><pre class="js" data-t="MongoDB">db.reserves.aggregate([
+  { $match: { estat: { $ne: "cancelada" } } },
+  { $group: { _id: "$client.nom", reserves: { $sum: 1 } } },
+  { $match: { reserves: { $gt: 15 } } },
+  { $sort: { reserves: -1 } }
+])</pre></div>
+</div>
+
+<pre class="js" data-run>db.reserves.aggregate([
+  { $match: { estat: { $ne: "cancelada" } } },
+  { $group: { _id: "$client.nom", reserves: { $sum: 1 } } },
+  { $match: { reserves: { $gt: 15 } } },
+  { $sort: { reserves: -1 } }
+])</pre>
+<pre class="out">[
+  { _id: 'Estel Tours S.L.', reserves: 16 },
+  { _id: 'Vacances Horitzó S.L.', reserves: 16 },
+  { _id: 'Àgora Tours S.L.', reserves: 16 }
+]</pre>
+
+<p>El mateix operador <code>$match</code> fa de <code>WHERE</code> o de <code>HAVING</code> segons on el posis. És un bon exemple que, en una agregació, l'ordre de les etapes ho és tot.</p>
+
+<div class="box compte"><b>Agrupa per l'identificador, no pel nom</b>
+<p>A l'exemple anterior hem agrupat per <code>client.nom</code> per tenir un resultat llegible, però dos clients diferents poden tenir el mateix nom. El correcte seria agrupar per <code>client._id</code> i afegir el nom amb <code>{ $first: "$client.nom" }</code>. Ho tens a l'exercici 2 del final.</p>
+</div>
+
+<div class="test" data-k="y">
+<p class="q">Volem els hotels amb una valoració mitjana de les ressenyes inferior a 3. On ha d'anar el <code>$match</code> que comprova la mitjana?</p>
+<ol class="op">
+<li>Abans del <code>$group</code>: els filtres van primer</li>
+<li>Dins del <code>$group</code>, com un acumulador més</li>
+<li>En qualsevol lloc, perquè MongoDB reordena les etapes</li>
+<li>Després del <code>$group</code>, perquè la mitjana es calcula allà</li>
+</ol>
+<div class="exp"><p>La mitjana no existeix fins que el <code>$group</code> la calcula, i per tant el filtre ha d'anar després: és el <code>HAVING</code>. Un <code>$match</code> abans del <code>$group</code> filtraria ressenyes individuals (el <code>WHERE</code>). MongoDB pot optimitzar una canonada, però sempre respecta el resultat que correspon a l'ordre escrit.</p></div>
+</div>
+
+<h2 id="s9-4">9.4 <code>$unwind</code>: desplegar arrays</h2>
+
+<p>Quina pregunta no podem respondre encara? «Quin és el servei més contractat?». Els serveis són dins d'un array a cada reserva, i <code>$group</code> agrupa documents, no elements d'arrays. Cal un pas previ: <code>$unwind</code>, que <strong>desplega</strong> un array, és a dir, converteix cada document en tants documents com elements té l'array, cadascun amb un sol element.</p>
+
+<p>Mirem-ho amb la reserva de l'apartat 4, que té tres serveis:</p>
+
+<pre class="js" data-run>db.reserves.aggregate([
+  { $match: { _id: "RES-2025-000210" } },
+  { $unwind: "$serveis" },
+  { $project: { _id: 1, serveis: 1 } }
+])</pre>
+<pre class="out">[
+  {
+    _id: 'RES-2025-000210',
+    serveis: { nom: 'Esmorzar bufet', quantitat: 40, import: Decimal128('640.00') }
+  },
+  {
+    _id: 'RES-2025-000210',
+    serveis: {
+      nom: 'Trasllat privat VIP',
+      quantitat: 2,
+      import: Decimal128('190.00')
+    }
+  },
+  {
+    _id: 'RES-2025-000210',
+    serveis: { nom: 'Servei de cangur', quantitat: 4, import: Decimal128('66.00') }
+  }
+]</pre>
+
+<p>Un document amb tres serveis s'ha convertit en tres documents iguals, excepte el camp <code>serveis</code>, que ara és un sol objecte i no un array. Et sona? És el que feia el <code>JOIN</code> entre <code>Reserves</code> i <code>Reserves_Serveis</code> a l'apartat 1.2: una fila per servei, amb les dades de la reserva repetides. Un cop desplegat, ja es pot agrupar per servei:</p>
+
+<div class="cols">
+<div><pre class="sql" data-t="SQL">SELECT s.nom, SUM(rs.quantitat) AS unitats,
+       SUM(rs.import_total) AS ingressos
+FROM Reserves_Serveis rs
+JOIN Serveis s ON s.codi_servei = rs.codi_servei
+GROUP BY s.nom
+ORDER BY unitats DESC
+LIMIT 5;</pre></div>
+<div><pre class="js" data-t="MongoDB">db.reserves.aggregate([
+  { $unwind: "$serveis" },
+  { $group: { _id: "$serveis.nom",
+      unitats: { $sum: "$serveis.quantitat" },
+      ingressos: { $sum: "$serveis.import" } } },
+  { $sort: { unitats: -1 } },
+  { $limit: 5 }
+])</pre></div>
+</div>
+
+<pre class="js" data-run>db.reserves.aggregate([
+  { $unwind: "$serveis" },
+  { $group: { _id: "$serveis.nom", unitats: { $sum: "$serveis.quantitat" }, ingressos: { $sum: "$serveis.import" } } },
+  { $sort: { unitats: -1 } },
+  { $limit: 5 }
+])</pre>
+<pre class="out">[
+  {
+    _id: 'Esmorzar bufet',
+    unitats: 17166,
+    ingressos: Decimal128('287081.60')
+  },
+  {
+    _id: 'Tot inclòs',
+    unitats: 16511,
+    ingressos: Decimal128('1420928.00')
+  },
+  {
+    _id: 'Mitja pensió',
+    unitats: 7262,
+    ingressos: Decimal128('286018.40')
+  },
+  {
+    _id: 'Pensió completa',
+    unitats: 3425,
+    ingressos: Decimal128('202417.10')
+  },
+  {
+    _id: 'Carregador de vehicle elèctric',
+    unitats: 1818,
+    ingressos: Decimal128('22729.80')
+  }
+]</pre>
+
+<p>Amb el mateix esquema podem saber quins tipus d'habitació es lloguen més i a quin preu mitjà:</p>
+
+<pre class="js" data-run>db.reserves.aggregate([
+  { $match: { estat: { $ne: "cancelada" } } },
+  { $unwind: "$habitacions" },
+  { $group: { _id: "$habitacions.tipus", estades: { $sum: 1 }, preu_mitja: { $avg: "$habitacions.preu_nit" } } },
+  { $set: { preu_mitja: { $round: ["$preu_mitja", 2] } } },
+  { $sort: { estades: -1 } }
+])</pre>
+<pre class="out">[
+  {
+    _id: 'Doble estàndard',
+    estades: 1773,
+    preu_mitja: Decimal128('129.08')
+  },
+  { _id: 'Familiar', estades: 1471, preu_mitja: Decimal128('222.37') },
+  {
+    _id: 'Doble superior',
+    estades: 1109,
+    preu_mitja: Decimal128('176.63')
+  },
+  { _id: 'Doble twin', estades: 918, preu_mitja: Decimal128('118.47') },
+  {
+    _id: 'Deluxe amb vistes',
+    estades: 626,
+    preu_mitja: Decimal128('273.89')
+  },
+  { _id: 'Individual', estades: 612, preu_mitja: Decimal128('84.40') },
+  { _id: 'Junior suite', estades: 388, preu_mitja: Decimal128('337.96') },
+  { _id: 'Suite', estades: 328, preu_mitja: Decimal128('560.01') },
+  { _id: 'Triple', estades: 328, preu_mitja: Decimal128('169.24') },
+  {
+    _id: 'Suite presidencial',
+    estades: 36,
+    preu_mitja: Decimal128('1663.17')
+  }
+]</pre>
+
+<div class="box compte"><b>Els documents sense l'array desapareixen</b>
+<p>Per defecte, <code>$unwind</code> elimina els documents on l'array no existeix o és buit: no tenen cap element per generar documents. A les nostres dades, les 1.549 reserves sense serveis no arriben al <code>$group</code> de l'exemple dels serveis, i aquí és el que volem. Si les necessites (per comptar-les com a reserves «sense serveis», per exemple), fes servir <code>{ $unwind: { path: "$serveis", preserveNullAndEmptyArrays: true } }</code>, l'equivalent de passar d'un <code>JOIN</code> a un <code>LEFT JOIN</code>.</p>
+</div>
+
+<div class="test" data-k="16">
+<p class="q">Una col·lecció té 3 documents: un amb un array de 2 elements, un amb un array de 4 i un sense l'array. Quants documents surten d'un <code>$unwind</code> sobre aquest array?</p>
+<ol class="op">
+<li>6</li>
+<li>3</li>
+<li>7</li>
+<li>8</li>
+</ol>
+<div class="exp"><p>Cada document genera un document per element: 2 + 4 = 6. El document sense l'array no en genera cap, tret que es faci servir <code>preserveNullAndEmptyArrays: true</code>, i llavors en sortirien 7.</p></div>
+</div>
+
+<h2 id="s9-5">9.5 <code>$lookup</code> comparat amb <code>JOIN</code></h2>
+
+<h3>La forma bàsica</h3>
+
+<p>Encara que el disseny documental procura tenir junt el que es llegeix junt, de vegades cal combinar dades de dues col·leccions. Per a això hi ha <code>$lookup</code>, que per a cada document busca en una altra col·lecció els documents relacionats i els afegeix <strong>en un array</strong>:</p>
+
+<pre class="js" data-t="Forma de $lookup">{ $lookup: {
+    from: "col·lecció",          // on es busca (la taula del JOIN)
+    localField: "camp",          // camp del document actual
+    foreignField: "camp",        // camp de l'altra col·lecció
+    as: "nom_de_l_array"         // on es posen els resultats
+} }</pre>
+
+<p>És l'equivalent de <code>LEFT JOIN altra ON altra.foreignField = actual.localField</code>. Per exemple, cada ressenya guarda el codi de la seva reserva. Per saber en quines dates es va allotjar el client que va escriure les dues ressenyes més recents amb un 1:</p>
+
+<pre class="js" data-run>db.ressenyes.aggregate([
+  { $match: { valoracio: 1 } },
+  { $sort: { data: -1 } },
+  { $limit: 2 },
+  { $lookup: { from: "reserves", localField: "reserva", foreignField: "_id", as: "estada" } },
+  { $project: { _id: 0, titol: 1, "hotel.nom": 1, "estada.entrada": 1, "estada.nits": 1 } }
+])</pre>
+<pre class="out">[
+  {
+    hotel: { nom: 'Llevant Resort Port des Torrent' },
+    titol: 'Molt mala experiència',
+    estada: []
+  },
+  {
+    hotel: { nom: 'Urban Stay Sevilla Centro' },
+    titol: 'No hi tornarem',
+    estada: [ { entrada: ISODate('2026-10-24T00:00:00.000Z'), nits: 5 } ]
+  }
+]</pre>
+
+<p>El resultat de <code>$lookup</code> sempre és un <strong>array</strong>, encara que només hi hagi un document relacionat. La primera ressenya no té el camp <code>reserva</code> (es va escriure sense una reserva associada), i per això el seu array <code>estada</code> és buit: és el que passa en un <code>LEFT JOIN</code> quan no hi ha fila relacionada i les columnes queden a <code>NULL</code>. Si saps que n'hi ha com a molt un, és habitual posar un <code>$unwind</code> just després per convertir l'array en un objecte.</p>
+
+<h3>Un exemple complet</h3>
+
+<p>Els tres hotels de Palma amb més ressenyes, amb la seva categoria. Les ressenyes només tenen el nom de l'hotel, i les estrelles són a la col·lecció <code>hotels</code>:</p>
+
+<div class="cols">
+<div><pre class="sql" data-t="SQL">SELECT h.nom, h.categoria, COUNT(*) AS ressenyes
+FROM Ressenyes r
+JOIN Hotels h ON h.codi_hotel = r.codi_hotel
+WHERE h.ciutat = 'Palma'
+GROUP BY h.codi_hotel, h.nom, h.categoria
+ORDER BY ressenyes DESC
+LIMIT 3;</pre></div>
+<div><pre class="js" data-t="MongoDB">db.ressenyes.aggregate([
+  { $group: { _id: "$hotel._id", ressenyes: { $sum: 1 } } },
+  { $lookup: { from: "hotels", localField: "_id",
+               foreignField: "_id", as: "hotel" } },
+  { $unwind: "$hotel" },
+  { $match: { "hotel.adreca.ciutat": "Palma" } },
+  { $project: { _id: 0, nom: "$hotel.nom",
+                estrelles: "$hotel.estrelles", ressenyes: 1 } },
+  { $sort: { ressenyes: -1 } },
+  { $limit: 3 }
+])</pre></div>
+</div>
+
+<pre class="js" data-run>db.ressenyes.aggregate([
+  { $group: { _id: "$hotel._id", ressenyes: { $sum: 1 } } },
+  { $lookup: { from: "hotels", localField: "_id", foreignField: "_id", as: "hotel" } },
+  { $unwind: "$hotel" },
+  { $match: { "hotel.adreca.ciutat": "Palma" } },
+  { $project: { _id: 0, nom: "$hotel.nom", estrelles: "$hotel.estrelles", ressenyes: 1 } },
+  { $sort: { ressenyes: -1 } },
+  { $limit: 3 }
+])</pre>
+<pre class="out">[
+  { ressenyes: 23, nom: 'Econotel Palma Son Vida', estrelles: 3 },
+  {
+    ressenyes: 22,
+    nom: 'Urban Stay Palma Passeig Marítim',
+    estrelles: 3
+  },
+  {
+    ressenyes: 22,
+    nom: 'Tramuntana Palma Platja de Palma',
+    estrelles: 5
+  }
+]</pre>
+
+<p>Fixa't en l'ordre de les etapes: primer agrupem (64 hotels com a molt) i després fem el <code>$lookup</code>, de manera que només es busquen 64 documents a <code>hotels</code> en lloc d'un per cada una de les 1.331 ressenyes. Pensar en quants documents arriben a cada etapa és la clau perquè una agregació sigui ràpida.</p>
+
+<div class="box nota"><b><code>$lookup</code> no és un <code>JOIN</code> gratuït</b>
+<p>Per a cada document que hi arriba, <code>$lookup</code> fa una cerca a l'altra col·lecció. Si el camp <code>foreignField</code> no té índex, cada cerca recorre tota la col·lecció. I en un clúster fragmentat és encara més car. Per això, si una agregació amb <code>$lookup</code> es fa molt sovint, sol ser senyal que el disseny hauria de duplicar aquelles dades (apartat 8.4).</p>
+</div>
+
+<h3>Desar el resultat</h3>
+
+<p>Una agregació també pot escriure el resultat en una col·lecció amb <code>$out</code> (que la substitueix sencera) o <code>$merge</code> (que hi barreja els resultats). És útil per a informes que es calculen una vegada i es consulten moltes, com fèiem a MySQL amb una taula de resum. Les ressenyes per hotel, desades a la col·lecció <code>resum_ressenyes</code>:</p>
+
+<pre class="js" data-run>db.ressenyes.aggregate([
+  { $group: { _id: "$hotel._id", hotel: { $first: "$hotel.nom" }, ressenyes: { $sum: 1 }, mitjana: { $avg: "$valoracio" } } },
+  { $set: { mitjana: { $round: ["$mitjana", 2] }, calculat: "$$NOW" } },
+  { $out: "resum_ressenyes" }
+])</pre>
+
+<pre class="js" data-run>db.resum_ressenyes.find({}, { _id: 0, calculat: 0 }).sort({ mitjana: -1 }).limit(3)</pre>
+<pre class="out">[
+  { hotel: 'Tramuntana Maó Port de Maó', ressenyes: 18, mitjana: 4.33 },
+  {
+    hotel: 'Mediterrània Blava Barcelona Barceloneta',
+    ressenyes: 37,
+    mitjana: 4.22
+  },
+  {
+    hotel: 'Tramuntana Palma Platja de Palma',
+    ressenyes: 22,
+    mitjana: 4.14
+  }
+]</pre>
+
+<p><code>$$NOW</code> és una variable del sistema amb el moment actual, l'equivalent de <code>NOW()</code> dins d'una agregació.</p>
+
+<div class="test" data-k="z">
+<p class="q">Després d'un <code>$lookup</code> sobre <code>hotels</code> amb <code>as: "hotel"</code>, per què es posa sovint un <code>{ $unwind: "$hotel" }</code>?</p>
+<ol class="op">
+<li>Perquè sense <code>$unwind</code> el <code>$lookup</code> no busca res</li>
+<li>Perquè <code>$unwind</code> elimina els hotels repetits del resultat</li>
+<li>Perquè <code>$lookup</code> deixa un array i n'hi ha com a molt un</li>
+<li>Perquè cal desplegar l'array <code>serveis</code> de cada hotel</li>
+</ol>
+<div class="exp"><p><code>$lookup</code> sempre posa els documents relacionats en un array. Si cada document en té exactament un (cada ressenya és d'un hotel), <code>$unwind</code> converteix l'array d'un element en un objecte, i després es pot accedir als camps amb <code>"hotel.nom"</code>. Compte: si l'array fos buit, el document desapareixeria.</p></div>
+</div>
+
+<h2 id="s9-ex">Exercicis</h2>
+
+<div class="ex">
+<h4><span class="lv">Nivell 1</span>Exercici 1 · Reserves per estat</h4>
+<p>Compta quantes reserves hi ha de cada estat, de més a menys. Equival a <code>SELECT estat, COUNT(*) FROM Reserves GROUP BY estat ORDER BY 2 DESC</code>.</p>
+<details class="sol"><summary>Solució</summary>
+<pre class="js" data-run>db.reserves.aggregate([
+  { $group: { _id: "$estat", reserves: { $sum: 1 } } },
+  { $sort: { reserves: -1 } }
+])</pre>
+<pre class="out">[
+  { _id: 'check_out', reserves: 4521 },
+  { _id: 'confirmada', reserves: 691 },
+  { _id: 'cancelada', reserves: 487 },
+  { _id: 'no_show', reserves: 133 },
+  { _id: 'pendent', reserves: 32 },
+  { _id: 'check_in', reserves: 15 }
+]</pre>
+</details>
+</div>
+
+<div class="ex">
+<h4><span class="lv">Nivell 2</span>Exercici 2 · Els millors clients</h4>
+<p>Els tres clients que més han gastat en estades acabades (<code>check_out</code>), agrupant pel seu <code>_id</code> i mostrant el nom, el nombre d'estades i el total gastat.</p>
+<details class="sol"><summary>Solució</summary>
+<pre class="js" data-run>db.reserves.aggregate([
+  { $match: { estat: "check_out" } },
+  { $group: { _id: "$client._id", nom: { $first: "$client.nom" }, estades: { $sum: 1 }, gastat: { $sum: "$imports.final" } } },
+  { $sort: { gastat: -1 } },
+  { $limit: 3 }
+])</pre>
+<pre class="out">[
+  {
+    _id: 5,
+    nom: 'Alba Tours S.L.',
+    estades: 14,
+    gastat: Decimal128('102580.28')
+  },
+  {
+    _id: 498,
+    nom: 'Med Escapes Ltd',
+    estades: 13,
+    gastat: Decimal128('91031.06')
+  },
+  {
+    _id: 751,
+    nom: 'Balear Travel S.A.',
+    estades: 13,
+    gastat: Decimal128('87181.66')
+  }
+]</pre>
+</details>
+</div>
+
+<div class="ex">
+<h4><span class="lv">Nivell 2</span>Exercici 3 · Què demanen els clients de cada país</h4>
+<p>Per als clients d'Alemanya, quins són els tres serveis més contractats (en nombre de reserves que els inclouen)?</p>
+<details class="sol"><summary>Solució</summary>
+<pre class="js" data-run>db.reserves.aggregate([
+  { $match: { "client.pais": "Alemanya", serveis: { $exists: true } } },
+  { $unwind: "$serveis" },
+  { $group: { _id: "$serveis.nom", reserves: { $sum: 1 } } },
+  { $sort: { reserves: -1, _id: 1 } },
+  { $limit: 3 }
+])</pre>
+<pre class="out">[
+  { _id: 'Esmorzar bufet', reserves: 109 },
+  { _id: 'Tot inclòs', reserves: 71 },
+  { _id: 'Mitja pensió', reserves: 56 }
+]</pre>
+<p>El <code>$match</code> va primer per reduir els documents que s'han de desplegar.</p>
+</details>
+</div>
+
+<div class="ex">
+<h4><span class="lv">Nivell 3</span>Exercici 4 · Hotels sense ressenyes</h4>
+<p>Quins hotels no tenen cap ressenya? A SQL ho faríem amb un <code>LEFT JOIN</code> i <code>WHERE r.codi_ressenya IS NULL</code>.</p>
+<details class="sol"><summary>Solució</summary>
+<pre class="js" data-run>db.hotels.aggregate([
+  { $lookup: { from: "ressenyes", localField: "_id", foreignField: "hotel._id", as: "ressenyes" } },
+  { $match: { ressenyes: { $size: 0 } } },
+  { $project: { nom: 1, "adreca.ciutat": 1 } }
+])</pre>
+<p>Si l'array del <code>$lookup</code> és buit, l'hotel no té cap ressenya, igual que les columnes a <code>NULL</code> d'un <code>LEFT JOIN</code>. A les nostres dades no n'hi ha cap: tots els hotels en tenen.</p>
+</details>
+</div>
+
+<h2 id="s9-resum">Resum de l'apartat</h2>
+
+<div class="tw"><table>
+<thead><tr><th>SQL</th><th>Agregació</th></tr></thead>
+<tbody>
+<tr><td><code>WHERE</code></td><td><code>$match</code> abans de <code>$group</code></td></tr>
+<tr><td><code>SELECT</code> amb expressions</td><td><code>$project</code> o <code>$set</code></td></tr>
+<tr><td><code>GROUP BY</code> + <code>COUNT</code>, <code>SUM</code>, <code>AVG</code>…</td><td><code>$group</code> amb <code>_id</code> i acumuladors</td></tr>
+<tr><td><code>HAVING</code></td><td><code>$match</code> després de <code>$group</code></td></tr>
+<tr><td><code>ORDER BY</code>, <code>LIMIT</code></td><td><code>$sort</code>, <code>$limit</code></td></tr>
+<tr><td><code>JOIN</code> amb una taula 1:N incrustada</td><td><code>$unwind</code></td></tr>
+<tr><td><code>LEFT JOIN</code> amb una altra taula</td><td><code>$lookup</code> (resultat en un array)</td></tr>
+<tr><td><code>CREATE TABLE … AS SELECT</code></td><td><code>$out</code>, <code>$merge</code></td></tr>
+</tbody>
+</table></div>
+
+<div class="box ok"><b>Recorda</b>
+<ul>
+<li>Una agregació és una canonada: l'ordre de les etapes és el que decideix el resultat.</li>
+<li>Posa el <code>$match</code> com més aviat millor.</li>
+<li>A <code>$group</code>, l'<code>_id</code> és el criteri d'agrupació; <code>{ $sum: 1 }</code> compta.</li>
+<li>Per analitzar els elements d'un array, primer <code>$unwind</code>.</li>
+<li><code>$lookup</code> sempre torna un array i té un cost: fes-lo sobre pocs documents.</li>
+</ul>
+</div>
+
+<p>A l'apartat següent veurem com fer que totes aquestes consultes vagin de pressa (índexs i <code>explain</code>) i com protegir les dades (transaccions i còpies de seguretat).</p>
+
+<nav class="pager" id="pager" aria-label="Apartats del tema"></nav>
+</article>
+</div>
+
+<script src="../../hotel-sql/config.js"></script>
+<script>document.write('<script src="../../curs.js?v=' + Date.now() + '"><\/script>')</script>
+<script>document.write('<script src="../teoria.js?v=' + Date.now() + '"><\/script>')</script>
+</body>
+</html>
