@@ -1,0 +1,608 @@
+<!DOCTYPE html>
+<html lang="ca">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>2. Els quatre grans tipus · Tema 8 · Bases de dades</title>
+<meta name="robots" content="noindex">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<script>document.write('<link rel="stylesheet" href="../teoria.css?v=' + Date.now() + '">')</script>
+</head>
+<body data-apartat="u8" data-sub="teoria" data-element="tipus">
+<header class="top"><div class="in">
+  <div class="crumbs"><a href="../../">← Curs</a><span>Tema 8 · Bases de dades no relacionals</span><span>Part I · Apartat 2 de 13</span></div>
+  <h1>2. Els quatre grans tipus</h1>
+  <p class="lead">«No relacional» només diu el que una base de dades <em>no</em> és. Per saber què és, cal mirar com organitza les dades. Gairebé totes les bases de dades no relacionals que trobaràs pertanyen a un d'aquests quatre grups: <strong>documentals</strong>, <strong>clau-valor</strong>, <strong>de columnes</strong> i <strong>de grafs</strong>. En aquest apartat agafarem les mateixes dades de <code>CadenaHotelera</code> (un hotel, les seves reserves i els seus clients) i les representarem de les quatre maneres, amb el sistema més conegut de cada grup.</p>
+</div></header>
+
+<div class="wrap">
+<nav class="toc" id="toc" aria-label="Índex de l'apartat"></nav>
+<article>
+
+<section class="obj">
+  <h2>Objectius de l'apartat</h2>
+  <ul>
+    <li>Conèixer com organitzen les dades les bases de dades documentals, clau-valor, de columnes i de grafs.</li>
+    <li>Reconèixer un exemple de cada tipus: MongoDB, Redis, Cassandra i Neo4j.</li>
+    <li>Llegir consultes senzilles de cada sistema i comparar-les amb SQL.</li>
+    <li>Triar el tipus més adequat per a un problema concret i justificar-ho.</li>
+  </ul>
+</section>
+
+<p>No has d'aprendre a fer servir els quatre sistemes: a partir de l'apartat 4 només treballarem amb MongoDB. L'objectiu ara és entendre <strong>la idea</strong> de cada model, perquè quan et trobis un problema sàpigues quina mena d'eina li va bé. Les ordres de Redis s'han executat en un servidor Redis 7.0. Els exemples de Cassandra i de Neo4j mostren el resultat que donarien amb les dades de <code>CadenaHotelera</code> (els valors s'han obtingut de la nostra base de dades de MySQL), però no cal que els provis: en aquest curs no els instal·larem.</p>
+
+<figure>
+<div class="fbox">
+<svg viewBox="0 0 760 300" width="760" role="img" aria-label="Els quatre models: un document amb camps niuats, una llista de parells clau-valor, files agrupades per partició i un graf de nodes i relacions.">
+<g class="svgtxt" font-size="13">
+<rect x="5" y="5" width="180" height="290" rx="12" style="fill:var(--skybg)"/>
+<text x="95" y="28" text-anchor="middle" font-weight="700">Documental</text>
+<rect x="20" y="42" width="150" height="230" rx="8" fill="none" style="stroke:var(--mute)" stroke-width="1.5"/>
+<text x="30" y="64" xml:space="preserve" font-family="JetBrains Mono, monospace" font-size="11">{ nom: "Urban…",</text>
+<text x="30" y="82" xml:space="preserve" font-family="JetBrains Mono, monospace" font-size="11">  ciutat: "Palma",</text>
+<text x="30" y="100" xml:space="preserve" font-family="JetBrains Mono, monospace" font-size="11">  estrelles: 4,</text>
+<text x="30" y="118" xml:space="preserve" font-family="JetBrains Mono, monospace" font-size="11">  serveis: [</text>
+<text x="30" y="136" xml:space="preserve" font-family="JetBrains Mono, monospace" font-size="11">    "piscina",</text>
+<text x="30" y="154" xml:space="preserve" font-family="JetBrains Mono, monospace" font-size="11">    "gimnàs" ],</text>
+<text x="30" y="172" xml:space="preserve" font-family="JetBrains Mono, monospace" font-size="11">  contacte: {</text>
+<text x="30" y="190" xml:space="preserve" font-family="JetBrains Mono, monospace" font-size="11">    tel: "971…",</text>
+<text x="30" y="208" xml:space="preserve" font-family="JetBrains Mono, monospace" font-size="11">    web: "…" } }</text>
+<text x="95" y="262" text-anchor="middle" font-size="12">un document niuat</text>
+
+<rect x="195" y="5" width="180" height="290" rx="12" style="fill:var(--goldbg)"/>
+<text x="285" y="28" text-anchor="middle" font-weight="700">Clau-valor</text>
+<g font-family="JetBrains Mono, monospace" font-size="11">
+<rect x="208" y="45" width="78" height="30" rx="5" style="fill:var(--card)"/><text x="247" y="64" text-anchor="middle">hotel:2</text>
+<rect x="292" y="45" width="72" height="30" rx="5" style="fill:var(--card)"/><text x="328" y="64" text-anchor="middle">{ … }</text>
+<rect x="208" y="85" width="78" height="30" rx="5" style="fill:var(--card)"/><text x="247" y="104" text-anchor="middle">sessio:7f</text>
+<rect x="292" y="85" width="72" height="30" rx="5" style="fill:var(--card)"/><text x="328" y="104" text-anchor="middle">"…"</text>
+<rect x="208" y="125" width="78" height="30" rx="5" style="fill:var(--card)"/><text x="247" y="144" text-anchor="middle">visites</text>
+<rect x="292" y="125" width="72" height="30" rx="5" style="fill:var(--card)"/><text x="328" y="144" text-anchor="middle">1532</text>
+<rect x="208" y="165" width="78" height="30" rx="5" style="fill:var(--card)"/><text x="247" y="184" text-anchor="middle">lliures:…</text>
+<rect x="292" y="165" width="72" height="30" rx="5" style="fill:var(--card)"/><text x="328" y="184" text-anchor="middle">4</text>
+</g>
+<text x="285" y="262" text-anchor="middle" font-size="12">parells clau → valor</text>
+
+<rect x="385" y="5" width="180" height="290" rx="12" style="fill:var(--greenbg)"/>
+<text x="475" y="28" text-anchor="middle" font-weight="700">De columnes</text>
+<g font-size="11">
+<rect x="398" y="45" width="154" height="92" rx="6" fill="none" style="stroke:var(--green)" stroke-width="2"/>
+<text x="405" y="62" font-weight="700">partició: client 309</text>
+<text x="405" y="82" font-family="JetBrains Mono, monospace">2026-04-30 · 309.23</text>
+<text x="405" y="100" font-family="JetBrains Mono, monospace">2025-11-05 · 282.03</text>
+<text x="405" y="118" font-family="JetBrains Mono, monospace">2025-07-17 · 119.00</text>
+<rect x="398" y="147" width="154" height="74" rx="6" fill="none" style="stroke:var(--green)" stroke-width="2"/>
+<text x="405" y="164" font-weight="700">partició: client 168</text>
+<text x="405" y="184" font-family="JetBrains Mono, monospace">2026-09-04 · 2113.20</text>
+<text x="405" y="202" font-family="JetBrains Mono, monospace">2025-07-13 · 1556.10</text>
+</g>
+<text x="475" y="262" text-anchor="middle" font-size="12">files agrupades per clau</text>
+
+<rect x="575" y="5" width="180" height="290" rx="12" style="fill:var(--pinkbg)"/>
+<text x="665" y="28" text-anchor="middle" font-weight="700">De grafs</text>
+<g font-size="11">
+<path d="M620 80 L700 130 M620 80 L620 190 M620 190 L700 130 M700 130 L700 220" style="stroke:var(--mute)" stroke-width="2"/>
+<circle cx="620" cy="80" r="24" style="fill:var(--card);stroke:var(--pink)" stroke-width="2"/><text x="620" y="84" text-anchor="middle">Client</text>
+<circle cx="700" cy="130" r="24" style="fill:var(--card);stroke:var(--pink)" stroke-width="2"/><text x="700" y="134" text-anchor="middle">Hotel</text>
+<circle cx="620" cy="190" r="24" style="fill:var(--card);stroke:var(--pink)" stroke-width="2"/><text x="620" y="194" text-anchor="middle">Client</text>
+<circle cx="700" cy="220" r="24" style="fill:var(--card);stroke:var(--pink)" stroke-width="2"/><text x="700" y="224" text-anchor="middle">Ciutat</text>
+</g>
+<text x="665" y="262" text-anchor="middle" font-size="12">nodes i relacions</text>
+</g>
+</svg>
+</div>
+<figcaption>Quatre maneres d'organitzar les dades. Cap no fa servir taules relacionades amb claus foranes.</figcaption>
+</figure>
+
+<h2 id="s2-1">2.1 Documentals: MongoDB</h2>
+
+<h3>La idea</h3>
+
+<p>Una base de dades documental guarda <strong>documents</strong>: estructures semblants als objectes de JavaScript, amb camps, valors, objectes dins d'objectes i llistes. Els documents s'agrupen en <strong>col·leccions</strong> (l'equivalent aproximat d'una taula), i les col·leccions, en <strong>bases de dades</strong>. A diferència d'una taula, els documents d'una col·lecció no han de tenir tots els mateixos camps.</p>
+
+<p>El sistema més conegut és <strong>MongoDB</strong>, que guarda els documents en un format anomenat BSON, una versió binària de JSON (apartat 4). Altres exemples són CouchDB, Firestore (de Google) i Amazon DocumentDB.</p>
+
+<h3>L'hotel com a document</h3>
+
+<p>A MySQL, la fitxa de l'hotel 2 és una fila de 42 columnes a <code>Hotels</code>, més les files de <code>Habitacions</code>, <code>Hotels_Serveis</code>, etc. A MongoDB podríem guardar a la col·lecció <code>hotels</code> un document com aquest:</p>
+
+<pre class="js" data-t="Col·lecció hotels">{
+  _id: 2,
+  nom: "Urban Stay Palma Catedral",
+  cadena: "Urban Stay Hotels",
+  ciutat: "Palma",
+  estrelles: 4,
+  tipus: "urbà",
+  serveis: ["piscina", "gimnàs", "wifi"],
+  contacte: { telefon: "+34 971 472 470", email: "catedral2@urbanstayhotels.com" },
+  habitacions: 42,
+  valoracio: 3.93
+}</pre>
+
+<p>Fixa't en tres coses. Els serveis són una <strong>llista</strong> (<code>serveis</code>), no onze columnes amb uns i zeros. El contacte és un <strong>objecte dins del document</strong>. I si l'hotel 18 tingués un spa amb horari, el seu document tindria un camp <code>spa</code> que aquest no té, sense que calgui canviar res més.</p>
+
+<p>Les reserves podrien anar a una altra col·lecció, <code>reserves</code>, amb les habitacions i els serveis a dins, com vam veure a l'apartat 1:</p>
+
+<pre class="js" data-t="Col·lecció reserves">{
+  _id: "RES-2025-000210",
+  hotel: { _id: 2, nom: "Urban Stay Palma Catedral" },
+  client: { _id: 793, nom: "Viatges Garbí S.A." },
+  entrada: ISODate("2025-03-23"),
+  sortida: ISODate("2025-03-28"),
+  habitacions: [ { numero: "402", preu_nit: 258.75 }, { numero: "403", preu_nit: 225.00 } ],
+  serveis: [ { nom: "Esmorzar bufet", quantitat: 40 }, { nom: "Trasllat privat VIP", quantitat: 2 } ],
+  import_final: 2663.80
+}</pre>
+
+<h3>Com es consulta</h3>
+
+<p>MongoDB es consulta amb mètodes de JavaScript i filtres escrits com a objectes. A partir de l'apartat 6 ho farem a fons; ara només en mirarem la forma:</p>
+
+<div class="cols">
+<div><h4>SQL</h4>
+<pre class="sql">SELECT nom, estrelles
+FROM Hotels
+WHERE ciutat = 'Palma'
+  AND estrelles &gt;= 4;</pre></div>
+<div><h4>MongoDB</h4>
+<pre class="js">db.hotels.find(
+  { ciutat: "Palma", estrelles: { $gte: 4 } },
+  { nom: 1, estrelles: 1 }
+)</pre></div>
+</div>
+
+<p>Es pot filtrar per qualsevol camp, també per camps de dins d'objectes (<code>"contacte.email"</code>) o d'arrays (<code>serveis: "spa"</code> troba els hotels que tenen <code>"spa"</code> a la llista), es poden crear índexs i es poden fer agrupacions semblants al <code>GROUP BY</code>. És el tipus de base de dades no relacional més «complet» i el més proper al que ja saps.</p>
+
+<div class="tw"><table>
+<thead><tr><th>Punts forts</th><th>Punts febles</th></tr></thead>
+<tbody>
+<tr><td>
+<ul>
+<li>Un document s'assembla a l'objecte que fa servir el programa: no cal muntar res.</li>
+<li>Cada document pot tenir camps diferents.</li>
+<li>Consultes riques per qualsevol camp, índexs i agregacions.</li>
+<li>Es reparteix bé entre servidors (per documents).</li>
+</ul>
+</td><td>
+<ul>
+<li>Si les dades es repeteixen dins de molts documents, mantenir-les al dia és feina del programa.</li>
+<li>Combinar col·leccions (l'equivalent del <code>JOIN</code>) és possible però més limitat.</li>
+<li>Les regles d'integritat són més febles: no hi ha claus foranes.</li>
+</ul>
+</td></tr>
+</tbody>
+</table></div>
+
+<p><strong>Usos típics:</strong> catàlegs de productes amb característiques diferents, gestors de continguts (articles, comentaris), perfils d'usuari, aplicacions web i mòbils, i en general qualsevol aplicació on les dades es llegeixen com a «fitxes» completes.</p>
+
+<div class="test" data-k="b">
+<p class="q">En una base de dades documental, a què s'assembla més una <em>col·lecció</em>?</p>
+<ol class="op">
+<li>A una columna d'una taula que guarda text en format JSON per a cada fila</li>
+<li>A una base de dades sencera, amb totes les seves taules i usuaris</li>
+<li>A una clau forana que relaciona dos documents de bases de dades diferents</li>
+<li>A una taula, però sense obligar els documents a tenir els mateixos camps</li>
+</ol>
+<div class="exp"><p>Una col·lecció agrupa documents del mateix «tema» (hotels, reserves), com una taula agrupa files. La diferència és que no té una estructura fixa: cada document pot tenir camps diferents. Les col·leccions, al seu torn, s'agrupen en bases de dades.</p></div>
+</div>
+
+<h2 id="s2-2">2.2 Clau-valor: Redis</h2>
+
+<h3>La idea</h3>
+
+<p>És el model més senzill de tots: un gran diccionari, com un objecte de JavaScript o un <code>Map</code>. Cada element té una <strong>clau</strong> única (un text) i un <strong>valor</strong>. Només hi ha tres operacions bàsiques: guardar un valor amb una clau, llegir el valor d'una clau i esborrar una clau. Com que el servidor no ha d'entendre res més, és extraordinàriament ràpid.</p>
+
+<p>El sistema més conegut és <strong>Redis</strong>, que guarda totes les dades a la <strong>memòria RAM</strong> (i opcionalment les copia al disc). Respon en una fracció de mil·lisegon, i per això s'utilitza sovint <em>davant</em> d'una altra base de dades, com a memòria cau. Altres exemples són Memcached, Valkey (una còpia lliure de Redis nascuda el 2024, quan Redis va canviar de llicència) i Amazon DynamoDB.</p>
+
+<h3>Les claus es dissenyen</h3>
+
+<p>Com que només es pot buscar per clau, el nom de la clau és tot el disseny. La convenció habitual és fer servir parts separades per dos punts: <code>tipus:identificador:detall</code>.</p>
+
+<div class="tw"><table class="d">
+<thead><tr><th>Clau</th><th>Valor</th><th>Què és</th></tr></thead>
+<tbody>
+<tr><td>hotel:2</td><td>nom, ciutat, estrelles…</td><td>La fitxa de l'hotel 2</td></tr>
+<tr><td>sessio:7f3a9c</td><td>{"client":1234,"idioma":"ca"}</td><td>La sessió d'un usuari de la web</td></tr>
+<tr><td>lliures:2:2026-12-24</td><td>4</td><td>Habitacions lliures de l'hotel 2 per Nadal</td></tr>
+<tr><td>visites:hotel:2</td><td>1532</td><td>Comptador de visites a la pàgina de l'hotel</td></tr>
+</tbody>
+</table></div>
+
+<h3>Com es consulta</h3>
+
+<p>A Redis el valor pot ser un text, però també una estructura senzilla: un <em>hash</em> (un objecte d'un sol nivell), una llista, un conjunt o un conjunt ordenat. Cada estructura té les seves ordres. Aquestes són algunes, executades amb el client <code>redis-cli</code>:</p>
+
+<pre data-t="redis-cli">127.0.0.1:6379&gt; HSET hotel:2 nom "Urban Stay Palma Catedral" ciutat Palma estrelles 4 habitacions 42
+(integer) 4
+127.0.0.1:6379&gt; HGET hotel:2 nom
+"Urban Stay Palma Catedral"
+127.0.0.1:6379&gt; HGETALL hotel:2
+1) "nom"
+2) "Urban Stay Palma Catedral"
+3) "ciutat"
+4) "Palma"
+5) "estrelles"
+6) "4"
+7) "habitacions"
+8) "42"</pre>
+
+<p>La característica més útil de Redis és que una clau pot <strong>caducar</strong>. Quan un usuari entra a la web, se li guarda la sessió amb una caducitat de 30 minuts (<code>EX 1800</code>, en segons). Passat aquest temps, Redis l'esborra sol:</p>
+
+<pre data-t="redis-cli">127.0.0.1:6379&gt; SET sessio:7f3a9c '{"client":1234,"idioma":"ca"}' EX 1800
+OK
+127.0.0.1:6379&gt; TTL sessio:7f3a9c
+(integer) 1800
+127.0.0.1:6379&gt; GET sessio:7f3a9c
+"{\"client\":1234,\"idioma\":\"ca\"}"</pre>
+
+<p>Fixa't que Redis guarda el JSON de la sessió com un text qualsevol: no sap què hi ha a dins i no pot buscar «les sessions del client 1234». També té ordres <strong>atòmiques</strong> per sumar i restar, ideals per a comptadors i rànquings. Dues persones que reserven alhora l'última habitació no poden fer baixar el comptador «a la vegada»: cada <code>DECR</code> s'executa sencer abans del següent.</p>
+
+<pre data-t="redis-cli">127.0.0.1:6379&gt; SET lliures:2:2026-12-24 5
+OK
+127.0.0.1:6379&gt; DECR lliures:2:2026-12-24
+(integer) 4
+127.0.0.1:6379&gt; ZADD reserves:ranking 91 hotel:1 81 hotel:2 182 hotel:18 131 hotel:36
+(integer) 4
+127.0.0.1:6379&gt; ZINCRBY reserves:ranking 1 hotel:2
+"82"
+127.0.0.1:6379&gt; ZREVRANGE reserves:ranking 0 2 WITHSCORES
+1) "hotel:18"
+2) "182"
+3) "hotel:36"
+4) "131"
+5) "hotel:1"
+6) "91"</pre>
+
+<p>Amb <code>ZADD</code> hem creat un conjunt ordenat amb el nombre de reserves de quatre hotels; <code>ZINCRBY</code> en suma una a l'hotel 2 i <code>ZREVRANGE</code> en dona els tres primers, de més a menys. Mantenir un rànquing així a MySQL voldria dir un <code>UPDATE</code> i un <code>ORDER BY</code> cada vegada.</p>
+
+<p>Però el que no es pot fer és preguntar pel valor. No hi ha cap ordre per demanar «els hotels de Palma». Si ho necessites, has de crear tu mateix una altra clau que ho guardi, i mantenir-la al dia:</p>
+
+<pre data-t="redis-cli">127.0.0.1:6379&gt; SADD ciutat:Palma:hotels 1 2 3
+(integer) 3
+127.0.0.1:6379&gt; SMEMBERS ciutat:Palma:hotels
+1) "1"
+2) "2"
+3) "3"
+127.0.0.1:6379&gt; GET hotel:99
+(nil)</pre>
+
+<div class="tw"><table>
+<thead><tr><th>Punts forts</th><th>Punts febles</th></tr></thead>
+<tbody>
+<tr><td>
+<ul>
+<li>Velocitat enorme (memòria RAM, operacions simples).</li>
+<li>Caducitat automàtica de les claus.</li>
+<li>Comptadors, llistes i rànquings atòmics.</li>
+<li>Molt fàcil de repartir entre servidors: cada clau va a un servidor.</li>
+</ul>
+</td><td>
+<ul>
+<li>Només es busca per clau: no hi ha consultes per valor.</li>
+<li>Les dades han de cabre a la memòria (cara) i, sense una bona configuració, es poden perdre si el servidor s'apaga.</li>
+<li>No hi ha relacions ni estructura validada.</li>
+</ul>
+</td></tr>
+</tbody>
+</table></div>
+
+<p><strong>Usos típics:</strong> memòria cau (guardar uns segons el resultat d'una consulta lenta de MySQL), sessions d'usuari, carros de la compra, comptadors i rànquings en temps real, cues de tasques i límits de peticions («com a màxim 5 intents d'inici de sessió per minut»). Gairebé mai és l'única base de dades d'una aplicació: acompanya les altres.</p>
+
+<div class="test" data-k="j">
+<p class="q">La web de la cadena vol tancar automàticament la sessió dels usuaris que porten 30 minuts sense fer res. Quina característica de Redis ho fa senzill?</p>
+<ol class="op">
+<li>Les claus poden caducar i el servidor les esborra soles</li>
+<li>Redis pot buscar totes les sessions que tenen més de 30 minuts</li>
+<li>Redis guarda les dades al disc i les esborra quan s'omple</li>
+<li>Redis executa un trigger cada minut que comprova les sessions</li>
+</ol>
+<div class="exp"><p>Amb <code>SET … EX 1800</code> o <code>EXPIRE</code>, la clau té un temps de vida. En acabar-se, desapareix sense que ningú hagi de fer res. Redis no pot buscar per valor, treballa principalment a memòria i no té triggers com els de MySQL.</p></div>
+</div>
+
+<h2 id="s2-3">2.3 De columnes: Cassandra</h2>
+
+<h3>La idea</h3>
+
+<p>Les bases de dades <strong>de columnes</strong> (o de <em>famílies de columnes</em>, en anglès <em>wide-column</em>) s'assemblen a primera vista a les relacionals: tenen taules, files i columnes, i fins i tot es defineixen amb <code>CREATE TABLE</code>. La diferència és com es guarden i es reparteixen les dades. Cada taula té una <strong>clau de partició</strong>: totes les files amb el mateix valor d'aquesta clau es guarden <strong>juntes, ordenades i al mateix servidor</strong>. Una partició és, a la pràctica, el bloc que es llegeix de cop.</p>
+
+<p>El sistema més conegut és <strong>Apache Cassandra</strong>, pensat per a clústers de desenes o centenars de servidors i per a quantitats enormes d'escriptures. Altres exemples són HBase, ScyllaDB i Google Bigtable.</p>
+
+<div class="box compte"><b>No et confonguis de «columnes»</b>
+<p>També existeixen bases de dades <em>columnars</em> per a anàlisi (com ClickHouse), que guarden cada columna per separat per sumar milions de valors de pressa. Són una altra cosa: aquí parlem de bases de dades de famílies de columnes, on el que importa és la partició.</p>
+</div>
+
+<h3>Una taula per a cada pregunta</h3>
+
+<p>A Cassandra no hi ha <code>JOIN</code>, i el <code>WHERE</code> només pot filtrar per la clau de partició (i, dins d'ella, per les columnes d'ordenació). Per tant, no es dissenya a partir de les entitats, sinó a partir de les preguntes. Si l'aplicació ha de mostrar «les reserves d'un client, de la més recent a la més antiga», es crea una taula exactament per a això:</p>
+
+<pre class="sql" data-t="CQL">CREATE TABLE reserves_per_client (
+  codi_client   int,
+  data_entrada  date,
+  codi          text,
+  hotel         text,
+  import_final  decimal,
+  PRIMARY KEY ((codi_client), data_entrada, codi)
+) WITH CLUSTERING ORDER BY (data_entrada DESC, codi ASC);</pre>
+
+<p>La clau primària té dues parts. Entre els parèntesis interiors hi ha la <strong>clau de partició</strong> (<code>codi_client</code>): decideix a quin servidor va cada fila. La resta són les <strong>columnes d'ordenació</strong> (<code>data_entrada</code>, <code>codi</code>): decideixen l'ordre dins de la partició. Fixa't que hem copiat el nom de l'hotel dins de la taula: no hi ha <code>JOIN</code> per anar-lo a buscar.</p>
+
+<pre class="sql" data-t="CQL">SELECT data_entrada, codi, hotel, import_final
+FROM reserves_per_client
+WHERE codi_client = 309;</pre>
+<pre class="out"> data_entrada | codi            | hotel                      | import_final
+--------------+-----------------+----------------------------+--------------
+   2026-04-30 | RES-2026-000761 | Urban Stay Barcelona Sants |       309.23
+   2025-11-05 | RES-2025-002287 |  Urban Stay Sevilla Centro |       282.03
+   2025-07-17 | RES-2025-001310 |      Mirador Madrid Retiro |       119.00
+   2025-01-22 | RES-2025-000024 |  Urban Stay Palma Catedral |       313.90
+
+(4 rows)</pre>
+
+<p>La consulta és molt ràpida perquè les quatre files són juntes i ja estan ordenades. Però si ara volem «les reserves de l'hotel 2», aquesta taula no ens serveix: Cassandra no deixa filtrar per <code>hotel</code> (dona un error que recomana no fer-ho). La solució és crear <strong>una altra taula</strong>, <code>reserves_per_hotel</code>, amb les mateixes dades organitzades per hotel, i escriure cada reserva a les dues. A Cassandra, la duplicació no és un error de disseny: és la manera normal de treballar.</p>
+
+<div class="tw"><table>
+<thead><tr><th>Punts forts</th><th>Punts febles</th></tr></thead>
+<tbody>
+<tr><td>
+<ul>
+<li>Escriptures molt ràpides, fins i tot milions per segon en un clúster.</li>
+<li>Pensada per créixer afegint servidors, sense un servidor principal que pugui fallar.</li>
+<li>Molt bona amb dades que arriben ordenades en el temps.</li>
+</ul>
+</td><td>
+<ul>
+<li>Cal saber les preguntes abans de dissenyar les taules.</li>
+<li>No hi ha <code>JOIN</code>, i les agrupacions són molt limitades.</li>
+<li>Dades duplicades en diverses taules.</li>
+<li>Massa complexa per a volums petits.</li>
+</ul>
+</td></tr>
+</tbody>
+</table></div>
+
+<p><strong>Usos típics:</strong> lectures de sensors (els termòmetres de les habitacions), registres d'activitat i de clics, historials de missatges, sèries temporals i qualsevol cas amb moltíssimes escriptures i consultes que sempre es fan per la mateixa clau.</p>
+
+<div class="test" data-k="w">
+<p class="q">A Cassandra tenim la taula <code>reserves_per_client</code> i ara necessitem les reserves de cada hotel. Què és el més habitual?</p>
+<ol class="op">
+<li>Fer un <code>JOIN</code> entre <code>reserves_per_client</code> i una taula d'hotels</li>
+<li>Afegir <code>WHERE hotel = '…'</code>, perquè es pot filtrar per qualsevol columna</li>
+<li>Crear una altra taula per hotel i escriure-hi també cada reserva</li>
+<li>Normalitzar la taula fins a la 3FN per eliminar la columna <code>hotel</code></li>
+</ol>
+<div class="exp"><p>A Cassandra es dissenya una taula per a cada pregunta, i les dades es dupliquen tantes vegades com calgui. No hi ha <code>JOIN</code> i el <code>WHERE</code> està pensat per a la clau de partició: filtrar per una altra columna obligaria a llegir tot el clúster.</p></div>
+</div>
+
+<h2 id="s2-4">2.4 De grafs: Neo4j</h2>
+
+<h3>La idea</h3>
+
+<p>Una base de dades de grafs guarda dues coses: <strong>nodes</strong> (les entitats: un client, un hotel, una ciutat) i <strong>relacions</strong> entre nodes (un client <em>ha reservat</em> un hotel, un hotel <em>és a</em> una ciutat). Tant els nodes com les relacions poden tenir <strong>propietats</strong> (el nom del client, la data de la reserva). Les relacions no es calculen amb un <code>JOIN</code> cada vegada: estan guardades com a enllaços directes, i seguir-les és molt ràpid.</p>
+
+<p>El sistema més conegut és <strong>Neo4j</strong>, que es consulta amb el llenguatge <strong>Cypher</strong>. Altres exemples són Amazon Neptune, ArangoDB i Memgraph.</p>
+
+<figure>
+<div class="fbox">
+<svg viewBox="0 0 700 260" width="700" role="img" aria-label="Graf: dos clients han reservat l'hotel Urban Stay Palma Catedral; un d'ells també ha reservat l'Urban Stay Barcelona Sants. Cada hotel és a una ciutat.">
+<g class="svgtxt" font-size="13">
+<path d="M150 70 L330 70 M150 190 L330 70 M150 190 L330 190 M410 70 L560 70 M410 190 L560 190" style="stroke:var(--mute)" stroke-width="2" fill="none"/>
+<text x="240" y="62" text-anchor="middle" font-size="11" font-family="JetBrains Mono, monospace">HA_RESERVAT</text>
+<text x="215" y="125" text-anchor="middle" font-size="11" font-family="JetBrains Mono, monospace" transform="rotate(-33 215 125)">HA_RESERVAT</text>
+<text x="240" y="205" text-anchor="middle" font-size="11" font-family="JetBrains Mono, monospace">HA_RESERVAT</text>
+<text x="485" y="62" text-anchor="middle" font-size="11" font-family="JetBrains Mono, monospace">ÉS_A</text>
+<text x="485" y="182" text-anchor="middle" font-size="11" font-family="JetBrains Mono, monospace">ÉS_A</text>
+<rect x="20" y="45" width="130" height="50" rx="25" style="fill:var(--skybg);stroke:var(--sky)" stroke-width="2"/><text x="85" y="66" text-anchor="middle" font-weight="700">Client</text><text x="85" y="84" text-anchor="middle" font-size="11">Viatges Garbí</text>
+<rect x="20" y="165" width="130" height="50" rx="25" style="fill:var(--skybg);stroke:var(--sky)" stroke-width="2"/><text x="85" y="186" text-anchor="middle" font-weight="700">Client</text><text x="85" y="204" text-anchor="middle" font-size="11">Inversions Horitzó</text>
+<rect x="330" y="45" width="80" height="50" rx="10" style="fill:var(--goldbg);stroke:var(--gold)" stroke-width="2"/><text x="370" y="66" text-anchor="middle" font-weight="700">Hotel</text><text x="370" y="84" text-anchor="middle" font-size="11">Palma Cat.</text>
+<rect x="330" y="165" width="80" height="50" rx="10" style="fill:var(--goldbg);stroke:var(--gold)" stroke-width="2"/><text x="370" y="186" text-anchor="middle" font-weight="700">Hotel</text><text x="370" y="204" text-anchor="middle" font-size="11">Bcn Sants</text>
+<circle cx="600" cy="70" r="38" style="fill:var(--greenbg);stroke:var(--green)" stroke-width="2"/><text x="600" y="66" text-anchor="middle" font-weight="700">Ciutat</text><text x="600" y="84" text-anchor="middle" font-size="11">Palma</text>
+<circle cx="600" cy="190" r="38" style="fill:var(--greenbg);stroke:var(--green)" stroke-width="2"/><text x="600" y="186" text-anchor="middle" font-weight="700">Ciutat</text><text x="600" y="204" text-anchor="middle" font-size="11">Barcelona</text>
+</g>
+</svg>
+</div>
+<figcaption>Un tros del graf de la cadena: nodes de tres tipus i relacions amb nom i direcció.</figcaption>
+</figure>
+
+<h3>Com es consulta</h3>
+
+<p>Cypher es llegeix gairebé com un dibuix: els nodes van entre parèntesis i les relacions, entre claudàtors, amb una fletxa. Aquesta consulta crea un tros del graf de la figura:</p>
+
+<pre class="js" data-t="Cypher">CREATE (c:Client {codi: 309, nom: "Inversions Horitzó S.L."})
+CREATE (h:Hotel {codi: 2, nom: "Urban Stay Palma Catedral"})
+CREATE (p:Ciutat {nom: "Palma"})
+CREATE (c)-[:HA_RESERVAT {data: date("2025-01-22")}]-&gt;(h)
+CREATE (h)-[:ÉS_A]-&gt;(p)</pre>
+
+<p>On els grafs brillen és en les preguntes que <strong>segueixen camins</strong>. Per exemple, per recomanar hotels: «quins altres hotels han reservat els clients que han estat a l'Urban Stay Palma Catedral?»</p>
+
+<pre class="js" data-t="Cypher">MATCH (h:Hotel {codi: 2})&lt;-[:HA_RESERVAT]-(c:Client)-[:HA_RESERVAT]-&gt;(altre:Hotel)
+WHERE altre &lt;&gt; h
+RETURN altre.nom AS hotel, count(DISTINCT c) AS clients
+ORDER BY clients DESC
+LIMIT 3</pre>
+<pre class="out">╒══════════════════════════════╤═════════╕
+│hotel                         │clients  │
+╞══════════════════════════════╪═════════╡
+│"Urban Stay Barcelona Sants"  │8        │
+├──────────────────────────────┼─────────┤
+│"Urban Stay Granada Albaicín" │7        │
+├──────────────────────────────┼─────────┤
+│"Tramuntana Magaluf"          │6        │
+└──────────────────────────────┴─────────┘</pre>
+
+<p>El patró <code>(h)&lt;-[:HA_RESERVAT]-(c)-[:HA_RESERVAT]-&gt;(altre)</code> diu exactament el que volem: un hotel, un client que l'ha reservat i un altre hotel que el mateix client també ha reservat. A MySQL la mateixa pregunta necessita juntar la taula <code>Reserves</code> amb ella mateixa (els resultats de dalt s'han obtingut així):</p>
+
+<pre class="sql" data-t="SQL">SELECT h2.nom AS hotel, COUNT(DISTINCT r2.codi_client) AS clients
+FROM Reserves r1
+JOIN Reserves r2 ON r2.codi_client = r1.codi_client AND r2.codi_hotel &lt;&gt; r1.codi_hotel
+JOIN Hotels h2   ON h2.codi_hotel = r2.codi_hotel
+WHERE r1.codi_hotel = 2 AND r1.estat &lt;&gt; 'cancelada' AND r2.estat &lt;&gt; 'cancelada'
+GROUP BY h2.codi_hotel, h2.nom
+ORDER BY clients DESC
+LIMIT 3;</pre>
+
+<p>Amb un pas, SQL encara és raonable. Però imagina «amics d'amics d'amics» en una xarxa social, o «per quines rutes de transport pot arribar un client de l'aeroport a l'hotel amb dos transbords com a màxim»: a SQL cada pas és un <code>JOIN</code> més (o una consulta recursiva), i amb milions de files es torna molt lent. En un graf, cada pas és seguir un enllaç.</p>
+
+<div class="tw"><table>
+<thead><tr><th>Punts forts</th><th>Punts febles</th></tr></thead>
+<tbody>
+<tr><td>
+<ul>
+<li>Preguntes sobre camins i connexions, encara que tinguin molts passos.</li>
+<li>El model és molt intuïtiu: es dibuixa a la pissarra tal com es guarda.</li>
+<li>Afegir tipus de relacions nous és fàcil.</li>
+</ul>
+</td><td>
+<ul>
+<li>No és bona per a operacions massives sobre tots els elements («suma totes les factures»).</li>
+<li>És més difícil de repartir entre servidors: tallar un graf trenca camins.</li>
+<li>Menys estesa: menys eines i menys gent que la conegui.</li>
+</ul>
+</td></tr>
+</tbody>
+</table></div>
+
+<p><strong>Usos típics:</strong> xarxes socials, sistemes de recomanació («qui ha comprat això també ha comprat…»), detecció de frau (comptes que comparteixen telèfons, adreces o targetes), rutes i mapes, i grafs de coneixement.</p>
+
+<div class="test" data-k="1m">
+<p class="q">Quina d'aquestes preguntes aprofita millor una base de dades de grafs?</p>
+<ol class="op">
+<li>Quina és la suma de tots els imports facturats a la cadena durant l'any 2025?</li>
+<li>Quins clients estan connectats a un compte fraudulent en tres passos?</li>
+<li>Quina és la sessió de l'usuari que porta la galeta <code>7f3a9c</code>?</li>
+<li>Quines són totes les lectures del termòmetre de l'habitació 402 d'avui?</li>
+</ol>
+<div class="exp"><p>Les preguntes que segueixen relacions (aquí, compartir telèfon, adreça o targeta, i així tres vegades) són el punt fort dels grafs. La suma de factures és una operació massiva (millor relacional), la sessió és una lectura per clau (clau-valor) i les lectures d'un sensor per dia són una partició ordenada en el temps (columnes).</p></div>
+</div>
+
+<h2 id="s2-5">2.5 Taula comparativa</h2>
+
+<p>Aquesta taula resumeix els quatre tipus, juntament amb el model relacional com a referència. Guarda-la: et servirà per a l'activitat de l'apartat següent i per a l'apartat 13.</p>
+
+<div class="tw"><table>
+<thead><tr><th></th><th>Relacional</th><th>Documental</th><th>Clau-valor</th><th>De columnes</th><th>De grafs</th></tr></thead>
+<tbody>
+<tr><th>Exemple</th><td>MySQL</td><td>MongoDB</td><td>Redis</td><td>Cassandra</td><td>Neo4j</td></tr>
+<tr><th>Element bàsic</th><td>Fila d'una taula</td><td>Document (JSON/BSON)</td><td>Parell clau → valor</td><td>Fila dins d'una partició</td><td>Node i relació</td></tr>
+<tr><th>Agrupació</th><td>Taules</td><td>Col·leccions</td><td>Espais de claus</td><td>Taules (per pregunta)</td><td>Etiquetes</td></tr>
+<tr><th>Estructura</th><td>Fixa, declarada</td><td>Flexible</td><td>Cap (el valor és opac)</td><td>Declarada, però amb dades duplicades</td><td>Flexible</td></tr>
+<tr><th>Com es consulta</th><td>SQL</td><td>Filtres en JSON i agregacions</td><td>Ordres per clau</td><td>CQL, només per clau de partició</td><td>Cypher (patrons)</td></tr>
+<tr><th>Relacions</th><td><code>JOIN</code> i claus foranes</td><td>Documents niuats o referències</td><td>Cap</td><td>Cap (es dupliquen dades)</td><td>Són el centre del model</td></tr>
+<tr><th>Punt fort</th><td>Integritat i qualsevol pregunta</td><td>Fitxes completes i flexibles</td><td>Velocitat i caducitat</td><td>Escriptures massives</td><td>Camins i connexions</td></tr>
+<tr><th>Usos típics</th><td>Facturació, reserves, estocs</td><td>Catàlegs, continguts, perfils</td><td>Memòria cau, sessions, comptadors</td><td>Sensors, registres, missatges</td><td>Recomanacions, frau, xarxes</td></tr>
+</tbody>
+</table></div>
+
+<div class="box nota"><b>Bases de dades multimodel</b>
+<p>Les fronteres no són tan nítides. Redis també guarda documents JSON, MongoDB té col·leccions especials per a sèries temporals i ArangoDB combina documents i grafs. Classifica cada sistema pel que fa <em>principalment</em>.</p>
+</div>
+
+<h2 id="s2-6">2.6 Activitat: quin tipus triaries per a cada cas?</h2>
+
+<p>Ara et toca a tu. Per a cada cas, pensa quina pregunta es farà més sovint a les dades i com es llegiran: per clau, com a fitxa completa, en grans quantitats ordenades en el temps o seguint relacions. Recorda que «relacional» també és una resposta vàlida.</p>
+
+<div class="test" data-k="1a">
+<p class="q"><b>Cas 1.</b> La recepció necessita saber, en tot moment i amb milers de consultes per minut, quantes habitacions lliures queden per a cada hotel i cada nit. El valor canvia cada vegada que entra o s'anul·la una reserva.</p>
+<ol class="op">
+<li>De grafs, perquè cada habitació està relacionada amb una nit</li>
+<li>De columnes, perquè hi ha una columna per a cada nit de l'any</li>
+<li>Clau-valor, amb un comptador per clau com <code>lliures:2:2026-12-24</code></li>
+<li>Documental, amb un document per a cada nit i totes les reserves a dins</li>
+</ol>
+<div class="exp"><p>Es llegeix sempre per una clau coneguda (hotel i nit) i s'ha de sumar i restar de manera atòmica i molt ràpida: és el cas típic d'un comptador a Redis, com el <code>DECR</code> de l'apartat 2.2. La reserva en si continuaria guardada a MySQL; Redis només n'accelera la consulta.</p></div>
+</div>
+
+<div class="test" data-k="1r">
+<p class="q"><b>Cas 2.</b> Cada habitació té un termòmetre que envia la temperatura cada minut. Les 2.300 habitacions generen més de tres milions de lectures diàries, i la consulta habitual és «les lectures d'una habitació durant un dia».</p>
+<ol class="op">
+<li>De columnes, amb particions per habitació i dia ordenades per hora</li>
+<li>Relacional, amb una fila per lectura i un <code>JOIN</code> amb <code>Habitacions</code></li>
+<li>De grafs, amb un node per a cada lectura enllaçat amb la seva habitació</li>
+<li>Clau-valor, amb una sola clau que guardi totes les lectures de la cadena</li>
+</ol>
+<div class="exp"><p>Moltes escriptures, dades ordenades en el temps i sempre la mateixa pregunta per una clau (habitació i dia): és el terreny de Cassandra. Amb la partició <code>(habitacio, dia)</code> totes les lectures d'un dia queden juntes i ordenades. Un graf amb milions de nodes de lectura no aportaria res, i una sola clau seria un valor gegant impossible de consultar.</p></div>
+</div>
+
+<div class="test" data-k="1b">
+<p class="q"><b>Cas 3.</b> La cadena vol una botiga en línia de records i productes locals. Cada producte té característiques diferents: una samarreta té talles i colors; un oli, volum i origen; un llibre, autor i pàgines. La web mostra fitxes completes i permet filtrar per qualsevol característica.</p>
+<ol class="op">
+<li>Clau-valor, amb una clau per producte i les característiques com a text</li>
+<li>Documental, amb un document per producte amb els seus propis camps</li>
+<li>De columnes, amb una taula diferent per a cada combinació de filtres</li>
+<li>De grafs, amb un node per a cada característica de cada producte</li>
+</ol>
+<div class="exp"><p>Estructura variable, fitxes que es llegeixen senceres i filtres per qualsevol camp: és l'ús més clàssic de MongoDB. En un sistema clau-valor no es podria filtrar per característica, i a Cassandra caldria una taula per a cada filtre possible.</p></div>
+</div>
+
+<div class="test" data-k="2c">
+<p class="q"><b>Cas 4.</b> El departament de comptabilitat ha de guardar les factures i els pagaments, assegurar que cap pagament no queda sense la seva factura i treure cada mes informes amb sumes per hotel, per forma de pagament i per país del client.</p>
+<ol class="op">
+<li>Clau-valor, perquè les factures sempre es busquen pel seu número</li>
+<li>De grafs, perquè cada pagament està relacionat amb una factura</li>
+<li>Documental, amb cada factura i els seus pagaments en un sol document</li>
+<li>Relacional, per la integritat, les transaccions i els informes</li>
+</ol>
+<div class="exp"><p>Diners, regles d'integritat (cap pagament sense factura), transaccions i informes que combinen dades de moltes maneres: és exactament el que fa bé el model relacional. Hi ha relacions, però no camins llargs, i la pregunta habitual és una agregació massiva, que no és el punt fort dels grafs.</p></div>
+</div>
+
+<div class="test" data-k="2i">
+<p class="q"><b>Cas 5.</b> El programa de fidelitat vol suggerir a cada client hotels que han agradat a clients amb gustos semblants (que han reservat els mateixos hotels i han posat bones valoracions), i detectar grups de comptes que comparteixen targeta o telèfon.</p>
+<ol class="op">
+<li>Documental, amb les recomanacions guardades dins del client</li>
+<li>De columnes, amb una partició per a cada parella de clients</li>
+<li>De grafs, perquè totes dues preguntes segueixen relacions</li>
+<li>Clau-valor, amb una clau per client i la llista dels seus hotels</li>
+</ol>
+<div class="exp"><p>Recomanar a partir de clients semblants i trobar comptes connectats per dades compartides són preguntes de camins: client → hotel → altres clients → altres hotels. És el que fa Neo4j amb un patró de Cypher. Les altres opcions obligarien a calcular aquests camins al programa.</p></div>
+</div>
+
+<div class="ex">
+<h4><span class="lv">Per pensar</span>Cas 6 · Una mateixa aplicació, diverses bases de dades</h4>
+<p>La nova web de reserves de la cadena ha de fer totes aquestes coses: guardar les reserves i els pagaments, mostrar la fitxa de cada hotel (amb serveis i fotos diferents per a cada un), recordar la sessió i el carro de cada visitant durant 30 minuts, i mostrar «altres clients que van reservar aquest hotel també van reservar…». Quina base de dades faries servir per a cada part? Justifica-ho en una frase per a cada una.</p>
+<details class="sol"><summary>Una solució possible</summary>
+<div class="tw"><table>
+<thead><tr><th>Part</th><th>Tipus</th><th>Per què</th></tr></thead>
+<tbody>
+<tr><td>Reserves i pagaments</td><td>Relacional (MySQL)</td><td>Integritat, transaccions i informes: és el cor del negoci.</td></tr>
+<tr><td>Fitxes d'hotels</td><td>Documental (MongoDB)</td><td>Cada hotel té serveis i detalls diferents i la web llegeix la fitxa sencera.</td></tr>
+<tr><td>Sessió i carro</td><td>Clau-valor (Redis)</td><td>Es llegeix per clau, ha de ser molt ràpid i ha de caducar sol.</td></tr>
+<tr><td>Recomanacions</td><td>De grafs (Neo4j)</td><td>Segueix camins client → hotel → client → hotel.</td></tr>
+</tbody>
+</table></div>
+<p>Una empresa petita probablement no tindria quatre sistemes diferents: cada base de dades nova és una cosa més per instal·lar, vigilar i copiar. Una opció molt raonable seria MySQL per a tot (amb una columna <code>JSON</code> per als detalls dels hotels i una consulta amb <code>JOIN</code> per a les recomanacions) i, si cal velocitat, Redis per a les sessions. Combinar sistemes només val la pena quan el problema ho demana. En parlarem a l'apartat 3.5.</p>
+</details>
+</div>
+
+<h2 id="s2-resum">Resum de l'apartat</h2>
+
+<div class="tw"><table>
+<thead><tr><th>Tipus</th><th>Idea en una frase</th></tr></thead>
+<tbody>
+<tr><td>Documental (MongoDB)</td><td>Fitxes completes i flexibles, en JSON, que es poden consultar per qualsevol camp.</td></tr>
+<tr><td>Clau-valor (Redis)</td><td>Un diccionari gegant a la memòria: molt ràpid, però només es busca per clau.</td></tr>
+<tr><td>De columnes (Cassandra)</td><td>Files agrupades per partició i repartides en molts servidors: una taula per a cada pregunta.</td></tr>
+<tr><td>De grafs (Neo4j)</td><td>Nodes i relacions guardades com a enllaços: ideals per seguir camins.</td></tr>
+</tbody>
+</table></div>
+
+<div class="box ok"><b>Recorda</b>
+<ul>
+<li>Pregunta't primer com es llegiran les dades i només després tria el tipus de base de dades.</li>
+<li>Els documentals són els més propers al que ja saps i els més versàtils.</li>
+<li>Clau-valor i columnes exigeixen dissenyar a partir de les claus i de les preguntes.</li>
+<li>Els grafs són per a relacions amb molts passos, no per a sumes massives.</li>
+<li>Una aplicació pot fer servir diversos tipus alhora, però cada un té un cost.</li>
+</ul>
+</div>
+
+<p>A l'apartat següent mirarem què passa per dins quan les dades es reparteixen entre molts servidors: replicació, fragmentació i les renúncies que això obliga a fer.</p>
+
+<nav class="pager" id="pager" aria-label="Apartats del tema"></nav>
+</article>
+</div>
+
+<script src="../../hotel-sql/config.js"></script>
+<script>document.write('<script src="../../curs.js?v=' + Date.now() + '"><\/script>')</script>
+<script>document.write('<script src="../teoria.js?v=' + Date.now() + '"><\/script>')</script>
+</body>
+</html>

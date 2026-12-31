@@ -1,0 +1,401 @@
+<!DOCTYPE html>
+<html lang="ca">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>1. Per què existeixen · Tema 8 · Bases de dades</title>
+<meta name="robots" content="noindex">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<script>document.write('<link rel="stylesheet" href="../teoria.css?v=' + Date.now() + '">')</script>
+</head>
+<body data-apartat="u8" data-sub="teoria" data-element="per-que">
+<header class="top"><div class="in">
+  <div class="crumbs"><a href="../../">← Curs</a><span>Tema 8 · Bases de dades no relacionals</span><span>Part I · Apartat 1 de 13</span></div>
+  <h1>1. Per què existeixen</h1>
+  <p class="lead">Durant tot el curs hem guardat les dades en taules: files i columnes, claus primàries i foranes, normalització i consultes SQL. Aquest model funciona molt bé i continuarà sent la base de la majoria d'aplicacions. Tot i així, des de fa uns quinze anys moltes empreses fan servir també bases de dades que <strong>no</strong> són relacionals. Abans d'aprendre a fer-les servir, aquest apartat explica per què van aparèixer, quins problemes resolen i, sobretot, quins no resolen. La idea que t'has d'endur és aquesta: <strong>no substitueixen MySQL, resolen problemes diferents</strong>.</p>
+</div></header>
+
+<div class="wrap">
+<nav class="toc" id="toc" aria-label="Índex de l'apartat"></nav>
+<article>
+
+<section class="obj">
+  <h2>Objectius de l'apartat</h2>
+  <ul>
+    <li>Recordar què garanteix el model relacional i per què és la primera opció en la majoria de casos.</li>
+    <li>Identificar les tres situacions en què el model relacional es complica: estructura variable, massa JOIN i volums molt grans.</li>
+    <li>Saber què vol dir <em>NoSQL</em>, d'on surt el nom i què tenen en comú les bases de dades que s'anomenen així.</li>
+    <li>Reconèixer i desmuntar els mites més habituals sobre les bases de dades no relacionals.</li>
+  </ul>
+</section>
+
+<p>Com als temes anteriors, farem servir la base de dades <code>CadenaHotelera</code>. A la part I encara no instal·larem res: el que farem és mirar les nostres taules de MySQL amb ulls nous, per entendre on encaixen i on grinyolen. Les consultes SQL d'aquest apartat s'han executat en MySQL 8.0 i els resultats són els reals.</p>
+
+<h2 id="s1-1">1.1 Repàs: què fa bé el model relacional</h2>
+
+<p>El model relacional el va proposar Edgar F. Codd l'any 1970 i, més de cinquanta anys després, continua sent el model de bases de dades més utilitzat del món. No és casualitat. Abans de buscar-li defectes, convé recordar què ens ha donat durant aquest curs.</p>
+
+<h3>Dades sense repeticions</h3>
+
+<p>Al tema 6 vam normalitzar: cada fet es guarda <strong>en un sol lloc</strong>. El nom d'un hotel només és a la taula <code>Hotels</code>; les reserves en guarden el codi (<code>codi_hotel</code>), no el nom. Si demà l'hotel canvia de nom, es canvia una fila i totes les reserves, factures i ressenyes «veuen» el nom nou immediatament. Sense normalització, hauríem de canviar el nom a milers de files i n'oblidaríem alguna (les anomalies d'actualització).</p>
+
+<h3>Regles que el servidor fa complir</h3>
+
+<p>Les restriccions (<code>PRIMARY KEY</code>, <code>UNIQUE</code>, <code>FOREIGN KEY</code>, <code>CHECK</code>, <code>NOT NULL</code>) i, al tema 7, els triggers i els procediments, garanteixen que les dades són correctes <strong>vingui d'on vingui la modificació</strong>. No hi pot haver una reserva d'un client que no existeix, ni dos clients amb el mateix correu.</p>
+
+<h3>Transaccions ACID</h3>
+
+<p>Quan fem una reserva amb dues habitacions, hem d'inserir una fila a <code>Reserves</code> i dues a <code>Reserves_Habitacions</code>. Amb una transacció, o es fan les tres o no se'n fa cap. Les transaccions relacionals compleixen quatre propietats, que tornarem a trobar a l'apartat 3:</p>
+
+<div class="tw"><table>
+<thead><tr><th>Propietat</th><th>Què vol dir</th><th>Exemple a CadenaHotelera</th></tr></thead>
+<tbody>
+<tr><td><strong>A</strong>tomicitat</td><td>Tot o res.</td><td>Si falla la inserció de la segona habitació, la reserva no queda a mitges.</td></tr>
+<tr><td><strong>C</strong>onsistència</td><td>De dades vàlides a dades vàlides: es compleixen totes les regles.</td><td>Cap reserva no queda amb un <code>codi_hotel</code> inexistent.</td></tr>
+<tr><td>a<strong>Ï</strong>llament (<em>Isolation</em>)</td><td>Les transaccions simultànies no es trepitgen.</td><td>Dos recepcionistes no poden vendre la mateixa habitació alhora.</td></tr>
+<tr><td><strong>D</strong>urabilitat</td><td>El que s'ha confirmat no es perd.</td><td>Després del <code>COMMIT</code>, la reserva sobreviu a un tall de llum.</td></tr>
+</tbody>
+</table></div>
+
+<h3>Un llenguatge declaratiu i estàndard</h3>
+
+<p>Amb SQL dius <em>què</em> vols, no <em>com</em> s'ha d'obtenir. El servidor decideix quins índexs fa servir i en quin ordre llegeix les taules. A més, el que has après amb MySQL et serveix, amb poques diferències, per a PostgreSQL, SQL Server, Oracle o SQLite. I com que les dades estan normalitzades, pots fer <strong>qualsevol pregunta</strong>, també les que ningú no havia previst quan es va dissenyar la base de dades: combinant taules amb <code>JOIN</code> i agrupant amb <code>GROUP BY</code>, totes les preguntes són possibles.</p>
+
+<div class="box idea"><b>Per això és la primera opció</b>
+<p>Si les dades tenen una estructura clara i estable, si hi ha moltes relacions entre elles, si les regles d'integritat són importants (diners, reserves, estocs) i si no saps quines preguntes et faran demà, una base de dades relacional és gairebé sempre la millor elecció. Tot el que veurem en aquest tema s'ha de llegir amb aquesta frase al cap.</p>
+</div>
+
+<div class="test" data-k="i">
+<p class="q">Quin d'aquests avantatges del model relacional depèn directament de la normalització?</p>
+<ol class="op">
+<li>Que una transacció es pugui desfer amb <code>ROLLBACK</code> si falla</li>
+<li>Que les consultes es puguin escriure en un llenguatge declaratiu</li>
+<li>Que un canvi de nom d'un hotel només s'hagi de fer en una fila</li>
+<li>Que les dades confirmades sobrevisquin a un tall de llum del servidor</li>
+</ol>
+<div class="exp"><p>La normalització fa que cada fet estigui guardat en un sol lloc, i per això un canvi només afecta una fila. El <code>ROLLBACK</code> i la durabilitat són propietats de les transaccions (ACID), i el caràcter declaratiu és cosa del llenguatge SQL: totes tres existirien encara que les taules no estiguessin normalitzades.</p></div>
+</div>
+
+<h2 id="s1-2">1.2 On es complica</h2>
+
+<p>El model relacional té un preu: per aconseguir tot l'anterior, obliga a definir l'estructura <strong>abans</strong> de guardar res, a repartir la informació en moltes taules i a tornar-la a ajuntar cada vegada que la volem llegir. La major part del temps aquest preu és petit. Però hi ha tres situacions en què es fa molt car.</p>
+
+<h3>Primera situació: dades amb estructura variable</h3>
+
+<p>Mira la taula <code>Hotels</code>. Té 42 columnes, i moltes són indicadors de serveis: <code>piscina</code>, <code>spa</code>, <code>gimnàs</code>, <code>permet_mascotes</code>, <code>aparcament</code>, <code>bar</code>…</p>
+
+<pre class="sql" data-t="SQL">SELECT SUM(piscina), SUM(spa), SUM(permet_mascotes)
+FROM Hotels;</pre>
+<pre class="out">+--------------+----------+----------------------+
+| SUM(piscina) | SUM(spa) | SUM(permet_mascotes) |
++--------------+----------+----------------------+
+|           29 |       15 |                   24 |
++--------------+----------+----------------------+</pre>
+
+<p>Dels 64 hotels, només 15 tenen spa. Ara imagina que la cadena compra un hotel rural amb camp de golf, un altre amb port esportiu i un tercer amb pista de pàdel. Cada servei nou és una columna nova a la taula (<code>ALTER TABLE</code>), que valdrà 0 per a gairebé tots els hotels. I cada servei té els seus propis detalls: el golf té forats i preu del <em>green</em>; el port té amarradors i eslora màxima; el spa té horari i circuits. On els posem?</p>
+
+<p>Al model relacional hi ha tres solucions, i totes tenen inconvenients:</p>
+
+<div class="tw"><table>
+<thead><tr><th>Solució</th><th>Com és</th><th>Inconvenient</th></tr></thead>
+<tbody>
+<tr><td>Una columna per detall</td><td><code>golf_forats</code>, <code>port_amarradors</code>, <code>spa_horari</code>…</td><td>Taules amb desenes de columnes quasi sempre <code>NULL</code> i un <code>ALTER TABLE</code> per a cada novetat.</td></tr>
+<tr><td>Una taula per tipus de servei</td><td><code>Serveis_Golf</code>, <code>Serveis_Port</code>, <code>Serveis_Spa</code>…</td><td>Moltes taules petites i un <code>JOIN</code> per a cada una quan volem la fitxa sencera.</td></tr>
+<tr><td>Una taula genèrica atribut-valor</td><td><code>(codi_hotel, atribut, valor)</code>: <code>(18, 'golf_forats', '18')</code></td><td>Tots els valors són text, no hi ha tipus ni restriccions i les consultes són molt incòmodes.</td></tr>
+</tbody>
+</table></div>
+
+<p>Amb els clients passa el mateix. Mira quants tenen omplerts alguns camps opcionals:</p>
+
+<pre class="sql" data-t="SQL">SELECT COUNT(*) AS total,
+       SUM(preferencies_alimentaries IS NOT NULL) AS preferencies,
+       SUM(allergies IS NOT NULL) AS allergies,
+       SUM(necessitats_especials IS NOT NULL) AS necessitats,
+       SUM(empresa IS NOT NULL) AS empresa
+FROM Clients;</pre>
+<pre class="out">+-------+--------------+-----------+-------------+---------+
+| total | preferencies | allergies | necessitats | empresa |
++-------+--------------+-----------+-------------+---------+
+|  2600 |          314 |       375 |         181 |     647 |
++-------+--------------+-----------+-------------+---------+</pre>
+
+<p>Menys d'un 15 % dels clients tenen al·lèrgies anotades, i la columna és un <code>TEXT</code> lliure perquè cada client en té de diferents (una, tres, cap…). Qualsevol pregunta com «quins clients són al·lèrgics al marisc?» s'ha de fer amb <code>LIKE '%marisc%'</code>, sense cap garantia. Quan les dades de cada element són <strong>diferents entre si</strong>, una estructura fixa de columnes s'hi adapta malament.</p>
+
+<h3>Segona situació: molts <code>JOIN</code> per llegir una sola cosa</h3>
+
+<p>Per a l'aplicació de recepció, una reserva és <em>una cosa</em>: un full amb el client, l'hotel, les habitacions i els serveis contractats. A la base de dades, en canvi, aquesta «cosa» està repartida en vuit taules. Per tornar-la a muntar cal això:</p>
+
+<pre class="sql" data-t="SQL">SELECT r.codi, r.data_entrada, r.data_sortida, r.import_final,
+       c.nom, c.email, h.nom AS hotel,
+       hab.numero, t.nom AS tipus_habitacio, rh.preu_nit,
+       s.nom AS servei, rs.quantitat
+FROM Reserves r
+JOIN Clients c               ON c.codi_client = r.codi_client
+JOIN Hotels h                ON h.codi_hotel = r.codi_hotel
+JOIN Reserves_Habitacions rh ON rh.codi_reserva = r.codi_reserva
+JOIN Habitacions hab         ON hab.codi_habitacio = rh.codi_habitacio
+JOIN Tipus_Habitacio t       ON t.codi_tipus = hab.codi_tipus
+LEFT JOIN Reserves_Serveis rs ON rs.codi_reserva = r.codi_reserva
+LEFT JOIN Serveis s          ON s.codi_servei = rs.codi_servei
+WHERE r.codi = 'RES-2025-000210';</pre>
+<pre class="out">+-----------------+--------------+--------------+--------------+---------------------+--------------------------+---------------------------+--------+-----------------+----------+---------------------+-----------+
+| codi            | data_entrada | data_sortida | import_final | nom                 | email                    | hotel                     | numero | tipus_habitacio | preu_nit | servei              | quantitat |
++-----------------+--------------+--------------+--------------+---------------------+--------------------------+---------------------------+--------+-----------------+----------+---------------------+-----------+
+| RES-2025-000210 | 2025-03-23   | 2025-03-28   |      2663.80 | Viatges Garbí S.A.  | reserves@viatgesgarbi.es | Urban Stay Palma Catedral | 402    | Familiar        |   258.75 | Esmorzar bufet      |        40 |
+| RES-2025-000210 | 2025-03-23   | 2025-03-28   |      2663.80 | Viatges Garbí S.A.  | reserves@viatgesgarbi.es | Urban Stay Palma Catedral | 402    | Familiar        |   258.75 | Trasllat privat VIP |         2 |
+| RES-2025-000210 | 2025-03-23   | 2025-03-28   |      2663.80 | Viatges Garbí S.A.  | reserves@viatgesgarbi.es | Urban Stay Palma Catedral | 402    | Familiar        |   258.75 | Servei de cangur    |         4 |
+| RES-2025-000210 | 2025-03-23   | 2025-03-28   |      2663.80 | Viatges Garbí S.A.  | reserves@viatgesgarbi.es | Urban Stay Palma Catedral | 403    | Familiar        |   225.00 | Esmorzar bufet      |        40 |
+| RES-2025-000210 | 2025-03-23   | 2025-03-28   |      2663.80 | Viatges Garbí S.A.  | reserves@viatgesgarbi.es | Urban Stay Palma Catedral | 403    | Familiar        |   225.00 | Trasllat privat VIP |         2 |
+| RES-2025-000210 | 2025-03-23   | 2025-03-28   |      2663.80 | Viatges Garbí S.A.  | reserves@viatgesgarbi.es | Urban Stay Palma Catedral | 403    | Familiar        |   225.00 | Servei de cangur    |         4 |
++-----------------+--------------+--------------+--------------+---------------------+--------------------------+---------------------------+--------+-----------------+----------+---------------------+-----------+</pre>
+
+<p>Fixa-t'hi bé, perquè aquest resultat és el millor argument de tot l'apartat:</p>
+
+<ul>
+<li>Hem necessitat <strong>vuit taules i set <code>JOIN</code></strong> per llegir una sola reserva.</li>
+<li>La reserva té 2 habitacions i 3 serveis, i el resultat té <strong>2 × 3 = 6 files</strong>: les habitacions i els serveis no tenen res a veure entre ells, però el <code>JOIN</code> els combina tots amb tots. El codi, les dates, el client i l'hotel es repeteixen sis vegades.</li>
+<li>L'aplicació ha de rebre aquestes sis files i <strong>tornar a muntar</strong> la reserva: una capçalera, una llista de dues habitacions i una llista de tres serveis.</li>
+</ul>
+
+<p>Si l'escrivíssim tal com la pensa l'aplicació, la reserva seria una estructura niuada com aquesta (en JSON, que ja coneixes de Llenguatge de marques i que estudiarem a l'apartat 4):</p>
+
+<pre class="js" data-t="JSON">{
+  "codi": "RES-2025-000210",
+  "entrada": "2025-03-23",
+  "sortida": "2025-03-28",
+  "import_final": 2663.80,
+  "client": { "nom": "Viatges Garbí S.A.", "email": "reserves@viatgesgarbi.es" },
+  "hotel": { "nom": "Urban Stay Palma Catedral", "ciutat": "Palma" },
+  "habitacions": [
+    { "numero": "402", "tipus": "Familiar", "preu_nit": 258.75 },
+    { "numero": "403", "tipus": "Familiar", "preu_nit": 225.00 }
+  ],
+  "serveis": [
+    { "nom": "Esmorzar bufet", "quantitat": 40 },
+    { "nom": "Trasllat privat VIP", "quantitat": 2 },
+    { "nom": "Servei de cangur", "quantitat": 4 }
+  ]
+}</pre>
+
+<p>Una sola peça, sense repeticions i sense haver de muntar res. Aquesta diferència entre com guarda les dades el servidor (taules normalitzades) i com les fa servir el programa (objectes niuats) té fins i tot un nom: <strong>desajust d'impedància objecte-relacional</strong> (<em>object-relational impedance mismatch</em>). Per salvar-lo, molts projectes fan servir biblioteques anomenades <em>ORM</em> que tradueixen taules a objectes i a l'inrevés. Les bases de dades documentals, com veurem, proposen una altra solució: guardar directament l'objecte.</p>
+
+<div class="box compte"><b>Però no és gratis</b>
+<p>El document de dalt repeteix el nom del client i de l'hotel dins de cada reserva. Si el client canvia de correu, hauríem de canviar-lo a totes les seves reserves. Hem guanyat lectura fàcil i hem perdut el que ens donava la normalització. Aquest equilibri és el centre de l'apartat 8 (disseny), i no té una resposta única.</p>
+</div>
+
+<h3>Tercera situació: volums molt grans</h3>
+
+<p>Les taules de <code>CadenaHotelera</code> són petites: la més gran té unes 14.600 files. Un servidor MySQL normal pot gestionar sense problemes taules de desenes de milions de files. Però hi ha aplicacions que generen dades a un ritme molt més alt. Fes el càlcul per a un cas imaginari però realista:</p>
+
+<div class="box nota"><b>Un càlcul ràpid</b>
+<p>Suposem que la web de la cadena desa cada clic dels visitants per analitzar com naveguen. Si té 200.000 visites al dia i cada visita fa una mitjana de 25 clics, són <strong>5 milions de files cada dia</strong>, més de <strong>1.800 milions l'any</strong>. Si a més els termòmetres i els comptadors de consum de les 2.300 habitacions envien una lectura cada minut, són 2.300 × 60 × 24 = <strong>3,3 milions de files més cada dia</strong>.</p>
+</div>
+
+<p>Amb aquests volums apareixen dos problemes. El primer és d'<strong>escriptures</strong>: milers d'insercions per segon, sense parar. El segon és d'<strong>espai i de màquina</strong>: arriba un moment que un sol servidor, per gran que sigui, no pot guardar ni processar totes les dades. La solució és repartir les dades entre <strong>molts servidors</strong>. Les bases de dades relacionals clàssiques es van dissenyar per funcionar en un sol servidor, i repartir-les és complicat, precisament per les garanties que donen: un <code>JOIN</code> entre dades que són a màquines diferents o una transacció que toca tres servidors són operacions lentes i delicades. Ho veurem amb detall a l'apartat 3.</p>
+
+<div class="box idea"><b>Les tres situacions, en una frase</b>
+<p>El model relacional es complica quan les dades <strong>no tenen totes la mateixa forma</strong>, quan es llegeixen <strong>sempre juntes com un bloc</strong> que hem hagut de repartir en moltes taules, i quan són <strong>tantes</strong> que no caben o no es poden escriure prou de pressa en un sol servidor.</p>
+</div>
+
+<div class="test" data-k="v">
+<p class="q">La consulta de la reserva <code>RES-2025-000210</code> torna 6 files. Per què?</p>
+<ol class="op">
+<li>Perquè el <code>JOIN</code> combina cada habitació amb cada servei: 2 × 3</li>
+<li>Perquè la reserva està duplicada sis vegades a la taula <code>Reserves</code></li>
+<li>Perquè els <code>LEFT JOIN</code> sempre multipliquen el resultat per tres</li>
+<li>Perquè el client té sis reserves diferents en el mateix hotel</li>
+</ol>
+<div class="exp"><p>La reserva és una sola fila a <code>Reserves</code>. Però té dues files a <code>Reserves_Habitacions</code> i tres a <code>Reserves_Serveis</code>, i com que totes dues s'uneixen a la reserva, el resultat combina cada habitació amb cada servei. Les dades de la capçalera es repeteixen a les sis files.</p></div>
+</div>
+
+<div class="test" data-k="19">
+<p class="q">La cadena vol guardar els detalls dels serveis especials de cada hotel (golf, port esportiu, spa…), que són molt diferents d'un servei a l'altre. Quin és el problema principal amb el model relacional?</p>
+<ol class="op">
+<li>Que MySQL no permet tenir més de 42 columnes en una sola taula de dades</li>
+<li>Que els serveis no es poden relacionar amb els hotels amb una clau forana</li>
+<li>Que les dades de tipus text no es poden indexar en una base de dades relacional</li>
+<li>Que cada forma diferent obliga a columnes buides, taules noves o atribut-valor</li>
+</ol>
+<div class="exp"><p>Una taula té una estructura fixa: totes les files tenen les mateixes columnes. Quan cada element té camps diferents, cal triar entre moltes columnes quasi sempre <code>NULL</code>, una taula per a cada tipus o una taula atribut-valor sense tipus. MySQL admet més de mil columnes per taula, les claus foranes funcionen perfectament i el text també es pot indexar.</p></div>
+</div>
+
+<h2 id="s1-3">1.3 Què vol dir NoSQL i d'on surt</h2>
+
+<h3>Un nom amb dues vides</h3>
+
+<p>La paraula <em>NoSQL</em> la va fer servir per primera vegada Carlo Strozzi el 1998 per a una petita base de dades seva que, curiosament, era relacional: simplement no feia servir SQL. El nom no va tenir cap èxit fins al 2009, quan Johan Oskarsson el va triar per a una trobada a San Francisco sobre «bases de dades distribuïdes, no relacionals i de codi obert». Feia falta una etiqueta curta per a Twitter, i va quedar <code>#nosql</code>.</p>
+
+<p>Al principi s'entenia com «<em>no</em> SQL», gairebé com un moviment en contra de les bases de dades relacionals. Ben aviat, però, la mateixa comunitat el va reinterpretar com <strong><em>Not only SQL</em></strong>, «no només SQL»: la idea no és abandonar les bases de dades relacionals, sinó tenir altres eines per als casos en què no són la millor opció. És la interpretació que fem servir en aquest tema.</p>
+
+<div class="box def"><b>Definició</b>
+<p>Una <strong>base de dades no relacional</strong> (o <em>NoSQL</em>) és qualsevol sistema de bases de dades que no organitza les dades en taules relacionades amb claus foranes i que, per tant, no fa servir el model relacional com a base. No és un tipus concret: és un paraigua que cobreix models molt diferents, com veurem a l'apartat 2.</p>
+</div>
+
+<h3>D'on surten: les grans empreses d'Internet</h3>
+
+<p>A principis dels anys 2000, empreses com Google, Amazon o Facebook es van trobar amb la tercera situació de l'apartat anterior a una escala que ningú no havia vist mai: milers de milions d'usuaris i dades que no cabien en cap servidor. Les solucions que van construir per a ús propi van inspirar gran part de les bases de dades no relacionals actuals:</p>
+
+<div class="tw"><table>
+<thead><tr><th>Any</th><th>Fet</th><th>Per què és important</th></tr></thead>
+<tbody>
+<tr><td>2006</td><td>Google publica l'article de <strong>Bigtable</strong>, el sistema on guardava l'índex web, Google Maps i altres serveis.</td><td>Inspira les bases de dades de columnes (Cassandra, HBase).</td></tr>
+<tr><td>2007</td><td>Amazon publica l'article de <strong>Dynamo</strong>, el magatzem clau-valor del carro de la compra.</td><td>Prioritza que el servei no caigui mai, encara que les dades no estiguin sincronitzades en tot moment (apartat 3).</td></tr>
+<tr><td>2008</td><td>Facebook allibera <strong>Cassandra</strong>, que combina idees de Bigtable i de Dynamo.</td><td>Passa a ser un projecte de la fundació Apache.</td></tr>
+<tr><td>2009</td><td>Apareixen <strong>MongoDB</strong> i <strong>Redis</strong>. Es fa la trobada <code>#nosql</code>.</td><td>Les bases de dades no relacionals arriben a qualsevol empresa, no només a les gegants.</td></tr>
+<tr><td>2010</td><td>Surt <strong>Neo4j</strong> 1.0.</td><td>Popularitza les bases de dades de grafs.</td></tr>
+</tbody>
+</table></div>
+
+<p>No és la primera vegada que existeixen bases de dades que no són relacionals: abans del model relacional hi havia bases de dades jeràrquiques i en xarxa, i als anys noranta es van provar les bases de dades orientades a objectes. El que és nou des del 2009 és que aquestes alternatives van passar a ser eines habituals, gratuïtes i fàcils d'instal·lar.</p>
+
+<h2 id="s1-4">1.4 Característiques generals</h2>
+
+<p>Com que <em>NoSQL</em> és un paraigua, cada sistema és molt diferent. Tot i així, la majoria comparteixen tres característiques. Cap no és obligatòria ni exclusiva, però t'ajudaran a entendre els apartats següents.</p>
+
+<h3>Esquema flexible</h3>
+
+<p>A MySQL, abans d'inserir res, has de fer <code>CREATE TABLE</code> i dir quines columnes hi ha i de quin tipus són. Si una fila no encaixa, el servidor la rebutja. Això s'anomena <strong>esquema en escriptura</strong> (<em>schema-on-write</em>): l'estructura es comprova quan escrius.</p>
+
+<p>A la majoria de bases de dades no relacionals no cal declarar res: pots guardar un element amb uns camps i el següent amb uns altres. L'estructura existeix igualment, però la decideix (i la interpreta) el programa que llegeix les dades. Això s'anomena <strong>esquema en lectura</strong> (<em>schema-on-read</em>). A MongoDB, per exemple, aquests dos hotels poden conviure a la mateixa col·lecció:</p>
+
+<pre class="js" data-t="Dos documents de la mateixa col·lecció">{ "nom": "Urban Stay Palma Catedral", "ciutat": "Palma", "estrelles": 4,
+  "serveis": ["piscina", "gimnàs"] }
+
+{ "nom": "Tramuntana Centre històric", "ciutat": "Sóller", "estrelles": 5,
+  "serveis": ["piscina", "spa", "gimnàs"],
+  "spa": { "obertura": "09:00", "tancament": "21:00", "circuits": ["termal", "sal"] } }</pre>
+
+<p>El segon hotel té un camp <code>spa</code> amb els seus detalls; el primer no en té, i no cal guardar-hi cap <code>NULL</code>. Si demà apareix un hotel amb golf, s'hi afegeix un camp <code>golf</code> i ja està, sense cap <code>ALTER</code>.</p>
+
+<div class="box compte"><b>Flexible no vol dir sense control</b>
+<p>Si cada programa guarda el que vol, aviat tindràs un hotel amb <code>ciutat</code>, un altre amb <code>Ciutat</code> i un tercer amb <code>poblacio</code>. La flexibilitat és útil quan les dades són realment diferents, no per estalviar-se pensar. Per això MongoDB permet definir regles de validació opcionals (apartat 8.6).</p>
+</div>
+
+<h3>Pensades per a la distribució</h3>
+
+<p>La majoria es van dissenyar des del primer dia per funcionar en un <strong>grup de servidors</strong> (un clúster): les dades es reparteixen entre màquines i es copien en diverses per si alguna falla. Per fer-ho possible, sovint renuncien a coses que la distribució fa difícils, com els <code>JOIN</code> entre col·leccions o les transaccions que toquen moltes dades alhora, i a canvi organitzen les dades en <strong>blocs que es llegeixen i s'escriuen junts</strong> (un document, un valor, una partició). Aquest bloc és la unitat que es reparteix entre servidors. Ho estudiarem a l'apartat 3.</p>
+
+<h3>Consultes pròpies</h3>
+
+<p>No hi ha un llenguatge comú com SQL. Cada sistema té la seva manera de consultar:</p>
+
+<div class="tw"><table>
+<thead><tr><th>Sistema</th><th>Com es consulta</th><th>Exemple: hotels de Palma</th></tr></thead>
+<tbody>
+<tr><td>MySQL</td><td>SQL</td><td><code>SELECT * FROM Hotels WHERE ciutat = 'Palma'</code></td></tr>
+<tr><td>MongoDB</td><td>Mètodes de JavaScript amb filtres en JSON</td><td><code>db.hotels.find({ ciutat: "Palma" })</code></td></tr>
+<tr><td>Redis</td><td>Ordres simples sobre una clau</td><td><code>SMEMBERS ciutat:Palma:hotels</code></td></tr>
+<tr><td>Cassandra</td><td>CQL, semblant a SQL però molt més limitat</td><td><code>SELECT * FROM hotels_per_ciutat WHERE ciutat = 'Palma'</code></td></tr>
+<tr><td>Neo4j</td><td>Cypher, basat en patrons de dibuix</td><td><code>MATCH (h:Hotel {ciutat: 'Palma'}) RETURN h</code></td></tr>
+</tbody>
+</table></div>
+
+<p>Aquesta diversitat és un inconvenient real: el que aprens d'un sistema no et serveix directament per a un altre. A la part II ens centrarem en MongoDB, que és la base de dades no relacional més utilitzada i la que trobaràs més sovint en el desenvolupament web.</p>
+
+<div class="test" data-k="y">
+<p class="q">Què vol dir que MongoDB té un esquema en lectura (<em>schema-on-read</em>)?</p>
+<ol class="op">
+<li>Que les dades no tenen cap estructura i que, per tant, no es poden consultar per camps concrets</li>
+<li>Que no cal que tots els documents tinguin els mateixos camps: els interpreta qui llegeix</li>
+<li>Que l'estructura s'ha de declarar amb una ordre semblant a <code>CREATE TABLE</code></li>
+<li>Que només es pot llegir de la base de dades, no s'hi pot escriure res</li>
+</ol>
+<div class="exp"><p>Les dades sí que tenen estructura (camps, valors niuats, arrays) i es poden consultar per qualsevol camp. El que canvia és que ningú no l'obliga a l'hora d'escriure: no hi ha cap <code>CREATE TABLE</code>, i és el programa que llegeix qui ha de saber quins camps pot trobar.</p></div>
+</div>
+
+<h2 id="s1-5">1.5 Mites habituals</h2>
+
+<p>Al voltant de les bases de dades no relacionals circulen moltes idees que són, en el millor dels casos, mitges veritats. Les tres més habituals són aquestes.</p>
+
+<h3>Mite 1: «No tenen estructura»</h3>
+
+<p>Fals. Sovint se'n diu <em>schemaless</em> («sense esquema»), però és un nom enganyós. Un document de MongoDB té camps amb noms i tipus; un element de Redis té una clau amb un format pensat; una taula de Cassandra fins i tot es declara amb <code>CREATE TABLE</code>. El que passa és que l'estructura <strong>no l'imposa el servidor</strong> (o no tant), i per tant l'ha de respectar el programa. A la pràctica, dissenyar bé l'estructura d'una base de dades documental és <strong>més</strong> difícil que normalitzar, perquè depèn de com es consultaran les dades (apartat 8).</p>
+
+<h3>Mite 2: «Són sempre més ràpides»</h3>
+
+<p>Depèn de la pregunta. Llegir una reserva sencera que està guardada com un sol document és més ràpid que fer set <code>JOIN</code>. Però si la pregunta és «quants clients de cada país han reservat a hotels de 5 estrelles el 2025, i quant han gastat?», una base de dades relacional amb els índexs adequats ho resol molt bé, i en una base de dades documental pot ser molt més complicat si les dades no s'han guardat pensant en aquesta pregunta. Les bases de dades no relacionals són ràpides <strong>per a les operacions per a les quals s'han dissenyat</strong>, i sovint ho aconsegueixen renunciant a garanties (comprovacions, consistència immediata) que MySQL sí que dona.</p>
+
+<h3>Mite 3: «SQL ha quedat antic»</h3>
+
+<p>Res més lluny de la realitat. Les bases de dades relacionals continuen sent les més utilitzades del món i SQL és un dels llenguatges més demanats a les ofertes de feina. A més, els dos mons s'han acostat: les bases de dades relacionals han incorporat característiques «NoSQL» i les no relacionals n'han incorporat de relacionals.</p>
+
+<p>Per exemple, MySQL 8.0 té un tipus de dades <code>JSON</code> on cada fila pot guardar una estructura diferent. Això resol, en part, el problema de les preferències dels clients:</p>
+
+<pre class="sql" data-t="SQL">CREATE TABLE Preferencies (
+  codi_client INT PRIMARY KEY,
+  dades JSON
+);
+INSERT INTO Preferencies VALUES
+  (12, '{"coixi": "ferm", "planta": "alta", "idiomes": ["ca", "en"]}'),
+  (47, '{"bressol": true}');
+
+SELECT codi_client,
+       dades->>'$.coixi' AS coixi,
+       JSON_CONTAINS(dades->'$.idiomes', '"en"') AS parla_angles
+FROM Preferencies;</pre>
+<pre class="out">+-------------+-------+--------------+
+| codi_client | coixi | parla_angles |
++-------------+-------+--------------+
+|          12 | ferm  |            1 |
+|          47 | NULL  |         NULL |
++-------------+-------+--------------+</pre>
+
+<p>En sentit contrari, MongoDB va afegir transaccions amb diversos documents (versió 4.0) i té una operació semblant al <code>JOIN</code> (<code>$lookup</code>, apartat 9). La pregunta, doncs, no és «relacional o no relacional», sinó <strong>quina eina encaixa millor amb cada part de les dades</strong>. És el que tractarem a l'apartat 3.5.</p>
+
+<div class="test" data-k="1a">
+<p class="q">Un company diu: «Passem tota la base de dades de reserves a MongoDB, que és més ràpid». Quina és la resposta més encertada?</p>
+<ol class="op">
+<li>Té raó: les bases de dades no relacionals són sempre més ràpides que MySQL</li>
+<li>No té sentit: MongoDB és més lent que MySQL en qualsevol operació que facis</li>
+<li>Dependrà de les consultes: és ràpid en allò per a què s'ha dissenyat</li>
+<li>Només serà més ràpid si abans es normalitzen les dades fins a la 3FN</li>
+</ol>
+<div class="exp"><p>La velocitat depèn de si l'estructura encaixa amb les preguntes. Llegir un bloc guardat junt és molt ràpid; respondre una pregunta que obliga a combinar dades que s'han guardat per separat, o que s'han repetit, pot ser més lent i més complicat. La normalització és una tècnica del model relacional i aquí no ajudaria.</p></div>
+</div>
+
+<div class="test" data-k="16">
+<p class="q">Per què es diu que <em>schemaless</em> («sense esquema») és un nom enganyós?</p>
+<ol class="op">
+<li>Perquè en realitat totes les bases de dades NoSQL necessiten <code>CREATE TABLE</code></li>
+<li>Perquè l'esquema es genera automàticament amb la primera inserció i ja no canvia</li>
+<li>Perquè els documents s'han de normalitzar fins a la tercera forma normal</li>
+<li>Perquè les dades tenen estructura, però la manté el programa i no el servidor</li>
+</ol>
+<div class="exp"><p>Les dades sempre tenen una estructura, perquè si no seria impossible fer-les servir. La diferència és qui la fa complir. A MongoDB, per defecte, el servidor accepta qualsevol document, i és responsabilitat del programa (o de regles de validació opcionals) que tots segueixin la mateixa forma. Cassandra sí que fa servir <code>CREATE TABLE</code>, però MongoDB i Redis no.</p></div>
+</div>
+
+<h2 id="s1-resum">Resum de l'apartat</h2>
+
+<div class="tw"><table>
+<thead><tr><th>Idea</th><th>En poques paraules</th></tr></thead>
+<tbody>
+<tr><td>Model relacional</td><td>Dades normalitzades, integritat garantida pel servidor, transaccions ACID i SQL per fer qualsevol pregunta. És la primera opció.</td></tr>
+<tr><td>Estructura variable</td><td>Quan cada element té camps diferents, les taules s'omplen de <code>NULL</code>, de taules petites o de parells atribut-valor.</td></tr>
+<tr><td>Massa <code>JOIN</code></td><td>Una «cosa» que l'aplicació llegeix junta queda repartida en moltes taules i s'ha de tornar a muntar.</td></tr>
+<tr><td>Volums molt grans</td><td>Quan un servidor no és suficient, cal repartir les dades, i el model relacional no es va pensar per a això.</td></tr>
+<tr><td>NoSQL</td><td><em>Not only SQL</em>: un paraigua per a models que no són taules relacionades. Neix de les necessitats de Google, Amazon i Facebook.</td></tr>
+<tr><td>Característiques</td><td>Esquema flexible (en lectura), pensades per a clústers i consultes pròpies de cada sistema.</td></tr>
+<tr><td>Mites</td><td>Sí que tenen estructura, no sempre són més ràpides i SQL continua ben viu. Els dos mons s'han acostat.</td></tr>
+</tbody>
+</table></div>
+
+<div class="box ok"><b>Recorda</b>
+<ul>
+<li>Les bases de dades no relacionals no substitueixen MySQL: resolen problemes diferents.</li>
+<li>Pregunta't sempre com es llegiran les dades: juntes com un bloc o combinades de mil maneres?</li>
+<li>Flexible no vol dir desordenat: algú ha de vetllar per l'estructura.</li>
+<li>Cada avantatge té un preu. Guardar una reserva com un sol bloc estalvia <code>JOIN</code>, però repeteix dades.</li>
+</ul>
+</div>
+
+<p>A l'apartat següent veurem els quatre grans tipus de bases de dades no relacionals, amb les mateixes dades de la cadena hotelera representades de quatre maneres diferents.</p>
+
+<nav class="pager" id="pager" aria-label="Apartats del tema"></nav>
+</article>
+</div>
+
+<script src="../../hotel-sql/config.js"></script>
+<script>document.write('<script src="../../curs.js?v=' + Date.now() + '"><\/script>')</script>
+<script>document.write('<script src="../teoria.js?v=' + Date.now() + '"><\/script>')</script>
+</body>
+</html>

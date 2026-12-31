@@ -1,0 +1,463 @@
+<!DOCTYPE html>
+<html lang="ca">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>3. Com funcionen per dins · Tema 8 · Bases de dades</title>
+<meta name="robots" content="noindex">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<script>document.write('<link rel="stylesheet" href="../teoria.css?v=' + Date.now() + '">')</script>
+</head>
+<body data-apartat="u8" data-sub="teoria" data-element="per-dins">
+<header class="top"><div class="in">
+  <div class="crumbs"><a href="../../">← Curs</a><span>Tema 8 · Bases de dades no relacionals</span><span>Part I · Apartat 3 de 13</span></div>
+  <h1>3. Com funcionen per dins</h1>
+  <p class="lead">A l'apartat 1 vam dir que moltes bases de dades no relacionals estan pensades per funcionar en molts servidors alhora. Aquest apartat explica què vol dir això a la pràctica: per què es reparteixen les dades, com es copien i com es divideixen, i quin preu es paga. Acabarem amb una de les idees més importants dels sistemes distribuïts, el teorema CAP, i amb la pregunta que tancarà la part I: relacional, no relacional o totes dues?</p>
+</div></header>
+
+<div class="wrap">
+<nav class="toc" id="toc" aria-label="Índex de l'apartat"></nav>
+<article>
+
+<section class="obj">
+  <h2>Objectius de l'apartat</h2>
+  <ul>
+    <li>Distingir entre escalar en vertical i en horitzontal, i saber els límits de cada opció.</li>
+    <li>Entendre la replicació i la fragmentació (<em>sharding</em>) i per a què serveix cada una.</li>
+    <li>Comparar les transaccions ACID amb la consistència eventual.</li>
+    <li>Explicar el teorema CAP amb un exemple i aplicar-lo a casos concrets.</li>
+    <li>Decidir quan convé una base de dades relacional, una de no relacional o una combinació de totes dues.</li>
+  </ul>
+</section>
+
+<p>Aquest apartat és més conceptual que els anteriors: no hi ha consultes per executar. A l'apartat 10 tornarem a algunes d'aquestes idees, ja amb MongoDB a les mans.</p>
+
+<h2 id="s3-1">3.1 Escalar en vertical i en horitzontal</h2>
+
+<p><strong>Escalar</strong> vol dir fer que un sistema pugui atendre més feina: més dades, més usuaris, més consultes per segon. Imagina que la cadena hotelera creix i la base de dades comença a anar lenta. Hi ha dues maneres de fer-hi front.</p>
+
+<figure>
+<div class="fbox">
+<svg viewBox="0 0 720 230" width="720" role="img" aria-label="Escalar en vertical: substituir el servidor per un de més gran. Escalar en horitzontal: afegir servidors iguals.">
+<g class="svgtxt" font-size="13">
+<text x="170" y="22" text-anchor="middle" font-weight="700">En vertical (<tspan font-style="italic">scale up</tspan>)</text>
+<rect x="60" y="150" width="70" height="50" rx="6" style="fill:var(--skybg);stroke:var(--sky)" stroke-width="2"/><text x="95" y="180" text-anchor="middle">1 servidor</text>
+<path d="M140 175 H185" style="stroke:var(--mute)" stroke-width="2" marker-end="url(#fl3)"/>
+<rect x="195" y="50" width="100" height="150" rx="8" style="fill:var(--skybg);stroke:var(--sky)" stroke-width="2"/><text x="245" y="115" text-anchor="middle">1 servidor</text><text x="245" y="135" text-anchor="middle">molt més gran</text>
+<text x="380" y="22" text-anchor="middle" font-weight="700"> </text>
+<text x="545" y="22" text-anchor="middle" font-weight="700">En horitzontal (<tspan font-style="italic">scale out</tspan>)</text>
+<rect x="390" y="150" width="70" height="50" rx="6" style="fill:var(--greenbg);stroke:var(--green)" stroke-width="2"/><text x="425" y="180" text-anchor="middle">1 servidor</text>
+<path d="M470 175 H500" style="stroke:var(--mute)" stroke-width="2" marker-end="url(#fl3)"/>
+<rect x="510" y="150" width="60" height="50" rx="6" style="fill:var(--greenbg);stroke:var(--green)" stroke-width="2"/>
+<rect x="580" y="150" width="60" height="50" rx="6" style="fill:var(--greenbg);stroke:var(--green)" stroke-width="2"/>
+<rect x="650" y="150" width="60" height="50" rx="6" style="fill:var(--greenbg);stroke:var(--green)" stroke-width="2"/>
+<rect x="510" y="90" width="60" height="50" rx="6" style="fill:var(--greenbg);stroke:var(--green)" stroke-width="2"/>
+<rect x="580" y="90" width="60" height="50" rx="6" style="fill:var(--greenbg);stroke:var(--green)" stroke-width="2"/>
+<rect x="650" y="90" width="60" height="50" rx="6" style="fill:var(--greenbg);stroke:var(--green)" stroke-width="2"/>
+<text x="610" y="75" text-anchor="middle">molts servidors normals</text>
+</g>
+<defs><marker id="fl3" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10 z" style="fill:var(--mute)"/></marker></defs>
+</svg>
+</div>
+<figcaption>Escalar en vertical és canviar el camió per un de més gran; en horitzontal, posar-ne més a la carretera.</figcaption>
+</figure>
+
+<h3>Escalar en vertical</h3>
+
+<p>Consisteix a posar un servidor <strong>més potent</strong>: més memòria, més processadors, discos més ràpids. És la solució més senzilla, perquè el programa i la base de dades no canvien gens: MySQL funciona igual en una màquina petita que en una de gran. Per això és sempre el primer que s'ha de provar.</p>
+
+<p>Té tres límits. El primer és <strong>físic</strong>: hi ha un servidor més gran que es pot comprar, i no n'hi ha cap de més gran. El segon és el <strong>preu</strong>: una màquina el doble de potent sol costar molt més del doble. El tercer és la <strong>disponibilitat</strong>: si aquell únic servidor s'espatlla o s'ha d'actualitzar, la base de dades deixa de funcionar.</p>
+
+<h3>Escalar en horitzontal</h3>
+
+<p>Consisteix a <strong>afegir servidors</strong> normals i repartir la feina entre ells. Si cal el doble de capacitat, s'hi afegeixen més màquines; si se n'espatlla una, les altres continuen. És el que fan els serveis d'Internet que atenen milions d'usuaris, i és la manera de créixer per a la qual es van dissenyar Cassandra, MongoDB o Redis.</p>
+
+<p>El preu és la <strong>complexitat</strong>. Ara les dades són en diversos llocs, i això planteja preguntes noves: quines dades van a cada servidor? Què passa si un servidor no es pot comunicar amb els altres? Com s'assegura que dos servidors no diuen coses diferents? Les dues tècniques bàsiques per respondre-les són la replicació i la fragmentació.</p>
+
+<div class="box nota"><b>I MySQL?</b>
+<p>Les bases de dades relacionals també es poden escalar en horitzontal: MySQL té replicació (un servidor principal i còpies de només lectura) i hi ha eines per fragmentar les dades. Però com que garanteixen <code>JOIN</code>, claus foranes i transaccions entre qualsevol taula, repartir-les és més difícil que repartir documents independents. Hi ha també bases de dades relacionals pensades des del principi per a clústers (s'anomenen <em>NewSQL</em> o SQL distribuït), com CockroachDB o Google Spanner.</p>
+</div>
+
+<div class="test" data-k="x">
+<p class="q">La base de dades de la cadena va lenta en les hores de més feina i té poques dades. Què és el més raonable provar primer?</p>
+<ol class="op">
+<li>Migrar-la a Cassandra i repartir-la entre deu servidors nous</li>
+<li>Escalar en vertical i revisar els índexs de les consultes lentes</li>
+<li>Dividir les taules en diversos servidors segons el país del client</li>
+<li>Passar totes les dades a Redis perquè la memòria és més ràpida</li>
+</ol>
+<div class="exp"><p>Amb poques dades, el problema sol ser una consulta mal plantejada o un servidor massa petit. Un índex o una màquina més gran no obliguen a canviar res de l'aplicació. Escalar en horitzontal o canviar de tipus de base de dades té sentit quan un sol servidor, ben configurat, ja no és suficient.</p></div>
+</div>
+
+<h2 id="s3-2">3.2 Replicació i fragmentació</h2>
+
+<h3>Replicació: les mateixes dades en diversos servidors</h3>
+
+<p><strong>Replicar</strong> vol dir guardar <strong>còpies</strong> de les mateixes dades en diversos servidors. Cada còpia s'anomena <em>rèplica</em>. A MongoDB, un grup de servidors amb les mateixes dades es diu <strong>conjunt de rèpliques</strong> (<em>replica set</em>) i funciona així:</p>
+
+<ul>
+<li>Un dels servidors és el <strong>primari</strong>: és l'únic que accepta escriptures.</li>
+<li>Els altres són <strong>secundaris</strong>: copien, en ordre, tots els canvis que fa el primari.</li>
+<li>Si el primari cau, els secundaris ho detecten en pocs segons i <strong>voten</strong> un nou primari entre ells. L'aplicació continua funcionant després d'una petita pausa.</li>
+</ul>
+
+<figure>
+<div class="fbox">
+<svg viewBox="0 0 720 230" width="720" role="img" aria-label="Conjunt de rèpliques: l'aplicació escriu al primari, que copia els canvis a dos secundaris. Si el primari cau, un secundari passa a ser el primari.">
+<g class="svgtxt" font-size="13">
+<rect x="10" y="90" width="120" height="50" rx="8" style="fill:var(--tint);stroke:var(--mute)" stroke-width="2"/><text x="70" y="120" text-anchor="middle">Aplicació</text>
+<path d="M130 115 H215" style="stroke:var(--ink)" stroke-width="2" marker-end="url(#fl3b)"/><text x="172" y="105" text-anchor="middle" font-size="11">escriu</text>
+<rect x="220" y="80" width="150" height="70" rx="10" style="fill:var(--goldbg);stroke:var(--gold)" stroke-width="3"/><text x="295" y="110" text-anchor="middle" font-weight="700">Primari</text><text x="295" y="130" text-anchor="middle" font-size="12">totes les dades</text>
+<path d="M370 105 L475 50" style="stroke:var(--mute)" stroke-width="2" stroke-dasharray="6 4" marker-end="url(#fl3b)"/>
+<path d="M370 125 L475 180" style="stroke:var(--mute)" stroke-width="2" stroke-dasharray="6 4" marker-end="url(#fl3b)"/>
+<text x="420" y="118" text-anchor="middle" font-size="11">copia els canvis</text>
+<rect x="480" y="15" width="150" height="70" rx="10" style="fill:var(--skybg);stroke:var(--sky)" stroke-width="2"/><text x="555" y="45" text-anchor="middle" font-weight="700">Secundari 1</text><text x="555" y="65" text-anchor="middle" font-size="12">totes les dades</text>
+<rect x="480" y="145" width="150" height="70" rx="10" style="fill:var(--skybg);stroke:var(--sky)" stroke-width="2"/><text x="555" y="175" text-anchor="middle" font-weight="700">Secundari 2</text><text x="555" y="195" text-anchor="middle" font-size="12">totes les dades</text>
+<path d="M630 50 C690 70 690 160 630 180" style="stroke:var(--mute)" stroke-width="1.5" fill="none"/><text x="700" y="120" text-anchor="middle" font-size="11" transform="rotate(90 700 120)">si cau el primari, voten</text>
+</g>
+<defs><marker id="fl3b" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10 z" style="fill:var(--ink)"/></marker></defs>
+</svg>
+</div>
+<figcaption>Un conjunt de rèpliques de tres servidors. Totes les còpies tenen totes les dades.</figcaption>
+</figure>
+
+<p>La replicació serveix sobretot per a dues coses:</p>
+
+<ul>
+<li><strong>Disponibilitat</strong>: si un servidor s'espatlla, un altre continua donant servei amb les mateixes dades. També protegeix davant d'un disc que mor (però <em>no</em> substitueix les còpies de seguretat: si algú esborra dades per error, l'esborrat també es copia a totes les rèpliques).</li>
+<li><strong>Repartir les lectures</strong>: si l'aplicació ho permet, pot llegir dels secundaris i descarregar el primari.</li>
+</ul>
+
+<p>Però hi ha un detall essencial: copiar els canvis triga un temps, normalment mil·lisegons. Durant aquest temps, un secundari pot tenir una versió <strong>una mica antiga</strong> de les dades. Si un client fa una reserva (s'escriu al primari) i tot seguit la consulta llegint d'un secundari, potser encara no la veurà. Aquest endarreriment s'anomena <em>replication lag</em> i és l'origen de la consistència eventual de l'apartat 3.3.</p>
+
+<h3>Fragmentació: cada servidor guarda una part</h3>
+
+<p>La replicació no ajuda si les dades <strong>no caben</strong> en un servidor, o si hi ha massa escriptures, perquè totes van al primari i cada secundari les ha de repetir. Per a això cal <strong>fragmentar</strong> (<em>sharding</em>): dividir les dades en trossos i posar cada tros en un servidor diferent. Cada tros s'anomena <em>fragment</em> o <em>shard</em>.</p>
+
+<p>Per decidir a quin fragment va cada document es fa servir un camp anomenat <strong>clau de fragmentació</strong> (<em>shard key</em>). Per exemple, si fragmentem la col·lecció de reserves pel codi del client:</p>
+
+<figure>
+<div class="fbox">
+<svg viewBox="0 0 720 250" width="720" role="img" aria-label="Fragmentació: un enrutador envia cada reserva al fragment que li toca segons el codi del client. Cada fragment té només una part de les dades.">
+<g class="svgtxt" font-size="13">
+<rect x="10" y="20" width="120" height="50" rx="8" style="fill:var(--tint);stroke:var(--mute)" stroke-width="2"/><text x="70" y="50" text-anchor="middle">Aplicació</text>
+<path d="M130 45 H260" style="stroke:var(--ink)" stroke-width="2" marker-end="url(#fl3c)"/>
+<rect x="265" y="15" width="190" height="60" rx="10" style="fill:var(--goldbg);stroke:var(--gold)" stroke-width="2"/><text x="360" y="40" text-anchor="middle" font-weight="700">Enrutador</text><text x="360" y="60" text-anchor="middle" font-size="12">mira codi_client</text>
+<path d="M300 75 L130 145 M360 75 V145 M420 75 L590 145" style="stroke:var(--ink)" stroke-width="2" fill="none"/>
+<rect x="30" y="150" width="200" height="85" rx="10" style="fill:var(--greenbg);stroke:var(--green)" stroke-width="2"/><text x="130" y="175" text-anchor="middle" font-weight="700">Fragment A</text><text x="130" y="197" text-anchor="middle" font-size="12">clients 1 – 900</text><text x="130" y="217" text-anchor="middle" font-size="12">≈ 1/3 de les reserves</text>
+<rect x="260" y="150" width="200" height="85" rx="10" style="fill:var(--greenbg);stroke:var(--green)" stroke-width="2"/><text x="360" y="175" text-anchor="middle" font-weight="700">Fragment B</text><text x="360" y="197" text-anchor="middle" font-size="12">clients 901 – 1800</text><text x="360" y="217" text-anchor="middle" font-size="12">≈ 1/3 de les reserves</text>
+<rect x="490" y="150" width="200" height="85" rx="10" style="fill:var(--greenbg);stroke:var(--green)" stroke-width="2"/><text x="590" y="175" text-anchor="middle" font-weight="700">Fragment C</text><text x="590" y="197" text-anchor="middle" font-size="12">clients 1801 – …</text><text x="590" y="217" text-anchor="middle" font-size="12">≈ 1/3 de les reserves</text>
+</g>
+<defs><marker id="fl3c" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10 z" style="fill:var(--ink)"/></marker></defs>
+</svg>
+</div>
+<figcaption>Fragmentació per rangs de <code>codi_client</code>. A MongoDB, l'enrutador s'anomena <code>mongos</code>.</figcaption>
+</figure>
+
+<p>L'aplicació no sap on és cada dada: parla amb un <strong>enrutador</strong>, que envia cada operació al fragment que toca. Si la consulta inclou la clau de fragmentació («reserves del client 309»), l'enrutador va directament al fragment B. Si no la inclou («reserves de l'hotel 2»), ha de preguntar <strong>a tots els fragments</strong> i ajuntar els resultats, que és molt més lent. Et sona? És el mateix problema que la clau de partició de Cassandra a l'apartat 2.3.</p>
+
+<p>Triar la clau de fragmentació és una de les decisions més delicades d'un sistema distribuït. Una bona clau ha de:</p>
+
+<ul>
+<li>Repartir les dades i la feina <strong>de manera equilibrada</strong> entre fragments.</li>
+<li>Aparèixer a les <strong>consultes més habituals</strong>, perquè l'enrutador vagi a un sol fragment.</li>
+<li>Tenir <strong>molts valors diferents</strong>: amb una clau com <code>estat</code>, que només té sis valors, no es podrien fer més de sis fragments.</li>
+</ul>
+
+<div class="box compte"><b>Un mal exemple: fragmentar per data</b>
+<p>Si fragmentem les reserves per <code>data_creacio</code> amb rangs, totes les reserves noves tenen la data d'avui i van <strong>al mateix fragment</strong>, l'últim. Aquell servidor rep totes les escriptures i els altres no fan res: tenim deu servidors però treballem com si en tinguéssim un. Aquest fenomen s'anomena <em>punt calent</em> (<em>hotspot</em>). Per evitar-ho, sovint es fragmenta per un valor <em>resumit</em> de la clau (un <em>hash</em>), que reparteix els documents a l'atzar però de manera previsible.</p>
+</div>
+
+<h3>Les dues alhora</h3>
+
+<p>Replicació i fragmentació no són alternatives: en un clúster real es fan servir juntes. Cada fragment és, en realitat, un conjunt de rèpliques. Així s'aconsegueix repartir les dades (fragmentació) i no perdre cap fragment si cau un servidor (replicació). Un clúster de MongoDB amb tres fragments, cada un amb tres rèpliques, té nou servidors de dades, més els enrutadors i els servidors de configuració.</p>
+
+<div class="tw"><table>
+<thead><tr><th></th><th>Replicació</th><th>Fragmentació</th></tr></thead>
+<tbody>
+<tr><td>Què fa</td><td>Copia <strong>totes</strong> les dades a cada servidor</td><td>Reparteix <strong>una part</strong> de les dades a cada servidor</td></tr>
+<tr><td>Per a què serveix</td><td>Que el sistema no caigui; repartir lectures</td><td>Guardar més dades; repartir escriptures</td></tr>
+<tr><td>Risc principal</td><td>Llegir dades una mica antigues d'un secundari</td><td>Consultes que han d'anar a tots els fragments; punts calents</td></tr>
+<tr><td>A MongoDB</td><td>Conjunt de rèpliques (<em>replica set</em>)</td><td>Clúster fragmentat (<em>sharded cluster</em>)</td></tr>
+</tbody>
+</table></div>
+
+<div class="test" data-k="11">
+<p class="q">La col·lecció de lectures dels termòmetres ja ocupa més del que cap al disc d'un servidor. Quina tècnica soluciona aquest problema?</p>
+<ol class="op">
+<li>La replicació, perquè cada secundari guarda una còpia completa</li>
+<li>Escalar en vertical posant més processadors al mateix servidor</li>
+<li>La fragmentació, perquè cada servidor en guarda només una part</li>
+<li>Crear un índex sobre el camp de la data de cada lectura</li>
+</ol>
+<div class="exp"><p>Si les dades no caben en un servidor, cal repartir-les: amb la fragmentació, cada servidor en guarda un tros. La replicació no ajuda, perquè cada rèplica ha de guardar-les totes. Més processadors no donen més disc, i un índex ocupa espai addicional.</p></div>
+</div>
+
+<div class="test" data-k="1a">
+<p class="q">Una col·lecció de reserves està fragmentada per <code>codi_client</code>. Quina consulta haurà de preguntar a tots els fragments?</p>
+<ol class="op">
+<li>Les reserves de l'hotel 2 per al mes de desembre</li>
+<li>La reserva més recent del client 309</li>
+<li>Totes les reserves del client 1250 en estat <code>pendent</code></li>
+<li>El nombre de reserves que té el client 77</li>
+</ol>
+<div class="exp"><p>L'enrutador només sap on anar si la consulta inclou la clau de fragmentació (<code>codi_client</code>). Les reserves d'un hotel poden ser de qualsevol client, i per tant poden estar a qualsevol fragment: cal preguntar-los a tots i ajuntar els resultats.</p></div>
+</div>
+
+<h2 id="s3-3">3.3 Consistència: ACID i consistència eventual</h2>
+
+<h3>Repàs: ACID</h3>
+
+<p>A l'apartat 1.1 vam recordar les quatre propietats de les transaccions relacionals: atomicitat, consistència, aïllament i durabilitat. En un sol servidor, MySQL les garanteix amb mecanismes interns (bloquejos, un registre de canvis al disc). En un sistema distribuït, garantir-les per a <strong>operacions que toquen dades de diversos servidors</strong> obliga els servidors a posar-se d'acord abans de confirmar res, i això és lent i fràgil: si un servidor no respon, la transacció s'ha d'esperar o cancel·lar.</p>
+
+<div class="box compte"><b>Dues «consistències» diferents</b>
+<p>La paraula <em>consistència</em> té dos significats que convé no barrejar. A ACID vol dir que les dades compleixen les regles (restriccions, claus foranes). En sistemes distribuïts, i al teorema CAP, vol dir que <strong>totes les còpies diuen el mateix</strong>: qualsevol lectura, a qualsevol servidor, veu l'últim valor escrit.</p>
+</div>
+
+<h3>Consistència eventual</h3>
+
+<p>Molts sistemes distribuïts opten per una garantia més feble: la <strong>consistència eventual</strong>. Vol dir que, si es deixa d'escriure, totes les rèpliques <em>acabaran</em> tenint el mateix valor, però durant una estona algunes poden estar endarrerides. A canvi, cada servidor pot respondre de seguida sense esperar els altres.</p>
+
+<p>Aquesta filosofia de vegades es resumeix amb la sigla <strong>BASE</strong>, un joc de paraules amb ACID (en química, àcid i base són oposats):</p>
+
+<div class="tw"><table>
+<thead><tr><th>Sigla</th><th>Significat</th><th>En poques paraules</th></tr></thead>
+<tbody>
+<tr><td><strong>BA</strong></td><td><em>Basically Available</em></td><td>El sistema respon sempre, encara que sigui amb dades no del tot actuals.</td></tr>
+<tr><td><strong>S</strong></td><td><em>Soft state</em></td><td>L'estat pot canviar sol, mentre les rèpliques es posen al dia.</td></tr>
+<tr><td><strong>E</strong></td><td><em>Eventually consistent</em></td><td>Al final, totes les còpies coincideixen.</td></tr>
+</tbody>
+</table></div>
+
+<h3>Quan és acceptable i quan no</h3>
+
+<p>La pregunta clau és: <strong>què passa si algú llegeix un valor antic durant uns segons?</strong></p>
+
+<div class="cols">
+<div><h4>Acceptable</h4>
+<ul>
+<li>El comptador de visites d'un hotel diu 1.532 en lloc de 1.535.</li>
+<li>Una ressenya nova triga dos segons a aparèixer a la web.</li>
+<li>El rànquing d'hotels més reservats té un minut de retard.</li>
+<li>Un sensor de temperatura mostra la lectura d'abans.</li>
+</ul></div>
+<div><h4>No acceptable</h4>
+<ul>
+<li>Dos clients reserven la mateixa última habitació.</li>
+<li>Es cobra dues vegades el mateix pagament.</li>
+<li>El saldo de punts de fidelitat permet gastar-los dues vegades.</li>
+<li>Una factura apareix sense la seva línia de pagament.</li>
+</ul></div>
+</div>
+
+<p>Fixa't que la columna de l'esquerra correspon sobretot als usos típics de les bases de dades no relacionals de l'apartat 2, i la de la dreta, al cor del negoci, que vam deixar a MySQL. No és casualitat.</p>
+
+<div class="box nota"><b>MongoDB no és «tot o res»</b>
+<p>Les bases de dades actuals deixen triar. A MongoDB, les escriptures en <strong>un sol document</strong> són sempre atòmiques, i des de la versió 4.0 hi ha transaccions amb diversos documents. A més, cada operació pot dir quantes rèpliques han de confirmar una escriptura (<em>write concern</em>, per exemple <code>{ w: "majority" }</code>) i si una lectura ha de tornar dades que ja té la majoria (<em>read concern</em>). Com més garanties demanes, més lenta és l'operació. Ho veurem a l'apartat 10.3.</p>
+</div>
+
+<div class="test" data-k="14">
+<p class="q">Quina d'aquestes situacions pot tolerar consistència eventual sense problemes?</p>
+<ol class="op">
+<li>Que dos recepcionistes puguin assignar la mateixa habitació alhora</li>
+<li>Que es pugui gastar dues vegades el mateix saldo de punts de fidelitat</li>
+<li>Que un pagament quedi registrat però la seva factura no hi aparegui</li>
+<li>Que la mitjana de valoracions trigui uns segons a actualitzar-se</li>
+</ol>
+<div class="exp"><p>Si la mitjana surt uns segons desactualitzada, ningú no en surt perjudicat i al final serà correcta. Les altres tres situacions provoquen errors reals (habitacions venudes dues vegades, diners perduts, dades incoherents) i necessiten garanties fortes.</p></div>
+</div>
+
+<h2 id="s3-4">3.4 El teorema CAP</h2>
+
+<h3>Un exemple quotidià</h3>
+
+<p>Imagina un hotel amb dos edificis i una recepció a cada un. Per no haver d'anar d'un a l'altre, cada recepció té la seva <strong>llibreta de reserves</strong>, i quan apunten una reserva, es truquen per telèfon perquè l'altra també l'apunti. Les dues llibretes són dues rèpliques de les mateixes dades.</p>
+
+<p>Un dia la línia telefònica entre els edificis s'avaria. Cada recepció pot continuar treballant, però ja no pot avisar l'altra. I en aquell moment arriba un client a la recepció A i demana l'última habitació doble per a aquesta nit. La recepcionista té dues opcions:</p>
+
+<figure>
+<div class="fbox">
+<svg viewBox="0 0 720 250" width="720" role="img" aria-label="Dues recepcions amb una llibreta cada una i la línia telefònica tallada. Opció C: no vendre fins que torni la línia. Opció A: vendre i arriscar-se a vendre dues vegades la mateixa habitació.">
+<g class="svgtxt" font-size="13">
+<rect x="40" y="20" width="200" height="90" rx="12" style="fill:var(--skybg);stroke:var(--sky)" stroke-width="2"/><text x="140" y="50" text-anchor="middle" font-weight="700">Recepció A</text><text x="140" y="72" text-anchor="middle" font-size="12">llibreta A</text><text x="140" y="92" text-anchor="middle" font-size="12">1 doble lliure</text>
+<rect x="480" y="20" width="200" height="90" rx="12" style="fill:var(--skybg);stroke:var(--sky)" stroke-width="2"/><text x="580" y="50" text-anchor="middle" font-weight="700">Recepció B</text><text x="580" y="72" text-anchor="middle" font-size="12">llibreta B</text><text x="580" y="92" text-anchor="middle" font-size="12">1 doble lliure</text>
+<path d="M240 65 H340 M380 65 H480" style="stroke:var(--mute)" stroke-width="2"/>
+<path d="M345 50 L375 80 M375 50 L345 80" style="stroke:var(--pink)" stroke-width="4"/>
+<text x="360" y="105" text-anchor="middle" font-size="12">línia tallada (partició)</text>
+<rect x="20" y="140" width="330" height="95" rx="10" style="fill:var(--goldbg)"/>
+<text x="185" y="165" text-anchor="middle" font-weight="700">Opció C: consistència</text>
+<text x="185" y="187" text-anchor="middle" font-size="12">«No puc confirmar-li fins que pugui parlar</text>
+<text x="185" y="205" text-anchor="middle" font-size="12">amb l'altra recepció.» Les llibretes no es</text>
+<text x="185" y="223" text-anchor="middle" font-size="12">contradiuen, però el client es queda sense resposta.</text>
+<rect x="370" y="140" width="330" height="95" rx="10" style="fill:var(--greenbg)"/>
+<text x="535" y="165" text-anchor="middle" font-weight="700">Opció A: disponibilitat</text>
+<text x="535" y="187" text-anchor="middle" font-size="12">«Aquí té la clau.» El client és atès, però</text>
+<text x="535" y="205" text-anchor="middle" font-size="12">si B també la ven, tindrem dos clients per a</text>
+<text x="535" y="223" text-anchor="middle" font-size="12">la mateixa habitació i caldrà resoldre-ho després.</text>
+</g>
+</svg>
+</div>
+<figcaption>Quan les rèpliques no es poden comunicar, cal triar entre respondre i no contradir-se.</figcaption>
+</figure>
+
+<p>No hi ha una tercera opció. Si vol garantir que les dues llibretes diuen el mateix, no pot vendre. Si vol atendre el client, s'arrisca que les llibretes es contradiguin. Això és, exactament, el teorema CAP.</p>
+
+<h3>L'enunciat</h3>
+
+<p>El teorema CAP el va formular Eric Brewer l'any 2000 i el van demostrar Seth Gilbert i Nancy Lynch el 2002. Parla de tres propietats d'un sistema amb dades replicades:</p>
+
+<div class="tw"><table>
+<thead><tr><th>Lletra</th><th>Propietat</th><th>A l'exemple</th></tr></thead>
+<tbody>
+<tr><td><strong>C</strong></td><td><em>Consistency</em>, consistència: totes les lectures veuen l'última escriptura, sigui quina sigui la rèplica.</td><td>Les dues llibretes diuen sempre el mateix.</td></tr>
+<tr><td><strong>A</strong></td><td><em>Availability</em>, disponibilitat: tota petició a un servidor que funciona rep una resposta.</td><td>Cada recepció atén sempre els clients.</td></tr>
+<tr><td><strong>P</strong></td><td><em>Partition tolerance</em>, tolerància a particions: el sistema continua funcionant encara que es perdin missatges entre servidors.</td><td>L'hotel no tanca perquè s'hagi tallat el telèfon.</td></tr>
+</tbody>
+</table></div>
+
+<div class="box def"><b>Teorema CAP</b>
+<p>Quan hi ha una <strong>partició</strong> (els servidors no es poden comunicar), un sistema distribuït ha de triar entre <strong>consistència</strong> i <strong>disponibilitat</strong>: no pot garantir totes dues alhora.</p>
+</div>
+
+<p>Sovint es resumeix com «de les tres propietats, només en pots tenir dues», però aquesta versió és enganyosa. En un sistema distribuït les particions <strong>passen</strong> (cables, xarxes i servidors fallen), i no pots decidir que no passaran. Per tant, P no és opcional: la tria real és què fas <strong>quan hi ha una partició</strong>. Quan la xarxa funciona bé, pots tenir C i A alhora.</p>
+
+<h3>Sistemes CP i sistemes AP</h3>
+
+<div class="tw"><table>
+<thead><tr><th>Tipus</th><th>Durant una partició…</th><th>Exemples</th></tr></thead>
+<tbody>
+<tr><td><strong>CP</strong></td><td>Prefereix no respondre (o rebutjar escriptures) abans que donar dades contradictòries.</td><td>MongoDB amb la configuració per defecte: si el primari queda aïllat de la majoria, deixa de ser primari i no accepta escriptures fins que s'elegeix un primari nou.</td></tr>
+<tr><td><strong>AP</strong></td><td>Respon sempre, encara que les rèpliques puguin divergir. Quan torna la connexió, les reconcilia.</td><td>Cassandra (i Dynamo): qualsevol rèplica accepta escriptures i després es posen d'acord.</td></tr>
+</tbody>
+</table></div>
+
+<p>De fet, la majoria de sistemes actuals permeten <strong>ajustar</strong> aquesta tria operació per operació. A Cassandra pots demanar que una escriptura la confirmi la majoria de rèpliques (més consistent, menys disponible) o una sola (més disponible). A MongoDB pots llegir només del primari o acceptar lectures dels secundaris.</p>
+
+<div class="box idea"><b>Una ampliació: PACELC</b>
+<p>El 2010 Daniel Abadi va proposar completar CAP: si hi ha partició (<strong>P</strong>), tria entre disponibilitat (<strong>A</strong>) i consistència (<strong>C</strong>); si no (<strong>E</strong>, <em>else</em>), tria entre rapidesa (<strong>L</strong>, latència) i consistència (<strong>C</strong>). Fins i tot amb la xarxa perfecta, esperar que totes les rèpliques confirmin una escriptura fa que vagi més lenta.</p>
+</div>
+
+<div class="test" data-k="1l">
+<p class="q">Durant una avaria de xarxa, un sistema continua acceptant reserves a totes dues rèpliques, i quan torna la connexió detecta que hi ha dues reserves per a la mateixa habitació. Quina tria ha fet segons el teorema CAP?</p>
+<ol class="op">
+<li>Ha triat consistència: les dades són coherents en tot moment</li>
+<li>Ha triat disponibilitat: respon encara que les rèpliques divergeixin</li>
+<li>Ha renunciat a la tolerància a particions per poder seguir funcionant</li>
+<li>No ha triat res, perquè el teorema CAP només s'aplica a MySQL</li>
+</ol>
+<div class="exp"><p>Ha continuat responent a les dues bandes de la partició (disponibilitat) a costa que les dades es contradiguessin (ha perdut la consistència). Un sistema CP hauria rebutjat les reserves en una de les dues bandes. Precisament perquè continua funcionant durant la partició, és tolerant a particions.</p></div>
+</div>
+
+<div class="test" data-k="1a">
+<p class="q">Per què es diu que la frase «de C, A i P només en pots tenir dues» és enganyosa?</p>
+<ol class="op">
+<li>Perquè en realitat totes les bases de dades actuals tenen C, A i P alhora en tot moment</li>
+<li>Perquè el teorema només parla de dues propietats i la tercera es va afegir més tard</li>
+<li>Perquè la P vol dir «persistència» i totes les bases de dades la tenen sempre</li>
+<li>Perquè no es pot evitar que hi hagi particions: llavors cal triar entre C i A</li>
+</ol>
+<div class="exp"><p>En un sistema distribuït no pots triar que la xarxa no falli. Quan falla, has de renunciar a C o a A. Quan no falla, pots tenir totes dues. Per això té més sentit parlar de sistemes CP i AP que de «triar dues de tres».</p></div>
+</div>
+
+<h2 id="s3-5">3.5 Relacional, no relacional o totes dues</h2>
+
+<h3>Persistència políglota</h3>
+
+<p>Al cas 6 de l'activitat 2.6 vam veure que una sola aplicació pot necessitar coses molt diferents. Fer servir diverses bases de dades, cada una per a la part que fa millor, s'anomena <strong>persistència políglota</strong> (<em>polyglot persistence</em>). Per a la cadena hotelera, una arquitectura raonable podria ser aquesta:</p>
+
+<figure>
+<div class="fbox">
+<svg viewBox="0 0 720 260" width="720" role="img" aria-label="La web i l'aplicació de recepció parlen amb una API. L'API guarda reserves, clients i factures a MySQL, les ressenyes i les fitxes dels hotels a MongoDB i les sessions i comptadors a Redis.">
+<g class="svgtxt" font-size="13">
+<rect x="20" y="20" width="150" height="45" rx="8" style="fill:var(--tint);stroke:var(--mute)" stroke-width="2"/><text x="95" y="48" text-anchor="middle">Web de reserves</text>
+<rect x="20" y="80" width="150" height="45" rx="8" style="fill:var(--tint);stroke:var(--mute)" stroke-width="2"/><text x="95" y="108" text-anchor="middle">Aplicació mòbil</text>
+<rect x="20" y="140" width="150" height="45" rx="8" style="fill:var(--tint);stroke:var(--mute)" stroke-width="2"/><text x="95" y="168" text-anchor="middle">Recepció</text>
+<path d="M170 42 L260 95 M170 102 H260 M170 162 L260 110" style="stroke:var(--mute)" stroke-width="2" fill="none"/>
+<rect x="265" y="70" width="140" height="60" rx="10" style="fill:var(--goldbg);stroke:var(--gold)" stroke-width="2"/><text x="335" y="98" text-anchor="middle" font-weight="700">API</text><text x="335" y="117" text-anchor="middle" font-size="12">(servidor)</text>
+<path d="M405 85 L480 40 M405 100 H480 M405 115 L480 190" style="stroke:var(--mute)" stroke-width="2" fill="none"/>
+<rect x="485" y="15" width="220" height="55" rx="10" style="fill:var(--skybg);stroke:var(--sky)" stroke-width="2"/><text x="595" y="38" text-anchor="middle" font-weight="700">MySQL</text><text x="595" y="57" text-anchor="middle" font-size="12">reserves, clients, factures, pagaments</text>
+<rect x="485" y="80" width="220" height="55" rx="10" style="fill:var(--greenbg);stroke:var(--green)" stroke-width="2"/><text x="595" y="103" text-anchor="middle" font-weight="700">MongoDB</text><text x="595" y="122" text-anchor="middle" font-size="12">ressenyes, fitxes d'hotels</text>
+<rect x="485" y="165" width="220" height="55" rx="10" style="fill:var(--pinkbg);stroke:var(--pink)" stroke-width="2"/><text x="595" y="188" text-anchor="middle" font-weight="700">Redis</text><text x="595" y="207" text-anchor="middle" font-size="12">sessions, memòria cau, comptadors</text>
+<text x="335" y="240" text-anchor="middle" font-size="12">Els clients mai no es connecten directament a les bases de dades (apartat 11.4).</text>
+</g>
+</svg>
+</div>
+<figcaption>Persistència políglota: cada tipus de dada va on es tracta millor. És el model de la pràctica de l'apartat 12.</figcaption>
+</figure>
+
+<p>Sembla la solució perfecta, però té costos que s'han de tenir en compte:</p>
+
+<ul>
+<li><strong>Més sistemes per mantenir</strong>: cada base de dades s'ha d'instal·lar, actualitzar, vigilar, protegir i copiar. Cal gent que en sàpiga.</li>
+<li><strong>Dades repartides</strong>: si una ressenya (a MongoDB) fa referència a una reserva (a MySQL), cap dels dos sistemes no pot garantir que la reserva existeixi. És el programa qui ho ha de comprovar.</li>
+<li><strong>Cap transacció comuna</strong>: no es pot fer un <code>COMMIT</code> que inclogui MySQL i MongoDB alhora. Si l'escriptura a un funciona i a l'altre falla, cal arreglar-ho.</li>
+</ul>
+
+<h3>Una guia per decidir</h3>
+
+<p>Aquestes preguntes no donen una resposta automàtica, però t'ajudaran a pensar. A l'apartat 13.2 en trobaràs una versió més completa.</p>
+
+<div class="tw"><table>
+<thead><tr><th>Pregunta</th><th>Si la resposta és sí…</th></tr></thead>
+<tbody>
+<tr><td>Hi ha diners, estocs o places limitades, i les regles d'integritat són crítiques?</td><td>Relacional.</td></tr>
+<tr><td>Les preguntes que faran a les dades són variades i encara no les coneixem totes?</td><td>Relacional.</td></tr>
+<tr><td>Cada element té una estructura diferent i es llegeix sencer, com una fitxa?</td><td>Documental (o relacional amb una columna <code>JSON</code>).</td></tr>
+<tr><td>Es llegeix sempre per una clau, ha de ser molt ràpid i pot caducar?</td><td>Clau-valor.</td></tr>
+<tr><td>Hi ha moltíssimes escriptures, ordenades en el temps, i les consultes són sempre per la mateixa clau?</td><td>De columnes.</td></tr>
+<tr><td>Les preguntes importants segueixen relacions amb diversos passos?</td><td>De grafs.</td></tr>
+<tr><td>L'equip és petit i les dades caben en un servidor?</td><td>Probablement, una sola base de dades (i sovint relacional) és suficient.</td></tr>
+</tbody>
+</table></div>
+
+<div class="box idea"><b>El consell més important</b>
+<p>Comença pel més senzill que resolgui el problema. Una sola base de dades ben dissenyada, amb els índexs adequats, és suficient per a la immensa majoria d'aplicacions. Afegeix un altre sistema quan tinguis un problema concret que el primer no resol bé, no perquè estigui de moda.</p>
+</div>
+
+<div class="test" data-k="22">
+<p class="q">La cadena guarda les reserves a MySQL i les ressenyes a MongoDB. Cada ressenya inclou el codi de la seva reserva. Quin problema nou apareix?</p>
+<ol class="op">
+<li>Ningú no garanteix que la reserva d'una ressenya existeixi</li>
+<li>MongoDB no pot guardar números de reserva perquè són text</li>
+<li>Les ressenyes no es poden consultar si abans no es fa un <code>JOIN</code></li>
+<li>MySQL esborrarà les ressenyes si se cancel·la la reserva</li>
+</ol>
+<div class="exp"><p>Les claus foranes només funcionen dins d'una mateixa base de dades. Entre MySQL i MongoDB, ningú no impedeix guardar una ressenya d'una reserva que no existeix o esborrar una reserva que té ressenyes: ho ha de controlar el programa. Les ressenyes es poden consultar perfectament a MongoDB, i MySQL no sap res de MongoDB.</p></div>
+</div>
+
+<h2 id="s3-resum">Resum de l'apartat</h2>
+
+<div class="tw"><table>
+<thead><tr><th>Concepte</th><th>En poques paraules</th></tr></thead>
+<tbody>
+<tr><td>Escalar en vertical</td><td>Un servidor més gran. Senzill, però limitat, car i amb un sol punt de fallada.</td></tr>
+<tr><td>Escalar en horitzontal</td><td>Més servidors. Sense límit pràctic, però molt més complex.</td></tr>
+<tr><td>Replicació</td><td>Còpies completes en diversos servidors: disponibilitat i lectures repartides.</td></tr>
+<tr><td>Fragmentació</td><td>Cada servidor guarda una part segons una clau: més espai i escriptures repartides.</td></tr>
+<tr><td>Consistència eventual</td><td>Les rèpliques acaben coincidint, però durant una estona poden diferir (BASE).</td></tr>
+<tr><td>Teorema CAP</td><td>Durant una partició, cal triar entre consistència i disponibilitat.</td></tr>
+<tr><td>Persistència políglota</td><td>Diverses bases de dades en una aplicació, cada una per al que fa millor. Té un cost.</td></tr>
+</tbody>
+</table></div>
+
+<div class="box ok"><b>Recorda</b>
+<ul>
+<li>Abans d'escalar en horitzontal, prova índexs i un servidor més gran.</li>
+<li>La replicació no és una còpia de seguretat: els errors també es repliquen.</li>
+<li>Tria la clau de fragmentació pensant en com es consultarà i en com es reparteix.</li>
+<li>Pregunta't sempre què passa si algú llegeix un valor antic durant uns segons.</li>
+<li>Combinar bases de dades és potent, però cada sistema nou és feina nova.</li>
+</ul>
+</div>
+
+<p>Amb això acaba la part I. A la part II deixem la teoria general i comencem a treballar amb MongoDB: primer, entendrem com passa un registre de MySQL a ser un document.</p>
+
+<nav class="pager" id="pager" aria-label="Apartats del tema"></nav>
+</article>
+</div>
+
+<script src="../../hotel-sql/config.js"></script>
+<script>document.write('<script src="../../curs.js?v=' + Date.now() + '"><\/script>')</script>
+<script>document.write('<script src="../teoria.js?v=' + Date.now() + '"><\/script>')</script>
+</body>
+</html>

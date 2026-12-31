@@ -35,6 +35,25 @@
   }
   document.querySelectorAll('pre.sql').forEach(p => { p.innerHTML = hl(p.textContent); });
 
+  /* ---------- ressaltat de JavaScript, mongosh i JSON: <pre class="js"> ---------- */
+  const JSKW = new Set(('const let var function return if else for of in while do break continue switch case default try catch finally throw new class extends ' +
+    'import from export async await typeof instanceof delete this null undefined true false use show db').split(' '));
+  function hljs(code) {
+    const re = /(\/\/[^\n]*|\/\*[\s\S]*?\*\/)|('(?:[^'\\\n]|\\.)*'|"(?:[^"\\\n]|\\.)*"|`(?:[^`\\]|\\.)*`)|(\b\d+(?:\.\d+)?\b)|(\$\$?[A-Za-z_][A-Za-z0-9_]*)|([A-Za-z_][A-Za-z0-9_]*)(?=\s*\()|([A-Za-z_][A-Za-z0-9_]*)|([\s\S])/g;
+    let out = '', m;
+    while ((m = re.exec(code))) {
+      if (m[1]) out += '<span class="c">' + esc(m[1]) + '</span>';
+      else if (m[2]) out += '<span class="s">' + esc(m[2]) + '</span>';
+      else if (m[3]) out += '<span class="n">' + m[3] + '</span>';
+      else if (m[4]) out += '<span class="k">' + esc(m[4]) + '</span>';
+      else if (m[5]) out += JSKW.has(m[5]) ? '<span class="k">' + m[5] + '</span>' : '<span class="f">' + m[5] + '</span>';
+      else if (m[6]) out += JSKW.has(m[6]) ? '<span class="k">' + m[6] + '</span>' : esc(m[6]);
+      else out += esc(m[7]);
+    }
+    return out;
+  }
+  document.querySelectorAll('pre.js').forEach(p => { p.innerHTML = hljs(p.textContent); });
+
   /* ---------- diagrames de dependències ---------- */
   const NOM = { c: 'completa', p: 'parcial', t: 'transitiva', a: 'dependència' };
   function dfd(el) {

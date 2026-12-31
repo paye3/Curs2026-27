@@ -66,7 +66,15 @@ self.CURS = {
         { id: 'ampliacio', titol: 'Activitats 5 · Ampliació: cursors i esdeveniments', desc: '35 activitats de dificultat creixent sobre l\'apartat 7.6, totes al laboratori: cursors (DECLARE … CURSOR, OPEN, FETCH, CLOSE i el final amb NOT FOUND), els seus paranys i errors, cursors niuats, dins de funcions i amb la fila anterior, quan és millor una sola sentència de conjunt, i esdeveniments programats amb un rellotge simulat (AT, EVERY, STARTS, ENDS, ON COMPLETION, ALTER EVENT, el planificador, errors a error_log, permisos i còpies amb --events). Amb comprovació automàtica, experiència i insígnies.', url: 'activitats/u7/ampliacio/', analisi: 'activitats/u7/ampliacio/professor.html' }
       ]
     },
-    { id: 'u8', titol: 'Bases de dades no relacionals', teoria: [], activitats: [] }
+    {
+      id: 'u8', titol: 'Bases de dades no relacionals',
+      teoria: [
+        { id: 'per-que', titol: '1. Per què existeixen', desc: 'Què fa bé el model relacional i on es complica (estructura variable, molts JOIN, volums grans); què vol dir NoSQL; característiques generals i mites habituals.', url: 'teoria/u8/1-per-que-existeixen.html' },
+        { id: 'tipus', titol: '2. Els quatre grans tipus', desc: 'Les mateixes dades d\'un hotel en una base de dades documental (MongoDB), clau-valor (Redis), de columnes (Cassandra) i de grafs (Neo4j); taula comparativa i activitat.', url: 'teoria/u8/2-quatre-tipus.html' },
+        { id: 'per-dins', titol: '3. Com funcionen per dins', desc: 'Escalar en vertical i en horitzontal, replicació i fragmentació, ACID i consistència eventual, el teorema CAP i quan combinar relacional i no relacional.', url: 'teoria/u8/3-per-dins.html' }
+      ],
+      activitats: []
+    }
   ]
 };
 
