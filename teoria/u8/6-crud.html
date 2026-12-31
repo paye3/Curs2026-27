@@ -1,0 +1,767 @@
+<!DOCTYPE html>
+<html lang="ca">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>6. Operacions bàsiques (CRUD) · Tema 8 · Bases de dades</title>
+<meta name="robots" content="noindex">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<script>document.write('<link rel="stylesheet" href="../teoria.css?v=' + Date.now() + '">')</script>
+</head>
+<body data-apartat="u8" data-sub="teoria" data-element="crud">
+<header class="top"><div class="in">
+  <div class="crumbs"><a href="../../">← Curs</a><span>Tema 8 · Bases de dades no relacionals</span><span>Part II · Apartat 6 de 13</span></div>
+  <h1>6. Operacions bàsiques (CRUD)</h1>
+  <p class="lead"><strong>CRUD</strong> són les inicials de les quatre operacions bàsiques amb dades: <em>Create</em> (crear), <em>Read</em> (llegir), <em>Update</em> (modificar) i <em>Delete</em> (esborrar). A SQL corresponen a <code>INSERT</code>, <code>SELECT</code>, <code>UPDATE</code> i <code>DELETE</code>, que ja domines. En aquest apartat aprendrem a fer-les a MongoDB, sempre al costat del seu equivalent en SQL, i acabarem amb els errors que, en una base de dades real, poden fer molt de mal.</p>
+</div></header>
+
+<div class="wrap">
+<nav class="toc" id="toc" aria-label="Índex de l'apartat"></nav>
+<article>
+
+<section class="obj">
+  <h2>Objectius de l'apartat</h2>
+  <ul>
+    <li>Inserir un o diversos documents amb <code>insertOne</code> i <code>insertMany</code>.</li>
+    <li>Recuperar documents amb <code>find</code> i <code>findOne</code>, amb filtres d'igualtat.</li>
+    <li>Modificar documents amb <code>updateOne</code> i <code>updateMany</code> i els operadors <code>$set</code>, <code>$inc</code> i <code>$unset</code>.</li>
+    <li>Afegir i treure elements d'arrays amb <code>$push</code>, <code>$pull</code> i <code>$addToSet</code>.</li>
+    <li>Esborrar documents amb <code>deleteOne</code> i <code>deleteMany</code>.</li>
+    <li>Reconèixer i evitar els errors més perillosos: el filtre buit i oblidar <code>$set</code>.</li>
+  </ul>
+</section>
+
+<p>Tots els exemples s'han executat a <code>mongosh</code>, sobre la base de dades <code>cadena</code> de l'apartat 5, en ordre: si els vas fent tu, obtindràs els mateixos resultats (excepte els <code>ObjectId</code> i les dates del moment, que seran uns altres). Com que modificarem dades, quan acabis torna a carregar-les amb <code>carrega.sh</code>.</p>
+
+<p>Totes les operacions es criden sobre una col·lecció (<code>db.col·lecció.operació(…)</code>) i reben objectes de JavaScript. El patró es repeteix:</p>
+
+<div class="tw"><table>
+<thead><tr><th>Operació</th><th>MongoDB</th><th>SQL</th></tr></thead>
+<tbody>
+<tr><td>Crear</td><td><code>insertOne(document)</code>, <code>insertMany([documents])</code></td><td><code>INSERT INTO … VALUES …</code></td></tr>
+<tr><td>Llegir</td><td><code>find(filtre, projecció)</code>, <code>findOne(…)</code></td><td><code>SELECT … FROM … WHERE …</code></td></tr>
+<tr><td>Modificar</td><td><code>updateOne(filtre, canvis)</code>, <code>updateMany(…)</code></td><td><code>UPDATE … SET … WHERE …</code></td></tr>
+<tr><td>Esborrar</td><td><code>deleteOne(filtre)</code>, <code>deleteMany(filtre)</code></td><td><code>DELETE FROM … WHERE …</code></td></tr>
+</tbody>
+</table></div>
+
+<h2 id="s6-1">6.1 Inserir: <code>insertOne</code> i <code>insertMany</code></h2>
+
+<h3>Un document</h3>
+
+<p>Un client acaba de deixar una ressenya de l'hotel Mirador Port de Sóller. A SQL faríem:</p>
+
+<pre class="sql" data-t="SQL">INSERT INTO Ressenyes (codi_client, codi_hotel, valoracio, titol, comentari, verificada)
+VALUES (12, 19, 5, 'Vistes increïbles', 'La terrassa sobre el port és el millor de l''hotel.', 0);</pre>
+
+<p>A MongoDB passem el document sencer a <code>insertOne</code>. No hem de dir les columnes: cada camp porta el seu nom, i els que no hi posem, senzillament, no hi seran:</p>
+
+<pre class="js" data-run>db.ressenyes.insertOne({
+  hotel: { _id: 19, nom: "Mirador Port de Sóller" },
+  client: { _id: 12, nom: "Michael" },
+  valoracio: 5,
+  titol: "Vistes increïbles",
+  comentari: "La terrassa sobre el port és el millor de l'hotel.",
+  data: new Date(),
+  verificada: false
+})</pre>
+<pre class="out">{
+  acknowledged: true,
+  insertedId: ObjectId('6b36275f0d16e377bde47ad2')
+}</pre>
+
+<p>La resposta té dos camps: <code>acknowledged: true</code> vol dir que el servidor ha confirmat l'escriptura, i <code>insertedId</code> és l'<code>_id</code> que s'ha assignat al document. Com que no n'hem posat cap, s'ha generat un <code>ObjectId</code>. A <code>data</code> hem guardat <code>new Date()</code>, el moment actual, l'equivalent de <code>NOW()</code>.</p>
+
+<p>Si el document porta <code>_id</code>, es fa servir aquest. Per exemple, un servei nou amb el codi 41:</p>
+
+<pre class="js" data-run>db.serveis.insertOne({
+  _id: 41,
+  nom: "Lloguer de bicicletes",
+  preu: NumberDecimal("12.00"),
+  tipus: "opcional",
+  categoria: "Activitats",
+  actiu: true
+})</pre>
+<pre class="out">{ acknowledged: true, insertedId: 41 }</pre>
+
+<h3>Diversos documents</h3>
+
+<p><code>insertMany</code> rep un <strong>array</strong> de documents, com un <code>INSERT</code> amb diverses files a <code>VALUES</code>:</p>
+
+<pre class="js" data-run>db.serveis.insertMany([
+  { _id: 42, nom: "Classe de pàdel", preu: NumberDecimal("25.00"), tipus: "opcional", categoria: "Esport", actiu: true },
+  { _id: 43, nom: "Tast de vins de Mallorca", preu: NumberDecimal("35.00"), tipus: "premium", categoria: "Restauració", actiu: true }
+])</pre>
+<pre class="out">{ acknowledged: true, insertedIds: { '0': 42, '1': 43 } }</pre>
+
+<h3>Quan un document falla</h3>
+
+<p>Què passa si un dels documents de l'array té un <code>_id</code> que ja existeix? Al tercer document de l'exemple següent hi hem posat el 41, que acabem de fer servir:</p>
+
+<pre class="js" data-run data-cut="11">db.serveis.insertMany([
+  { _id: 44, nom: "Excursió en caiac", tipus: "opcional" },
+  { _id: 45, nom: "Fotografia de grup", tipus: "opcional" },
+  { _id: 41, nom: "Servei repetit", tipus: "opcional" },
+  { _id: 46, nom: "Visita guiada", tipus: "opcional" }
+])</pre>
+<pre class="err">MongoBulkWriteError: E11000 duplicate key error collection: cadena.serveis index: _id_ dup key: { _id: 41 }
+Result: BulkWriteResult {
+  insertedCount: 2,
+  matchedCount: 0,
+  modifiedCount: 0,
+  deletedCount: 0,
+  upsertedCount: 0,
+  upsertedIds: {},
+  insertedIds: { '0': 44, '1': 45 }
+}
+Write Errors: [
+…</pre>
+
+<p>Llegeix el missatge amb atenció: <code>insertedCount: 2</code>. Els dos primers documents <strong>s'han inserit</strong>, el tercer ha fallat i el quart <strong>no s'ha intentat</strong>. Per defecte, <code>insertMany</code> és <strong>ordenat</strong>: insereix en ordre i s'atura al primer error, però no desfà el que ja ha fet. És una diferència important amb MySQL, on un <code>INSERT</code> de diverses files que falla no deixa cap fila inserida.</p>
+
+<pre class="js" data-run>db.serveis.find({ _id: { $gte: 44 } }, { nom: 1 })</pre>
+<pre class="out">[
+  { _id: 44, nom: 'Excursió en caiac' },
+  { _id: 45, nom: 'Fotografia de grup' }
+]</pre>
+
+<p>Amb l'opció <code>{ ordered: false }</code>, MongoDB intenta inserir tots els documents i informa dels que han fallat al final. És útil per carregar moltes dades quan uns quants errors no han d'aturar la resta:</p>
+
+<pre class="js" data-run data-cut="11">db.serveis.insertMany([
+  { _id: 41, nom: "Servei repetit", tipus: "opcional" },
+  { _id: 46, nom: "Visita guiada", tipus: "opcional" }
+], { ordered: false })</pre>
+<pre class="err">MongoBulkWriteError: E11000 duplicate key error collection: cadena.serveis index: _id_ dup key: { _id: 41 }
+Result: BulkWriteResult {
+  insertedCount: 1,
+  matchedCount: 0,
+  modifiedCount: 0,
+  deletedCount: 0,
+  upsertedCount: 0,
+  upsertedIds: {},
+  insertedIds: { '1': 46 }
+}
+Write Errors: [
+…</pre>
+
+<div class="test" data-k="i">
+<p class="q">Fas un <code>insertMany</code> (sense opcions) de cinc documents i el tercer té un <code>_id</code> repetit. Quants documents queden inserits?</p>
+<ol class="op">
+<li>Quatre, perquè només falla el que té l'<code>_id</code> repetit</li>
+<li>Dos: els anteriors a l'error, perquè la inserció s'atura allà</li>
+<li>Cap, perquè l'operació sencera es desfà en trobar l'error</li>
+<li>Cinc, perquè MongoDB substitueix el document que ja existia</li>
+</ol>
+<div class="exp"><p>Per defecte, <code>insertMany</code> és ordenat: insereix un per un i s'atura al primer error, sense desfer els anteriors. En queden dos. Amb <code>{ ordered: false }</code> n'haurien quedat quatre. MongoDB mai no substitueix un document en inserir: un <code>_id</code> repetit sempre és un error.</p></div>
+</div>
+
+<h2 id="s6-2">6.2 Consultar: <code>find</code> i <code>findOne</code></h2>
+
+<h3><code>find</code>: el <code>SELECT</code> de MongoDB</h3>
+
+<p><code>find</code> rep fins a dos objectes: el <strong>filtre</strong>, que fa de <code>WHERE</code>, i la <strong>projecció</strong>, que diu quins camps es volen, com la llista de columnes del <code>SELECT</code>. El filtre més senzill és un objecte amb els valors que han de tenir els camps:</p>
+
+<div class="cols">
+<div><pre class="sql" data-t="SQL">SELECT codi_hotel, nom, categoria
+FROM Hotels
+WHERE ciutat = 'Sóller';</pre></div>
+<div><pre class="js" data-t="MongoDB">db.hotels.find(
+  { "adreca.ciutat": "Sóller" },
+  { nom: 1, estrelles: 1 }
+)</pre></div>
+</div>
+
+<pre class="js" data-run>db.hotels.find({ "adreca.ciutat": "Sóller" }, { nom: 1, estrelles: 1 })</pre>
+<pre class="out">[
+  { _id: 18, nom: 'Tramuntana Centre històric', estrelles: 5 },
+  { _id: 19, nom: 'Mirador Port de Sóller', estrelles: 5 }
+]</pre>
+
+<p>A la projecció, <code>1</code> vol dir «inclou aquest camp». L'<code>_id</code> sempre surt, si no dius el contrari (<code>_id: 0</code>). L'apartat 7.3 tracta la projecció a fons.</p>
+
+<p>Si el filtre té diversos camps, el document ha de complir <strong>totes</strong> les condicions: és un <code>AND</code> implícit.</p>
+
+<div class="cols">
+<div><pre class="sql" data-t="SQL">SELECT nom FROM Hotels
+WHERE ciutat = 'Palma'
+  AND tipus = 'boutique';</pre></div>
+<div><pre class="js" data-t="MongoDB">db.hotels.find(
+  { "adreca.ciutat": "Palma", tipus: "boutique" },
+  { nom: 1, _id: 0 }
+)</pre></div>
+</div>
+
+<pre class="js" data-run>db.hotels.find({ "adreca.ciutat": "Palma", tipus: "boutique" }, { nom: 1, _id: 0 })</pre>
+<pre class="out">[
+  { nom: 'Tramuntana Palma Platja de Palma' },
+  { nom: 'Tramuntana Palma Santa Catalina' }
+]</pre>
+
+<p>Sense arguments (o amb un filtre buit <code>{}</code>), <code>find</code> torna tots els documents, com un <code>SELECT *</code> sense <code>WHERE</code>. Però no te'ls mostra tots de cop: <code>find</code> no torna els documents, sinó un <strong>cursor</strong>, un objecte que els va lliurant a mesura que es demanen. <code>mongosh</code> en mostra els 20 primers i, si n'hi ha més, et convida a escriure <code>it</code> (<em>iterate</em>) per veure els 20 següents:</p>
+
+<pre class="js" data-run>db.hotels.find({}, { nom: 1 })</pre>
+<pre class="out">[
+  { _id: 1, nom: 'Tramuntana Palma Born' },
+  { _id: 2, nom: 'Urban Stay Palma Catedral' },
+  { _id: 4, nom: 'Urban Stay Palma Passeig Marítim' },
+  { _id: 3, nom: 'Tramuntana Palma Casc Antic' },
+  { _id: 6, nom: 'Urban Stay Palma Portixol' },
+  { _id: 7, nom: 'Econotel Palma Son Vida' },
+  { _id: 8, nom: 'Tramuntana Palma Cala Major' },
+  { _id: 9, nom: 'Tramuntana Palma Platja de Palma' },
+  { _id: 10, nom: 'Econotel Palmanova' },
+  { _id: 11, nom: 'Econotel Portals Nous' },
+  { _id: 12, nom: 'Tramuntana Magaluf' },
+  { _id: 13, nom: 'Econotel Santa Ponça' },
+  { _id: 14, nom: 'Tramuntana Peguera' },
+  { _id: 15, nom: 'Llevant Resort Platja de Muro' },
+  { _id: 16, nom: "Tramuntana Platja d'Alcúdia" },
+  { _id: 17, nom: 'Llevant Resort Alcanada' },
+  { _id: 18, nom: 'Tramuntana Centre històric' },
+  { _id: 5, nom: 'Tramuntana Palma Santa Catalina' },
+  { _id: 20, nom: 'Mirador Formentor' },
+  { _id: 21, nom: 'Tramuntana Port de Pollença' }
+]
+Type "it" for more</pre>
+
+<p>Fixa't també que els documents no surten necessàriament ordenats per <code>_id</code>: surten en l'ordre en què el servidor els troba, que depèn de com s'hi han guardat. Com a SQL sense <code>ORDER BY</code>, l'ordre no està garantit; per ordenar cal <code>sort</code> (apartat 7.4).</p>
+
+<p>A les comparacions, el tipus importa. El camp <code>_id</code> dels hotels és un número, i el text <code>"2"</code> no és el número <code>2</code>:</p>
+
+<pre class="js" data-run>db.hotels.find({ _id: "2" })</pre>
+
+<p>No surt res, i tampoc cap error. Recorda-ho quan una consulta no torni el que esperes: és un dels motius més habituals.</p>
+
+<h3><code>findOne</code>: un sol document</h3>
+
+<p><code>findOne</code> rep els mateixos arguments, però en lloc d'un cursor torna directament <strong>el primer document</strong> que compleix el filtre, o <code>null</code> si no n'hi ha cap. És el que farem servir per buscar per <code>_id</code>:</p>
+
+<pre class="js" data-run>db.clients.findOne({ email: "lucia.ortega@yahoo.es" }, { nom: 1, cognoms: 1, fidelitat: 1 })</pre>
+<pre class="out">{
+  _id: 9,
+  nom: 'Lucía',
+  cognoms: 'Ramírez Ortega',
+  fidelitat: { nivell: 'or', punts: 2536 }
+}</pre>
+
+<pre class="js" data-run>db.clients.findOne({ email: "no.existeix@exemple.cat" })</pre>
+<pre class="out">null</pre>
+
+<div class="box nota"><b>Comptar</b>
+<p>Per saber quants documents compleixen un filtre, sense portar-los, hi ha <code>countDocuments(filtre)</code>, l'equivalent de <code>SELECT COUNT(*) … WHERE</code>. El veurem amb més detall a l'apartat 7.4.</p>
+</div>
+
+<div class="test" data-k="v">
+<p class="q">Quina consulta és l'equivalent de <code>SELECT nom FROM Clients WHERE pais = 'Portugal' AND vip = 1</code>?</p>
+<ol class="op">
+<li><code>db.clients.find({ "adreca.pais": "Portugal", vip: true }, { nom: 1 })</code></li>
+<li><code>db.clients.find({ nom: 1 }, { "adreca.pais": "Portugal", vip: true })</code></li>
+<li><code>db.clients.findOne({ "adreca.pais": "Portugal" }, { vip: true, nom: 1 })</code></li>
+<li><code>db.clients.find({ "adreca.pais": "Portugal" } AND { vip: true })</code></li>
+</ol>
+<div class="exp"><p>El primer argument és el filtre (amb les dues condicions, que fan un <code>AND</code> implícit) i el segon, la projecció. A la segona opció els arguments estan intercanviats; la tercera només tornaria un client i no filtraria per <code>vip</code>; la quarta no és JavaScript vàlid.</p></div>
+</div>
+
+<h2 id="s6-3">6.3 Modificar: <code>updateOne</code>, <code>updateMany</code>, <code>$set</code>, <code>$inc</code> i <code>$unset</code></h2>
+
+<h3>La forma general</h3>
+
+<p>Les operacions de modificació reben dos objectes: el <strong>filtre</strong> (quins documents, el <code>WHERE</code>) i els <strong>canvis</strong>, que s'escriuen amb <strong>operadors d'actualització</strong>, tots començats per <code>$</code>. El més important és <code>$set</code>, que dona valor a un o més camps, com el <code>SET</code> de SQL:</p>
+
+<div class="cols">
+<div><pre class="sql" data-t="SQL">UPDATE Hotels
+SET telefon = '+34 971 637 266'
+WHERE codi_hotel = 19;</pre></div>
+<div><pre class="js" data-t="MongoDB">db.hotels.updateOne(
+  { _id: 19 },
+  { $set: { "contacte.telefon": "+34 971 637 266" } }
+)</pre></div>
+</div>
+
+<pre class="js" data-run>db.hotels.updateOne(
+  { _id: 19 },
+  { $set: { "contacte.telefon": "+34 971 637 266" } }
+)</pre>
+<pre class="out">{
+  acknowledged: true,
+  insertedId: null,
+  matchedCount: 1,
+  modifiedCount: 1,
+  upsertedCount: 0
+}</pre>
+
+<p>La resposta explica què ha passat: <code>matchedCount</code> és el nombre de documents que complien el filtre i <code>modifiedCount</code>, el nombre de documents que han canviat de veritat. Si tornem a executar la mateixa ordre, el document es troba, però no canvia, perquè ja tenia aquest valor:</p>
+
+<pre class="js" data-run>db.hotels.updateOne({ _id: 19 }, { $set: { "contacte.telefon": "+34 971 637 266" } })</pre>
+<pre class="out">{
+  acknowledged: true,
+  insertedId: null,
+  matchedCount: 1,
+  modifiedCount: 0,
+  upsertedCount: 0
+}</pre>
+
+<p>Fixa't en dues coses del <code>$set</code>. Amb la notació amb punt (<code>"contacte.telefon"</code>) hem canviat un camp de dins d'un subdocument sense tocar-ne els altres (el correu i la web continuen igual). I si el camp no existeix, <code>$set</code> el crea. Així afegim una data de renovació a l'hotel:</p>
+
+<pre class="js" data-run>db.hotels.updateOne({ _id: 19 }, { $set: { renovacio: new Date("2026-03-15"), estrelles: 5 } })</pre>
+<pre class="out">{
+  acknowledged: true,
+  insertedId: null,
+  matchedCount: 1,
+  modifiedCount: 1,
+  upsertedCount: 0
+}</pre>
+
+<pre class="js" data-run>db.hotels.findOne({ _id: 19 }, { contacte: 1, renovacio: 1, estrelles: 1 })</pre>
+<pre class="out">{
+  _id: 19,
+  estrelles: 5,
+  contacte: {
+    telefon: '+34 971 637 266',
+    email: 'portdesoller19@miradorhotels.com',
+    web: 'https://www.miradorhotels.com/hotels/portdesoller'
+  },
+  renovacio: ISODate('2026-03-15T00:00:00.000Z')
+}</pre>
+
+<h3><code>updateOne</code> o <code>updateMany</code></h3>
+
+<p><code>updateOne</code> modifica <strong>només el primer</strong> document que compleix el filtre, encara que n'hi hagi més. <code>updateMany</code> els modifica <strong>tots</strong>, com un <code>UPDATE</code> de SQL. Per exemple, la cadena programa una inspecció de tots els hotels de Sóller per al 15 de gener:</p>
+
+<pre class="js" data-run>db.hotels.updateMany(
+  { "adreca.ciutat": "Sóller" },
+  { $set: { inspeccio: new Date("2027-01-15") } }
+)</pre>
+<pre class="out">{
+  acknowledged: true,
+  insertedId: null,
+  matchedCount: 2,
+  modifiedCount: 2,
+  upsertedCount: 0
+}</pre>
+
+<p>Si haguéssim fet servir <code>updateOne</code>, només s'hauria modificat el primer hotel de Sóller que trobés el servidor, i l'altre s'hauria quedat igual. Fes servir <code>updateOne</code> quan filtris per un camp únic (com l'<code>_id</code>) i <code>updateMany</code> quan vulguis canviar un grup.</p>
+
+<h3><code>$inc</code>: sumar i restar</h3>
+
+<p><code>$inc</code> suma una quantitat a un camp numèric (o la resta, si és negativa). És l'equivalent de <code>SET punts = punts + 150</code>, i té una gran avantatge: el servidor fa la suma de manera <strong>atòmica</strong>, de manera que dues sumes simultànies no es trepitgen.</p>
+
+<pre class="js" data-run>db.clients.updateOne({ _id: 9 }, { $inc: { "fidelitat.punts": 150 } })</pre>
+<pre class="out">{
+  acknowledged: true,
+  insertedId: null,
+  matchedCount: 1,
+  modifiedCount: 1,
+  upsertedCount: 0
+}</pre>
+
+<pre class="js" data-run>db.clients.findOne({ _id: 9 }, { fidelitat: 1 })</pre>
+<pre class="out">{ _id: 9, fidelitat: { nivell: 'or', punts: 2686 } }</pre>
+
+<p>Abans en tenia 2.536 (apartat 4.3). Si el camp no existeix, <code>$inc</code> el crea amb el valor indicat.</p>
+
+<h3><code>$unset</code>: treure un camp</h3>
+
+<p><code>$unset</code> <strong>elimina</strong> un camp del document. No hi ha un equivalent exacte a SQL, on una columna no es pot treure d'una sola fila; el més semblant és posar-la a <code>NULL</code>. El valor que posis darrere del nom del camp no importa (se sol posar <code>""</code> o <code>1</code>):</p>
+
+<pre class="js" data-run>db.hotels.updateOne({ _id: 19 }, { $unset: { renovacio: "" } })</pre>
+<pre class="out">{
+  acknowledged: true,
+  insertedId: null,
+  matchedCount: 1,
+  modifiedCount: 1,
+  upsertedCount: 0
+}</pre>
+
+<pre class="js" data-run>db.hotels.findOne({ _id: 19 }, { renovacio: 1, estrelles: 1 })</pre>
+<pre class="out">{ _id: 19, estrelles: 5 }</pre>
+
+<div class="tw"><table>
+<thead><tr><th>Operador</th><th>Què fa</th><th>Exemple</th></tr></thead>
+<tbody>
+<tr><td><code>$set</code></td><td>Dona valor a un camp (i el crea si no hi és)</td><td><code>{ $set: { estrelles: 5 } }</code></td></tr>
+<tr><td><code>$inc</code></td><td>Suma una quantitat</td><td><code>{ $inc: { "fidelitat.punts": -200 } }</code></td></tr>
+<tr><td><code>$unset</code></td><td>Elimina un camp</td><td><code>{ $unset: { peticions: "" } }</code></td></tr>
+<tr><td><code>$mul</code></td><td>Multiplica</td><td><code>{ $mul: { preu: NumberDecimal("1.05") } }</code></td></tr>
+<tr><td><code>$rename</code></td><td>Canvia el nom d'un camp</td><td><code>{ $rename: { "telefon": "mobil" } }</code></td></tr>
+<tr><td><code>$currentDate</code></td><td>Posa la data actual</td><td><code>{ $currentDate: { modificat: true } }</code></td></tr>
+</tbody>
+</table></div>
+
+<p>En una mateixa operació se'n poden combinar diversos: <code>{ $set: { estat: "check_out" }, $inc: { "persones.adults": 1 } }</code>.</p>
+
+<h3>Inserir si no existeix: <code>upsert</code></h3>
+
+<p>Amb l'opció <code>{ upsert: true }</code>, si cap document compleix el filtre, se'n crea un de nou amb els valors del filtre i dels canvis. És útil per a comptadors o resums que potser encara no existeixen:</p>
+
+<pre class="js" data-run>db.visites.updateOne(
+  { _id: "hotel:19:2026-12" },
+  { $inc: { comptador: 1 } },
+  { upsert: true }
+)</pre>
+<pre class="out">{
+  acknowledged: true,
+  insertedId: 'hotel:19:2026-12',
+  matchedCount: 0,
+  modifiedCount: 0,
+  upsertedCount: 1
+}</pre>
+
+<p><code>upsertedId</code> ens diu que s'ha creat un document nou. Si tornéssim a executar l'ordre, ara el trobaria i n'incrementaria el comptador.</p>
+
+<div class="test" data-k="19">
+<p class="q">Un <code>updateMany</code> torna <code>matchedCount: 8, modifiedCount: 5</code>. Què ha passat?</p>
+<ol class="op">
+<li>Vuit documents s'han modificat i cinc s'han hagut de crear de nou</li>
+<li>Cinc documents complien el filtre, i els altres tres s'han inserit</li>
+<li>L'operació ha fallat a la meitat i s'han desfet tres canvis</li>
+<li>Vuit complien el filtre, però tres ja tenien els valors nous</li>
+</ol>
+<div class="exp"><p><code>matchedCount</code> compta els documents que compleixen el filtre i <code>modifiedCount</code>, els que han canviat de veritat. Si un document ja tenia els valors que li posem, es compta com a trobat però no com a modificat. Sense <code>upsert</code> no es crea cap document.</p></div>
+</div>
+
+<h2 id="s6-4">6.4 Modificar arrays: <code>$push</code>, <code>$pull</code> i <code>$addToSet</code></h2>
+
+<p>A MySQL, afegir un servei a un hotel és un <code>INSERT</code> a la taula intermèdia <code>Hotels_Serveis</code>. A MongoDB, com que la llista de serveis és dins del document, és una modificació del document amb un operador d'arrays.</p>
+
+<h3><code>$push</code>: afegir</h3>
+
+<p><code>$push</code> afegeix un element <strong>al final</strong> d'un array:</p>
+
+<pre class="js" data-run>db.hotels.updateOne({ _id: 19 }, { $push: { serveis: "gimnàs" } })</pre>
+<pre class="out">{
+  acknowledged: true,
+  insertedId: null,
+  matchedCount: 1,
+  modifiedCount: 1,
+  upsertedCount: 0
+}</pre>
+
+<p>Per afegir-ne diversos alhora, cal <code>$each</code>; si no, s'afegiria un sol element que seria un array dins de l'array:</p>
+
+<pre class="js" data-run>db.hotels.updateOne({ _id: 19 }, { $push: { serveis: { $each: ["bicicletes", "pàdel"] } } })</pre>
+<pre class="out">{
+  acknowledged: true,
+  insertedId: null,
+  matchedCount: 1,
+  modifiedCount: 1,
+  upsertedCount: 0
+}</pre>
+
+<pre class="js" data-run>db.hotels.findOne({ _id: 19 }, { serveis: 1 })</pre>
+<pre class="out">{
+  _id: 19,
+  serveis: [
+    'piscina',
+    'spa',
+    'restaurant',
+    'bar',
+    "servei d'habitacions",
+    'wifi',
+    'mascotes',
+    'aire condicionat',
+    'gimnàs',
+    'bicicletes',
+    'pàdel'
+  ]
+}</pre>
+
+<h3><code>$addToSet</code>: afegir sense repetir</h3>
+
+<p>Què passaria si tornéssim a fer <code>$push</code> de <code>"gimnàs"</code>? Que hi seria dues vegades. Per a una llista de serveis, això no té sentit. <code>$addToSet</code> afegeix l'element <strong>només si no hi és</strong>, com si l'array fos un conjunt:</p>
+
+<pre class="js" data-run>db.hotels.updateOne({ _id: 19 }, { $addToSet: { serveis: "gimnàs" } })</pre>
+<pre class="out">{
+  acknowledged: true,
+  insertedId: null,
+  matchedCount: 1,
+  modifiedCount: 0,
+  upsertedCount: 0
+}</pre>
+
+<p><code>modifiedCount: 0</code>: ja hi era, i no s'ha afegit. Per a llistes on l'ordre o les repeticions importen (l'historial de canvis d'una reserva, per exemple), es fa servir <code>$push</code>; per a llistes que són conjunts (serveis, etiquetes), <code>$addToSet</code>.</p>
+
+<h3><code>$pull</code>: treure</h3>
+
+<p><code>$pull</code> treu de l'array <strong>tots</strong> els elements que coincideixen amb un valor (o amb una condició):</p>
+
+<pre class="js" data-run>db.hotels.updateOne({ _id: 19 }, { $pull: { serveis: "pàdel" } })</pre>
+<pre class="out">{
+  acknowledged: true,
+  insertedId: null,
+  matchedCount: 1,
+  modifiedCount: 1,
+  upsertedCount: 0
+}</pre>
+
+<pre class="js" data-run>db.hotels.findOne({ _id: 19 }, { serveis: 1 })</pre>
+<pre class="out">{
+  _id: 19,
+  serveis: [
+    'piscina',
+    'spa',
+    'restaurant',
+    'bar',
+    "servei d'habitacions",
+    'wifi',
+    'mascotes',
+    'aire condicionat',
+    'gimnàs',
+    'bicicletes'
+  ]
+}</pre>
+
+<h3>Arrays de subdocuments</h3>
+
+<p>Els mateixos operadors funcionen amb arrays d'objectes. Afegim un servei a la reserva de l'apartat 4:</p>
+
+<pre class="js" data-run>db.reserves.updateOne(
+  { _id: "RES-2025-000210" },
+  { $push: { serveis: { nom: "Bugaderia", quantitat: 1, import: NumberDecimal("18.20") } } }
+)</pre>
+<pre class="out">{
+  acknowledged: true,
+  insertedId: null,
+  matchedCount: 1,
+  modifiedCount: 1,
+  upsertedCount: 0
+}</pre>
+
+<p>I per treure'l, <code>$pull</code> amb una condició sobre els camps de l'element:</p>
+
+<pre class="js" data-run>db.reserves.updateOne({ _id: "RES-2025-000210" }, { $pull: { serveis: { nom: "Bugaderia" } } })</pre>
+<pre class="out">{
+  acknowledged: true,
+  insertedId: null,
+  matchedCount: 1,
+  modifiedCount: 1,
+  upsertedCount: 0
+}</pre>
+
+<p>Per modificar un element concret d'un array, es fa servir l'<strong>operador posicional</strong> <code>$</code>: representa el primer element que ha coincidit amb el filtre. Així canviem el preu per nit de l'habitació 403 d'aquesta reserva, sense tocar la 402:</p>
+
+<pre class="js" data-run>db.reserves.updateOne(
+  { _id: "RES-2025-000210", "habitacions.numero": "403" },
+  { $set: { "habitacions.$.preu_nit": NumberDecimal("230.00") } }
+)</pre>
+<pre class="out">{
+  acknowledged: true,
+  insertedId: null,
+  matchedCount: 1,
+  modifiedCount: 1,
+  upsertedCount: 0
+}</pre>
+
+<pre class="js" data-run>db.reserves.findOne({ _id: "RES-2025-000210" }, { habitacions: 1 })</pre>
+<pre class="out">{
+  _id: 'RES-2025-000210',
+  habitacions: [
+    { numero: '402', tipus: 'Familiar', preu_nit: Decimal128('258.75') },
+    { numero: '403', tipus: 'Familiar', preu_nit: Decimal128('230.00') }
+  ]
+}</pre>
+
+<div class="test" data-k="y">
+<p class="q">La llista <code>serveis</code> de l'hotel 19 ja conté <code>"spa"</code>. Quina ordre garanteix que no quedarà repetit si algú intenta afegir-lo una altra vegada?</p>
+<ol class="op">
+<li><code>{ $addToSet: { serveis: "spa" } }</code></li>
+<li><code>{ $push: { serveis: "spa" } }</code></li>
+<li><code>{ $set: { serveis: "spa" } }</code></li>
+<li><code>{ $inc: { serveis: "spa" } }</code></li>
+</ol>
+<div class="exp"><p><code>$addToSet</code> només afegeix l'element si no hi és. <code>$push</code> l'afegiria igualment (quedaria repetit), <code>$set</code> substituiria tot l'array per un sol text i <code>$inc</code> només funciona amb números.</p></div>
+</div>
+
+<h2 id="s6-5">6.5 Eliminar: <code>deleteOne</code> i <code>deleteMany</code></h2>
+
+<p>Les operacions d'esborrat només necessiten el filtre. Com amb les modificacions, <code>deleteOne</code> esborra el primer document que el compleix i <code>deleteMany</code>, tots:</p>
+
+<div class="cols">
+<div><pre class="sql" data-t="SQL">DELETE FROM Serveis
+WHERE codi_servei = 46;</pre></div>
+<div><pre class="js" data-t="MongoDB">db.serveis.deleteOne({ _id: 46 })</pre></div>
+</div>
+
+<pre class="js" data-run>db.serveis.deleteOne({ _id: 46 })</pre>
+<pre class="out">{ acknowledged: true, deletedCount: 1 }</pre>
+
+<pre class="js" data-run>db.serveis.deleteMany({ categoria: { $exists: false } })</pre>
+<pre class="out">{ acknowledged: true, deletedCount: 2 }</pre>
+
+<p>Aquest darrer filtre fa servir l'operador <code>$exists</code> (apartat 7.6) per esborrar els serveis que no tenen el camp <code>categoria</code>: els dos que encara quedaven dels que havíem inserit sense categoria a l'apartat 6.1. <code>deletedCount</code> diu quants documents s'han esborrat.</p>
+
+<p>Per esborrar <strong>tota una col·lecció</strong>, amb els seus índexs, hi ha <code>drop()</code>, l'equivalent de <code>DROP TABLE</code>:</p>
+
+<pre class="js" data-run>db.visites.drop()</pre>
+<pre class="out">true</pre>
+
+<div class="tw"><table>
+<thead><tr><th>SQL</th><th>MongoDB</th></tr></thead>
+<tbody>
+<tr><td><code>DELETE FROM t WHERE …</code></td><td><code>db.t.deleteMany({ … })</code></td></tr>
+<tr><td><code>DELETE FROM t WHERE id = 5</code></td><td><code>db.t.deleteOne({ _id: 5 })</code></td></tr>
+<tr><td><code>DELETE FROM t</code> o <code>TRUNCATE t</code></td><td><code>db.t.deleteMany({})</code> (manté els índexs)</td></tr>
+<tr><td><code>DROP TABLE t</code></td><td><code>db.t.drop()</code></td></tr>
+<tr><td><code>DROP DATABASE bd</code></td><td><code>use bd</code> i <code>db.dropDatabase()</code></td></tr>
+</tbody>
+</table></div>
+
+<div class="box compte"><b>Sense claus foranes, sense cascades</b>
+<p>A MySQL, una clau forana impedeix esborrar un hotel que té reserves (o les esborra en cascada, si així s'ha definit). A MongoDB no hi ha res d'això: si esborres l'hotel 19, les seves reserves i ressenyes continuaran existint i apuntant a un hotel que ja no hi és. Mantenir la coherència entre col·leccions és feina teva.</p>
+</div>
+
+<h2 id="s6-6">6.6 Errors perillosos</h2>
+
+<p>Els errors d'aquest apartat no són errors de sintaxi. Són ordres que <strong>funcionen</strong>, però que no fan el que volies, i que poden destruir dades. Per provar-los sense por, els farem sobre una còpia de la col·lecció <code>hotels</code>. La creem amb una agregació que escriu el resultat en una col·lecció nova (<code>$out</code>, apartat 9):</p>
+
+<pre class="js" data-run>db.hotels.aggregate([ { $match: { "adreca.ciutat": "Palma" } }, { $out: "hotels_proves" } ])</pre>
+
+<pre class="js" data-run>db.hotels_proves.countDocuments()</pre>
+<pre class="out">9</pre>
+
+<h3>Error 1: el filtre buit</h3>
+
+<p>El filtre buit, <code>{}</code>, vol dir «tots els documents». A <code>find</code> és útil, però a <code>updateMany</code> o <code>deleteMany</code> és l'equivalent d'un <code>UPDATE</code> o un <code>DELETE</code> <strong>sense <code>WHERE</code></strong>. A MySQL Workbench el mode segur (<em>safe updates</em>) t'ho impedia; a MongoDB, ningú no t'atura:</p>
+
+<pre class="js" data-run>db.hotels_proves.updateMany({}, { $set: { estat: "inactiu" } })</pre>
+<pre class="out">{
+  acknowledged: true,
+  insertedId: null,
+  matchedCount: 9,
+  modifiedCount: 9,
+  upsertedCount: 0
+}</pre>
+
+<p>Hem desactivat els nou hotels de Palma de cop. El mateix passa si el filtre es queda buit «per accident», per exemple perquè es construeix en un programa amb una variable que no té valor. I amb <code>deleteMany</code> és encara pitjor:</p>
+
+<pre class="js" data-run>db.hotels_proves.deleteMany({})</pre>
+<pre class="out">{ acknowledged: true, deletedCount: 9 }</pre>
+
+<p>No hi ha <code>ROLLBACK</code> ni paperera: les dades només es poden recuperar d'una còpia de seguretat (apartat 10.4).</p>
+
+<div class="box idea"><b>Com evitar-ho</b>
+<ul>
+<li>Abans d'un <code>updateMany</code> o un <code>deleteMany</code>, executa un <code>countDocuments</code> o un <code>find</code> <strong>amb el mateix filtre</strong> i comprova que els documents són els que esperes.</li>
+<li>Si has d'esborrar o modificar un document concret, fes servir <code>updateOne</code> o <code>deleteOne</code> amb l'<code>_id</code>.</li>
+<li>Treballa amb un usuari que tingui els permisos mínims (apartat 5.4) i fes còpies de seguretat.</li>
+</ul>
+</div>
+
+<h3>Error 2: oblidar <code>$set</code></h3>
+
+<p>Tornem a crear la còpia i provem de canviar el telèfon de l'hotel 1 escrivint els canvis <strong>sense</strong> <code>$set</code>:</p>
+
+<pre class="js" data-run>db.hotels.aggregate([ { $match: { "adreca.ciutat": "Palma" } }, { $out: "hotels_proves" } ])</pre>
+
+<pre class="js" data-run>db.hotels_proves.updateOne({ _id: 1 }, { "contacte.telefon": "+34 971 000 000" })</pre>
+<pre class="err">MongoInvalidArgumentError: Update document requires atomic operators</pre>
+
+<p>Per sort, <code>updateOne</code> i <code>updateMany</code> exigeixen que els canvis comencin amb operadors (<code>$set</code>, <code>$inc</code>…) i rebutgen l'ordre. Però hi ha una operació que fa exactament això sense queixar-se: <code>replaceOne</code>, que <strong>substitueix el document sencer</strong> pel que li passes. Si algú la fa servir pensant que només canvia els camps indicats…</p>
+
+<pre class="js" data-run>db.hotels_proves.replaceOne({ _id: 1 }, { telefon: "+34 971 000 000" })</pre>
+<pre class="out">{
+  acknowledged: true,
+  insertedId: null,
+  matchedCount: 1,
+  modifiedCount: 1,
+  upsertedCount: 0
+}</pre>
+
+<pre class="js" data-run>db.hotels_proves.findOne({ _id: 1 })</pre>
+<pre class="out">{ _id: 1, telefon: '+34 971 000 000' }</pre>
+
+<p>De l'hotel només queden l'<code>_id</code> i el telèfon: el nom, l'adreça, els serveis i tota la resta han desaparegut. Amb versions antigues de les eines (l'ordre <code>update</code> de l'antic intèrpret <code>mongo</code>, que encara surt en molts tutorials d'Internet), oblidar <code>$set</code> feia exactament això. La regla és senzilla: <strong>per modificar, sempre operadors</strong>; <code>replaceOne</code> només quan vols substituir el document de veritat.</p>
+
+<h3>Error 3: equivocar-se de nom de camp</h3>
+
+<p>Com que no hi ha esquema, MongoDB no sap quins camps «haurien» d'existir. Una errada d'escriptura no dona cap error:</p>
+
+<pre class="js" data-run>db.hotels_proves.updateOne({ _id: 2 }, { $set: { estrelels: 5 } })</pre>
+<pre class="out">{
+  acknowledged: true,
+  insertedId: null,
+  matchedCount: 1,
+  modifiedCount: 1,
+  upsertedCount: 0
+}</pre>
+
+<pre class="js" data-run>db.hotels_proves.findOne({ _id: 2 }, { estrelles: 1, estrelels: 1 })</pre>
+<pre class="out">{ _id: 2, estrelles: 4, estrelels: 5 }</pre>
+
+<p>El document continua amb <code>estrelles: 4</code> i ara té, a més, un camp nou, <code>estrelels</code>. I si l'errada és al filtre, el resultat és <code>matchedCount: 0</code>, sense cap error:</p>
+
+<pre class="js" data-run>db.hotels_proves.updateOne({ "adreca.cuitat": "Palma" }, { $set: { estrelles: 5 } })</pre>
+<pre class="out">{
+  acknowledged: true,
+  insertedId: null,
+  matchedCount: 0,
+  modifiedCount: 0,
+  upsertedCount: 0
+}</pre>
+
+<p>Per això cal llegir sempre la resposta de les operacions de modificació: un <code>matchedCount</code> o un <code>modifiedCount</code> inesperats són l'únic avís que tindràs. A l'apartat 8.6 veurem com fer que el servidor rebutgi els documents que no tenen l'estructura correcta.</p>
+
+<pre class="js" data-run>db.hotels_proves.drop()</pre>
+<pre class="out">true</pre>
+
+<div class="test" data-k="1a">
+<p class="q">Un programa executa <code>db.reserves.deleteMany({ "client._id": idClient })</code>, però per un error la variable <code>idClient</code> no té valor i el filtre s'acaba enviant com <code>{}</code>. Què passa?</p>
+<ol class="op">
+<li>No s'esborra res, perquè cap document compleix un filtre buit</li>
+<li>S'esborren totes les reserves de la col·lecció</li>
+<li>MongoDB dona un error perquè el filtre no pot ser buit</li>
+<li>S'esborren les reserves que no tenen el camp <code>client</code></li>
+</ol>
+<div class="exp"><p>El filtre buit coincideix amb tots els documents, i <code>deleteMany</code> els esborra tots sense avisar. És l'equivalent d'un <code>DELETE</code> sense <code>WHERE</code>. Per això cal validar les dades abans de construir un filtre, i provar-lo abans amb <code>countDocuments</code>.</p></div>
+</div>
+
+<div class="test" data-k="13">
+<p class="q">Quina diferència hi ha entre <code>updateOne(f, { $set: { nom: "X" } })</code> i <code>replaceOne(f, { nom: "X" })</code>?</p>
+<ol class="op">
+<li><code>replaceOne</code> deixa el document només amb <code>_id</code> i <code>nom</code></li>
+<li>Cap: totes dues canvien només el camp <code>nom</code> del document</li>
+<li><code>updateOne</code> esborra els altres camps i <code>replaceOne</code> els conserva</li>
+<li><code>replaceOne</code> crea sempre un document nou amb un altre <code>_id</code></li>
+</ol>
+<div class="exp"><p><code>$set</code> només canvia els camps indicats. <code>replaceOne</code> substitueix tot el contingut del document pel document nou, conservant només l'<code>_id</code>. Tots els altres camps es perden.</p></div>
+</div>
+
+<h2 id="s6-resum">Resum de l'apartat</h2>
+
+<div class="tw"><table>
+<thead><tr><th>Vull…</th><th>MongoDB</th><th>SQL</th></tr></thead>
+<tbody>
+<tr><td>Inserir un registre</td><td><code>insertOne({ … })</code></td><td><code>INSERT INTO … VALUES (…)</code></td></tr>
+<tr><td>Inserir-ne diversos</td><td><code>insertMany([ … ])</code> (s'atura al primer error, sense desfer)</td><td><code>INSERT … VALUES (…), (…)</code></td></tr>
+<tr><td>Consultar</td><td><code>find(filtre, projecció)</code> (cursor)</td><td><code>SELECT … WHERE …</code></td></tr>
+<tr><td>Un sol registre</td><td><code>findOne(filtre)</code> (document o <code>null</code>)</td><td><code>SELECT … WHERE id = … LIMIT 1</code></td></tr>
+<tr><td>Canviar camps</td><td><code>updateOne/updateMany(filtre, { $set: { … } })</code></td><td><code>UPDATE … SET … WHERE …</code></td></tr>
+<tr><td>Sumar</td><td><code>{ $inc: { camp: n } }</code></td><td><code>SET camp = camp + n</code></td></tr>
+<tr><td>Treure un camp</td><td><code>{ $unset: { camp: "" } }</code></td><td>(<code>SET camp = NULL</code>)</td></tr>
+<tr><td>Afegir a una llista</td><td><code>$push</code> o, sense repetir, <code>$addToSet</code></td><td><code>INSERT</code> a la taula relacionada</td></tr>
+<tr><td>Treure d'una llista</td><td><code>$pull</code></td><td><code>DELETE</code> de la taula relacionada</td></tr>
+<tr><td>Esborrar</td><td><code>deleteOne/deleteMany(filtre)</code></td><td><code>DELETE FROM … WHERE …</code></td></tr>
+</tbody>
+</table></div>
+
+<div class="box ok"><b>Recorda</b>
+<ul>
+<li>El filtre buit <code>{}</code> vol dir «tots»: compte amb <code>updateMany</code> i <code>deleteMany</code>.</li>
+<li>Per modificar, sempre operadors: <code>$set</code>, <code>$inc</code>, <code>$unset</code>…</li>
+<li>Llegeix <code>matchedCount</code>, <code>modifiedCount</code> i <code>deletedCount</code>: són el teu control.</li>
+<li><code>"2"</code> no és <code>2</code>, i <code>estrelels</code> no és <code>estrelles</code>: MongoDB no t'avisarà.</li>
+<li>No hi ha cascades: esborrar un document no toca els que hi fan referència.</li>
+</ul>
+</div>
+
+<p>Amb el CRUD bàsic ja pots fer de tot, però amb filtres d'igualtat només. A l'apartat següent aprendrem a fer consultes com les del tema 5: comparacions, condicions combinades, ordre, límits i cerques dins d'arrays.</p>
+
+<nav class="pager" id="pager" aria-label="Apartats del tema"></nav>
+</article>
+</div>
+
+<script src="../../hotel-sql/config.js"></script>
+<script>document.write('<script src="../../curs.js?v=' + Date.now() + '"><\/script>')</script>
+<script>document.write('<script src="../teoria.js?v=' + Date.now() + '"><\/script>')</script>
+</body>
+</html>
