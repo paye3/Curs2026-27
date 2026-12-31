@@ -1,0 +1,640 @@
+<!DOCTYPE html>
+<html lang="ca">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>8. Dissenyar una base de dades documental · Tema 8 · Bases de dades</title>
+<meta name="robots" content="noindex">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<script>document.write('<link rel="stylesheet" href="../teoria.css?v=' + Date.now() + '">')</script>
+</head>
+<body data-apartat="u8" data-sub="teoria" data-element="disseny">
+<header class="top"><div class="in">
+  <div class="crumbs"><a href="../../">← Curs</a><span>Tema 8 · Bases de dades no relacionals</span><span>Part II · Apartat 8 de 13</span></div>
+  <h1>8. Dissenyar una base de dades documental</h1>
+  <p class="lead">Aquest és l'apartat més important de la part II, i també el que més costa quan es ve del model relacional. Al tema 6 vas aprendre a normalitzar: repartir les dades en taules perquè cada fet sigui en un sol lloc. A MongoDB, la pregunta clau és una altra: <strong>com es llegiran les dades?</strong> Amb la mateixa informació es poden fer dissenys molt diferents, i el bo és el que fa senzilles i ràpides les operacions que l'aplicació fa més sovint. Aprendrem a decidir què va dins de cada document, què va en una altra col·lecció, quan val la pena repetir dades i com fer que el servidor comprovi l'estructura.</p>
+</div></header>
+
+<div class="wrap">
+<nav class="toc" id="toc" aria-label="Índex de l'apartat"></nav>
+<article>
+
+<section class="obj">
+  <h2>Objectius de l'apartat</h2>
+  <ul>
+    <li>Dissenyar documents a partir de les consultes de l'aplicació i no de les entitats.</li>
+    <li>Decidir entre incrustar i referenciar amb criteris clars.</li>
+    <li>Representar relacions 1:1, 1:N i N:M en documents.</li>
+    <li>Valorar quan convé duplicar dades i com mantenir-les al dia.</li>
+    <li>Reconèixer els errors de disseny més habituals.</li>
+    <li>Validar l'estructura dels documents amb <code>$jsonSchema</code>.</li>
+    <li>Entendre les decisions del disseny de la base de dades <code>cadena</code> que fem servir.</li>
+  </ul>
+</section>
+
+<h2 id="s8-1">8.1 Canvi de mentalitat: dissenyar segons les consultes</h2>
+
+<h3>Com dissenyaves fins ara</h3>
+
+<p>Per dissenyar una base de dades relacional, partíem de la <strong>realitat</strong>: identificàvem entitats (client, hotel, reserva…) i relacions en un diagrama entitat-relació, el transformàvem en taules i normalitzàvem. Les consultes venien després, i gràcies als <code>JOIN</code> qualsevol consulta era possible. El disseny no depenia de l'aplicació: la mateixa base de dades servia per a la web, per a la recepció i per als informes.</p>
+
+<h3>Com es dissenya a MongoDB</h3>
+
+<p>A MongoDB, en canvi, es parteix de les <strong>operacions</strong> que farà l'aplicació. No hi ha <code>JOIN</code> com a SQL (n'hi ha un d'equivalent, <code>$lookup</code>, però és més lent i limitat), i per tant les dades que es llegeixen juntes s'han de guardar juntes. El principi es resumeix en una frase:</p>
+
+<div class="box def"><b>Principi bàsic del disseny documental</b>
+<p>Les dades a les quals s'accedeix juntes s'han de guardar juntes.</p>
+</div>
+
+<p>Per aplicar-lo, el primer pas no és un diagrama, sinó una <strong>llista d'operacions</strong>, amb la freqüència de cada una. Per a la web de reserves de la cadena podria ser aquesta:</p>
+
+<div class="tw"><table>
+<thead><tr><th>Operació</th><th>Freqüència</th><th>Què necessita</th></tr></thead>
+<tbody>
+<tr><td>Mostrar la fitxa d'un hotel</td><td>Moltíssimes vegades al dia</td><td>Nom, adreça, serveis, valoració, contacte</td></tr>
+<tr><td>Mostrar les últimes ressenyes d'un hotel</td><td>Moltes</td><td>Les 10 més recents, amb nom del client i valoració</td></tr>
+<tr><td>Veure el detall d'una reserva</td><td>Moltes</td><td>Dates, hotel, habitacions, serveis, imports</td></tr>
+<tr><td>Llistar les reserves d'un client</td><td>Bastants</td><td>Per a cada reserva: hotel, dates, estat, import</td></tr>
+<tr><td>Fer una reserva</td><td>Bastants</td><td>Escriure la reserva sencera d'un cop</td></tr>
+<tr><td>Canviar el correu d'un client</td><td>Poques</td><td>Modificar el client</td></tr>
+<tr><td>Informe d'ingressos per hotel i mes</td><td>Una vegada al mes</td><td>Totes les reserves d'un període</td></tr>
+</tbody>
+</table></div>
+
+<p>Amb aquesta llista al davant, les decisions surten soles. Si la fitxa d'un hotel s'ha de mostrar milers de vegades i necessita els serveis, els serveis han de ser dins del document de l'hotel. Si el detall d'una reserva necessita les habitacions, han de ser dins de la reserva. Si el canvi de correu d'un client és rar, potser podem acceptar que modificar-lo costi una mica més. És una manera de pensar diferent: <strong>optimitzem les lectures freqüents, encara que algunes escriptures poc freqüents siguin més cares</strong>.</p>
+
+<div class="cols">
+<div><h4>Disseny relacional</h4>
+<ul>
+<li>Parteix de les entitats.</li>
+<li>Un disseny correcte per a qualsevol aplicació.</li>
+<li>Elimina la redundància (normalització).</li>
+<li>Les consultes ajunten taules amb <code>JOIN</code>.</li>
+</ul></div>
+<div><h4>Disseny documental</h4>
+<ul>
+<li>Parteix de les operacions de l'aplicació.</li>
+<li>Un disseny pensat per a una manera d'accedir a les dades.</li>
+<li>Accepta redundància si fa més simples les lectures.</li>
+<li>Les dades ja són juntes al document.</li>
+</ul></div>
+</div>
+
+<div class="box compte"><b>La contrapartida</b>
+<p>Un disseny documental pensat per a una aplicació pot anar molt malament per a una altra. Si demà algú vol fer preguntes que ningú no havia previst, potser caldrà una agregació complicada o fins i tot reorganitzar les dades. Per això les bases de dades documentals encaixen millor quan les operacions principals es coneixen bé, i el model relacional, quan no se saben totes les preguntes que vindran.</p>
+</div>
+
+<h2 id="s8-2">8.2 Incrustar o referenciar</h2>
+
+<p>La decisió que prendràs una i altra vegada és aquesta: les dades relacionades amb un document, les poso <strong>dins</strong> o les poso en una <strong>altra col·lecció</strong>?</p>
+
+<ul>
+<li><strong>Incrustar</strong> (<em>embedding</em>): les dades relacionades van dins del document, com a subdocument o com a array. Exemple: les habitacions dins de la reserva.</li>
+<li><strong>Referenciar</strong> (<em>referencing</em>): les dades van en una altra col·lecció i el document en guarda l'<code>_id</code>, com una clau forana (però sense que ningú la comprovi). Exemple: cada ressenya guarda l'<code>_id</code> del seu hotel.</li>
+</ul>
+
+<h3>Criteris</h3>
+
+<div class="tw"><table>
+<thead><tr><th>Pregunta</th><th>Si la resposta és sí, tendeix a…</th></tr></thead>
+<tbody>
+<tr><td>Les dades relacionades <strong>pertanyen</strong> al document i no tenen sentit soles? (les habitacions d'una reserva)</td><td>Incrustar</td></tr>
+<tr><td>Es <strong>llegeixen sempre juntes</strong> amb el document?</td><td>Incrustar</td></tr>
+<tr><td>Són <strong>poques</strong> i el seu nombre té un límit raonable? (una reserva té 1, 2 o 3 habitacions)</td><td>Incrustar</td></tr>
+<tr><td>Es consulten <strong>per separat</strong>, sense el document principal? (les reserves, sense l'hotel)</td><td>Referenciar</td></tr>
+<tr><td>Poden ser <strong>moltes</strong> o créixer sense límit? (les reserves d'un hotel al llarg dels anys)</td><td>Referenciar</td></tr>
+<tr><td>Les comparteixen <strong>molts documents</strong> i canvien sovint? (les dades d'un client que apareix a moltes reserves)</td><td>Referenciar (o duplicar només el que no canvia, apartat 8.4)</td></tr>
+</tbody>
+</table></div>
+
+<h3>Llegir dades referenciades</h3>
+
+<p>Quan les dades estan referenciades, cal fer més d'una consulta (o una agregació amb <code>$lookup</code>, apartat 9.5). Per exemple, la fitxa de l'hotel 18 i les seves tres ressenyes més recents, que són en una altra col·lecció:</p>
+
+<pre class="js" data-run>const hotel = db.hotels.findOne({ _id: 18 }, { nom: 1, "valoracio.mitjana": 1 })</pre>
+
+<pre class="js" data-run>hotel</pre>
+<pre class="out">{
+  _id: 18,
+  nom: 'Tramuntana Centre històric',
+  valoracio: { mitjana: 3.55 }
+}</pre>
+
+<pre class="js" data-run>db.ressenyes.find({ "hotel._id": hotel._id }, { _id: 0, valoracio: 1, titol: 1, data: 1 })
+  .sort({ data: -1 }).limit(3)</pre>
+<pre class="out">[
+  {
+    valoracio: 4,
+    titol: 'Molt bona estada',
+    data: ISODate('2026-11-10T20:38:27.000Z')
+  },
+  {
+    valoracio: 2,
+    titol: 'Decebedor',
+    data: ISODate('2026-10-20T13:02:42.000Z')
+  },
+  {
+    valoracio: 3,
+    titol: 'Ni bé ni malament',
+    data: ISODate('2026-10-16T09:21:16.000Z')
+  }
+]</pre>
+
+<p>Fixa't que la segona consulta fa servir l'<code>_id</code> que ha tornat la primera. És exactament el que fa una aplicació: llegeix el document principal i, si cal, va a buscar el que hi està referenciat. Dues consultes ràpides per <code>_id</code> o per un camp indexat no són cap problema; el que s'ha d'evitar és haver-ne de fer desenes per mostrar una sola pantalla.</p>
+
+<div class="test" data-k="a">
+<p class="q">Una reserva té, com a molt, unes poques habitacions, que no tenen sentit sense la reserva i que sempre es mostren juntes amb ella. On és millor guardar-les?</p>
+<ol class="op">
+<li>En una col·lecció <code>habitacions_reserves</code>, amb una referència a la reserva</li>
+<li>Dins del document de l'hotel, en un array amb totes les reserves</li>
+<li>Incrustades en un array dins del document de la reserva</li>
+<li>En una col·lecció per a cada hotel, amb un document per habitació</li>
+</ol>
+<div class="exp"><p>Pertinença, lectura conjunta i un nombre petit i limitat: els tres criteris apunten a incrustar. Una col·lecció apart reproduiria la taula intermèdia de MySQL i obligaria a fer dues consultes per mostrar una reserva. Posar-les dins de l'hotel crearia un array que no para de créixer.</p></div>
+</div>
+
+<h2 id="s8-3">8.3 Relacions 1:1, 1:N i N:M en documents</h2>
+
+<h3>Relacions 1:1</h3>
+
+<p>Si cada client té, com a molt, una targeta de fidelitat, i quan es consulta el client gairebé sempre interessa saber-ne el nivell i els punts, el més natural és <strong>incrustar</strong>. A MySQL calia una taula a part (<code>Fidelitat</code>); a la col·lecció <code>clients</code> és un subdocument:</p>
+
+<pre class="js" data-run>db.clients.findOne({ _id: 9 }, { nom: 1, fidelitat: 1 })</pre>
+<pre class="out">{ _id: 9, nom: 'Lucía', fidelitat: { nivell: 'or', punts: 2536 } }</pre>
+
+<p>Només val la pena separar una relació 1:1 si la part relacionada és molt gran i rarament es fa servir (per exemple, una foto en alta resolució o un historial mèdic que només consulta un departament), o si té permisos d'accés diferents.</p>
+
+<h3>Relacions 1:N</h3>
+
+<p>Aquí no n'hi ha prou de saber que la relació és 1:N: cal saber <strong>quants</strong> són els N. Un truc útil és distingir tres casos:</p>
+
+<div class="tw"><table>
+<thead><tr><th>Cas</th><th>Exemple</th><th>Disseny</th></tr></thead>
+<tbody>
+<tr><td><strong>1 a pocs</strong> (unes desenes com a molt)</td><td>Una reserva i les seves habitacions; un hotel i els seus serveis</td><td>Array incrustat al document «1»</td></tr>
+<tr><td><strong>1 a molts</strong> (centenars o milers)</td><td>Un hotel i les seves reserves; un hotel i les seves ressenyes</td><td>Col·lecció apart; cada document «N» guarda l'<code>_id</code> del «1»</td></tr>
+<tr><td><strong>1 a moltíssims</strong> (milions, sense límit)</td><td>Una habitació i les lectures del seu termòmetre</td><td>Col·lecció apart amb la referència al «1». Mai un array al «1»</td></tr>
+</tbody>
+</table></div>
+
+<p>A la base de dades <code>cadena</code>, l'hotel 18 té 203 reserves i 55 ressenyes, i en tindrà més cada any. Per això les reserves i les ressenyes són col·leccions a part i cadascuna porta l'<code>_id</code> del seu hotel. És la mateixa idea que la clau forana de MySQL: la referència va a la banda «N».</p>
+
+<pre class="js" data-run>db.reserves.countDocuments({ "hotel._id": 18 })</pre>
+<pre class="out">203</pre>
+
+<pre class="js" data-run>db.ressenyes.countDocuments({ "hotel._id": 18 })</pre>
+<pre class="out">55</pre>
+
+<p>També es podria posar la referència a la banda «1»: un array amb els <code>_id</code> dels documents relacionats (<code>reserves: ["RES-2024-000052", …]</code>). Té sentit en el cas «1 a molts» si sovint cal llistar els relacionats en un ordre concret i el nombre té un límit, però en general complica les coses: cada reserva nova obligaria a modificar dos documents.</p>
+
+<h3>Relacions N:M</h3>
+
+<p>A MySQL, una relació N:M sempre necessitava una taula intermèdia. A MongoDB hi ha diverses opcions:</p>
+
+<ul>
+<li><strong>Array de valors o de referències en un dels costats.</strong> Un hotel té molts serveis i un servei és a molts hotels. Com que l'operació habitual és «mostra els serveis d'un hotel» i n'hi ha pocs per hotel, l'hotel guarda un array amb els noms dels serveis. Si calguessin les dades del catàleg (preu, descripció), l'array podria guardar els <code>_id</code> de la col·lecció <code>serveis</code>.</li>
+<li><strong>Un document per a la relació, si la relació té dades pròpies.</strong> Clients i hotels es relacionen a través de les reserves, que tenen moltes dades (dates, imports, estat). La reserva fa el paper de la taula intermèdia: és un document amb referències al client i a l'hotel.</li>
+</ul>
+
+<p>Amb l'array de serveis, preguntar «quins hotels tenen spa» és un filtre directe (apartat 7.5), sense cap col·lecció intermèdia:</p>
+
+<pre class="js" data-run>db.hotels.find({ serveis: "spa", "adreca.ciutat": "Palma" }, { _id: 0, nom: 1 })</pre>
+<pre class="out">[ { nom: 'Tramuntana Palma Cala Major' } ]</pre>
+
+<div class="test" data-k="k">
+<p class="q">Cada habitació té un sensor que envia la temperatura cada minut. Com guardaries les lectures?</p>
+<ol class="op">
+<li>En un array <code>lectures</code> dins del document de cada habitació</li>
+<li>En una col·lecció de lectures, cadascuna amb l'<code>_id</code> de l'habitació</li>
+<li>En un array <code>lectures</code> dins del document de l'hotel</li>
+<li>En un sol document per a totes les habitacions, amb un camp per a cada minut</li>
+</ol>
+<div class="exp"><p>És un cas «1 a moltíssims»: cada habitació genera més de mig milió de lectures l'any. Un array dins de l'habitació o de l'hotel creixeria sense límit i acabaria superant els 16 MB per document. La referència ha d'anar a la banda de les lectures.</p></div>
+</div>
+
+<h2 id="s8-4">8.4 Duplicar dades a posta</h2>
+
+<h3>La referència ampliada</h3>
+
+<p>Mira com és el client dins d'una reserva:</p>
+
+<pre class="js" data-run>db.reserves.findOne({ _id: "RES-2025-000024" }, { client: 1, hotel: 1 })</pre>
+<pre class="out">{
+  _id: 'RES-2025-000024',
+  client: { _id: 309, nom: 'Inversions Horitzó S.L.', pais: 'Espanya' },
+  hotel: { _id: 2, nom: 'Urban Stay Palma Catedral', ciutat: 'Palma' }
+}</pre>
+
+<p>La reserva guarda l'<code>_id</code> del client (la referència), però també una còpia del seu <strong>nom</strong> i del seu <strong>país</strong>. I de l'hotel, a més de l'<code>_id</code>, en copia el nom i la ciutat. Per què? Perquè quan llistem les reserves d'un hotel o d'un client, gairebé sempre en volem mostrar aquestes dades. Sense la còpia, per a cada reserva caldria anar a buscar el client i l'hotel. Aquesta tècnica s'anomena <strong>referència ampliada</strong> (<em>extended reference</em>): guardem la referència i, al costat, només els camps que necessitem sovint.</p>
+
+<h3>Què es guanya i què s'arrisca</h3>
+
+<p>El que es guanya és clar: lectures més senzilles i més ràpides. El risc també: si el client canvia de nom, hi ha còpies del nom antic a totes les seves reserves. Per exemple, l'empresa Inversions Horitzó canvia de raó social:</p>
+
+<pre class="js" data-run>db.clients.updateOne({ _id: 309 }, { $set: { nom: "Horitzó Capital S.L.", empresa: "Horitzó Capital S.L." } })</pre>
+<pre class="out">{
+  acknowledged: true,
+  insertedId: null,
+  matchedCount: 1,
+  modifiedCount: 1,
+  upsertedCount: 0
+}</pre>
+
+<pre class="js" data-run>db.reserves.updateMany({ "client._id": 309 }, { $set: { "client.nom": "Horitzó Capital S.L." } })</pre>
+<pre class="out">{
+  acknowledged: true,
+  insertedId: null,
+  matchedCount: 4,
+  modifiedCount: 4,
+  upsertedCount: 0
+}</pre>
+
+<p>Hem hagut de fer dues operacions, i si el programa falla entre l'una i l'altra, les dades quedaran incoherents (a l'apartat 10.3 veurem com agrupar-les en una transacció). A canvi, el llistat de reserves, que es fa milers de vegades més sovint que un canvi de nom, no ha de fer cap consulta addicional.</p>
+
+<div class="box idea"><b>Quan és bona idea duplicar</b>
+<p>Duplica dades quan es <strong>llegeixen molt més sovint del que canvien</strong>: noms d'hotels, noms de ciutats, el país d'un client. Evita-ho amb dades que canvien sovint (el saldo de punts, l'estat d'una habitació) o que han de ser sempre exactes a tot arreu.</p>
+</div>
+
+<div class="box nota"><b>De vegades, la còpia és el que toca</b>
+<p>Hi ha dades que <strong>no s'han</strong> de mantenir al dia, perquè representen un moment concret. El preu per nit d'una habitació dins d'una reserva és el que es va cobrar aquell dia: si l'hotel apuja els preus, les reserves antigues no han de canviar. El mateix passa amb l'adreça de facturació d'una factura. En aquests casos, copiar el valor no és redundància: és guardar la història.</p>
+</div>
+
+<h3>Valors calculats</h3>
+
+<p>Una altra duplicació habitual és guardar un valor <strong>calculat</strong> a partir d'altres documents, per no haver de recalcular-lo a cada lectura. El document de l'hotel té la valoració mitjana i el nombre de ressenyes:</p>
+
+<pre class="js" data-run>db.hotels.findOne({ _id: 18 }, { nom: 1, valoracio: 1 })</pre>
+<pre class="out">{
+  _id: 18,
+  nom: 'Tramuntana Centre històric',
+  valoracio: { mitjana: 3.55, ressenyes: 55 }
+}</pre>
+
+<p>Calcular la mitjana de 55 ressenyes cada vegada que algú mira la fitxa seria malbaratar recursos. En lloc d'això, quan arriba una ressenya nova, s'actualitza el resum. La nova mitjana es pot calcular a partir de l'antiga: <code>(mitjana × n + nova) / (n + 1)</code>. Ho fem en dues operacions, i en la segona fem servir una <strong>actualització amb canonada</strong>: els canvis s'escriuen entre claudàtors i poden fer servir els valors actuals del document (amb <code>$</code>):</p>
+
+<pre class="js" data-run>db.ressenyes.insertOne({ hotel: { _id: 18, nom: "Tramuntana Centre històric" }, client: { _id: 12, nom: "Michael" },
+  valoracio: 5, titol: "Perfecte", data: new Date(), verificada: false })</pre>
+<pre class="out">{
+  acknowledged: true,
+  insertedId: ObjectId('6b36296a95e49a141dcf7938')
+}</pre>
+
+<pre class="js" data-run>db.hotels.updateOne({ _id: 18 }, [
+  { $set: {
+      "valoracio.mitjana": { $round: [ { $divide: [
+          { $add: [ { $multiply: ["$valoracio.mitjana", "$valoracio.ressenyes"] }, 5 ] },
+          { $add: ["$valoracio.ressenyes", 1] } ] }, 2 ] },
+      "valoracio.ressenyes": { $add: ["$valoracio.ressenyes", 1] }
+  } }
+])</pre>
+<pre class="out">{
+  acknowledged: true,
+  insertedId: null,
+  matchedCount: 1,
+  modifiedCount: 1,
+  upsertedCount: 0
+}</pre>
+
+<pre class="js" data-run>db.hotels.findOne({ _id: 18 }, { nom: 1, valoracio: 1 })</pre>
+<pre class="out">{
+  _id: 18,
+  nom: 'Tramuntana Centre històric',
+  valoracio: { mitjana: 3.58, ressenyes: 56 }
+}</pre>
+
+<p>La mitjana ha passat de 3.55 a 3.58 i el comptador, de 55 a 56. A MySQL, això ho hauria fet un trigger; a MongoDB, ho ha de fer l'aplicació cada vegada que insereix una ressenya.</p>
+
+<div class="test" data-k="x">
+<p class="q">Quina d'aquestes dades és millor <strong>no</strong> copiar dins de cada reserva, sinó llegir-la sempre del document original?</p>
+<ol class="op">
+<li>El nom de l'hotel on es fa l'estada</li>
+<li>El preu per nit que es va cobrar per cada habitació</li>
+<li>El país del client que ha fet la reserva</li>
+<li>El saldo actual de punts de fidelitat del client</li>
+</ol>
+<div class="exp"><p>El saldo de punts canvia cada vegada que el client acumula o gasta punts: una còpia a cada reserva estaria desfasada contínuament. El nom de l'hotel i el país del client canvien molt poc i es llegeixen sovint. El preu per nit ha de ser una còpia, perquè és el que es va cobrar aquell dia.</p></div>
+</div>
+
+<h2 id="s8-5">8.5 Errors típics</h2>
+
+<h3>Error 1: copiar les taules tal qual</h3>
+
+<p>El primer impuls quan es passa de MySQL a MongoDB és fer una col·lecció per cada taula, amb els mateixos camps. El resultat és una base de dades relacional sense <code>JOIN</code> ni claus foranes: el pitjor dels dos mons. Imagina que haguéssim creat les col·leccions <code>reserves</code>, <code>reserves_habitacions</code>, <code>habitacions</code> i <code>tipus_habitacio</code> copiant les taules. Per mostrar les habitacions d'una reserva caldria encadenar consultes o escriure una agregació amb tres <code>$lookup</code>, i cada un costa més que un <code>JOIN</code> de MySQL. Si tens moltes col·leccions petites que sempre s'han de llegir juntes, és senyal que estàs pensant en taules.</p>
+
+<h3>Error 2: arrays que creixen sense límit</h3>
+
+<p>L'error contrari és incrustar-ho tot. Què passaria si guardéssim totes les reserves dins del document de l'hotel? Ho podem simular amb una agregació que hi enganxa les reserves i en calcula la mida amb l'operador <code>$bsonSize</code>:</p>
+
+<pre class="js" data-run>db.hotels.aggregate([
+  { $match: { _id: 18 } },
+  { $lookup: { from: "reserves", localField: "_id", foreignField: "hotel._id", as: "reserves" } },
+  { $project: { nom: 1, reserves: { $size: "$reserves" }, mida_bytes: { $bsonSize: "$$ROOT" } } }
+])</pre>
+<pre class="out">[
+  {
+    _id: 18,
+    nom: 'Tramuntana Centre històric',
+    reserves: 203,
+    mida_bytes: 160327
+  }
+]</pre>
+
+<pre class="js" data-run>db.hotels.aggregate([ { $match: { _id: 18 } }, { $project: { mida_bytes: { $bsonSize: "$$ROOT" } } } ])</pre>
+<pre class="out">[ { _id: 18, mida_bytes: 763 } ]</pre>
+
+<p>Sense reserves, el document de l'hotel ocupa menys d'1 KB; amb les seves 203 reserves, uns 160 KB. Cada vegada que algú volgués veure la fitxa de l'hotel, el servidor hauria de llegir i enviar 160 KB, encara que no es mostrés cap reserva. Cada reserva nova faria créixer el document, i amb uns quants anys de reserves s'arribaria al límit de 16 MB, a partir del qual el servidor ja no accepta cap modificació. Els arrays incrustats han de tenir un <strong>límit raonable</strong>.</p>
+
+<h3>Altres errors</h3>
+
+<ul>
+<li><strong>Noms de camp inconsistents.</strong> <code>ciutat</code> en uns documents i <code>Ciutat</code> o <code>poblacio</code> en d'altres. Les consultes en trobaran només una part. Defineix uns noms i fes-los complir (amb validació, apartat següent).</li>
+<li><strong>Tipus inconsistents.</strong> Un import guardat com a <code>Decimal128</code> en unes reserves i com a text en unes altres. Les comparacions i les sumes fallaran en silenci.</li>
+<li><strong>Dades com a claus.</strong> Guardar <code>{ "2026-12-01": 5, "2026-12-02": 3 }</code> en lloc d'un array <code>[ { dia: …, lliures: 5 }, … ]</code>. Amb les dates com a noms de camp, no es pot filtrar per dates ni crear índexs.</li>
+<li><strong>Duplicar sense pla.</strong> Copiar dades a molts llocs sense haver previst com es mantindran al dia.</li>
+</ul>
+
+<div class="test" data-k="1l">
+<p class="q">Un company proposa guardar totes les ressenyes dins del document de l'hotel, perquè «la fitxa de l'hotel ja les mostra». Quin és el problema principal?</p>
+<ol class="op">
+<li>L'array creix sense límit i cada lectura de la fitxa les porta totes</li>
+<li>MongoDB no permet guardar arrays de subdocuments dins d'un altre document</li>
+<li>Les ressenyes deixarien de tenir un <code>_id</code> i no es podrien esborrar</li>
+<li>No es podrien ordenar les ressenyes per data dins del document de l'hotel</li>
+</ol>
+<div class="exp"><p>Les ressenyes d'un hotel són moltes i no paren de créixer. La fitxa només en mostra les últimes, però el document les portaria totes, i amb el temps podria arribar al límit de 16 MB. Si cal mostrar-ne algunes a la fitxa, una opció és guardar només les 5 més recents dins de l'hotel (com un resum) i totes a la col·lecció <code>ressenyes</code>.</p></div>
+</div>
+
+<h2 id="s8-6">8.6 Validar l'estructura amb <code>$jsonSchema</code></h2>
+
+<p>L'esquema flexible és útil, però a la pràctica volem que certs camps hi siguin sempre i que tinguin un tipus concret. Per a això, MongoDB permet associar a cada col·lecció un <strong>validador</strong>: unes regles que el servidor comprova en cada inserció i modificació. Les regles s'escriuen en el format <strong>JSON Schema</strong>, amb l'operador <code>$jsonSchema</code>.</p>
+
+<h3>Crear una col·lecció amb validació</h3>
+
+<p>Fem una col·lecció nova, <code>opinions</code>, on cada document ha de tenir l'hotel, una valoració de 1 a 5 i una data, i opcionalment un comentari de com a màxim 500 caràcters:</p>
+
+<pre class="js" data-run>db.createCollection("opinions", {
+  validator: {
+    $jsonSchema: {
+      bsonType: "object",
+      required: ["hotel", "valoracio", "data"],
+      properties: {
+        hotel: {
+          bsonType: "object",
+          required: ["_id", "nom"],
+          properties: { _id: { bsonType: "int" }, nom: { bsonType: "string" } }
+        },
+        valoracio: { bsonType: "int", minimum: 1, maximum: 5, description: "enter de 1 a 5" },
+        data: { bsonType: "date" },
+        comentari: { bsonType: "string", maxLength: 500 },
+        idioma: { enum: ["ca", "es", "en", "de", "fr"] }
+      }
+    }
+  }
+})</pre>
+<pre class="out">{ ok: 1 }</pre>
+
+<div class="tw"><table>
+<thead><tr><th>Paraula clau</th><th>Què comprova</th><th>Equivalent a MySQL</th></tr></thead>
+<tbody>
+<tr><td><code>required</code></td><td>Camps obligatoris</td><td><code>NOT NULL</code></td></tr>
+<tr><td><code>bsonType</code></td><td>Tipus BSON: <code>"string"</code>, <code>"int"</code>, <code>"double"</code>, <code>"decimal"</code>, <code>"date"</code>, <code>"bool"</code>, <code>"object"</code>, <code>"array"</code>…</td><td>El tipus de la columna</td></tr>
+<tr><td><code>minimum</code>, <code>maximum</code></td><td>Límits numèrics</td><td><code>CHECK (valoracio BETWEEN 1 AND 5)</code></td></tr>
+<tr><td><code>minLength</code>, <code>maxLength</code>, <code>pattern</code></td><td>Longitud i expressió regular d'un text</td><td><code>VARCHAR(500)</code>, <code>CHECK (… REGEXP …)</code></td></tr>
+<tr><td><code>enum</code></td><td>Llista de valors permesos</td><td><code>ENUM(…)</code></td></tr>
+<tr><td><code>items</code>, <code>minItems</code>, <code>maxItems</code></td><td>Contingut i mida dels arrays</td><td>—</td></tr>
+</tbody>
+</table></div>
+
+<p>Un document correcte s'insereix sense problemes. Els números enters que escrivim a <code>mongosh</code> es guarden com a <code>int</code>, que és el tipus que demana el validador:</p>
+
+<pre class="js" data-run>db.opinions.insertOne({
+  hotel: { _id: 18, nom: "Tramuntana Centre històric" },
+  valoracio: 4, data: new Date(), idioma: "ca"
+})</pre>
+<pre class="out">{
+  acknowledged: true,
+  insertedId: ObjectId('6b36296a95e49a141dcf7939')
+}</pre>
+
+<p>En canvi, un document amb una valoració fora de rang és rebutjat, i el missatge explica quina regla no compleix:</p>
+
+<pre class="js" data-run>db.opinions.insertOne({
+  hotel: { _id: 18, nom: "Tramuntana Centre històric" },
+  valoracio: 7, data: new Date()
+})</pre>
+<pre class="err">MongoServerError: Document failed validation
+Additional information: {
+  failingDocumentId: ObjectId('6b36296a95e49a141dcf793a'),
+  details: {
+    operatorName: '$jsonSchema',
+    schemaRulesNotSatisfied: [
+      {
+        operatorName: 'properties',
+        propertiesNotSatisfied: [
+          {
+            propertyName: 'valoracio',
+            description: 'enter de 1 a 5',
+            details: [
+              {
+                operatorName: 'maximum',
+                specifiedAs: { maximum: 5 },
+                reason: 'comparison failed',
+                consideredValue: 7
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}</pre>
+
+<p>Els detalls de l'error diuen que ha fallat la propietat <code>valoracio</code>, amb la descripció que hi havíem posat: la regla <code>maximum: 5</code> no es compleix amb el valor considerat, 7. I si falta un camp obligatori, el missatge ho indica igual:</p>
+
+<pre class="js" data-run data-cut="14">db.opinions.insertOne({ valoracio: 3, data: new Date() })</pre>
+<pre class="err">MongoServerError: Document failed validation
+Additional information: {
+  failingDocumentId: ObjectId('6b36296a95e49a141dcf793b'),
+  details: {
+    operatorName: '$jsonSchema',
+    schemaRulesNotSatisfied: [
+      {
+        operatorName: 'required',
+        specifiedAs: { required: [ 'hotel', 'valoracio', 'data' ] },
+        missingProperties: [ 'hotel' ]
+      }
+    ]
+  }
+}</pre>
+
+<h3>Afegir validació a una col·lecció existent</h3>
+
+<p>Per posar un validador a una col·lecció que ja té dades, com <code>ressenyes</code>, es fa servir l'ordre <code>collMod</code>. Hi ha dues opcions importants:</p>
+
+<ul>
+<li><code>validationLevel</code>: <code>"strict"</code> (per defecte) comprova totes les insercions i modificacions; <code>"moderate"</code> no comprova les modificacions dels documents que ja no complien les regles abans.</li>
+<li><code>validationAction</code>: <code>"error"</code> (per defecte) rebutja el document; <code>"warn"</code> l'accepta però en deixa constància al registre del servidor. És útil per veure quants documents no compleixen les regles abans de fer-les obligatòries.</li>
+</ul>
+
+<pre class="js" data-run>db.runCommand({
+  collMod: "ressenyes",
+  validator: { $jsonSchema: {
+    bsonType: "object",
+    required: ["hotel", "valoracio", "data"],
+    properties: { valoracio: { bsonType: ["int", "long"], minimum: 1, maximum: 5 } }
+  } },
+  validationLevel: "strict",
+  validationAction: "error"
+})</pre>
+<pre class="out">{ ok: 1 }</pre>
+
+<p>Abans d'activar-lo, convé comprovar quants documents ja existents no compleixen les regles. Es pot fer amb el mateix <code>$jsonSchema</code> dins d'un filtre, negat amb <code>$nor</code>:</p>
+
+<pre class="js" data-run>db.ressenyes.countDocuments({ $nor: [ { $jsonSchema: {
+  bsonType: "object", required: ["hotel", "valoracio", "data"],
+  properties: { valoracio: { bsonType: ["int", "long"], minimum: 1, maximum: 5 } }
+} } ] })</pre>
+<pre class="out">0</pre>
+
+<p>Cap: totes les ressenyes importades compleixen les regles. Les regles d'un validador es poden veure amb <code>db.getCollectionInfos({ name: "ressenyes" })</code>.</p>
+
+<div class="box compte"><b>La validació no substitueix les claus foranes</b>
+<p>Un validador comprova la <strong>forma</strong> del document (camps, tipus, rangs), però no pot comprovar que l'hotel 18 existeixi a la col·lecció <code>hotels</code>. Aquesta comprovació continua sent feina de l'aplicació.</p>
+</div>
+
+<div class="test" data-k="1a">
+<p class="q">Un validador té <code>valoracio: { bsonType: "int", minimum: 1, maximum: 5 }</code>. Per què falla <code>insertOne({ …, valoracio: 4.5 })</code> fet des de <code>mongosh</code>?</p>
+<ol class="op">
+<li>Perquè 4.5 no és un valor que estigui entre 1 i 5 segons el validador</li>
+<li>Perquè els validadors només s'apliquen a les modificacions</li>
+<li>Perquè 4.5 es guarda com a <code>double</code> i el validador demana un <code>int</code></li>
+<li>Perquè cal escriure el número entre cometes: <code>"4"</code></li>
+</ol>
+<div class="exp"><p>4.5 sí que és entre 1 i 5, però té decimals i es guarda com a <code>double</code>. El validador només admet <code>int</code>. Si es volguessin admetre mitges valoracions, caldria <code>bsonType: ["int", "double"]</code>. Entre cometes seria un text i tampoc no passaria la validació, i els validadors també s'apliquen a les insercions.</p></div>
+</div>
+
+<h2 id="s8-7">8.7 Exemple guiat: CadenaHotelera de taules a documents</h2>
+
+<p>Per acabar, mirem com es va dissenyar la base de dades <code>cadena</code> que fem servir des de l'apartat 4. No hem passat les 39 taules de <code>CadenaHotelera</code>: només les que necessitava una aplicació de reserves i opinions. Aquest és el raonament, pas a pas.</p>
+
+<h3>Pas 1: les operacions</h3>
+
+<p>Les de la taula de l'apartat 8.1: fitxa d'hotel, ressenyes d'un hotel, detall d'una reserva, reserves d'un client, fer una reserva, canvis de dades d'un client i un informe mensual.</p>
+
+<h3>Pas 2: les decisions</h3>
+
+<div class="tw"><table>
+<thead><tr><th>Taules de MySQL</th><th>Decisió</th><th>Per què</th></tr></thead>
+<tbody>
+<tr><td><code>Hotels</code></td><td>Col·lecció <code>hotels</code>, <code>_id</code> = <code>codi_hotel</code></td><td>Entitat principal, es consulta sola.</td></tr>
+<tr><td><code>Cadenes_Hoteleres</code></td><td>Subdocument <code>cadena: { _id, nom }</code> a l'hotel</td><td>Només se'n mostra el nom; referència ampliada.</td></tr>
+<tr><td>Columnes de serveis de <code>Hotels</code> (<code>piscina</code>, <code>spa</code>…)</td><td>Array <code>serveis</code> amb els noms</td><td>Relació «1 a pocs»; estructura variable.</td></tr>
+<tr><td>Columnes d'adreça i de contacte</td><td>Subdocuments <code>adreca</code> i <code>contacte</code></td><td>Agrupen el que va junt.</td></tr>
+<tr><td><code>valoracio_mitjana</code>, <code>nombre_ressenyes</code></td><td>Subdocument calculat <code>valoracio</code></td><td>Es mostra a cada fitxa; s'actualitza amb cada ressenya.</td></tr>
+<tr><td><code>Clients</code> + <code>Fidelitat</code></td><td>Col·lecció <code>clients</code> amb <code>fidelitat</code> incrustada</td><td>Relació 1:1 que es llegeix junta.</td></tr>
+<tr><td>Camps opcionals dels clients (al·lèrgies, preferències…)</td><td>Subdocument <code>preferencies</code>, només si n'hi ha</td><td>Sense camps buits.</td></tr>
+<tr><td><code>Reserves</code></td><td>Col·lecció <code>reserves</code>, <code>_id</code> = <code>codi</code></td><td>«1 a molts» respecte a hotels i clients; es consulta sola.</td></tr>
+<tr><td><code>Reserves_Habitacions</code> + <code>Habitacions</code> + <code>Tipus_Habitacio</code></td><td>Array <code>habitacions</code> dins de la reserva, amb número, tipus i preu</td><td>«1 a pocs», es llegeix sempre amb la reserva; el preu és una còpia històrica.</td></tr>
+<tr><td><code>Reserves_Serveis</code> + <code>Serveis</code></td><td>Array <code>serveis</code> dins de la reserva</td><td>El mateix raonament.</td></tr>
+<tr><td>Client i hotel de la reserva</td><td>Referències ampliades <code>client</code> i <code>hotel</code></td><td>Els llistats de reserves els mostren sempre.</td></tr>
+<tr><td><code>Ressenyes</code></td><td>Col·lecció <code>ressenyes</code></td><td>«1 a molts» respecte a l'hotel; es mostren paginades.</td></tr>
+<tr><td><code>Serveis</code></td><td>Col·lecció <code>serveis</code> (catàleg)</td><td>Per gestionar preus i descripcions.</td></tr>
+<tr><td><code>Factures</code>, <code>Pagaments</code>, <code>Empleats</code>…</td><td>No es passen</td><td>No les necessita aquesta aplicació, i la comptabilitat es queda a MySQL (apartat 12).</td></tr>
+</tbody>
+</table></div>
+
+<h3>Pas 3: el resultat</h3>
+
+<p>Una reserva, que a MySQL necessitava vuit taules, ara és un sol document que respon les operacions més freqüents amb una sola lectura:</p>
+
+<pre class="js" data-run>db.reserves.findOne({ _id: "RES-2024-000001" })</pre>
+<pre class="out">{
+  _id: 'RES-2024-000001',
+  client: { _id: 494, nom: 'Ursula Klein', pais: 'Alemanya' },
+  hotel: { _id: 32, nom: 'Tramuntana Maó Port de Maó', ciutat: 'Maó' },
+  entrada: ISODate('2025-02-27T00:00:00.000Z'),
+  sortida: ISODate('2025-03-02T00:00:00.000Z'),
+  nits: 3,
+  persones: { adults: 1, nens: 0 },
+  estat: 'check_out',
+  canal: 'web',
+  habitacions: [
+    { numero: '205', tipus: 'Individual', preu_nit: Decimal128('74.33') }
+  ],
+  serveis: [ { nom: 'Bugaderia', quantitat: 1, import: Decimal128('18.20') } ],
+  imports: {
+    habitacions: Decimal128('222.99'),
+    serveis: Decimal128('18.20'),
+    taxes: Decimal128('3.00'),
+    descompte: Decimal128('0.00'),
+    final: Decimal128('244.19')
+  },
+  pagament: { forma: 'efectiu', estat: 'pagat' },
+  creada: ISODate('2024-06-18T18:00:50.000Z')
+}</pre>
+
+<p>I les consultes de l'aplicació queden així, totes amb una sola operació:</p>
+
+<div class="tw"><table>
+<thead><tr><th>Operació</th><th>Consulta</th></tr></thead>
+<tbody>
+<tr><td>Fitxa d'un hotel</td><td><code>db.hotels.findOne({ _id: 18 })</code></td></tr>
+<tr><td>Últimes ressenyes</td><td><code>db.ressenyes.find({ "hotel._id": 18 }).sort({ data: -1 }).limit(10)</code></td></tr>
+<tr><td>Detall d'una reserva</td><td><code>db.reserves.findOne({ _id: "RES-2024-000001" })</code></td></tr>
+<tr><td>Reserves d'un client</td><td><code>db.reserves.find({ "client._id": 494 }).sort({ entrada: -1 })</code></td></tr>
+<tr><td>Fer una reserva</td><td><code>db.reserves.insertOne({ … })</code> (un sol document)</td></tr>
+<tr><td>Informe mensual</td><td>Una agregació sobre <code>reserves</code> (apartat 9)</td></tr>
+</tbody>
+</table></div>
+
+<div class="ex">
+<h4><span class="lv">Per pensar</span>Exercici · El restaurant</h4>
+<p><code>CadenaHotelera</code> també té les taules <code>Restaurant</code> (els restaurants de cada hotel), <code>Plats</code> (la carta de cada restaurant, amb uns 15 plats per restaurant), <code>Comandes_Restaurant</code> (cada comanda d'una taula: data, import, client si n'hi ha) i <code>Comandes_Plats</code> (els plats de cada comanda, amb quantitat i preu). L'aplicació del restaurant ha de: mostrar la carta d'un restaurant, registrar una comanda amb els seus plats, mostrar el detall d'una comanda i treure cada nit el total facturat per restaurant. Proposa un disseny de col·leccions i justifica cada decisió.</p>
+<details class="sol"><summary>Una solució possible</summary>
+<ul>
+<li><strong><code>restaurants</code></strong>, amb la carta incrustada en un array <code>plats</code> (nom, categoria, preu, al·lèrgens). Una carta té uns quants plats, sempre es mostra sencera i no creix sense límit.</li>
+<li><strong><code>comandes</code></strong>, una col·lecció a part, amb una referència ampliada al restaurant (<code>{ _id, nom }</code>) i a l'hotel, i un array <code>linies</code> amb els plats demanats (nom, quantitat i preu <strong>copiats</strong>: si el preu de la carta canvia, la comanda ha de conservar el que es va cobrar). Les comandes d'un restaurant són moltíssimes i creixen cada dia: mai no poden anar dins del restaurant.</li>
+<li>El total de cada comanda es guarda calculat a la comanda; el total per nit es calcula amb una agregació sobre <code>comandes</code> filtrant per data.</li>
+</ul>
+<p>Fixa't que <code>Comandes_Plats</code>, la taula intermèdia, ha desaparegut: s'ha convertit en un array dins de la comanda, igual que <code>Reserves_Habitacions</code> dins de la reserva.</p>
+</details>
+</div>
+
+<h2 id="s8-resum">Resum de l'apartat</h2>
+
+<div class="tw"><table>
+<thead><tr><th>Idea</th><th>En poques paraules</th></tr></thead>
+<tbody>
+<tr><td>Punt de partida</td><td>La llista d'operacions de l'aplicació i la seva freqüència, no les entitats.</td></tr>
+<tr><td>Principi</td><td>El que es llegeix junt es guarda junt.</td></tr>
+<tr><td>Incrustar</td><td>Quan les dades pertanyen al document, es llegeixen amb ell i són poques.</td></tr>
+<tr><td>Referenciar</td><td>Quan es consulten soles, són moltes o creixen sense límit.</td></tr>
+<tr><td>1:N</td><td>Pocs: array incrustat. Molts o moltíssims: referència a la banda «N».</td></tr>
+<tr><td>N:M</td><td>Array de valors o referències en un costat, o un document per a la relació si té dades.</td></tr>
+<tr><td>Duplicar</td><td>Referència ampliada amb dades que canvien poc; valors calculats; còpies històriques.</td></tr>
+<tr><td>Errors</td><td>Copiar les taules, arrays sense límit, noms i tipus inconsistents.</td></tr>
+<tr><td><code>$jsonSchema</code></td><td>Camps obligatoris, tipus, rangs i enumeracions, comprovats pel servidor.</td></tr>
+</tbody>
+</table></div>
+
+<div class="box ok"><b>Recorda</b>
+<ul>
+<li>Abans de dissenyar, escriu les operacions i quantes vegades es faran.</li>
+<li>Pregunta't sempre quants són els «N» d'una relació 1:N.</li>
+<li>Cap array no pot créixer sense límit.</li>
+<li>Si dupliques una dada, decideix com i quan la mantindràs al dia.</li>
+<li>Fes servir un validador: l'esquema flexible no vol dir esquema descontrolat.</li>
+</ul>
+</div>
+
+<p>A l'apartat següent aprendrem les agregacions, l'eina per fer amb MongoDB el que a SQL fèiem amb <code>GROUP BY</code> i <code>JOIN</code>.</p>
+
+<nav class="pager" id="pager" aria-label="Apartats del tema"></nav>
+</article>
+</div>
+
+<script src="../../hotel-sql/config.js"></script>
+<script>document.write('<script src="../../curs.js?v=' + Date.now() + '"><\/script>')</script>
+<script>document.write('<script src="../teoria.js?v=' + Date.now() + '"><\/script>')</script>
+</body>
+</html>

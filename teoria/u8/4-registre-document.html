@@ -139,7 +139,7 @@
 </tbody>
 </table></div>
 
-<p>Els números que escrius a <code>mongosh</code> sense res més es guarden com a <code>Double</code>, encara que siguin enters. Si necessites un altre tipus, l'has d'indicar: <code>NumberInt(5)</code>, <code>NumberLong(5)</code> o <code>NumberDecimal("5.25")</code>.</p>
+<p>Quan escrius un número a <code>mongosh</code> sense res més, el tipus depèn del número: un enter (<code>5</code>) es guarda com a <code>Int32</code> i un número amb decimals (<code>5.25</code>), com a <code>Double</code>. Si en necessites un altre, l'has d'indicar: <code>NumberLong(5)</code>, <code>Double(5)</code> o <code>NumberDecimal("5.25")</code>. Compte: altres programes poden fer-ho diferent (l'antic intèrpret <code>mongo</code> ho guardava tot com a <code>Double</code>).</p>
 
 <h3>ObjectId: identificadors únics sense comptador</h3>
 
@@ -159,10 +159,10 @@
 <pre class="js" data-run>const id = new ObjectId()</pre>
 
 <pre class="js" data-run>id</pre>
-<pre class="out">ObjectId('6b3625955595c2645c27dc07')</pre>
+<pre class="out">ObjectId('6b3629664f53d15d5c8a53a6')</pre>
 
 <pre class="js" data-run>id.getTimestamp()</pre>
-<pre class="out">ISODate('2026-12-31T09:51:17.000Z')</pre>
+<pre class="out">ISODate('2026-12-31T10:07:34.000Z')</pre>
 
 <p>El mètode <code>getTimestamp()</code> extreu la data de creació (en temps universal, UTC). Una conseqüència pràctica: ordenar per <code>_id</code> és, aproximadament, ordenar per moment de creació.</p>
 
@@ -381,7 +381,7 @@ permet_mascotes: 0
 <p>Pot ser de qualsevol tipus excepte un array: un número, un text, un <code>ObjectId</code> o fins i tot un objecte. A la nostra base de dades hem fet tres tries diferents, totes vàlides:</p>
 
 <pre class="js" data-run>db.hotels.findOne({}, { nom: 1 })</pre>
-<pre class="out">{ _id: 1, nom: 'Tramuntana Palma Born' }</pre>
+<pre class="out">{ _id: 2, nom: 'Urban Stay Palma Catedral' }</pre>
 
 <pre class="js" data-run>db.reserves.findOne({}, { estat: 1 })</pre>
 <pre class="out">{ _id: 'RES-2024-000001', estat: 'check_out' }</pre>
