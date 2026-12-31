@@ -71,7 +71,8 @@ self.CURS = {
       teoria: [
         { id: 'per-que', titol: '1. Per què existeixen', desc: 'Què fa bé el model relacional i on es complica (estructura variable, molts JOIN, volums grans); què vol dir NoSQL; característiques generals i mites habituals.', url: 'teoria/u8/1-per-que-existeixen.html' },
         { id: 'tipus', titol: '2. Els quatre grans tipus', desc: 'Les mateixes dades d\'un hotel en una base de dades documental (MongoDB), clau-valor (Redis), de columnes (Cassandra) i de grafs (Neo4j); taula comparativa i activitat.', url: 'teoria/u8/2-quatre-tipus.html' },
-        { id: 'per-dins', titol: '3. Com funcionen per dins', desc: 'Escalar en vertical i en horitzontal, replicació i fragmentació, ACID i consistència eventual, el teorema CAP i quan combinar relacional i no relacional.', url: 'teoria/u8/3-per-dins.html' }
+        { id: 'per-dins', titol: '3. Com funcionen per dins', desc: 'Escalar en vertical i en horitzontal, replicació i fragmentació, ACID i consistència eventual, el teorema CAP i quan combinar relacional i no relacional.', url: 'teoria/u8/3-per-dins.html' },
+        { id: 'document', titol: '4. Del registre al document', desc: 'JSON i BSON (ObjectId, Date, Decimal128), equivalències amb taules, files i columnes, el camp _id i documents niuats i arrays.', url: 'teoria/u8/4-registre-document.html' }
       ],
       activitats: []
     }

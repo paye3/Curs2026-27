@@ -1,0 +1,613 @@
+<!DOCTYPE html>
+<html lang="ca">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>4. Del registre al document · Tema 8 · Bases de dades</title>
+<meta name="robots" content="noindex">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<script>document.write('<link rel="stylesheet" href="../teoria.css?v=' + Date.now() + '">')</script>
+</head>
+<body data-apartat="u8" data-sub="teoria" data-element="document">
+<header class="top"><div class="in">
+  <div class="crumbs"><a href="../../">← Curs</a><span>Tema 8 · Bases de dades no relacionals</span><span>Part II · Apartat 4 de 13</span></div>
+  <h1>4. Del registre al document</h1>
+  <p class="lead">Comença la part II, on treballarem amb MongoDB. Abans d'instal·lar res i d'escriure consultes, cal entendre bé la peça bàsica: el <strong>document</strong>. Un document és JSON amb alguns tipus de dades més, té un camp especial que fa de clau primària i, a diferència d'una fila, pot contenir altres documents i llistes. En aquest apartat compararem una fila de MySQL amb el document equivalent i veurem què hi guanyem i què hi hem de vigilar.</p>
+</div></header>
+
+<div class="wrap">
+<nav class="toc" id="toc" aria-label="Índex de l'apartat"></nav>
+<article>
+
+<section class="obj">
+  <h2>Objectius de l'apartat</h2>
+  <ul>
+    <li>Escriure i llegir JSON correctament i conèixer-ne els tipus de dades.</li>
+    <li>Saber què és BSON i fer servir els tipus propis de MongoDB: <code>ObjectId</code>, <code>Date</code> i <code>Decimal128</code>.</li>
+    <li>Relacionar els conceptes de MySQL (base de dades, taula, fila, columna) amb els de MongoDB.</li>
+    <li>Entendre el camp <code>_id</code> i en què s'assembla i es diferencia d'una clau primària.</li>
+    <li>Reconèixer documents niuats i arrays, i per què trenquen la primera forma normal.</li>
+  </ul>
+</section>
+
+<p>A partir d'aquest apartat, els exemples de MongoDB s'han executat amb <strong>MongoDB 8.0</strong> i l'intèrpret <code>mongosh</code>, sobre una base de dades <code>cadena</code> amb cinc col·leccions fetes a partir de <code>CadenaHotelera</code>: <code>hotels</code>, <code>clients</code>, <code>reserves</code>, <code>ressenyes</code> i <code>serveis</code>. A l'apartat 5 la instal·laràs i hi carregaràs aquestes mateixes dades; de moment, llegeix els exemples i fixa't en la forma dels documents.</p>
+
+<h2 id="s4-1">4.1 Repàs de JSON</h2>
+
+<p><strong>JSON</strong> (<em>JavaScript Object Notation</em>) és un format de text per representar dades estructurades. Va néixer a partir de la sintaxi dels objectes de JavaScript, però avui el fa servir pràcticament qualsevol llenguatge: és el format habitual de les API web, de molts fitxers de configuració i, com veurem, de les bases de dades documentals. A Llenguatge de marques ja l'has fet servir; aquí en fem un repàs centrat en el que necessitarem.</p>
+
+<h3>Objectes i arrays</h3>
+
+<p>JSON només té dues estructures:</p>
+
+<ul>
+<li>Un <strong>objecte</strong> és un conjunt de parelles <code>"nom": valor</code> entre claus <code>{ }</code>, separades per comes. Els noms són textos entre cometes dobles.</li>
+<li>Un <strong>array</strong> és una llista ordenada de valors entre claudàtors <code>[ ]</code>, separats per comes.</li>
+</ul>
+
+<p>Els valors poden ser, al seu torn, objectes o arrays, i així es construeixen estructures tan profundes com calgui:</p>
+
+<pre class="js" data-t="JSON">{
+  "nom": "Urban Stay Palma Catedral",
+  "estrelles": 4,
+  "actiu": true,
+  "web": null,
+  "serveis": ["piscina", "gimnàs", "bar"],
+  "adreca": {
+    "carrer": "Carrer de Joan Miró, 72",
+    "ciutat": "Palma",
+    "codi_postal": "07610"
+  },
+  "habitacions": [
+    { "numero": "101", "preu": 95.5 },
+    { "numero": "102", "preu": 110 }
+  ]
+}</pre>
+
+<h3>Els sis tipus de valor</h3>
+
+<div class="tw"><table>
+<thead><tr><th>Tipus</th><th>Exemple</th><th>Comentari</th></tr></thead>
+<tbody>
+<tr><td>Text (<em>string</em>)</td><td><code>"Palma"</code></td><td>Sempre amb cometes dobles. Els caràcters especials s'escapen: <code>"Diu \"hola\""</code>.</td></tr>
+<tr><td>Número</td><td><code>4</code>, <code>95.5</code>, <code>-3</code>, <code>1.5e3</code></td><td>No distingeix enters i decimals. Sense zeros a l'esquerra: <code>07610</code> com a número no és vàlid.</td></tr>
+<tr><td>Booleà</td><td><code>true</code>, <code>false</code></td><td>En minúscules i sense cometes.</td></tr>
+<tr><td>Nul</td><td><code>null</code></td><td>Absència de valor.</td></tr>
+<tr><td>Objecte</td><td><code>{ "ciutat": "Palma" }</code></td><td>Parelles nom-valor.</td></tr>
+<tr><td>Array</td><td><code>["piscina", "spa"]</code></td><td>Llista ordenada. Pot barrejar tipus, encara que no és recomanable.</td></tr>
+</tbody>
+</table></div>
+
+<p>Fixa't que el codi postal <code>"07610"</code> és un text i no un número: si fos un número, perdria el zero inicial. Passa el mateix amb els telèfons i els DNI. La regla és la mateixa que a MySQL quan triaves entre <code>VARCHAR</code> i <code>INT</code>: si no hi has de fer càlculs, és text.</p>
+
+<h3>Errors habituals</h3>
+
+<p>JSON és molt estricte. Aquests són els errors que més sovint fan que un fitxer no es pugui llegir:</p>
+
+<div class="tw"><table>
+<thead><tr><th>Incorrecte</th><th>Correcte</th><th>Per què</th></tr></thead>
+<tbody>
+<tr><td><code>{ nom: "Palma" }</code></td><td><code>{ "nom": "Palma" }</code></td><td>A JSON els noms sempre porten cometes (a JavaScript i a <code>mongosh</code>, no cal).</td></tr>
+<tr><td><code>{ 'nom': 'Palma' }</code></td><td><code>{ "nom": "Palma" }</code></td><td>Només s'admeten cometes dobles.</td></tr>
+<tr><td><code>[1, 2, 3,]</code></td><td><code>[1, 2, 3]</code></td><td>No pot haver-hi una coma després de l'últim element.</td></tr>
+<tr><td><code>{ "data": 2025-03-23 }</code></td><td><code>{ "data": "2025-03-23" }</code></td><td>JSON no té dates: s'han d'escriure com a text.</td></tr>
+<tr><td><code>{ "preu": 95,5 }</code></td><td><code>{ "preu": 95.5 }</code></td><td>El separador decimal és el punt.</td></tr>
+<tr><td><code>// comentari</code></td><td>(cap)</td><td>JSON no admet comentaris.</td></tr>
+</tbody>
+</table></div>
+
+<div class="box nota"><b>JSON i JavaScript no són el mateix</b>
+<p>Quan escrivim consultes a <code>mongosh</code> no escrivim JSON, sinó <strong>JavaScript</strong>: per això podrem posar noms sense cometes (<code>{ nom: "Palma" }</code>), cometes simples, comentaris amb <code>//</code> i crides com <code>new Date()</code>. En canvi, els fitxers que importarem o exportarem sí que han de ser JSON vàlid. A l'apartat 11 veurem com passar d'un a l'altre amb <code>JSON.parse</code> i <code>JSON.stringify</code>.</p>
+</div>
+
+<div class="test" data-k="i">
+<p class="q">Quin d'aquests textos és JSON vàlid?</p>
+<ol class="op">
+<li><code>{ "codi": "UST-002", "estrelles": 4, "serveis": [], }</code></li>
+<li><code>{ codi: "UST-002", estrelles: 4, serveis: [] }</code></li>
+<li><code>{ "codi": "UST-002", "estrelles": 4, "serveis": [] }</code></li>
+<li><code>{ "codi": 'UST-002', "estrelles": 4, "serveis": [] }</code></li>
+</ol>
+<div class="exp"><p>El primer compleix totes les regles: noms entre cometes dobles, textos entre cometes dobles i cap coma sobrant. Un array buit és vàlid. Els altres tenen una coma final, noms sense cometes (vàlid a JavaScript, no a JSON) i un text amb cometes simples.</p></div>
+</div>
+
+<h2 id="s4-2">4.2 BSON i els tipus propis</h2>
+
+<h3>Què és BSON</h3>
+
+<p>MongoDB no guarda els documents com a text JSON, sinó en <strong>BSON</strong> (<em>Binary JSON</em>), un format binari amb la mateixa estructura (objectes i arrays) però amb dos avantatges:</p>
+
+<ul>
+<li>És <strong>més ràpid de llegir</strong>: cada camp porta la seva longitud, i el servidor pot saltar els camps que no li interessen sense haver d'analitzar el text.</li>
+<li>Té <strong>més tipus de dades</strong>: enters de diverses mides, decimals exactes, dates, identificadors, dades binàries…</li>
+</ul>
+
+<p>Tu no veuràs mai BSON directament: <code>mongosh</code>, Compass i els programes el converteixen automàticament en objectes de JavaScript. Però sí que has de conèixer els tipus que afegeix, perquè els trobaràs als resultats. Un document BSON pot ocupar com a màxim <strong>16 MB</strong>, un límit que tornarà a sortir a l'apartat 8.</p>
+
+<div class="tw"><table>
+<thead><tr><th>Tipus BSON</th><th>Com es veu a <code>mongosh</code></th><th>Equivalent a MySQL</th></tr></thead>
+<tbody>
+<tr><td>String</td><td><code>'Palma'</code></td><td><code>VARCHAR</code>, <code>TEXT</code></td></tr>
+<tr><td>Int32 / Int64</td><td><code>42</code>, <code>Long('5000000000')</code></td><td><code>INT</code>, <code>BIGINT</code></td></tr>
+<tr><td>Double</td><td><code>3.93</code></td><td><code>DOUBLE</code></td></tr>
+<tr><td>Decimal128</td><td><code>Decimal128('2663.80')</code></td><td><code>DECIMAL</code></td></tr>
+<tr><td>Boolean</td><td><code>true</code></td><td><code>TINYINT(1)</code> / <code>BOOLEAN</code></td></tr>
+<tr><td>Date</td><td><code>ISODate('2025-03-23T00:00:00.000Z')</code></td><td><code>DATETIME</code>, <code>TIMESTAMP</code></td></tr>
+<tr><td>ObjectId</td><td><code>ObjectId('…')</code></td><td>(semblant a una clau <code>AUTO_INCREMENT</code>)</td></tr>
+<tr><td>Null</td><td><code>null</code></td><td><code>NULL</code></td></tr>
+<tr><td>Object i Array</td><td><code>{ … }</code>, <code>[ … ]</code></td><td>(no n'hi ha: caldrien altres taules)</td></tr>
+</tbody>
+</table></div>
+
+<p>Els números que escrius a <code>mongosh</code> sense res més es guarden com a <code>Double</code>, encara que siguin enters. Si necessites un altre tipus, l'has d'indicar: <code>NumberInt(5)</code>, <code>NumberLong(5)</code> o <code>NumberDecimal("5.25")</code>.</p>
+
+<h3>ObjectId: identificadors únics sense comptador</h3>
+
+<p>Un <code>ObjectId</code> és un valor de 12 bytes que MongoDB genera per identificar documents. Es mostra com 24 caràcters hexadecimals i es construeix amb tres parts:</p>
+
+<div class="tw"><table>
+<thead><tr><th>Bytes</th><th>Contingut</th></tr></thead>
+<tbody>
+<tr><td>4</td><td>El moment de creació, en segons des de l'1 de gener de 1970.</td></tr>
+<tr><td>5</td><td>Un valor aleatori, diferent per a cada procés que genera identificadors.</td></tr>
+<tr><td>3</td><td>Un comptador que comença en un valor aleatori.</td></tr>
+</tbody>
+</table></div>
+
+<p>Gràcies a aquesta construcció, dos ordinadors diferents poden generar identificadors alhora <strong>sense posar-se d'acord</strong> i sense repetir-los. És exactament el que necessita una base de dades repartida en molts servidors, on un <code>AUTO_INCREMENT</code> obligaria tots els servidors a consultar un comptador comú. Prova-ho:</p>
+
+<pre class="js" data-run>const id = new ObjectId()</pre>
+
+<pre class="js" data-run>id</pre>
+<pre class="out">ObjectId('6b362232594f196b76b5d3df')</pre>
+
+<pre class="js" data-run>id.getTimestamp()</pre>
+<pre class="out">ISODate('2026-12-31T09:36:50.000Z')</pre>
+
+<p>El mètode <code>getTimestamp()</code> extreu la data de creació (en temps universal, UTC). Una conseqüència pràctica: ordenar per <code>_id</code> és, aproximadament, ordenar per moment de creació.</p>
+
+<h3>Date: dates de debò</h3>
+
+<p>JSON no té dates, però BSON sí: un <code>Date</code> guarda els mil·lisegons transcorreguts des de l'1 de gener de 1970 en temps universal (UTC). A <code>mongosh</code> es creen amb <code>new Date()</code> o amb <code>ISODate()</code>, i es mostren sempre en format ISO acabat en <code>Z</code> (<em>zulu</em>, és a dir, UTC):</p>
+
+<pre class="js" data-run>new Date("2025-03-23")</pre>
+<pre class="out">ISODate('2025-03-23T00:00:00.000Z')</pre>
+
+<pre class="js" data-run>new Date("2025-03-23T10:30:00+01:00")</pre>
+<pre class="out">ISODate('2025-03-23T09:30:00.000Z')</pre>
+
+<p>La segona data s'ha escrit amb l'hora de Mallorca a l'hivern (+01:00) i MongoDB l'ha guardada en UTC: les 10.30 locals són les 9.30 UTC. Guardar les dates en UTC evita problemes quan els usuaris són a zones horàries diferents; és l'aplicació qui les converteix a l'hora local per mostrar-les.</p>
+
+<div class="box compte"><b>Una data no és un text</b>
+<p>Si guardes <code>"2025-03-23"</code> entre cometes, tens un text, no una data. Funcionarà mentre comparis textos amb el mateix format, però no podràs sumar dies, treure l'any ni ordenar correctament formats com <code>"23/03/2025"</code>. Als fitxers JSON d'importació, les dates s'escriuen amb una notació especial (<em>Extended JSON</em>): <code>{ "$date": "2025-03-23T00:00:00Z" }</code>. Ho veurem a l'apartat 5.5.</p>
+</div>
+
+<h3>Decimal128: diners sense errors</h3>
+
+<p>Els <code>Double</code> guarden els decimals en binari, i molts nombres decimals no tenen una representació exacta en binari. És el mateix problema que tens a JavaScript:</p>
+
+<pre class="js" data-run>0.1 + 0.2</pre>
+<pre class="out">0.30000000000000004</pre>
+
+<p>Per a una valoració mitjana (3.93) aquesta petita imprecisió no importa, però per a diners sí: sumant milers d'imports, els cèntims acaben no quadrant. Per això els imports de la col·lecció <code>reserves</code> es guarden com a <code>Decimal128</code>, l'equivalent del <code>DECIMAL</code> de MySQL, que guarda els decimals de manera exacta:</p>
+
+<pre class="js" data-run>db.aggregate([
+  { $documents: [ { a: NumberDecimal("0.1"), b: NumberDecimal("0.2") } ] },
+  { $project: { suma: { $add: ["$a", "$b"] } } }
+])</pre>
+<pre class="out">[ { suma: Decimal128('0.3') } ]</pre>
+
+<p>No t'amoïnis per la sintaxi d'aquesta consulta (és una agregació, apartat 9): el que importa és que el servidor ha sumat 0.1 i 0.2 en <code>Decimal128</code> i el resultat és exactament 0.3. Els imports de les reserves són d'aquest tipus:</p>
+
+<pre class="js" data-run>db.reserves.findOne({ _id: "RES-2025-000210" }, { imports: 1 })</pre>
+<pre class="out">{
+  _id: 'RES-2025-000210',
+  imports: {
+    habitacions: Decimal128('2418.75'),
+    serveis: Decimal128('896.00'),
+    taxes: Decimal128('15.00'),
+    descompte: Decimal128('665.95'),
+    final: Decimal128('2663.80')
+  }
+}</pre>
+
+<p>Per saber de quin tipus és un camp, pots fer servir l'operador <code>typeof</code> de JavaScript o l'operador <code>$type</code> de MongoDB, que veurem a l'apartat 7.6:</p>
+
+<pre class="js" data-run>const r = db.reserves.findOne({ _id: "RES-2025-000210" })</pre>
+
+<pre class="js" data-run>[ typeof r.nits, r.entrada instanceof Date, r.imports.final instanceof Decimal128 ]</pre>
+<pre class="out">[ 'number', true, true ]</pre>
+
+<div class="test" data-k="c">
+<p class="q">La cadena vol guardar el preu per nit de cada habitació en una col·lecció de MongoDB. Quin tipus és el més adequat?</p>
+<ol class="op">
+<li><code>Double</code>, perquè és el tipus que fa servir mongosh per defecte</li>
+<li><code>Decimal128</code>, perquè guarda els decimals de manera exacta</li>
+<li><code>String</code>, perquè així es conserven els zeros dels cèntims</li>
+<li><code>ObjectId</code>, perquè cada preu ha de tenir un identificador únic</li>
+</ol>
+<div class="exp"><p>Per a diners cal un tipus decimal exacte, com el <code>DECIMAL</code> de MySQL. Un <code>Double</code> pot acumular petits errors (com <code>0.1 + 0.2</code>), i un text no permet fer càlculs ni comparar correctament (<code>"95.50" &lt; "120.00"</code> és fals, perquè es compara lletra a lletra).</p></div>
+</div>
+
+<h2 id="s4-3">4.3 Equivalències</h2>
+
+<p>Molts conceptes de MySQL tenen un equivalent aproximat a MongoDB. «Aproximat» és important: s'assemblen, però no funcionen igual.</p>
+
+<div class="tw"><table>
+<thead><tr><th>MySQL</th><th>MongoDB</th><th>Diferència principal</th></tr></thead>
+<tbody>
+<tr><td>Servidor</td><td>Servidor (<code>mongod</code>)</td><td>—</td></tr>
+<tr><td>Base de dades</td><td>Base de dades</td><td>A MongoDB es crea sola quan hi guardes el primer document.</td></tr>
+<tr><td>Taula</td><td><strong>Col·lecció</strong></td><td>No té estructura fixa i es crea sola amb el primer document.</td></tr>
+<tr><td>Fila</td><td><strong>Document</strong></td><td>Pot contenir objectes i arrays, i cada un pot tenir camps diferents.</td></tr>
+<tr><td>Columna</td><td><strong>Camp</strong></td><td>Existeix només en els documents que el tenen.</td></tr>
+<tr><td>Clau primària</td><td>Camp <code>_id</code></td><td>Obligatori a tots els documents i sempre es diu igual.</td></tr>
+<tr><td>Clau forana</td><td>Referència (un camp amb l'<code>_id</code> d'un altre document)</td><td>Ningú no comprova que el document referenciat existeixi.</td></tr>
+<tr><td><code>JOIN</code></td><td>Documents incrustats o <code>$lookup</code></td><td>Es procura no necessitar-lo (apartats 8 i 9).</td></tr>
+<tr><td>Índex</td><td>Índex</td><td>Funcionen de manera molt semblant (apartat 10).</td></tr>
+<tr><td><code>SELECT … WHERE</code></td><td><code>find(filtre, projecció)</code></td><td>Apartats 6 i 7.</td></tr>
+<tr><td><code>GROUP BY</code></td><td><code>aggregate()</code> amb <code>$group</code></td><td>Apartat 9.</td></tr>
+<tr><td><code>CREATE TABLE</code></td><td>(no cal) · validació opcional amb <code>$jsonSchema</code></td><td>Apartat 8.6.</td></tr>
+</tbody>
+</table></div>
+
+<h3>La mateixa dada, a cada banda</h3>
+
+<p>Mirem l'hotel 2 a MySQL. Per fer-ho més curt, triem només algunes de les 42 columnes:</p>
+
+<pre class="sql" data-t="SQL">SELECT codi_hotel, nom, ciutat, categoria, piscina, spa, gimnàs, bar,
+       permet_mascotes, telefon, email
+FROM Hotels
+WHERE codi_hotel = 2\G</pre>
+<pre class="out">*************************** 1. row ***************************
+     codi_hotel: 2
+            nom: Urban Stay Palma Catedral
+         ciutat: Palma
+      categoria: 4
+        piscina: 1
+            spa: 0
+        gimnàs: 1
+            bar: 1
+permet_mascotes: 0
+        telefon: +34  971 472 470
+          email: catedral2@urbanstayhotels.com</pre>
+
+<p>I ara el document equivalent de la col·lecció <code>hotels</code>, sencer:</p>
+
+<pre class="js" data-run>db.hotels.findOne({ _id: 2 })</pre>
+<pre class="out">{
+  _id: 2,
+  codi: 'UST-002',
+  nom: 'Urban Stay Palma Catedral',
+  cadena: { _id: 4, nom: 'Urban Stay Hotels' },
+  estrelles: 4,
+  tipus: 'urbà',
+  adreca: {
+    carrer: 'Carrer de Joan Miró, 72',
+    ciutat: 'Palma',
+    provincia: 'Illes Balears',
+    pais: 'Espanya',
+    codi_postal: '07610'
+  },
+  contacte: {
+    telefon: '+34 971 472 470',
+    email: 'catedral2@urbanstayhotels.com',
+    web: 'https://www.urbanstayhotels.com/hotels/palmacatedral'
+  },
+  serveis: [
+    'piscina',
+    'gimnàs',
+    'aparcament',
+    'restaurant',
+    'bar',
+    "servei d'habitacions",
+    'wifi',
+    'aire condicionat'
+  ],
+  habitacions: 42,
+  horari: { entrada: '15:00', sortida: '11:00' },
+  estat: 'actiu',
+  obertura: ISODate('2005-04-16T00:00:00.000Z'),
+  valoracio: { mitjana: 3.93, ressenyes: 15 }
+}</pre>
+
+<p>Compara'ls amb calma:</p>
+
+<ul>
+<li>Les onze columnes de serveis de MySQL (amb uns i zeros) s'han convertit en un array <code>serveis</code> que només conté els que l'hotel <strong>té</strong>. Per això no hi apareix <code>spa</code> ni <code>mascotes</code>.</li>
+<li>Les columnes de l'adreça (carrer, ciutat, província, país, codi postal) s'han agrupat en un objecte <code>adreca</code>, i les de contacte, en un objecte <code>contacte</code>. L'estructura fa més evident què va amb què.</li>
+<li>El nom de la cadena hotelera, que a MySQL és a una altra taula (<code>Cadenes_Hoteleres</code>), s'ha copiat dins del document (<code>cadena</code>), al costat del seu codi.</li>
+<li>Les dates són <code>ISODate</code> i la clau primària s'ha convertit en <code>_id</code>.</li>
+</ul>
+
+<p>Els documents d'una mateixa col·lecció no han de tenir tots els mateixos camps. Compara dos clients: un particular amb targeta de fidelitat i al·lèrgies anotades, i una agència de viatges:</p>
+
+<pre class="js" data-run>db.clients.findOne({ _id: 9 })</pre>
+<pre class="out">{
+  _id: 9,
+  tipus: 'particular',
+  nom: 'Lucía',
+  cognoms: 'Ramírez Ortega',
+  email: 'lucia.ortega@yahoo.es',
+  telefon: '+34 636 039 630',
+  naixement: ISODate('1983-07-17T00:00:00.000Z'),
+  nacionalitat: 'Espanya',
+  idioma: 'castellà',
+  adreca: { ciutat: 'Bilbao', pais: 'Espanya' },
+  empresa: 'Laboratoris Faro S.A.',
+  vip: false,
+  fidelitat: { nivell: 'or', punts: 2536 },
+  preferencies: { alimentacio: 'Sense gluten', allergies: 'Gluten (celiaquia)' },
+  registre: ISODate('2022-08-06T08:38:37.000Z')
+}</pre>
+
+<pre class="js" data-run>db.clients.findOne({ _id: 793 })</pre>
+<pre class="out">{
+  _id: 793,
+  tipus: 'agencia',
+  nom: 'Viatges Garbí S.A.',
+  email: 'reserves@viatgesgarbi.es',
+  telefon: '+34 934 865 269',
+  idioma: 'castellà',
+  adreca: { ciutat: 'Granada', pais: 'Espanya' },
+  empresa: 'Viatges Garbí S.A.',
+  vip: false,
+  registre: ISODate('2025-01-01T11:48:51.000Z')
+}</pre>
+
+<p>L'agència no té cognoms, data de naixement, fidelitat ni preferències. A MySQL aquests camps serien <code>NULL</code>; aquí, senzillament, no hi són. Això té conseqüències a l'hora de consultar («els clients sense fidelitat» són els que no tenen el camp), que veurem a l'apartat 7.6.</p>
+
+<div class="test" data-k="y">
+<p class="q">A la col·lecció <code>clients</code>, l'agència 793 no té el camp <code>cognoms</code>. Què vol dir això?</p>
+<ol class="op">
+<li>Que el document no inclou aquest camp perquè no hi ha cap valor per guardar</li>
+<li>Que el camp existeix però val <code>NULL</code>, com passaria a MySQL</li>
+<li>Que la col·lecció està mal dissenyada i cal afegir el camp a tots els documents</li>
+<li>Que s'ha produït un error en importar el document a la base de dades</li>
+</ol>
+<div class="exp"><p>A MongoDB, un camp només existeix als documents que el tenen. No és un error ni un <code>NULL</code>: és la manera natural de representar dades opcionals. Cal tenir-ho en compte en les consultes, perquè «no tenir el camp» i «tenir-lo amb valor <code>null</code>» són coses diferents.</p></div>
+</div>
+
+<h2 id="s4-4">4.4 El camp <code>_id</code> comparat amb la clau primària</h2>
+
+<p>Tot document d'una col·lecció té un camp <code>_id</code> que l'identifica. Té tres regles:</p>
+
+<ol>
+<li><strong>És obligatori.</strong> Si insereixes un document sense <code>_id</code>, MongoDB n'hi afegeix un de tipus <code>ObjectId</code>.</li>
+<li><strong>És únic</strong> dins de la col·lecció. MongoDB hi crea automàticament un índex únic.</li>
+<li><strong>No es pot modificar.</strong> Si cal canviar-lo, s'ha d'esborrar el document i tornar-lo a inserir.</li>
+</ol>
+
+<p>Pot ser de qualsevol tipus excepte un array: un número, un text, un <code>ObjectId</code> o fins i tot un objecte. A la nostra base de dades hem fet tres tries diferents, totes vàlides:</p>
+
+<pre class="js" data-run>db.hotels.findOne({}, { nom: 1 })</pre>
+<pre class="out">{ _id: 1, nom: 'Tramuntana Palma Born' }</pre>
+
+<pre class="js" data-run>db.reserves.findOne({}, { estat: 1 })</pre>
+<pre class="out">{ _id: 'RES-2024-000001', estat: 'check_out' }</pre>
+
+<ul>
+<li>Els hotels i els clients fan servir el mateix codi numèric que a MySQL (<code>codi_hotel</code>, <code>codi_client</code>). Així és fàcil relacionar-los amb les dades antigues.</li>
+<li>Les reserves fan servir el seu codi (<code>"RES-2024-000001"</code>), que ja era únic i és el que la gent fa servir per buscar-les. És una <strong>clau natural</strong>.</li>
+<li>Quan no hi ha cap identificador natural (un comentari, un registre d'accés), el més habitual és deixar que MongoDB posi un <code>ObjectId</code>.</li>
+</ul>
+
+<p>Igual que amb una clau primària, intentar repetir un <code>_id</code> dona error:</p>
+
+<pre class="js" data-run>db.hotels.insertOne({ _id: 2, nom: "Hotel repetit" })</pre>
+<pre class="err">MongoServerError: E11000 duplicate key error collection: cadena.hotels index: _id_ dup key: { _id: 2 }</pre>
+
+<p>El codi <code>E11000</code> és l'error de clau duplicada de MongoDB, l'equivalent de l'error 1062 (<em>Duplicate entry</em>) de MySQL. El missatge diu quin índex s'ha violat (<code>_id_</code>, l'índex automàtic) i quin valor estava repetit.</p>
+
+<div class="tw"><table>
+<thead><tr><th></th><th>Clau primària de MySQL</th><th><code>_id</code> de MongoDB</th></tr></thead>
+<tbody>
+<tr><td>Obligatòria</td><td>Molt recomanable, però una taula en pot no tenir</td><td>Sempre. Si no la poses, se'n genera una.</td></tr>
+<tr><td>Nom</td><td>El que vulguis</td><td>Sempre <code>_id</code></td></tr>
+<tr><td>Composta</td><td>Sí, de diverses columnes</td><td>Pot ser un objecte: <code>{ _id: { hotel: 2, dia: … } }</code></td></tr>
+<tr><td>Valor automàtic</td><td><code>AUTO_INCREMENT</code> (1, 2, 3…)</td><td><code>ObjectId</code>, que no és correlatiu</td></tr>
+<tr><td>Es pot canviar</td><td>Sí, amb <code>UPDATE</code></td><td>No</td></tr>
+<tr><td>Altres taules hi poden apuntar</td><td>Sí, amb una clau forana que el servidor comprova</td><td>Sí, però ningú no ho comprova</td></tr>
+</tbody>
+</table></div>
+
+<div class="box idea"><b>Com triar l'<code>_id</code></b>
+<p>Si les dades ja tenen un identificador únic, estable i que no canviarà mai (un codi de reserva, un codi d'hotel), fer-lo servir com a <code>_id</code> estalvia un índex i fa les cerques més naturals. Si no n'hi ha cap de fiable (el correu electrònic d'un client pot canviar!), deixa que MongoDB generi un <code>ObjectId</code>.</p>
+</div>
+
+<div class="test" data-k="1o">
+<p class="q">Insereixes a la col·lecció <code>ressenyes</code> un document sense camp <code>_id</code>. Què passa?</p>
+<ol class="op">
+<li>L'operació falla perquè el camp <code>_id</code> és obligatori</li>
+<li>El document es guarda sense <code>_id</code> i no es podrà modificar</li>
+<li>MongoDB li assigna el número següent al de la ressenya anterior</li>
+<li>MongoDB li afegeix un <code>_id</code> de tipus <code>ObjectId</code></li>
+</ol>
+<div class="exp"><p>El camp és obligatori, però no cal que el posis tu: si no hi és, el genera el client o el servidor amb un <code>ObjectId</code>. No és un comptador correlatiu com l'<code>AUTO_INCREMENT</code>: és un valor únic construït amb el moment de creació, un valor aleatori i un comptador.</p></div>
+</div>
+
+<h2 id="s4-5">4.5 Documents dins documents i arrays</h2>
+
+<h3>Recordatori: la primera forma normal</h3>
+
+<p>Al tema 6 vam veure que una taula està en <strong>primera forma normal (1FN)</strong> si tots els valors són <strong>atòmics</strong> (no es poden dividir) i no hi ha <strong>grups repetitius</strong>. Per això, a MySQL, les habitacions d'una reserva no poden anar dins de la fila de la reserva: cal una taula a part (<code>Reserves_Habitacions</code>), amb una fila per habitació i una clau forana cap a la reserva.</p>
+
+<h3>Un document trenca la 1FN a posta</h3>
+
+<p>Un document de MongoDB pot guardar, dins d'un camp, un <strong>objecte</strong> (un subdocument) o un <strong>array</strong>, i un array pot contenir objectes. És a dir, pot tenir exactament el que la 1FN prohibeix. Aquesta és la reserva que a l'apartat 1 necessitava vuit taules:</p>
+
+<pre class="js" data-run>db.reserves.findOne({ _id: "RES-2025-000210" })</pre>
+<pre class="out">{
+  _id: 'RES-2025-000210',
+  client: { _id: 793, nom: 'Viatges Garbí S.A.', pais: 'Espanya' },
+  hotel: { _id: 2, nom: 'Urban Stay Palma Catedral', ciutat: 'Palma' },
+  entrada: ISODate('2025-03-23T00:00:00.000Z'),
+  sortida: ISODate('2025-03-28T00:00:00.000Z'),
+  nits: 5,
+  persones: { adults: 4, nens: 4 },
+  estat: 'check_out',
+  canal: 'agencia',
+  habitacions: [
+    { numero: '402', tipus: 'Familiar', preu_nit: Decimal128('258.75') },
+    { numero: '403', tipus: 'Familiar', preu_nit: Decimal128('225.00') }
+  ],
+  serveis: [
+    { nom: 'Esmorzar bufet', quantitat: 40, import: Decimal128('640.00') },
+    {
+      nom: 'Trasllat privat VIP',
+      quantitat: 2,
+      import: Decimal128('190.00')
+    },
+    { nom: 'Servei de cangur', quantitat: 4, import: Decimal128('66.00') }
+  ],
+  imports: {
+    habitacions: Decimal128('2418.75'),
+    serveis: Decimal128('896.00'),
+    taxes: Decimal128('15.00'),
+    descompte: Decimal128('665.95'),
+    final: Decimal128('2663.80')
+  },
+  pagament: { forma: 'transferencia', estat: 'pagat' },
+  creada: ISODate('2025-02-13T22:15:24.000Z')
+}</pre>
+
+<p>Hi ha tres maneres d'organitzar la informació dins del document:</p>
+
+<div class="tw"><table>
+<thead><tr><th>Forma</th><th>Exemple a la reserva</th><th>A MySQL seria…</th></tr></thead>
+<tbody>
+<tr><td>Valor simple</td><td><code>nits: 5</code>, <code>estat: 'check_out'</code></td><td>Una columna</td></tr>
+<tr><td>Subdocument</td><td><code>persones: { adults: 4, nens: 4 }</code>, <code>imports: { … }</code></td><td>Diverses columnes agrupades, o una relació 1:1</td></tr>
+<tr><td>Array de subdocuments</td><td><code>habitacions: [ {…}, {…} ]</code>, <code>serveis: [ … ]</code></td><td>Una taula a part amb una relació 1:N</td></tr>
+</tbody>
+</table></div>
+
+<p>I aquí ve el més interessant: MongoDB sap mirar <strong>dins</strong> dels subdocuments i dels arrays. Per arribar a un camp intern es fa servir la <strong>notació amb punt</strong>, posant el camí entre cometes. Per exemple, les reserves de l'hotel 2 (<code>hotel._id</code>) que inclouen l'habitació 402 (<code>habitacions.numero</code>):</p>
+
+<pre class="js" data-run>db.reserves.find(
+  { "hotel._id": 2, "habitacions.numero": "402" },
+  { entrada: 1, nits: 1, "habitacions.numero": 1 }
+)</pre>
+<pre class="out">[
+  {
+    _id: 'RES-2025-000210',
+    entrada: ISODate('2025-03-23T00:00:00.000Z'),
+    nits: 5,
+    habitacions: [ { numero: '402' }, { numero: '403' } ]
+  },
+  {
+    _id: 'RES-2025-000361',
+    entrada: ISODate('2025-06-29T00:00:00.000Z'),
+    nits: 10,
+    habitacions: [ { numero: '402' }, { numero: '403' } ]
+  },
+  {
+    _id: 'RES-2025-002393',
+    entrada: ISODate('2026-01-03T00:00:00.000Z'),
+    nits: 14,
+    habitacions: [ { numero: '402' } ]
+  },
+  {
+    _id: 'RES-2026-000294',
+    entrada: ISODate('2026-03-28T00:00:00.000Z'),
+    nits: 7,
+    habitacions: [ { numero: '402' }, { numero: '403' } ]
+  },
+  {
+    _id: 'RES-2026-001052',
+    entrada: ISODate('2026-08-02T00:00:00.000Z'),
+    nits: 14,
+    habitacions: [ { numero: '402' } ]
+  },
+  {
+    _id: 'RES-2026-001829',
+    entrada: ISODate('2026-10-06T00:00:00.000Z'),
+    nits: 2,
+    habitacions: [ { numero: '402' } ]
+  },
+  {
+    _id: 'RES-2026-001830',
+    entrada: ISODate('2026-10-28T00:00:00.000Z'),
+    nits: 4,
+    habitacions: [ { numero: '402' } ]
+  },
+  {
+    _id: 'RES-2026-002164',
+    entrada: ISODate('2027-05-22T00:00:00.000Z'),
+    nits: 7,
+    habitacions: [ { numero: '402' }, { numero: '403' } ]
+  }
+]</pre>
+
+<p>El filtre <code>"habitacions.numero": "402"</code> troba els documents on <strong>algun</strong> dels elements de l'array <code>habitacions</code> té el número 402. A MySQL la mateixa pregunta necessitaria un <code>JOIN</code> amb <code>Reserves_Habitacions</code> i amb <code>Habitacions</code>. Ho estudiarem a fons a l'apartat 7.5.</p>
+
+<h3>Quan és bona idea i quan no</h3>
+
+<p>Posar dades dins del document és molt còmode quan aquestes dades <strong>pertanyen</strong> al document i es llegeixen amb ell: les habitacions d'una reserva no tenen sentit sense la reserva i sempre es mostren juntes. Però no tot hi ha de ser a dins:</p>
+
+<ul>
+<li>Un document no pot superar els <strong>16 MB</strong>. Un array que creix sense límit (totes les ressenyes d'un hotel, per exemple, dins del document de l'hotel) acabaria topant-hi, i molt abans ja faria lentes les lectures.</li>
+<li>Les dades copiades dins de molts documents (el nom del client dins de cada reserva) s'han de mantenir al dia en tots.</li>
+</ul>
+
+<p>Decidir què va a dins (<em>incrustar</em>) i què va en una altra col·lecció (<em>referenciar</em>) és el tema central de l'apartat 8.</p>
+
+<div class="test" data-k="1m">
+<p class="q">Quin filtre troba les reserves amb algun servei anomenat «Esmorzar bufet»?</p>
+<ol class="op">
+<li><code>{ serveis: "Esmorzar bufet" }</code></li>
+<li><code>{ "serveis[0].nom": "Esmorzar bufet" }</code></li>
+<li><code>{ "serveis.nom": "Esmorzar bufet" }</code></li>
+<li><code>{ nom: "Esmorzar bufet" }</code></li>
+</ol>
+<div class="exp"><p>Amb la notació amb punt, <code>"serveis.nom"</code> mira el camp <code>nom</code> de tots els elements de l'array <code>serveis</code>. El segon filtre buscaria un element de l'array que fos exactament el text «Esmorzar bufet» (i són objectes, no textos). La sintaxi <code>[0]</code> no existeix als filtres, i el quart buscaria un camp <code>nom</code> al primer nivell del document.</p></div>
+</div>
+
+<div class="test" data-k="1w">
+<p class="q">Per què un document amb un array d'habitacions no compleix la primera forma normal?</p>
+<ol class="op">
+<li>Perquè els documents de MongoDB no poden tenir clau primària</li>
+<li>Perquè un sol camp conté diversos valors: un grup repetitiu</li>
+<li>Perquè hi ha camps que depenen només d'una part de la clau</li>
+<li>Perquè el preu de cada habitació depèn d'un altre camp no clau</li>
+</ol>
+<div class="exp"><p>La 1FN exigeix valors atòmics i cap grup repetitiu, i un array amb diverses habitacions és justament un grup repetitiu dins d'un camp. Les dependències parcials i transitives corresponen a la 2FN i la 3FN. I els documents sí que tenen clau primària: el camp <code>_id</code>.</p></div>
+</div>
+
+<h2 id="s4-resum">Resum de l'apartat</h2>
+
+<div class="tw"><table>
+<thead><tr><th>Concepte</th><th>En poques paraules</th></tr></thead>
+<tbody>
+<tr><td>JSON</td><td>Objectes <code>{ }</code> i arrays <code>[ ]</code> amb sis tipus de valor. Molt estricte: cometes dobles i cap coma sobrant.</td></tr>
+<tr><td>BSON</td><td>El JSON binari que guarda MongoDB, amb més tipus i un límit de 16 MB per document.</td></tr>
+<tr><td><code>ObjectId</code></td><td>Identificador únic de 12 bytes que es pot generar sense comptador central.</td></tr>
+<tr><td><code>Date</code></td><td>Data i hora en UTC. Mai no guardis dates com a text.</td></tr>
+<tr><td><code>Decimal128</code></td><td>Decimals exactes, per a diners.</td></tr>
+<tr><td>Equivalències</td><td>Taula → col·lecció, fila → document, columna → camp, clau primària → <code>_id</code>.</td></tr>
+<tr><td><code>_id</code></td><td>Obligatori, únic i immutable. Pot ser natural (un codi) o un <code>ObjectId</code>.</td></tr>
+<tr><td>Subdocuments i arrays</td><td>Permeten guardar junt el que es llegeix junt, trencant la 1FN a posta. Notació amb punt per arribar-hi.</td></tr>
+</tbody>
+</table></div>
+
+<div class="box ok"><b>Recorda</b>
+<ul>
+<li>Els codis postals, telèfons i DNI són textos, no números.</li>
+<li>Diners en <code>Decimal128</code>, dates en <code>Date</code>.</li>
+<li>Un camp que no existeix no és el mateix que un camp que val <code>null</code>.</li>
+<li>El <code>_id</code> no es pot canviar: tria'l bé des del principi.</li>
+<li>Que es pugui posar tot dins d'un document no vol dir que s'hi hagi de posar.</li>
+</ul>
+</div>
+
+<p>A l'apartat següent instal·larem MongoDB, explorarem aquestes dades amb Compass i <code>mongosh</code> i aprendrem a importar-les.</p>
+
+<nav class="pager" id="pager" aria-label="Apartats del tema"></nav>
+</article>
+</div>
+
+<script src="../../hotel-sql/config.js"></script>
+<script>document.write('<script src="../../curs.js?v=' + Date.now() + '"><\/script>')</script>
+<script>document.write('<script src="../teoria.js?v=' + Date.now() + '"><\/script>')</script>
+</body>
+</html>
