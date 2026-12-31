@@ -74,7 +74,8 @@ self.CURS = {
         { id: 'per-dins', titol: '3. Com funcionen per dins', desc: 'Escalar en vertical i en horitzontal, replicació i fragmentació, ACID i consistència eventual, el teorema CAP i quan combinar relacional i no relacional.', url: 'teoria/u8/3-per-dins.html' },
         { id: 'document', titol: '4. Del registre al document', desc: 'JSON i BSON (ObjectId, Date, Decimal128), equivalències amb taules, files i columnes, el camp _id i documents niuats i arrays.', url: 'teoria/u8/4-registre-document.html' },
         { id: 'entorn', titol: '5. Preparar l\'entorn', desc: 'Instal·lació, MongoDB Compass, primeres ordres de mongosh, usuaris i cadena de connexió, importar i exportar JSON i CSV.', url: 'teoria/u8/5-entorn.html' },
-        { id: 'crud', titol: '6. Operacions bàsiques (CRUD)', desc: 'insertOne i insertMany, find i findOne, updateOne i updateMany amb $set, $inc, $unset, $push, $pull i $addToSet, deleteOne i deleteMany, i els errors perillosos.', url: 'teoria/u8/6-crud.html' }
+        { id: 'crud', titol: '6. Operacions bàsiques (CRUD)', desc: 'insertOne i insertMany, find i findOne, updateOne i updateMany amb $set, $inc, $unset, $push, $pull i $addToSet, deleteOne i deleteMany, i els errors perillosos.', url: 'teoria/u8/6-crud.html' },
+        { id: 'consultes', titol: '7. Consultes amb més detall', desc: 'Operadors de comparació i lògics, projecció, sort, limit, skip i countDocuments, subdocuments i arrays amb $elemMatch, camps absents, nuls i expressions regulars.', url: 'teoria/u8/7-consultes.html' }
       ],
       activitats: []
     }

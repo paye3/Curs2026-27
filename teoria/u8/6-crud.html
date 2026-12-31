@@ -147,10 +147,10 @@ Write Errors: [
 <div class="test" data-k="i">
 <p class="q">Fas un <code>insertMany</code> (sense opcions) de cinc documents i el tercer té un <code>_id</code> repetit. Quants documents queden inserits?</p>
 <ol class="op">
-<li>Quatre, perquè només falla el que té l'<code>_id</code> repetit</li>
-<li>Dos: els anteriors a l'error, perquè la inserció s'atura allà</li>
 <li>Cap, perquè l'operació sencera es desfà en trobar l'error</li>
-<li>Cinc, perquè MongoDB substitueix el document que ja existia</li>
+<li>Quatre, perquè només falla el que té l'<code>_id</code> repetit</li>
+<li>Dos: els anteriors a l'error, perquè s'atura allà</li>
+<li>Cinc, perquè MongoDB substitueix el document que ja existia abans</li>
 </ol>
 <div class="exp"><p>Per defecte, <code>insertMany</code> és ordenat: insereix un per un i s'atura al primer error, sense desfer els anteriors. En queden dos. Amb <code>{ ordered: false }</code> n'haurien quedat quatre. MongoDB mai no substitueix un document en inserir: un <code>_id</code> repetit sempre és un error.</p></div>
 </div>
@@ -564,12 +564,12 @@ WHERE codi_hotel = 19;</pre></div>
 <div class="test" data-k="y">
 <p class="q">La llista <code>serveis</code> de l'hotel 19 ja conté <code>"spa"</code>. Quina ordre garanteix que no quedarà repetit si algú intenta afegir-lo una altra vegada?</p>
 <ol class="op">
-<li><code>{ $addToSet: { serveis: "spa" } }</code></li>
 <li><code>{ $push: { serveis: "spa" } }</code></li>
-<li><code>{ $set: { serveis: "spa" } }</code></li>
-<li><code>{ $inc: { serveis: "spa" } }</code></li>
+<li><code>{ $addToSet: { serveis: "spa" } }</code></li>
+<li><code>{ $set: { serveis: "spa" }, $inc: {} }</code></li>
+<li><code>{ $inc: { "serveis.spa": 1 } }</code></li>
 </ol>
-<div class="exp"><p><code>$addToSet</code> només afegeix l'element si no hi és. <code>$push</code> l'afegiria igualment (quedaria repetit), <code>$set</code> substituiria tot l'array per un sol text i <code>$inc</code> només funciona amb números.</p></div>
+<div class="exp"><p><code>$addToSet</code> només afegeix l'element si no hi és. <code>$push</code> l'afegiria igualment (quedaria repetit), <code>$set</code> substituiria tot l'array per un sol text i <code>$inc</code> sumaria 1 a un camp numèric, que aquí no té cap sentit.</p></div>
 </div>
 
 <h2 id="s6-5">6.5 Eliminar: <code>deleteOne</code> i <code>deleteMany</code></h2>
@@ -707,9 +707,9 @@ WHERE codi_servei = 46;</pre></div>
 <div class="test" data-k="1a">
 <p class="q">Un programa executa <code>db.reserves.deleteMany({ "client._id": idClient })</code>, però per un error la variable <code>idClient</code> no té valor i el filtre s'acaba enviant com <code>{}</code>. Què passa?</p>
 <ol class="op">
+<li>MongoDB dona un error perquè el filtre no pot ser buit</li>
 <li>No s'esborra res, perquè cap document compleix un filtre buit</li>
 <li>S'esborren totes les reserves de la col·lecció</li>
-<li>MongoDB dona un error perquè el filtre no pot ser buit</li>
 <li>S'esborren les reserves que no tenen el camp <code>client</code></li>
 </ol>
 <div class="exp"><p>El filtre buit coincideix amb tots els documents, i <code>deleteMany</code> els esborra tots sense avisar. És l'equivalent d'un <code>DELETE</code> sense <code>WHERE</code>. Per això cal validar les dades abans de construir un filtre, i provar-lo abans amb <code>countDocuments</code>.</p></div>

@@ -1,0 +1,914 @@
+<!DOCTYPE html>
+<html lang="ca">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>7. Consultes amb més detall · Tema 8 · Bases de dades</title>
+<meta name="robots" content="noindex">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<script>document.write('<link rel="stylesheet" href="../teoria.css?v=' + Date.now() + '">')</script>
+</head>
+<body data-apartat="u8" data-sub="teoria" data-element="consultes">
+<header class="top"><div class="in">
+  <div class="crumbs"><a href="../../">← Curs</a><span>Tema 8 · Bases de dades no relacionals</span><span>Part II · Apartat 7 de 13</span></div>
+  <h1>7. Consultes amb més detall</h1>
+  <p class="lead">A l'apartat anterior els filtres només comprovaven igualtats. Les consultes reals, com les que vas fer al tema 5, necessiten més: «més car que», «entre dues dates», «una cosa o l'altra», ordenar, quedar-se amb els deu primers… En aquest apartat aprendrem els operadors de consulta de MongoDB, com triar els camps del resultat i com buscar dins de subdocuments i arrays. Acabarem traduint a MongoDB consultes SQL com les que ja saps fer.</p>
+</div></header>
+
+<div class="wrap">
+<nav class="toc" id="toc" aria-label="Índex de l'apartat"></nav>
+<article>
+
+<section class="obj">
+  <h2>Objectius de l'apartat</h2>
+  <ul>
+    <li>Fer servir els operadors de comparació (<code>$gt</code>, <code>$lt</code>, <code>$ne</code>, <code>$in</code>…) i lògics (<code>$and</code>, <code>$or</code>, <code>$not</code>).</li>
+    <li>Triar i reanomenar els camps del resultat amb la projecció.</li>
+    <li>Ordenar, limitar, saltar i comptar resultats.</li>
+    <li>Buscar dins de subdocuments i arrays, i saber quan cal <code>$elemMatch</code>.</li>
+    <li>Distingir entre un camp absent i un camp <code>null</code>, i buscar per patrons amb expressions regulars.</li>
+    <li>Traduir consultes SQL a MongoDB.</li>
+  </ul>
+</section>
+
+<p>Com sempre, els exemples s'han executat a <code>mongosh</code> sobre la base de dades <code>cadena</code>, amb les dades tal com es carreguen amb <code>carrega.sh</code>.</p>
+
+<h2 id="s7-1">7.1 Comparació: <code>$gt</code>, <code>$lt</code>, <code>$ne</code>, <code>$in</code></h2>
+
+<p>Per comparar, en lloc de posar un valor al costat del camp, s'hi posa un objecte amb un <strong>operador</strong>. <code>{ estrelles: 5 }</code> vol dir «igual a 5»; <code>{ estrelles: { $gte: 4 } }</code> vol dir «més gran o igual que 4».</p>
+
+<div class="tw"><table>
+<thead><tr><th>Operador</th><th>Significat</th><th>SQL</th><th>Exemple</th></tr></thead>
+<tbody>
+<tr><td><code>$eq</code></td><td>igual (és el que fa per defecte)</td><td><code>=</code></td><td><code>{ estrelles: { $eq: 5 } }</code></td></tr>
+<tr><td><code>$ne</code></td><td>diferent</td><td><code>&lt;&gt;</code></td><td><code>{ estat: { $ne: "cancelada" } }</code></td></tr>
+<tr><td><code>$gt</code>, <code>$gte</code></td><td>més gran, més gran o igual</td><td><code>&gt;</code>, <code>&gt;=</code></td><td><code>{ nits: { $gt: 7 } }</code></td></tr>
+<tr><td><code>$lt</code>, <code>$lte</code></td><td>més petit, més petit o igual</td><td><code>&lt;</code>, <code>&lt;=</code></td><td><code>{ "valoracio.mitjana": { $lt: 3.5 } }</code></td></tr>
+<tr><td><code>$in</code></td><td>és un dels valors de la llista</td><td><code>IN (…)</code></td><td><code>{ canal: { $in: ["booking", "expedia"] } }</code></td></tr>
+<tr><td><code>$nin</code></td><td>no és cap dels valors</td><td><code>NOT IN (…)</code></td><td><code>{ estat: { $nin: ["cancelada", "no_show"] } }</code></td></tr>
+</tbody>
+</table></div>
+
+<p>Els hotels de 5 estrelles amb una valoració mitjana inferior a 3.6:</p>
+
+<div class="cols">
+<div><pre class="sql" data-t="SQL">SELECT nom, valoracio_mitjana
+FROM Hotels
+WHERE categoria = 5
+  AND valoracio_mitjana &lt; 3.6;</pre></div>
+<div><pre class="js" data-t="MongoDB">db.hotels.find(
+  { estrelles: 5, "valoracio.mitjana": { $lt: 3.6 } },
+  { nom: 1, valoracio: 1, _id: 0 }
+)</pre></div>
+</div>
+
+<pre class="js" data-run>db.hotels.find(
+  { estrelles: 5, "valoracio.mitjana": { $lt: 3.6 } },
+  { nom: 1, valoracio: 1, _id: 0 }
+)</pre>
+<pre class="out">[
+  {
+    nom: 'Tramuntana Centre històric',
+    valoracio: { mitjana: 3.55, ressenyes: 55 }
+  },
+  {
+    nom: 'Mirador Cala en Bosc',
+    valoracio: { mitjana: 3.56, ressenyes: 16 }
+  },
+  {
+    nom: 'Mirador Madrid Castellana',
+    valoracio: { mitjana: 3.5, ressenyes: 12 }
+  },
+  { nom: 'Mirador Betren', valoracio: { mitjana: 3.5, ressenyes: 10 } }
+]</pre>
+
+<h3>Intervals</h3>
+
+<p>Per fer un <code>BETWEEN</code>, es posen dos operadors <strong>dins del mateix objecte</strong>: el camp ha de complir tots dos. Les estades de més de 10 i com a màxim 14 nits:</p>
+
+<pre class="js" data-run>db.reserves.countDocuments({ nits: { $gt: 10, $lte: 14 } })</pre>
+<pre class="out">222</pre>
+
+<p>Amb les dates funciona igual, comparant amb objectes <code>Date</code>. Les reserves amb entrada al desembre de 2026: més grans o iguals que l'1 de desembre i més petites que l'1 de gener (així no cal pensar quants dies té el mes ni preocupar-se per les hores):</p>
+
+<pre class="js" data-run>db.reserves.find(
+  { entrada: { $gte: new Date("2026-12-01"), $lt: new Date("2027-01-01") }, "hotel._id": 2 },
+  { entrada: 1, nits: 1, estat: 1 }
+)</pre>
+<pre class="out">[
+  {
+    _id: 'RES-2026-002124',
+    entrada: ISODate('2026-12-18T00:00:00.000Z'),
+    nits: 4,
+    estat: 'confirmada'
+  },
+  {
+    _id: 'RES-2026-002523',
+    entrada: ISODate('2026-12-19T00:00:00.000Z'),
+    nits: 2,
+    estat: 'confirmada'
+  }
+]</pre>
+
+<div class="box compte"><b>Compara dates amb dates</b>
+<p>Si escrius <code>{ entrada: { $gte: "2026-12-01" } }</code> (amb un text), no trobaràs res i no tindràs cap error: MongoDB compara els valors segons el seu tipus, i un text no és mai més gran que una data. Fes servir sempre <code>new Date(…)</code>.</p>
+</div>
+
+<h3><code>$in</code> i <code>$ne</code></h3>
+
+<p><code>$in</code> estalvia escriure moltes condicions amb <code>$or</code> sobre el mateix camp. Els hotels de Menorca i d'Eivissa:</p>
+
+<pre class="js" data-run>db.hotels.find(
+  { "adreca.ciutat": { $in: ["Maó", "Ciutadella de Menorca", "Eivissa", "Sant Antoni de Portmany"] } },
+  { nom: 1, "adreca.ciutat": 1, _id: 0 }
+)</pre>
+<pre class="out">[
+  { nom: 'Tramuntana Eivissa Dalt Vila', adreca: { ciutat: 'Eivissa' } },
+  {
+    nom: 'Tramuntana Eivissa Marina Botafoc',
+    adreca: { ciutat: 'Eivissa' }
+  },
+  { nom: 'Econotel Eivissa Talamanca', adreca: { ciutat: 'Eivissa' } },
+  {
+    nom: 'Econotel Cala Gració',
+    adreca: { ciutat: 'Sant Antoni de Portmany' }
+  },
+  {
+    nom: 'Llevant Resort Port des Torrent',
+    adreca: { ciutat: 'Sant Antoni de Portmany' }
+  },
+  { nom: 'Econotel Maó Centre', adreca: { ciutat: 'Maó' } },
+  {
+    nom: 'Llevant Resort Cala en Blanes',
+    adreca: { ciutat: 'Ciutadella de Menorca' }
+  },
+  { nom: 'Tramuntana Maó Port de Maó', adreca: { ciutat: 'Maó' } },
+  {
+    nom: 'Mirador Cala en Bosc',
+    adreca: { ciutat: 'Ciutadella de Menorca' }
+  }
+]</pre>
+
+<p>I <code>$ne</code> i <code>$nin</code> exclouen valors. Quantes reserves no estan cancel·lades ni són <em>no-show</em>?</p>
+
+<pre class="js" data-run>db.reserves.countDocuments({ estat: { $nin: ["cancelada", "no_show"] } })</pre>
+<pre class="out">5259</pre>
+
+<div class="box nota"><b>Una diferència amb SQL</b>
+<p>A SQL, <code>WHERE estat &lt;&gt; 'cancelada'</code> no torna les files on <code>estat</code> és <code>NULL</code>. A MongoDB, <code>{ estat: { $ne: "cancelada" } }</code> sí que torna els documents que <strong>no tenen</strong> el camp <code>estat</code>, perquè per a ells tampoc no és «cancelada». A les nostres reserves tots tenen estat, però en una col·lecció amb camps opcionals és una font d'errors. Ho veurem a l'apartat 7.6.</p>
+</div>
+
+<div class="test" data-k="9">
+<p class="q">Quin filtre troba les reserves amb un import final entre 1.000 i 2.000 euros, tots dos inclosos?</p>
+<ol class="op">
+<li><code>{ "imports.final": { $gte: 1000 }, "imports.final": { $lte: 2000 } }</code></li>
+<li><code>{ "imports.final": { $gte: 1000, $lte: 2000 } }</code></li>
+<li><code>{ "imports.final": { $in: [1000, 1500, 2000] } }</code></li>
+<li><code>{ "imports.final": { $between: [1000, 2000] } }</code></li>
+</ol>
+<div class="exp"><p>Els dos operadors van dins del mateix objecte. A la primera opció la clau <code>"imports.final"</code> està repetida: en un objecte de JavaScript, la segona substitueix la primera i només queda «com a màxim 2000». <code>$in</code> només busca aquests tres valors exactes, i <code>$between</code> no existeix.</p></div>
+</div>
+
+<h2 id="s7-2">7.2 Lògica: <code>$and</code>, <code>$or</code>, <code>$not</code></h2>
+
+<h3><code>$or</code></h3>
+
+<p>Ja saps que diverses condicions en un filtre es combinen amb un <code>AND</code> implícit. Per a un <code>OR</code>, cal l'operador <code>$or</code>, que rep un <strong>array de condicions</strong>: el document ha de complir-ne almenys una. Les reserves de l'hotel 2 que són molt llargues o tenen molts adults:</p>
+
+<div class="cols">
+<div><pre class="sql" data-t="SQL">SELECT codi, nombre_nits, nombre_adults
+FROM Reserves
+WHERE codi_hotel = 2
+  AND (nombre_nits &gt;= 12 OR nombre_adults &gt;= 6);</pre></div>
+<div><pre class="js" data-t="MongoDB">db.reserves.find(
+  { "hotel._id": 2,
+    $or: [ { nits: { $gte: 12 } },
+           { "persones.adults": { $gte: 6 } } ] },
+  { nits: 1, persones: 1 }
+)</pre></div>
+</div>
+
+<pre class="js" data-run>db.reserves.find(
+  { "hotel._id": 2,
+    $or: [ { nits: { $gte: 12 } }, { "persones.adults": { $gte: 6 } } ] },
+  { nits: 1, persones: 1 }
+)</pre>
+<pre class="out">[
+  { _id: 'RES-2025-001523', nits: 14, persones: { adults: 12, nens: 0 } },
+  { _id: 'RES-2025-002393', nits: 14, persones: { adults: 2, nens: 2 } },
+  { _id: 'RES-2026-000672', nits: 14, persones: { adults: 4, nens: 0 } },
+  { _id: 'RES-2026-001052', nits: 14, persones: { adults: 2, nens: 2 } }
+]</pre>
+
+<p>Fixa't que la condició de l'hotel és fora del <code>$or</code>, i per tant s'aplica sempre: és l'equivalent dels parèntesis de SQL.</p>
+
+<h3><code>$and</code> explícit</h3>
+
+<p>Si l'<code>AND</code> és implícit, per a què serveix <code>$and</code>? Per als casos en què no es pot escriure un sol objecte, perquè caldria repetir una clau. El cas típic és combinar <strong>dos <code>$or</code></strong>: un objecte no pot tenir dues claus <code>$or</code>. Les reserves fetes per Booking o Expedia <strong>i</strong> que són de Palma o de Sóller:</p>
+
+<pre class="js" data-run>db.reserves.countDocuments({
+  $and: [
+    { $or: [ { canal: "booking" }, { canal: "expedia" } ] },
+    { $or: [ { "hotel.ciutat": "Palma" }, { "hotel.ciutat": "Sóller" } ] }
+  ]
+})</pre>
+<pre class="out">286</pre>
+
+<p>(Cada <code>$or</code> d'aquest exemple es podria escriure també amb <code>$in</code>, que és més curt: <code>{ canal: { $in: ["booking", "expedia"] }, "hotel.ciutat": { $in: ["Palma", "Sóller"] } }</code>. Fes la prova: dona el mateix resultat.)</p>
+
+<h3><code>$not</code> i <code>$nor</code></h3>
+
+<p><code>$not</code> nega un operador d'un camp: <code>{ estrelles: { $not: { $gte: 4 } } }</code> vol dir «no té 4 estrelles o més». Sembla el mateix que <code>{ estrelles: { $lt: 4 } }</code>, però no ho és: <code>$not</code> també torna els documents que <strong>no tenen</strong> el camp, perquè per a ells la condició <code>$gte: 4</code> tampoc no es compleix.</p>
+
+<pre class="js" data-run>db.hotels.countDocuments({ estrelles: { $lt: 4 } })</pre>
+<pre class="out">11</pre>
+
+<pre class="js" data-run>db.hotels.countDocuments({ estrelles: { $not: { $gte: 4 } } })</pre>
+<pre class="out">11</pre>
+
+<p>A la nostra col·lecció dona el mateix perquè tots els hotels tenen estrelles. <code>$nor</code> és el contrari de <code>$or</code>: el document no ha de complir <strong>cap</strong> de les condicions.</p>
+
+<div class="test" data-k="m">
+<p class="q">Per què el filtre <code>{ $or: [{ canal: "web" }], $or: [{ estat: "pendent" }] }</code> no fa el que esperaries?</p>
+<ol class="op">
+<li>Perquè <code>$or</code> només admet arrays amb un sol element a dins</li>
+<li>Perquè els dos <code>$or</code> es combinen amb un <code>OR</code> i no pas amb un <code>AND</code></li>
+<li>Perquè l'operador <code>$or</code> s'ha d'escriure en majúscules: <code>$OR</code></li>
+<li>Perquè d'una clau repetida només es conserva la segona</li>
+</ol>
+<div class="exp"><p>En un objecte de JavaScript, si una clau es repeteix, només es conserva l'última. El filtre que arriba al servidor només té el segon <code>$or</code>. Per combinar dos <code>$or</code> cal posar-los dins d'un <code>$and</code> explícit.</p></div>
+</div>
+
+<h2 id="s7-3">7.3 Triar camps (projecció)</h2>
+
+<p>La projecció és el segon argument de <code>find</code> i de <code>findOne</code>. Té dues formes, que <strong>no es poden barrejar</strong>:</p>
+
+<ul>
+<li><strong>Inclusió</strong>: dius els camps que vols, amb <code>1</code>. Surten aquests i l'<code>_id</code>.</li>
+<li><strong>Exclusió</strong>: dius els camps que <strong>no</strong> vols, amb <code>0</code>. Surt tota la resta.</li>
+</ul>
+
+<p>L'única excepció és l'<code>_id</code>, que es pot excloure en una projecció d'inclusió. Per als camps interns es fa servir la notació amb punt:</p>
+
+<pre class="js" data-run>db.hotels.findOne({ _id: 2 }, { nom: 1, "adreca.ciutat": 1, "contacte.email": 1, _id: 0 })</pre>
+<pre class="out">{
+  nom: 'Urban Stay Palma Catedral',
+  adreca: { ciutat: 'Palma' },
+  contacte: { email: 'catedral2@urbanstayhotels.com' }
+}</pre>
+
+<p>I l'exclusió és útil quan un document té camps molt llargs que no necessites:</p>
+
+<pre class="js" data-run>db.reserves.findOne({ _id: "RES-2025-000210" }, { habitacions: 0, serveis: 0, imports: 0, pagament: 0 })</pre>
+<pre class="out">{
+  _id: 'RES-2025-000210',
+  client: { _id: 793, nom: 'Viatges Garbí S.A.', pais: 'Espanya' },
+  hotel: { _id: 2, nom: 'Urban Stay Palma Catedral', ciutat: 'Palma' },
+  entrada: ISODate('2025-03-23T00:00:00.000Z'),
+  sortida: ISODate('2025-03-28T00:00:00.000Z'),
+  nits: 5,
+  persones: { adults: 4, nens: 4 },
+  estat: 'check_out',
+  canal: 'agencia',
+  creada: ISODate('2025-02-13T22:15:24.000Z')
+}</pre>
+
+<p>Si barreges les dues formes, el servidor ho rebutja:</p>
+
+<pre class="js" data-run>db.hotels.findOne({ _id: 2 }, { nom: 1, serveis: 0 })</pre>
+<pre class="err">MongoServerError[Location31254]: Cannot do exclusion on field serveis in inclusion projection</pre>
+
+<h3>Camps calculats i reanomenats</h3>
+
+<p>A la projecció també es pot posar una <strong>expressió</strong>, com el <code>AS</code> de SQL. Un text que comença amb <code>$</code> vol dir «el valor d'aquest camp». Així podem treure la ciutat a primer nivell amb un altre nom:</p>
+
+<div class="cols">
+<div><pre class="sql" data-t="SQL">SELECT nom, ciutat AS lloc
+FROM Hotels
+WHERE cadena_id = 4 AND categoria = 5;</pre></div>
+<div><pre class="js" data-t="MongoDB">db.hotels.find(
+  { "cadena._id": 4, estrelles: 5 },
+  { _id: 0, nom: 1, lloc: "$adreca.ciutat" }
+)</pre></div>
+</div>
+
+<pre class="js" data-run>db.hotels.find({ "cadena._id": 4, estrelles: 5 }, { _id: 0, nom: 1, lloc: "$adreca.ciutat" })</pre>
+<pre class="out">[ { nom: 'Urban Stay Barcelona Gràcia', lloc: 'Barcelona' } ]</pre>
+
+<h3>Una part d'un array: <code>$slice</code></h3>
+
+<p>Amb <code>$slice</code> pots demanar només uns quants elements d'un array: <code>3</code> vol dir els tres primers i <code>-2</code>, els dos últims.</p>
+
+<pre class="js" data-run>db.hotels.findOne({ _id: 18 }, { nom: 1, serveis: { $slice: 3 } })</pre>
+<pre class="out">{
+  _id: 18,
+  nom: 'Tramuntana Centre històric',
+  serveis: [ 'piscina', 'spa', 'gimnàs' ]
+}</pre>
+
+<h2 id="s7-4">7.4 <code>sort</code>, <code>limit</code>, <code>skip</code> i <code>countDocuments</code></h2>
+
+<h3>Ordenar, limitar i saltar</h3>
+
+<p><code>find</code> torna un cursor, i al cursor se li poden encadenar mètodes que modifiquen el resultat, com fèiem amb <code>ORDER BY</code>, <code>LIMIT</code> i <code>OFFSET</code>:</p>
+
+<div class="tw"><table>
+<thead><tr><th>Mètode</th><th>SQL</th><th>Exemple</th></tr></thead>
+<tbody>
+<tr><td><code>sort({ camp: 1 })</code></td><td><code>ORDER BY camp ASC</code></td><td><code>sort({ nom: 1 })</code></td></tr>
+<tr><td><code>sort({ camp: -1 })</code></td><td><code>ORDER BY camp DESC</code></td><td><code>sort({ "valoracio.mitjana": -1, nom: 1 })</code></td></tr>
+<tr><td><code>limit(n)</code></td><td><code>LIMIT n</code></td><td><code>limit(5)</code></td></tr>
+<tr><td><code>skip(n)</code></td><td><code>OFFSET n</code></td><td><code>skip(10)</code></td></tr>
+</tbody>
+</table></div>
+
+<p>Els cinc hotels amb millor valoració; en cas d'empat, per ordre alfabètic:</p>
+
+<div class="cols">
+<div><pre class="sql" data-t="SQL">SELECT nom, valoracio_mitjana
+FROM Hotels
+ORDER BY valoracio_mitjana DESC, nom
+LIMIT 5;</pre></div>
+<div><pre class="js" data-t="MongoDB">db.hotels.find({}, { _id: 0, nom: 1, "valoracio.mitjana": 1 })
+  .sort({ "valoracio.mitjana": -1, nom: 1 })
+  .limit(5)</pre></div>
+</div>
+
+<pre class="js" data-run>db.hotels.find({}, { _id: 0, nom: 1, "valoracio.mitjana": 1 })
+  .sort({ "valoracio.mitjana": -1, nom: 1 })
+  .limit(5)</pre>
+<pre class="out">[
+  { nom: 'Tramuntana Maó Port de Maó', valoracio: { mitjana: 4.33 } },
+  {
+    nom: 'Mediterrània Blava Barcelona Barceloneta',
+    valoracio: { mitjana: 4.22 }
+  },
+  {
+    nom: 'Tramuntana Palma Platja de Palma',
+    valoracio: { mitjana: 4.14 }
+  },
+  { nom: 'Mirador Barcelona Poblenou', valoracio: { mitjana: 4.1 } },
+  { nom: 'Mirador Barcelona Gòtic', valoracio: { mitjana: 4.08 } }
+]</pre>
+
+<p>L'ordre en què escrius aquests mètodes <strong>no importa</strong>: el servidor sempre ordena primer, després salta i després limita. <code>.limit(5).sort(…)</code> dona el mateix que <code>.sort(…).limit(5)</code>, igual que a SQL el <code>LIMIT</code> s'aplica després de l'<code>ORDER BY</code>.</p>
+
+<h3>Paginar</h3>
+
+<p><code>skip</code> i <code>limit</code> junts serveixen per mostrar els resultats per pàgines, com fan les webs. Amb pàgines de 5 hotels, la pàgina <em>n</em> és <code>skip((n − 1) × 5).limit(5)</code>. La segona pàgina:</p>
+
+<pre class="js" data-run>db.hotels.find({}, { _id: 0, nom: 1, "valoracio.mitjana": 1 })
+  .sort({ "valoracio.mitjana": -1, nom: 1 })
+  .skip(5).limit(5)</pre>
+<pre class="out">[
+  { nom: 'Mirador Madrid Retiro', valoracio: { mitjana: 4.08 } },
+  { nom: "Tramuntana Cala d'Or", valoracio: { mitjana: 4 } },
+  { nom: 'Tramuntana Palma Cala Major', valoracio: { mitjana: 4 } },
+  { nom: 'Urban Stay Madrid Chamberí', valoracio: { mitjana: 4 } },
+  { nom: 'Llevant Resort Platja de Muro', valoracio: { mitjana: 3.96 } }
+]</pre>
+
+<div class="box compte"><b>Pagina sempre amb un ordre estable</b>
+<p>Sense <code>sort</code>, o amb un <code>sort</code> per un camp amb valors repetits (moltes reserves tenen el mateix nombre de nits), l'ordre entre els documents empatats no està garantit, i el mateix document podria sortir a dues pàgines o a cap. Per això afegim un segon criteri que desempati (aquí, <code>nom</code>; sovint, l'<code>_id</code>).</p>
+</div>
+
+<h3>Comptar</h3>
+
+<p>Ja hem fet servir <code>countDocuments(filtre)</code>, l'equivalent de <code>SELECT COUNT(*) … WHERE …</code>. Per comptar <strong>tota</strong> la col·lecció de pressa, sense filtre, hi ha <code>estimatedDocumentCount()</code>, que fa servir les estadístiques internes en lloc de recórrer els documents. I per obtenir els valors diferents d'un camp, com un <code>SELECT DISTINCT</code>, hi ha <code>distinct</code>:</p>
+
+<pre class="js" data-run>db.reserves.estimatedDocumentCount()</pre>
+<pre class="out">5879</pre>
+
+<pre class="js" data-run>db.hotels.distinct("tipus")</pre>
+<pre class="out">[ 'boutique', 'business', 'econòmic', 'resort', 'urbà' ]</pre>
+
+<pre class="js" data-run>db.reserves.distinct("canal", { "hotel.ciutat": "Sóller" })</pre>
+<pre class="out">[
+  'agencia', 'booking',
+  'directa', 'email',
+  'expedia', 'telefon',
+  'web'
+]</pre>
+
+<p>Per comptar <strong>per grups</strong> («quantes reserves té cada canal») no n'hi ha prou amb aquests mètodes: és la feina de les agregacions de l'apartat 9.</p>
+
+<div class="test" data-k="u">
+<p class="q">Una web mostra les ressenyes de 10 en 10, de la més recent a la més antiga. Quina consulta dona la tercera pàgina?</p>
+<ol class="op">
+<li><code>find().sort({ data: -1, _id: -1 }).skip(20).limit(10)</code></li>
+<li><code>find().sort({ data: -1, _id: -1 }).skip(30).limit(10)</code></li>
+<li><code>find().sort({ data: 1, _id: 1 }).skip(20).limit(10)</code></li>
+<li><code>find().skip(20).limit(10)</code>, perquè l'ordre per data ja és el natural</li>
+</ol>
+<div class="exp"><p>Per arribar a la tercera pàgina cal saltar les dues primeres (2 × 10 = 20 documents) i agafar-ne 10. «De la més recent» vol dir ordre descendent (<code>-1</code>). Sense <code>sort</code>, l'ordre dels documents no està garantit.</p></div>
+</div>
+
+<h2 id="s7-5">7.5 Cercar dins de subdocuments i arrays</h2>
+
+<h3>Subdocuments: sempre amb punt</h3>
+
+<p>Per filtrar per un camp d'un subdocument es fa servir la notació amb punt, que ja coneixes: <code>{ "adreca.ciutat": "Palma" }</code>. Existeix una altra manera, que sembla equivalent però amaga un parany: comparar el subdocument sencer.</p>
+
+<pre class="js" data-run>db.reserves.countDocuments({ persones: { adults: 2, nens: 0 } })</pre>
+<pre class="out">2182</pre>
+
+<pre class="js" data-run>db.reserves.countDocuments({ persones: { nens: 0, adults: 2 } })</pre>
+<pre class="out">0</pre>
+
+<p>Quan es compara un subdocument sencer, ha de ser <strong>idèntic</strong>: els mateixos camps, amb els mateixos valors i <strong>en el mateix ordre</strong>. El segon filtre té els camps intercanviats i no troba res. Amb la notació amb punt, en canvi, cada condició és independent i l'ordre no importa:</p>
+
+<pre class="js" data-run>db.reserves.countDocuments({ "persones.nens": 0, "persones.adults": 2 })</pre>
+<pre class="out">2182</pre>
+
+<p>Regla pràctica: <strong>filtra sempre amb la notació amb punt</strong>, camp per camp.</p>
+
+<h3>Arrays de valors</h3>
+
+<p>Quan un camp és un array, una condició sobre el camp es compleix si <strong>algun element</strong> la compleix. Els hotels que tenen spa:</p>
+
+<pre class="js" data-run>db.hotels.countDocuments({ serveis: "spa" })</pre>
+<pre class="out">15</pre>
+
+<p>Per exigir que hi siguin <strong>tots</strong> els valors d'una llista (en qualsevol ordre), hi ha <code>$all</code>. Els hotels amb spa, piscina i que admeten mascotes:</p>
+
+<pre class="js" data-run>db.hotels.find({ serveis: { $all: ["spa", "piscina", "mascotes"] } }, { nom: 1, _id: 0 })</pre>
+<pre class="out">[
+  { nom: 'Llevant Resort Platja de Muro' },
+  { nom: 'Mirador Port de Sóller' },
+  { nom: 'Llevant Resort Cala en Blanes' }
+]</pre>
+
+<p>I <code>$size</code> filtra per la mida de l'array. Les reserves de tres habitacions exactes:</p>
+
+<pre class="js" data-run>db.reserves.countDocuments({ habitacions: { $size: 3 } })</pre>
+<pre class="out">264</pre>
+
+<h3>Arrays de subdocuments i <code>$elemMatch</code></h3>
+
+<p>Amb arrays de subdocuments, la notació amb punt també funciona: <code>{ "habitacions.numero": "403" }</code> troba les reserves amb alguna habitació 403. El parany apareix quan hi poses <strong>dues condicions</strong> sobre els elements de l'array. Volem les reserves de l'hotel 2 en què l'habitació 403 s'ha llogat a més de 250 € la nit:</p>
+
+<pre class="js" data-run>db.reserves.find(
+  { "hotel._id": 2, "habitacions.numero": "403", "habitacions.preu_nit": { $gt: 250 } },
+  { habitacions: 1 }
+)</pre>
+<pre class="out">[
+  {
+    _id: 'RES-2025-000210',
+    habitacions: [
+      { numero: '402', tipus: 'Familiar', preu_nit: Decimal128('258.75') },
+      { numero: '403', tipus: 'Familiar', preu_nit: Decimal128('225.00') }
+    ]
+  },
+  {
+    _id: 'RES-2026-000294',
+    habitacions: [
+      { numero: '402', tipus: 'Familiar', preu_nit: Decimal128('286.84') },
+      { numero: '403', tipus: 'Familiar', preu_nit: Decimal128('249.43') }
+    ]
+  }
+]</pre>
+
+<p>Mira el primer resultat: l'habitació 403 hi va costar 225 €, no més de 250. Per què surt, doncs? Perquè cada condició s'ha comprovat <strong>per separat</strong> sobre tot l'array: hi ha <em>algun</em> element amb número 403 (el segon) i hi ha <em>algun</em> element amb preu superior a 250 (el primer, la 402). No cal que sigui el mateix element. Al segon resultat passa el mateix.</p>
+
+<p>Per exigir que <strong>un mateix element</strong> compleixi totes les condicions, hi ha <code>$elemMatch</code>:</p>
+
+<pre class="js" data-run>db.reserves.find(
+  { "hotel._id": 2, habitacions: { $elemMatch: { numero: "403", preu_nit: { $gt: 250 } } } },
+  { habitacions: 1 }
+)</pre>
+
+<p>Cap reserva: l'habitació 403 mai no s'ha llogat per sobre de 250 € a l'hotel 2. Aquest era el resultat correcte.</p>
+
+<div class="box idea"><b>Quan cal <code>$elemMatch</code></b>
+<p>Si totes les condicions sobre un array de subdocuments s'han de complir <strong>en el mateix element</strong>, fes servir <code>$elemMatch</code>. Si només n'hi ha una, la notació amb punt és suficient. Pensa-ho com a SQL: les condicions sobre la mateixa fila de <code>Reserves_Habitacions</code> van juntes.</p>
+</div>
+
+<div class="test" data-k="1n">
+<p class="q">Volem les reserves amb algun servei de «Bugaderia» amb una quantitat superior a 2. Quin filtre és correcte?</p>
+<ol class="op">
+<li><code>{ serveis: { $exists: true }, "serveis.nom": "Bugaderia", "serveis.quantitat": { $gt: 2 } }</code></li>
+<li><code>{ serveis: { nom: "Bugaderia", quantitat: { $gt: 2 } } }</code></li>
+<li><code>{ serveis: { $elemMatch: { nom: "Bugaderia", quantitat: { $gt: 2 } } } }</code></li>
+<li><code>{ serveis: { $all: ["Bugaderia", { quantitat: { $gt: 2 } }] } }</code></li>
+</ol>
+<div class="exp"><p>Les dues condicions s'han de complir en el mateix element de l'array, i això només ho garanteix <code>$elemMatch</code>. Amb la notació amb punt, una reserva amb una bugaderia d'1 unitat i un altre servei de 4 unitats també sortiria. La tercera opció compara un subdocument sencer (amb un operador a dins, que no té sentit) i <code>$all</code> és per a llistes de valors.</p></div>
+</div>
+
+<h2 id="s7-6">7.6 Camps que no existeixen, valors nuls i expressions regulars</h2>
+
+<h3>Absent, <code>null</code> o amb valor</h3>
+
+<p>A MySQL, una columna sempre existeix i, com a molt, val <code>NULL</code>. A MongoDB hi ha tres possibilitats: el camp té un valor, el camp existeix i val <code>null</code>, o el camp no existeix. Les agències de viatges de la col·lecció <code>clients</code> no tenen el camp <code>cognoms</code>. Vegem com responen els diferents filtres:</p>
+
+<pre class="js" data-run>db.clients.countDocuments({ cognoms: null })</pre>
+<pre class="out">262</pre>
+
+<pre class="js" data-run>db.clients.countDocuments({ cognoms: { $exists: false } })</pre>
+<pre class="out">262</pre>
+
+<p>Tots dos donen 262. El filtre <code>{ camp: null }</code> troba els documents on el camp val <code>null</code> <strong>o no existeix</strong>. Per distingir els dos casos, hi ha dos operadors:</p>
+
+<div class="tw"><table>
+<thead><tr><th>Filtre</th><th>Troba els documents on el camp…</th><th>SQL</th></tr></thead>
+<tbody>
+<tr><td><code>{ camp: null }</code></td><td>val <code>null</code> o no existeix</td><td><code>camp IS NULL</code></td></tr>
+<tr><td><code>{ camp: { $exists: false } }</code></td><td>no existeix</td><td>—</td></tr>
+<tr><td><code>{ camp: { $exists: true } }</code></td><td>existeix (encara que valgui <code>null</code>)</td><td>—</td></tr>
+<tr><td><code>{ camp: { $type: "null" } }</code></td><td>existeix i val exactament <code>null</code></td><td>—</td></tr>
+<tr><td><code>{ camp: { $ne: null } }</code></td><td>existeix i no val <code>null</code></td><td><code>camp IS NOT NULL</code></td></tr>
+</tbody>
+</table></div>
+
+<p>Per veure la diferència, posem a una agència el camp <code>cognoms</code> amb el valor <code>null</code>:</p>
+
+<pre class="js" data-run>db.clients.updateOne({ _id: 793 }, { $set: { cognoms: null } })</pre>
+<pre class="out">{
+  acknowledged: true,
+  insertedId: null,
+  matchedCount: 1,
+  modifiedCount: 1,
+  upsertedCount: 0
+}</pre>
+
+<pre class="js" data-run>[
+  db.clients.countDocuments({ cognoms: null }),
+  db.clients.countDocuments({ cognoms: { $exists: false } }),
+  db.clients.countDocuments({ cognoms: { $type: "null" } })
+]</pre>
+<pre class="out">[ 262, 261, 1 ]</pre>
+
+<p>Ara n'hi ha 261 sense el camp i 1 amb el camp a <code>null</code>; <code>{ cognoms: null }</code> continua trobant-los tots 262. En el nostre disseny no guardem mai <code>null</code>: si no hi ha valor, no hi ha camp. És una convenció habitual, però el més important és triar-ne una i ser coherent.</p>
+
+<p><code>$exists</code> és molt útil per fer preguntes que a MySQL serien <code>IS NULL</code>: els clients del programa de fidelitat, o les reserves que no tenen cap servei contractat:</p>
+
+<pre class="js" data-run>db.clients.countDocuments({ fidelitat: { $exists: true } })</pre>
+<pre class="out">712</pre>
+
+<pre class="js" data-run>db.reserves.countDocuments({ serveis: { $exists: false } })</pre>
+<pre class="out">1549</pre>
+
+<h3>Comprovar tipus amb <code>$type</code></h3>
+
+<p><code>$type</code> filtra pel tipus BSON del camp. Serveix per detectar dades mal importades. Per exemple, comprovem que tots els imports finals són <code>Decimal128</code> i no n'hi ha cap guardat com a número normal (<code>double</code>) o com a text:</p>
+
+<pre class="js" data-run>db.reserves.countDocuments({ "imports.final": { $type: "decimal" } })</pre>
+<pre class="out">5879</pre>
+
+<pre class="js" data-run>db.reserves.countDocuments({ "imports.final": { $type: ["double", "string"] } })</pre>
+<pre class="out">0</pre>
+
+<h3>Expressions regulars</h3>
+
+<p>Per buscar per un patró de text (el <code>LIKE</code> de SQL), MongoDB fa servir <strong>expressions regulars</strong>, les mateixes de JavaScript. S'escriuen entre barres:</p>
+
+<div class="tw"><table>
+<thead><tr><th>SQL</th><th>MongoDB</th><th>Significat</th></tr></thead>
+<tbody>
+<tr><td><code>LIKE 'Tramuntana%'</code></td><td><code>/^Tramuntana/</code></td><td>comença per</td></tr>
+<tr><td><code>LIKE '%Palma'</code></td><td><code>/Palma$/</code></td><td>acaba en</td></tr>
+<tr><td><code>LIKE '%port%'</code></td><td><code>/port/i</code></td><td>conté (<code>i</code>: sense distingir majúscules)</td></tr>
+</tbody>
+</table></div>
+
+<pre class="js" data-run>db.hotels.find({ nom: /port/i }, { nom: 1, _id: 0 })</pre>
+<pre class="out">[
+  { nom: 'Urban Stay Palma Portixol' },
+  { nom: 'Econotel Portals Nous' },
+  { nom: 'Mirador Port de Sóller' },
+  { nom: 'Tramuntana Port de Pollença' },
+  { nom: 'Llevant Resort Port des Torrent' },
+  { nom: 'Tramuntana Maó Port de Maó' }
+]</pre>
+
+<p>Fixa't en la <code>i</code> després de la barra: sense ella, la cerca distingeix majúscules i minúscules, al contrari que el <code>LIKE</code> de MySQL amb la col·lació habitual. Les expressions regulars permeten patrons molt més potents que <code>LIKE</code>. Els clients amb un correu de Gmail o de Yahoo:</p>
+
+<pre class="js" data-run>db.clients.countDocuments({ email: /@(gmail|yahoo)\./ })</pre>
+<pre class="out">856</pre>
+
+<p>Quan l'expressió és dins d'una variable (per exemple, el text que escriu un usuari en un cercador), es fa servir l'operador <code>$regex</code>:</p>
+
+<pre class="js" data-run>const text = "sóller"</pre>
+
+<pre class="js" data-run>db.hotels.find({ nom: { $regex: text, $options: "i" } }, { nom: 1, _id: 0 })</pre>
+<pre class="out">[ { nom: 'Mirador Port de Sóller' } ]</pre>
+
+<div class="box compte"><b>Accents i rendiment</b>
+<p>Les expressions regulars comparen caràcters: <code>/soller/i</code> no troba «Sóller», perquè <code>o</code> i <code>ó</code> són caràcters diferents. A més, una expressió que no comença per <code>^</code> obliga a revisar tots els documents, encara que hi hagi un índex (apartat 10). Per a cercadors de text de veritat, MongoDB té índexs de text i cerques amb col·lacions que ignoren accents, que queden fora d'aquest tema.</p>
+</div>
+
+<div class="test" data-k="19">
+<p class="q">Quin filtre troba només els clients que <strong>no tenen</strong> el camp <code>empresa</code>, encara que n'hi hagi algun amb <code>empresa: null</code>?</p>
+<ol class="op">
+<li><code>{ empresa: null, tipus: "empresa" }</code></li>
+<li><code>{ empresa: { $exists: false } }</code></li>
+<li><code>{ empresa: { $ne: null } }</code> (camp no nul)</li>
+<li><code>{ empresa: { $type: "null" } }</code> (tipus nul)</li>
+</ol>
+<div class="exp"><p><code>$exists: false</code> només troba els documents sense el camp. <code>{ empresa: null, … }</code> també inclouria els que tenen el camp a <code>null</code>, <code>$type: "null"</code> trobaria només aquests darrers, i <code>$ne: null</code> trobaria els que sí que tenen empresa.</p></div>
+</div>
+
+<h2 id="s7-7">7.7 Exercici: traduir consultes SQL a MongoDB</h2>
+
+<p>Ara et toca a tu. Cada exercici té una consulta SQL sobre <code>CadenaHotelera</code>, com les del tema 5. Escriu la consulta equivalent a MongoDB sobre la base de dades <code>cadena</code> i compara el resultat amb la solució. Recorda les diferències d'estructura: la ciutat de l'hotel és a <code>adreca.ciutat</code>, les dades del client d'una reserva són a <code>client</code>, els imports són a <code>imports</code>, etc. Si dubtes, fes un <code>findOne()</code> de la col·lecció per veure com és un document.</p>
+
+<div class="ex">
+<h4><span class="lv">Nivell 1</span>Exercici 1 · Hotels econòmics</h4>
+<pre class="sql" data-t="SQL">SELECT nom, ciutat, categoria FROM Hotels
+WHERE tipus = 'econòmic' AND categoria &lt;= 2
+ORDER BY ciutat, nom;</pre>
+<details class="sol"><summary>Solució</summary>
+<pre class="js" data-run>db.hotels.find(
+  { tipus: "econòmic", estrelles: { $lte: 2 } },
+  { _id: 0, nom: 1, "adreca.ciutat": 1, estrelles: 1 }
+).sort({ "adreca.ciutat": 1, nom: 1 })</pre>
+<pre class="out">[
+  {
+    nom: 'Econotel Portals Nous',
+    estrelles: 2,
+    adreca: { ciutat: 'Calvià' }
+  },
+  {
+    nom: 'Econotel Madrid Azca',
+    estrelles: 2,
+    adreca: { ciutat: 'Madrid' }
+  },
+  { nom: 'Econotel Maó Centre', estrelles: 2, adreca: { ciutat: 'Maó' } }
+]</pre>
+</details>
+</div>
+
+<div class="ex">
+<h4><span class="lv">Nivell 1</span>Exercici 2 · Reserves pendents</h4>
+<pre class="sql" data-t="SQL">SELECT COUNT(*) FROM Reserves
+WHERE estat = 'pendent' AND canal_reserva IN ('web', 'telefon', 'email');</pre>
+<details class="sol"><summary>Solució</summary>
+<pre class="js" data-run>db.reserves.countDocuments({ estat: "pendent", canal: { $in: ["web", "telefon", "email"] } })</pre>
+<pre class="out">14</pre>
+</details>
+</div>
+
+<div class="ex">
+<h4><span class="lv">Nivell 2</span>Exercici 3 · Les estades més cares de l'estiu</h4>
+<pre class="sql" data-t="SQL">SELECT codi, hotel, data_entrada, import_final
+FROM Reserves  -- (amb el nom de l'hotel)
+WHERE data_entrada &gt;= '2025-07-01' AND data_entrada &lt; '2025-09-01'
+  AND estat = 'check_out'
+ORDER BY import_final DESC
+LIMIT 3;</pre>
+<details class="sol"><summary>Solució</summary>
+<pre class="js" data-run>db.reserves.find(
+  { entrada: { $gte: new Date("2025-07-01"), $lt: new Date("2025-09-01") }, estat: "check_out" },
+  { "hotel.nom": 1, entrada: 1, "imports.final": 1 }
+).sort({ "imports.final": -1 }).limit(3)</pre>
+<pre class="out">[
+  {
+    _id: 'RES-2025-001336',
+    hotel: { nom: 'Tramuntana Eivissa Marina Botafoc' },
+    entrada: ISODate('2025-07-31T00:00:00.000Z'),
+    imports: { final: Decimal128('22587.57') }
+  },
+  {
+    _id: 'RES-2025-001528',
+    hotel: { nom: 'Mirador Cala Santanyí' },
+    entrada: ISODate('2025-07-26T00:00:00.000Z'),
+    imports: { final: Decimal128('20025.00') }
+  },
+  {
+    _id: 'RES-2025-000733',
+    hotel: { nom: 'Mediterrània Blava Barcelona Barceloneta' },
+    entrada: ISODate('2025-07-01T00:00:00.000Z'),
+    imports: { final: Decimal128('19845.48') }
+  }
+]</pre>
+<p>A MySQL caldria un <code>JOIN</code> amb <code>Hotels</code> per tenir el nom de l'hotel. Aquí és dins de cada reserva.</p>
+</details>
+</div>
+
+<div class="ex">
+<h4><span class="lv">Nivell 2</span>Exercici 4 · Al·lèrgies sense preferències</h4>
+<pre class="sql" data-t="SQL">SELECT COUNT(*) FROM Clients
+WHERE tipus = 'particular' AND allergies IS NOT NULL
+  AND preferencies_alimentaries IS NULL;</pre>
+<details class="sol"><summary>Solució</summary>
+<pre class="js" data-run>db.clients.countDocuments({
+  tipus: "particular",
+  "preferencies.allergies": { $exists: true },
+  "preferencies.alimentacio": { $exists: false }
+})</pre>
+<pre class="out">212</pre>
+<p>Fixa't que <code>$exists</code> també funciona amb camps de subdocuments. En lloc de <code>{ $exists: false }</code> es podria posar <code>null</code>, que a les nostres dades dona el mateix resultat perquè mai no guardem <code>null</code>.</p>
+</details>
+</div>
+
+<div class="ex">
+<h4><span class="lv">Nivell 2</span>Exercici 5 · Ressenyes negatives verificades</h4>
+<pre class="sql" data-t="SQL">SELECT titol, valoracio FROM Ressenyes
+WHERE valoracio &lt;= 2 AND verificada = 1 AND comentari LIKE '%neta%'
+ORDER BY data_ressenya DESC
+LIMIT 3;</pre>
+<details class="sol"><summary>Solució</summary>
+<pre class="js" data-run>db.ressenyes.find(
+  { valoracio: { $lte: 2 }, verificada: true, comentari: /neta/ },
+  { _id: 0, titol: 1, valoracio: 1, "hotel.nom": 1 }
+).sort({ data: -1 }).limit(3)</pre>
+<pre class="out">[
+  {
+    hotel: { nom: 'Econotel Maó Centre' },
+    valoracio: 2,
+    titol: 'No compleix les expectatives'
+  },
+  {
+    hotel: { nom: 'Tramuntana Magaluf' },
+    valoracio: 2,
+    titol: 'No compleix les expectatives'
+  },
+  {
+    hotel: { nom: 'Mediterrània Blava Cap Salou' },
+    valoracio: 2,
+    titol: 'No compleix les expectatives'
+  }
+]</pre>
+</details>
+</div>
+
+<div class="ex">
+<h4><span class="lv">Nivell 3</span>Exercici 6 · Suites de luxe</h4>
+<pre class="sql" data-t="SQL">SELECT DISTINCT r.codi
+FROM Reserves r
+JOIN Reserves_Habitacions rh ON rh.codi_reserva = r.codi_reserva
+JOIN Habitacions h ON h.codi_habitacio = rh.codi_habitacio
+JOIN Tipus_Habitacio t ON t.codi_tipus = h.codi_tipus
+WHERE t.nom = 'Suite presidencial' AND rh.preu_nit &gt;= 900;</pre>
+<details class="sol"><summary>Solució</summary>
+<pre class="js" data-run>db.reserves.find(
+  { habitacions: { $elemMatch: { tipus: "Suite presidencial", preu_nit: { $gte: 900 } } } },
+  { "hotel.nom": 1, "habitacions.preu_nit": 1 }
+)</pre>
+<pre class="out">[
+  {
+    _id: 'RES-2024-000052',
+    hotel: { nom: 'Tramuntana Palma Cala Major' },
+    habitacions: [ { preu_nit: Decimal128('1629.17') } ]
+  },
+  {
+    _id: 'RES-2025-000105',
+    hotel: { nom: 'Tramuntana Palma Platja de Palma' },
+    habitacions: [ { preu_nit: Decimal128('1005.10') } ]
+  },
+  {
+    _id: 'RES-2025-000143',
+    hotel: { nom: 'Tramuntana Maó Port de Maó' },
+    habitacions: [ { preu_nit: Decimal128('1676.70') } ]
+  },
+  {
+    _id: 'RES-2025-000170',
+    hotel: { nom: 'Mirador Cala en Bosc' },
+    habitacions: [ { preu_nit: Decimal128('931.50') } ]
+  },
+  {
+    _id: 'RES-2025-000491',
+    hotel: { nom: 'Tramuntana Canyamel' },
+    habitacions: [ { preu_nit: Decimal128('1676.70') } ]
+  },
+  {
+    _id: 'RES-2025-000638',
+    hotel: { nom: 'Tramuntana Canyamel' },
+    habitacions: [ { preu_nit: Decimal128('1676.70') } ]
+  },
+  {
+    _id: 'RES-2025-000729',
+    hotel: { nom: 'Tramuntana Centre històric' },
+    habitacions: [ { preu_nit: Decimal128('1844.60') } ]
+  },
+  {
+    _id: 'RES-2025-000740',
+    hotel: { nom: 'Mirador Madrid Castellana' },
+    habitacions: [ { preu_nit: Decimal128('1677.00') } ]
+  },
+  {
+    _id: 'RES-2025-000813',
+    hotel: { nom: 'Mirador Port de Sóller' },
+    habitacions: [ { preu_nit: Decimal128('1844.60') } ]
+  },
+  {
+    _id: 'RES-2025-000971',
+    hotel: { nom: 'Urban Stay Barcelona Gràcia' },
+    habitacions: [ { preu_nit: Decimal128('2012.50') } ]
+  },
+  {
+    _id: 'RES-2025-001070',
+    hotel: { nom: 'Mirador Port de Sóller' },
+    habitacions: [ { preu_nit: Decimal128('1844.60') } ]
+  },
+  {
+    _id: 'RES-2025-001125',
+    hotel: { nom: 'Mirador Màlaga Centre històric' },
+    habitacions: [ { preu_nit: Decimal128('1676.70') } ]
+  },
+  {
+    _id: 'RES-2025-001130',
+    hotel: { nom: 'Mirador Cala en Bosc' },
+    habitacions: [ { preu_nit: Decimal128('1676.70') } ]
+  },
+  {
+    _id: 'RES-2025-001528',
+    hotel: { nom: 'Mirador Cala Santanyí' },
+    habitacions: [ { preu_nit: Decimal128('1676.70') } ]
+  },
+  {
+    _id: 'RES-2025-001971',
+    hotel: { nom: 'Tramuntana Maó Port de Maó' },
+    habitacions: [ { preu_nit: Decimal128('1424.85') } ]
+  },
+  {
+    _id: 'RES-2025-001972',
+    hotel: { nom: 'Mirador Cala en Bosc' },
+    habitacions: [ { preu_nit: Decimal128('1676.70') } ]
+  },
+  {
+    _id: 'RES-2025-002062',
+    hotel: { nom: 'Tramuntana Palma Cala Major' },
+    habitacions: [ { preu_nit: Decimal128('1810.10') } ]
+  },
+  {
+    _id: 'RES-2025-002269',
+    hotel: { nom: 'Tramuntana Palma Cala Major' },
+    habitacions: [ { preu_nit: Decimal128('1810.10') } ]
+  },
+  {
+    _id: 'RES-2025-002506',
+    hotel: { nom: 'Mirador Màlaga Centre històric' },
+    habitacions: [ { preu_nit: Decimal128('1925.10') } ]
+  },
+  {
+    _id: 'RES-2025-002561',
+    hotel: { nom: 'Mirador Donostia Parte Vieja' },
+    habitacions: [ { preu_nit: Decimal128('2012.50') } ]
+  }
+]
+Type "it" for more</pre>
+<p>Les dues condicions s'apliquen a la mateixa fila de <code>Reserves_Habitacions</code>, i per això cal <code>$elemMatch</code>. Quatre <code>JOIN</code> de SQL s'han convertit en un sol filtre, perquè les habitacions són dins de la reserva.</p>
+</details>
+</div>
+
+<div class="ex">
+<h4><span class="lv">Nivell 3</span>Exercici 7 · Pàgina de resultats</h4>
+<pre class="sql" data-t="SQL">SELECT nom, ciutat FROM Hotels
+WHERE pais = 'Espanya' AND nom NOT LIKE 'Econotel%'
+ORDER BY nom
+LIMIT 4 OFFSET 8;</pre>
+<details class="sol"><summary>Solució</summary>
+<pre class="js" data-run>db.hotels.find(
+  { "adreca.pais": "Espanya", nom: { $not: /^Econotel/ } },
+  { _id: 0, nom: 1, ciutat: "$adreca.ciutat" }
+).sort({ nom: 1 }).skip(8).limit(4)</pre>
+<pre class="out">[
+  { nom: 'Mediterrània Blava Platja de la Ribera', ciutat: 'Sitges' },
+  { nom: 'Mirador Barcelona Gòtic', ciutat: 'Barcelona' },
+  { nom: 'Mirador Barcelona Poblenou', ciutat: 'Barcelona' },
+  { nom: 'Mirador Betren', ciutat: 'Vielha' }
+]</pre>
+<p><code>$not</code> també funciona amb una expressió regular: és la manera d'escriure <code>NOT LIKE</code>.</p>
+</details>
+</div>
+
+<h2 id="s7-resum">Resum de l'apartat</h2>
+
+<div class="tw"><table>
+<thead><tr><th>SQL</th><th>MongoDB</th></tr></thead>
+<tbody>
+<tr><td><code>=</code>, <code>&lt;&gt;</code>, <code>&gt;</code>, <code>&gt;=</code>, <code>&lt;</code>, <code>&lt;=</code></td><td>valor, <code>$ne</code>, <code>$gt</code>, <code>$gte</code>, <code>$lt</code>, <code>$lte</code></td></tr>
+<tr><td><code>BETWEEN a AND b</code></td><td><code>{ camp: { $gte: a, $lte: b } }</code></td></tr>
+<tr><td><code>IN</code>, <code>NOT IN</code></td><td><code>$in</code>, <code>$nin</code></td></tr>
+<tr><td><code>AND</code>, <code>OR</code>, <code>NOT</code></td><td>implícit o <code>$and</code>, <code>$or</code>, <code>$not</code></td></tr>
+<tr><td>Llista de columnes, <code>AS</code></td><td>Projecció: <code>{ camp: 1 }</code>, <code>{ nou: "$camp" }</code></td></tr>
+<tr><td><code>ORDER BY</code>, <code>LIMIT</code>, <code>OFFSET</code></td><td><code>sort()</code>, <code>limit()</code>, <code>skip()</code></td></tr>
+<tr><td><code>COUNT(*)</code>, <code>DISTINCT</code></td><td><code>countDocuments()</code>, <code>distinct()</code></td></tr>
+<tr><td><code>IS NULL</code></td><td><code>{ camp: null }</code> o <code>{ camp: { $exists: false } }</code></td></tr>
+<tr><td><code>LIKE</code></td><td>Expressions regulars: <code>/^text/</code>, <code>/text/i</code></td></tr>
+<tr><td><code>JOIN</code> amb condicions sobre la mateixa fila</td><td><code>$elemMatch</code> sobre l'array incrustat</td></tr>
+</tbody>
+</table></div>
+
+<div class="box ok"><b>Recorda</b>
+<ul>
+<li>Diversos operadors sobre el mateix camp van dins del mateix objecte.</li>
+<li>Dos <code>$or</code> necessiten un <code>$and</code> explícit.</li>
+<li>Filtra els subdocuments camp per camp, amb la notació amb punt.</li>
+<li>Diverses condicions sobre el mateix element d'un array: <code>$elemMatch</code>.</li>
+<li><code>$ne</code>, <code>$not</code> i <code>{ camp: null }</code> també troben els documents que no tenen el camp.</li>
+<li>Compara dates amb <code>new Date()</code>, mai amb textos.</li>
+</ul>
+</div>
+
+<p>Ja saps consultar. A l'apartat següent, el més important de la part II, aprendrem a decidir com han de ser els documents perquè aquestes consultes siguin senzilles i ràpides.</p>
+
+<nav class="pager" id="pager" aria-label="Apartats del tema"></nav>
+</article>
+</div>
+
+<script src="../../hotel-sql/config.js"></script>
+<script>document.write('<script src="../../curs.js?v=' + Date.now() + '"><\/script>')</script>
+<script>document.write('<script src="../teoria.js?v=' + Date.now() + '"><\/script>')</script>
+</body>
+</html>
