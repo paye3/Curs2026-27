@@ -1,0 +1,474 @@
+<!DOCTYPE html>
+<html lang="ca">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>10. Rendiment i seguretat de les dades · Tema 8 · Bases de dades</title>
+<meta name="robots" content="noindex">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<script>document.write('<link rel="stylesheet" href="../teoria.css?v=' + Date.now() + '">')</script>
+</head>
+<body data-apartat="u8" data-sub="teoria" data-element="rendiment">
+<header class="top"><div class="in">
+  <div class="crumbs"><a href="../../">← Curs</a><span>Tema 8 · Bases de dades no relacionals</span><span>Part II · Apartat 10 de 13</span></div>
+  <h1>10. Rendiment i seguretat de les dades</h1>
+  <p class="lead">Les consultes que hem escrit fins ara funcionen, però amb 64 hotels i 6.000 reserves qualsevol consulta és ràpida. Amb milions de documents, la diferència entre una consulta ben preparada i una de mal preparada pot ser de mil·lisegons a minuts. En aquest apartat veurem les eines per fer que les consultes vagin de pressa (els índexs i <code>explain</code>) i les que protegeixen les dades (l'atomicitat, les transaccions i les còpies de seguretat).</p>
+</div></header>
+
+<div class="wrap">
+<nav class="toc" id="toc" aria-label="Índex de l'apartat"></nav>
+<article>
+
+<section class="obj">
+  <h2>Objectius de l'apartat</h2>
+  <ul>
+    <li>Entendre què és un índex i crear índexs simples, compostos, únics i sobre arrays.</li>
+    <li>Comprovar amb <code>explain</code> si una consulta fa servir un índex.</li>
+    <li>Aprofitar que les operacions sobre un document són atòmiques.</li>
+    <li>Fer transaccions amb diversos documents i saber què necessiten.</li>
+    <li>Fer i restaurar còpies de seguretat amb <code>mongodump</code> i <code>mongorestore</code>.</li>
+  </ul>
+</section>
+
+<h2 id="s10-1">10.1 Índexs: per què calen i com es creen</h2>
+
+<h3>La idea</h3>
+
+<p>Un índex de MongoDB és el mateix que un índex de MySQL, i la mateixa idea que l'índex alfabètic del final d'un llibre: una estructura ordenada que diu on és cada valor. Sense índex, per trobar les reserves del client 309 el servidor ha de mirar <strong>tots els documents</strong> de la col·lecció, un per un, i quedar-se amb els que coincideixen. És el que s'anomena un <strong>recorregut complet de la col·lecció</strong> (<em>collection scan</em>, <code>COLLSCAN</code>). Amb un índex sobre <code>client._id</code>, el servidor va directament als documents que interessen (<code>IXSCAN</code>).</p>
+
+<p>Tota col·lecció té, d'entrada, un sol índex: el de <code>_id</code>, que és únic. Es poden veure amb <code>getIndexes</code>:</p>
+
+<pre class="js" data-run>db.reserves.getIndexes()</pre>
+<pre class="out">[ { v: 2, key: { _id: 1 }, name: '_id_' } ]</pre>
+
+<h3>Crear un índex</h3>
+
+<p>Els índexs es creen amb <code>createIndex</code>, indicant el camp (o els camps) i l'ordre: <code>1</code> ascendent i <code>-1</code> descendent. Per a un índex d'un sol camp, l'ordre no importa gaire, perquè es pot recórrer en tots dos sentits.</p>
+
+<div class="cols">
+<div><pre class="sql" data-t="SQL">CREATE INDEX idx_client
+ON Reserves (codi_client);</pre></div>
+<div><pre class="js" data-t="MongoDB">db.reserves.createIndex({ "client._id": 1 })</pre></div>
+</div>
+
+<pre class="js" data-run>db.reserves.createIndex({ "client._id": 1 })</pre>
+<pre class="out">client._id_1</pre>
+
+<p>La resposta és el nom de l'índex, que MongoDB construeix amb els camps i l'ordre. Amb <code>dropIndex("client._id_1")</code> l'esborraríem.</p>
+
+<h3>Índexs compostos</h3>
+
+<p>Un índex pot tenir diversos camps, com a MySQL. La consulta típica de recepció és «les reserves d'un hotel en un període, per ordre d'entrada»:</p>
+
+<pre class="js" data-run>db.reserves.createIndex({ "hotel._id": 1, entrada: 1 })</pre>
+<pre class="out">hotel._id_1_entrada_1</pre>
+
+<p>L'ordre dels camps en un índex compost és important. Aquest índex és com una guia telefònica ordenada per hotel i, dins de cada hotel, per data d'entrada. Serveix per a:</p>
+
+<ul>
+<li>Consultes per <code>hotel._id</code> (el primer camp, el <em>prefix</em>).</li>
+<li>Consultes per <code>hotel._id</code> i un rang d'<code>entrada</code>.</li>
+<li>Consultes per <code>hotel._id</code> ordenades per <code>entrada</code>, sense haver d'ordenar després.</li>
+</ul>
+
+<p>En canvi, <strong>no serveix</strong> per a consultes que només filtren per <code>entrada</code>, igual que una guia ordenada per cognom i nom no ajuda a buscar tothom que es diu Joan. La regla pràctica per ordenar els camps d'un índex compost es coneix com a <strong>ESR</strong>: primer els camps amb filtres d'igualtat (<em>Equality</em>), després els de l'ordenació (<em>Sort</em>) i al final els de rangs (<em>Range</em>).</p>
+
+<h3>Índexs únics</h3>
+
+<p>Un índex únic impedeix valors repetits, com el <code>UNIQUE</code> de MySQL. A <code>Clients</code>, el correu electrònic era únic; a MongoDB ho aconseguim així:</p>
+
+<pre class="js" data-run>db.clients.createIndex({ email: 1 }, { unique: true })</pre>
+<pre class="out">email_1</pre>
+
+<pre class="js" data-run>db.clients.insertOne({ nom: "Prova", email: "lucia.ortega@yahoo.es" })</pre>
+<pre class="err">MongoServerError: E11000 duplicate key error collection: cadena.clients index: email_1 dup key: { email: "lucia.ortega@yahoo.es" }</pre>
+
+<p>És l'única manera de garantir valors únics en un camp que no és l'<code>_id</code>: el validador de l'apartat 8.6 no pot comparar un document amb els altres.</p>
+
+<h3>Índexs sobre arrays</h3>
+
+<p>Si indexes un camp que és un array, MongoDB crea una entrada a l'índex per a <strong>cada element</strong>. S'anomena índex <em>multikey</em> i es crea igual que qualsevol altre:</p>
+
+<pre class="js" data-run>db.hotels.createIndex({ serveis: 1 })</pre>
+<pre class="out">serveis_1</pre>
+
+<p>Amb aquest índex, una consulta com <code>{ serveis: "spa" }</code> va directament als hotels que tenen spa. També funciona amb camps de subdocuments dins d'arrays, com <code>"habitacions.tipus"</code>.</p>
+
+<h3>El preu dels índexs</h3>
+
+<p>Els índexs no són gratuïts. Ocupen espai (sovint a la memòria RAM, per ser ràpids) i, cada vegada que s'insereix, es modifica o s'esborra un document, el servidor ha d'actualitzar tots els índexs de la col·lecció. Una col·lecció amb vint índexs llegeix molt de pressa, però escriu a poc a poc. Per això els índexs s'han de crear pensant en les <strong>consultes freqüents</strong>, les mateixes que ens van guiar a l'apartat 8.1, i no «per si de cas».</p>
+
+<div class="box nota"><b>Altres tipus d'índexs</b>
+<p>MongoDB té índexs per a casos especials: de <strong>text</strong>, per fer cercadors de paraules; <strong>geoespacials</strong>, per buscar «hotels a menys de 5 km»; i <strong>TTL</strong> (<em>time to live</em>), que esborren els documents quan passa un temps, com la caducitat de les claus de Redis (apartat 2.2). Per exemple, <code>db.sessions.createIndex({ creada: 1 }, { expireAfterSeconds: 1800 })</code> fa que cada sessió s'esborri sola 30 minuts després de crear-se.</p>
+</div>
+
+<div class="test" data-k="i">
+<p class="q">Tenim l'índex <code>{ "hotel._id": 1, entrada: 1 }</code>. Quina d'aquestes consultes <strong>no</strong> el pot aprofitar?</p>
+<ol class="op">
+<li><code>find({ "hotel._id": 2 })</code></li>
+<li><code>find({ "hotel._id": 2 }).sort({ entrada: 1 })</code></li>
+<li><code>find({ entrada: { $gte: new Date("2026-12-01") } })</code></li>
+<li><code>find({ "hotel._id": 2, entrada: { $gte: new Date("2026-12-01") } })</code></li>
+</ol>
+<div class="exp"><p>Un índex compost només es pot fer servir començant pel primer camp (el prefix). Una consulta que només filtra per <code>entrada</code> no inclou <code>hotel._id</code>, i les entrades estan repartides dins de cada hotel: no hi ha cap tros ordenat per data que es pugui recórrer. Les altres tres consultes comencen per l'hotel.</p></div>
+</div>
+
+<h2 id="s10-2">10.2 Comprovar una consulta amb <code>explain</code></h2>
+
+<p>Com saps si una consulta fa servir un índex? Igual que a MySQL amb <code>EXPLAIN</code>, a MongoDB pots demanar el <strong>pla d'execució</strong> afegint <code>.explain("executionStats")</code> a una consulta. El resultat és un document molt llarg; aquí en mirarem les parts importants.</p>
+
+<p>Primer, una consulta que no té cap índex que l'ajudi: les reserves amb exactament 8 nits.</p>
+
+<pre class="js" data-run>const pla = db.reserves.find({ nits: 8 }).explain("executionStats")</pre>
+
+<pre class="js" data-run>pla.queryPlanner.winningPlan</pre>
+<pre class="out">{
+  isCached: false,
+  stage: 'COLLSCAN',
+  filter: { nits: { '$eq': 8 } },
+  nss: 'cadena.reserves',
+  direction: 'forward'
+}</pre>
+
+<pre class="js" data-run>({ retornats: pla.executionStats.nReturned,
+   documentsExaminats: pla.executionStats.totalDocsExamined,
+   clausExaminades: pla.executionStats.totalKeysExamined })</pre>
+<pre class="out">{ retornats: 144, documentsExaminats: 5879, clausExaminades: 0 }</pre>
+
+<p>El pla guanyador (<code>winningPlan</code>) és un <code>COLLSCAN</code>: el servidor ha examinat <strong>tots</strong> els 5.879 documents per tornar-ne 144. Ara, una consulta per <code>client._id</code>, que té l'índex que hem creat a l'apartat anterior:</p>
+
+<pre class="js" data-run>const pla2 = db.reserves.find({ "client._id": 309 }).explain("executionStats")</pre>
+
+<pre class="js" data-run>pla2.queryPlanner.winningPlan.inputStage</pre>
+<pre class="out">{
+  stage: 'IXSCAN',
+  nss: 'cadena.reserves',
+  keyPattern: { 'client._id': 1 },
+  indexName: 'client._id_1',
+  isMultiKey: false,
+  multiKeyPaths: { 'client._id': [] },
+  isUnique: false,
+  isSparse: false,
+  isPartial: false,
+  indexVersion: 2,
+  direction: 'forward',
+  indexBounds: { 'client._id': [ '[309, 309]' ] }
+}</pre>
+
+<pre class="js" data-run>({ retornats: pla2.executionStats.nReturned,
+   documentsExaminats: pla2.executionStats.totalDocsExamined,
+   clausExaminades: pla2.executionStats.totalKeysExamined })</pre>
+<pre class="out">{ retornats: 4, documentsExaminats: 4, clausExaminades: 4 }</pre>
+
+<p>Ara el pla té dues etapes: un <code>IXSCAN</code> (recorregut de l'índex <code>client._id_1</code>) i, a sobre, un <code>FETCH</code> (anar a buscar els documents). S'han examinat 4 claus de l'índex i 4 documents per tornar-ne 4: no s'ha desaprofitat res.</p>
+
+<div class="tw"><table>
+<thead><tr><th>Què mirar</th><th>On</th><th>Què vol dir</th></tr></thead>
+<tbody>
+<tr><td>Etapa <code>COLLSCAN</code></td><td><code>queryPlanner.winningPlan</code></td><td>Recorre tota la col·lecció: no hi ha cap índex útil.</td></tr>
+<tr><td>Etapa <code>IXSCAN</code></td><td><code>queryPlanner.winningPlan</code> (o el seu <code>inputStage</code>)</td><td>Fa servir un índex (<code>indexName</code> diu quin).</td></tr>
+<tr><td>Etapa <code>SORT</code></td><td><code>queryPlanner.winningPlan</code></td><td>Ha hagut d'ordenar a la memòria: cap índex dona l'ordre.</td></tr>
+<tr><td><code>nReturned</code></td><td><code>executionStats</code></td><td>Documents retornats.</td></tr>
+<tr><td><code>totalDocsExamined</code></td><td><code>executionStats</code></td><td>Documents llegits. L'ideal és que s'acosti a <code>nReturned</code>.</td></tr>
+<tr><td><code>totalKeysExamined</code></td><td><code>executionStats</code></td><td>Entrades d'índex llegides.</td></tr>
+</tbody>
+</table></div>
+
+<p>Comprovem també que l'índex compost dona l'ordre i el sentit que esperàvem. Les reserves de l'hotel 2 a partir de desembre de 2026, per data d'entrada:</p>
+
+<pre class="js" data-run>db.reserves.find({ "hotel._id": 2, entrada: { $gte: new Date("2026-12-01") } })
+  .sort({ entrada: 1 }).explain("executionStats").queryPlanner.winningPlan.inputStage.indexBounds</pre>
+<pre class="out">{
+  'hotel._id': [ '[2, 2]' ],
+  entrada: [ '[new Date(1796083200000), new Date(9223372036854775807)]' ]
+}</pre>
+
+<p>Els límits de l'índex (<code>indexBounds</code>) mostren que el servidor ha anat directament a la part de l'índex de l'hotel 2 (<code>[2, 2]</code>) i, dins d'aquesta part, a les dates a partir de l'1 de desembre de 2026 (les dates es mostren en mil·lisegons des de 1970; el segon valor és la data més gran possible). No ha calgut cap etapa <code>SORT</code>: les claus de l'índex ja surten ordenades per data.</p>
+
+<div class="box idea"><b>Compass ho dibuixa</b>
+<p>A la pestanya <em>Explain Plan</em> de Compass pots escriure un filtre i veure el pla en forma de diagrama, amb el nombre de documents i claus examinats a cada etapa.</p>
+</div>
+
+<div class="test" data-k="w">
+<p class="q">L'<code>explain</code> d'una consulta diu <code>nReturned: 12</code> i <code>totalDocsExamined: 48 000</code>, amb una etapa <code>COLLSCAN</code>. Què és el més raonable?</p>
+<ol class="op">
+<li>No cal fer res: el servidor ja troba els 12 documents correctes</li>
+<li>Crear un índex sobre els camps del filtre de la consulta</li>
+<li>Esborrar l'índex de l'<code>_id</code>, perquè fa més lenta la consulta</li>
+<li>Afegir <code>limit(12)</code> a la consulta, perquè així examinarà menys documents</li>
+</ol>
+<div class="exp"><p>Llegir 48.000 documents per tornar-ne 12 vol dir que no hi ha cap índex útil. Si la consulta és freqüent, cal un índex sobre els camps del filtre. L'índex de l'<code>_id</code> no es pot esborrar i no afecta aquesta consulta. Amb <code>limit(12)</code> potser s'aturaria abans, però continuaria recorrent la col·lecció sense cap índex.</p></div>
+</div>
+
+<h2 id="s10-3">10.3 Atomicitat d'un document i transaccions</h2>
+
+<h3>Un document sempre és atòmic</h3>
+
+<p>A MongoDB, qualsevol operació d'escriptura sobre <strong>un sol document</strong> és atòmica: o es fan tots els canvis o no se'n fa cap, i ningú no pot veure el document a mig modificar. Això inclou els canvis a subdocuments i a arrays del mateix document. Per exemple, aquesta modificació canvia l'estat de la reserva, en treu un servei i suma una persona, tot alhora:</p>
+
+<pre class="js" data-run>db.reserves.updateOne(
+  { _id: "RES-2026-003096" },
+  { $set: { estat: "confirmada", "pagament.estat": "pagat" },
+    $inc: { "persones.adults": 1 },
+    $currentDate: { modificada: true } }
+)</pre>
+<pre class="out">{
+  acknowledged: true,
+  insertedId: null,
+  matchedCount: 1,
+  modifiedCount: 1,
+  upsertedCount: 0
+}</pre>
+
+<p>Aquí és on el disseny documental mostra un altre avantatge. A MySQL, confirmar una reserva i afegir-hi una habitació eren canvis a dues taules (<code>Reserves</code> i <code>Reserves_Habitacions</code>) i calia una transacció. A MongoDB, si les habitacions són dins de la reserva, una sola operació sobre un sol document ja és atòmica. <strong>Un bon disseny documental redueix la necessitat de transaccions</strong>.</p>
+
+<h3>Transaccions amb diversos documents</h3>
+
+<p>Però de vegades cal canviar diversos documents de cop. És el cas de l'apartat 8.4: quan un client canvia de nom, cal modificar el client i totes les còpies del nom a les seves reserves. Si el programa falla entre una operació i l'altra, les dades queden incoherents. Per a aquests casos, MongoDB té <strong>transaccions</strong> amb diversos documents (i diverses col·leccions), amb les propietats ACID que ja coneixes.</p>
+
+<div class="box compte"><b>Requisit: un conjunt de rèpliques</b>
+<p>Les transaccions necessiten que el servidor formi part d'un <strong>conjunt de rèpliques</strong> (apartat 3.2). En un servidor independent, com el que vam instal·lar a l'apartat 5, no funcionen:</p>
+<pre class="js" data-t="mongosh (servidor independent)">const s = db.getMongo().startSession({ retryWrites: false })
+s.startTransaction()
+s.getDatabase("cadena").clients.findOne({ _id: 309 }, { nom: 1 })</pre>
+<pre class="err">MongoServerError[IllegalOperation]: Transaction numbers are only allowed on a replica set member or mongos</pre>
+<p>Afortunadament, un conjunt de rèpliques pot tenir <strong>un sol membre</strong>, i és fàcil de configurar en un ordinador de pràctiques.</p>
+</div>
+
+<h4>Un conjunt de rèpliques d'un sol node</h4>
+
+<p>Amb la <strong>instal·lació amb <code>apt</code></strong>, afegeix aquestes dues línies a <code>/etc/mongod.conf</code>, reinicia el servei i, a <code>mongosh</code>, inicia el conjunt:</p>
+
+<pre data-t="/etc/mongod.conf">replication:
+  replSetName: rs0</pre>
+
+<pre class="sh" data-t="Terminal">sudo systemctl restart mongod
+mongosh --eval "rs.initiate()"</pre>
+
+<p>Amb <strong>Docker</strong>, el contenidor s'ha de crear amb l'opció <code>--replSet</code> i després s'inicia igual:</p>
+
+<pre class="sh" data-t="Terminal">docker run -d --name mongo-rs -p 27017:27017 -v mongo-rs-dades:/data/db mongo:9.0 --replSet rs0
+docker exec mongo-rs mongosh --eval "rs.initiate()"</pre>
+
+<p>Al cap d'uns segons, l'indicador de <code>mongosh</code> canvia a <code>rs0 [direct: primary] test&gt;</code>: el servidor és el primari del conjunt <code>rs0</code>. Pots comprovar-ho amb <code>rs.status()</code>.</p>
+
+<h4>Una transacció a <code>mongosh</code></h4>
+
+<p>Una transacció es fa dins d'una <strong>sessió</strong>. Totes les operacions de la transacció s'han de fer a través de la base de dades que torna la sessió (<code>sessio.getDatabase(…)</code>), no amb <code>db</code>. Aquest és el canvi de nom del client 309, fet de manera atòmica (resultats reals en un conjunt de rèpliques d'un sol node, amb les dades del curs):</p>
+
+<pre class="js" data-t="mongosh (conjunt de rèpliques)">const sessio = db.getMongo().startSession()
+const cad = sessio.getDatabase("cadena")
+sessio.startTransaction()
+cad.clients.updateOne({ _id: 309 }, { $set: { nom: "Horitzó Capital S.L.", empresa: "Horitzó Capital S.L." } })</pre>
+<pre class="out">{
+  acknowledged: true,
+  insertedId: null,
+  matchedCount: 1,
+  modifiedCount: 1,
+  upsertedCount: 0
+}</pre>
+<pre class="js" data-t="mongosh">cad.reserves.updateMany({ "client._id": 309 }, { $set: { "client.nom": "Horitzó Capital S.L." } })</pre>
+<pre class="out">{
+  acknowledged: true,
+  insertedId: null,
+  matchedCount: 4,
+  modifiedCount: 4,
+  upsertedCount: 0
+}</pre>
+
+<p>Abans de confirmar, mirem què veu algú que llegeix des de fora de la transacció (amb <code>db</code>) i què es veu des de dins (amb <code>cad</code>):</p>
+
+<pre class="js" data-t="mongosh">db.reserves.countDocuments({ "client.nom": "Horitzó Capital S.L." })</pre>
+<pre class="out">0</pre>
+<pre class="js" data-t="mongosh">cad.reserves.countDocuments({ "client.nom": "Horitzó Capital S.L." })</pre>
+<pre class="out">4</pre>
+
+<p>Des de fora encara no es veu cap canvi: és l'<strong>aïllament</strong>. Quan confirmem amb <code>commitTransaction</code>, tots els canvis es fan visibles alhora:</p>
+
+<pre class="js" data-t="mongosh">sessio.commitTransaction()
+db.reserves.countDocuments({ "client.nom": "Horitzó Capital S.L." })</pre>
+<pre class="out">4</pre>
+
+<p>I si alguna cosa va malament, <code>abortTransaction</code> ho desfà tot, com el <code>ROLLBACK</code>. Fem una prova amb un error greu: esborrar tot el catàleg de serveis dins d'una transacció.</p>
+
+<pre class="js" data-t="mongosh">sessio.startTransaction()
+cad.serveis.deleteMany({})</pre>
+<pre class="out">{ acknowledged: true, deletedCount: 40 }</pre>
+<pre class="js" data-t="mongosh">sessio.abortTransaction()
+db.serveis.countDocuments()</pre>
+<pre class="out">40</pre>
+<pre class="js" data-t="mongosh">sessio.endSession()</pre>
+
+<div class="tw"><table>
+<thead><tr><th>MySQL</th><th>MongoDB</th></tr></thead>
+<tbody>
+<tr><td><code>START TRANSACTION</code></td><td><code>sessio.startTransaction()</code></td></tr>
+<tr><td><code>COMMIT</code></td><td><code>sessio.commitTransaction()</code></td></tr>
+<tr><td><code>ROLLBACK</code></td><td><code>sessio.abortTransaction()</code></td></tr>
+<tr><td>Funciona sempre (InnoDB)</td><td>Cal un conjunt de rèpliques o un clúster</td></tr>
+</tbody>
+</table></div>
+
+<div class="box nota"><b>Transaccions, amb mesura</b>
+<p>Les transaccions de MongoDB funcionen bé, però són més lentes que les operacions normals i tenen límits (per defecte, una transacció que dura més de 60 segons s'anul·la). Si et trobes que gairebé tot ha d'anar dins de transaccions, pregunta't si el disseny és l'adequat: potser aquestes dades haurien d'estar en un sol document, o potser són dades que encaixen millor en una base de dades relacional.</p>
+</div>
+
+<div class="test" data-k="16">
+<p class="q">Una reserva guarda les habitacions en un array dins del document. Per canviar l'estat de la reserva i afegir-hi una habitació alhora, cal una transacció?</p>
+<ol class="op">
+<li>No: una sola operació sobre un document és sempre atòmica</li>
+<li>Sí: dos canvis diferents sempre necessiten una transacció</li>
+<li>Sí: les operacions sobre arrays mai no són atòmiques</li>
+<li>No, però només si el servidor és un conjunt de rèpliques</li>
+</ol>
+<div class="exp"><p>Totes dues coses es poden fer en un sol <code>updateOne</code> (<code>$set</code> de l'estat i <code>$push</code> de l'habitació), i les escriptures sobre un sol document són atòmiques en qualsevol servidor, independent o no. Les transaccions només calen quan es modifiquen diversos documents.</p></div>
+</div>
+
+<h2 id="s10-4">10.4 Còpies amb <code>mongodump</code> i <code>mongorestore</code></h2>
+
+<p>Ja ho vam dir a l'apartat 3: la replicació no és una còpia de seguretat, perquè un esborrat per error també es replica. Cal fer còpies, igual que fèiem amb <code>mysqldump</code>. A MongoDB les eines són <code>mongodump</code>, que exporta les dades en BSON, i <code>mongorestore</code>, que les torna a carregar. Formen part de les Database Tools (les tens amb el paquet <code>mongodb-org</code> i dins de la imatge de Docker).</p>
+
+<h3>Fer una còpia</h3>
+
+<pre class="sh" data-t="Terminal">mongodump --db cadena --out copies</pre>
+<pre class="out">2026-12-31T11:11:49.864+0100	writing cadena.reserves to copies/cadena/reserves.bson
+2026-12-31T11:11:49.864+0100	writing cadena.clients to copies/cadena/clients.bson
+2026-12-31T11:11:49.865+0100	writing cadena.ressenyes to copies/cadena/ressenyes.bson
+2026-12-31T11:11:49.865+0100	writing cadena.hotels to copies/cadena/hotels.bson
+2026-12-31T11:11:49.868+0100	done dumping cadena.hotels (64 documents)
+2026-12-31T11:11:49.868+0100	writing cadena.serveis to copies/cadena/serveis.bson
+2026-12-31T11:11:49.868+0100	done dumping cadena.serveis (40 documents)
+2026-12-31T11:11:49.870+0100	done dumping cadena.ressenyes (1331 documents)
+2026-12-31T11:11:49.876+0100	done dumping cadena.clients (2600 documents)
+2026-12-31T11:11:49.890+0100	done dumping cadena.reserves (5879 documents)</pre>
+
+<p>Es crea una carpeta per a la base de dades amb dos fitxers per col·lecció: un <code>.bson</code> amb els documents i un <code>.metadata.json</code> amb els índexs i les opcions de la col·lecció (validadors inclosos).</p>
+
+<pre class="sh" data-t="Terminal">ls copies/cadena</pre>
+<pre class="out">clients.bson
+clients.metadata.json
+hotels.bson
+hotels.metadata.json
+prelude.json
+reserves.bson
+reserves.metadata.json
+ressenyes.bson
+ressenyes.metadata.json
+serveis.bson
+serveis.metadata.json</pre>
+
+<p>A diferència del fitxer de <code>mysqldump</code>, que eren sentències SQL que es podien llegir, el BSON és binari. Si vols mirar què hi ha, l'eina <code>bsondump</code> el converteix a JSON:</p>
+
+<pre class="sh" data-t="Terminal">bsondump --quiet copies/cadena/serveis.bson | head -1</pre>
+<pre class="out">{"_id":{"$numberInt":"2"},"nom":"Esmorzar bufet","descripcio":"Esmorzar bufet per persona i dia.","preu":{"$numberDecimal":"16.00"},"tipus":"opcional","categoria":"Restauració","actiu":true,"disponible_24h":false}</pre>
+
+<p>Per a còpies de veritat, és més pràctic un <strong>sol fitxer comprimit</strong>, amb <code>--archive</code> i <code>--gzip</code>. Amb la data al nom, es poden guardar diverses còpies:</p>
+
+<pre class="sh" data-t="Terminal">mongodump --db cadena --gzip --archive=cadena-2026-12-31.gz
+du -h cadena-2026-12-31.gz</pre>
+<pre class="out">832K	cadena-2026-12-31.gz</pre>
+
+<p>Tota la base de dades en menys d'1 MB, quan la còpia en carpeta ocupava més de 5 MB.</p>
+
+<p>Altres opcions útils: <code>--collection</code> per copiar només una col·lecció, <code>--query</code> per copiar només els documents que compleixen un filtre, i <code>--uri</code> per connectar-se amb usuari i contrasenya (<code>--uri "mongodb://admin:…@localhost:27017/?authSource=admin"</code>).</p>
+
+<h3>Restaurar</h3>
+
+<p>Suposem el pitjor: algú ha esborrat la col·lecció de reserves.</p>
+
+<pre class="js" data-t="mongosh">db.reserves.drop()</pre>
+<pre class="out">true</pre>
+
+<p>Per recuperar només aquesta col·lecció des de la còpia en carpeta:</p>
+
+<pre class="sh" data-t="Terminal">mongorestore --db cadena --collection reserves copies/cadena/reserves.bson</pre>
+<pre class="out">2026-12-31T11:11:50.760+0100	checking for collection data in copies/cadena/reserves.bson
+2026-12-31T11:11:50.760+0100	reading metadata for cadena.reserves from copies/cadena/reserves.metadata.json
+2026-12-31T11:11:50.764+0100	restoring cadena.reserves from copies/cadena/reserves.bson
+2026-12-31T11:11:50.814+0100	finished restoring cadena.reserves (5879 documents, 0 failures)
+2026-12-31T11:11:50.814+0100	no indexes to restore for collection cadena.reserves
+2026-12-31T11:11:50.814+0100	5879 document(s) restored successfully. 0 document(s) failed to restore.</pre>
+
+<p>Per restaurar tota la base de dades des de l'arxiu comprimit, substituint el que hi hagi, s'afegeix <code>--drop</code>: esborra cada col·lecció abans de restaurar-la. Sense <code>--drop</code>, <code>mongorestore</code> només afegeix documents, i els que tenen un <code>_id</code> que ja existeix fallen.</p>
+
+<pre class="sh" data-t="Terminal">mongorestore --drop --gzip --archive=cadena-2026-12-31.gz</pre>
+<pre class="out">…
+2026-12-31T11:11:51.267+0100	no indexes to restore for collection cadena.ressenyes
+2026-12-31T11:11:51.267+0100	9914 document(s) restored successfully. 0 document(s) failed to restore.</pre>
+
+<p>I una opció molt útil per comprovar una còpia sense tocar les dades bones: restaurar-la amb <strong>un altre nom</strong> de base de dades, amb <code>--nsFrom</code> i <code>--nsTo</code> (<em>namespace</em>):</p>
+
+<pre class="sh" data-t="Terminal">mongorestore --gzip --archive=cadena-2026-12-31.gz --nsFrom "cadena.*" --nsTo "cadena_prova.*"</pre>
+<pre class="out">…
+2026-12-31T11:11:51.039+0100	no indexes to restore for collection cadena_prova.ressenyes
+2026-12-31T11:11:51.039+0100	9914 document(s) restored successfully. 0 document(s) failed to restore.</pre>
+
+<h3>Amb Docker</h3>
+
+<p>Les eines són dins del contenidor. L'arxiu es crea dins i després es copia a Kali amb <code>docker cp</code> (o es fa servir una carpeta muntada, com a l'apartat 5.5):</p>
+
+<pre class="sh" data-t="Terminal">docker exec mongo mongodump --db cadena --gzip --archive=/tmp/cadena.gz
+docker cp mongo:/tmp/cadena.gz ./cadena-2026-12-31.gz</pre>
+
+<div class="tw"><table>
+<thead><tr><th>MySQL</th><th>MongoDB</th></tr></thead>
+<tbody>
+<tr><td><code>mysqldump bd &gt; copia.sql</code></td><td><code>mongodump --db bd --out carpeta</code> o <code>--archive=fitxer</code></td></tr>
+<tr><td>Fitxer de text amb SQL</td><td>Fitxers BSON (binaris) i metadades en JSON</td></tr>
+<tr><td><code>mysql bd &lt; copia.sql</code></td><td><code>mongorestore</code> (amb <code>--drop</code> per substituir)</td></tr>
+<tr><td>Restaurar en una altra base de dades: canviar el nom a l'ordre <code>mysql</code></td><td><code>--nsFrom</code> i <code>--nsTo</code></td></tr>
+</tbody>
+</table></div>
+
+<div class="box idea"><b>Una còpia que no s'ha provat no és una còpia</b>
+<p>Les còpies de seguretat s'han de fer de manera automàtica i periòdica (per exemple, cada nit amb una tasca programada de <code>cron</code> a Linux), guardar-se en un altre lloc que el servidor i, sobretot, <strong>provar-se</strong>: de tant en tant, restaura-les en una base de dades de prova i comprova que les dades hi són. Moltes empreses només descobreixen que les seves còpies no servien el dia que les necessiten.</p>
+</div>
+
+<div class="test" data-k="10">
+<p class="q">Vols comprovar que la còpia d'ahir es pot restaurar, sense tocar les dades de la base de dades <code>cadena</code>. Què fas?</p>
+<ol class="op">
+<li><code>mongorestore --drop</code> sobre l'arxiu, perquè substitueix les col·leccions</li>
+<li><code>mongodump --db cadena</code>, perquè sobreescriu la còpia d'ahir</li>
+<li><code>mongoimport</code> de cada fitxer <code>.bson</code> a la mateixa base de dades</li>
+<li><code>mongorestore --nsFrom "cadena.*" --nsTo "prova.*"</code> sobre l'arxiu</li>
+</ol>
+<div class="exp"><p>Amb <code>--nsFrom</code> i <code>--nsTo</code> la còpia es restaura amb un altre nom de base de dades, i les dades bones no es toquen. <code>--drop</code> faria exactament el contrari: substituir les dades actuals. <code>mongodump</code> fa còpies, no les restaura, i <code>mongoimport</code> treballa amb JSON i CSV, no amb BSON.</p></div>
+</div>
+
+<h2 id="s10-resum">Resum de l'apartat</h2>
+
+<div class="tw"><table>
+<thead><tr><th>Tasca</th><th>Com</th></tr></thead>
+<tbody>
+<tr><td>Crear un índex</td><td><code>createIndex({ camp: 1 })</code>; compost: <code>{ a: 1, b: 1 }</code> (ordre ESR)</td></tr>
+<tr><td>Valors únics</td><td><code>createIndex({ email: 1 }, { unique: true })</code></td></tr>
+<tr><td>Veure i esborrar índexs</td><td><code>getIndexes()</code>, <code>dropIndex("nom")</code></td></tr>
+<tr><td>Comprovar una consulta</td><td><code>.explain("executionStats")</code>: <code>COLLSCAN</code> o <code>IXSCAN</code>, documents examinats</td></tr>
+<tr><td>Atomicitat</td><td>Qualsevol escriptura sobre un sol document</td></tr>
+<tr><td>Transacció</td><td>Sessió, <code>startTransaction</code>, <code>commitTransaction</code> o <code>abortTransaction</code>; cal un conjunt de rèpliques</td></tr>
+<tr><td>Còpia</td><td><code>mongodump --db bd --gzip --archive=fitxer.gz</code></td></tr>
+<tr><td>Restauració</td><td><code>mongorestore</code>, amb <code>--drop</code> o amb <code>--nsFrom</code>/<code>--nsTo</code></td></tr>
+</tbody>
+</table></div>
+
+<div class="box ok"><b>Recorda</b>
+<ul>
+<li>Crea índexs per a les consultes freqüents, no per a totes.</li>
+<li>En un índex compost, l'ordre dels camps decideix quines consultes en treuen profit.</li>
+<li>Si <code>totalDocsExamined</code> és molt més gran que <code>nReturned</code>, falta un índex.</li>
+<li>Un bon disseny documental fa que moltes operacions siguin d'un sol document i, per tant, atòmiques.</li>
+<li>Fes còpies amb <code>mongodump</code>, guarda-les fora del servidor i prova-les.</li>
+</ul>
+</div>
+
+<p>Amb això acaba la part II. A la part III unirem MongoDB amb JavaScript, el llenguatge que ja coneixes de Llenguatge de marques: primer sense cap servidor i després amb Node.js.</p>
+
+<nav class="pager" id="pager" aria-label="Apartats del tema"></nav>
+</article>
+</div>
+
+<script src="../../hotel-sql/config.js"></script>
+<script>document.write('<script src="../../curs.js?v=' + Date.now() + '"><\/script>')</script>
+<script>document.write('<script src="../teoria.js?v=' + Date.now() + '"><\/script>')</script>
+</body>
+</html>
