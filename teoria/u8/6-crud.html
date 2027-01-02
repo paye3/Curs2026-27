@@ -409,7 +409,7 @@ WHERE codi_hotel = 19;</pre></div>
 
 <p><code>upsertedId</code> ens diu que s'ha creat un document nou. Si tornéssim a executar l'ordre, ara el trobaria i n'incrementaria el comptador.</p>
 
-<div class="test" data-k="19">
+<div class="test" data-k="15">
 <p class="q">Un <code>updateMany</code> torna <code>matchedCount: 8, modifiedCount: 5</code>. Què ha passat?</p>
 <ol class="op">
 <li>Vuit documents s'han modificat i cinc s'han hagut de crear de nou</li>
@@ -561,7 +561,7 @@ WHERE codi_hotel = 19;</pre></div>
   ]
 }</pre>
 
-<div class="test" data-k="y">
+<div class="test" data-k="1i">
 <p class="q">La llista <code>serveis</code> de l'hotel 19 ja conté <code>"spa"</code>. Quina ordre garanteix que no quedarà repetit si algú intenta afegir-lo una altra vegada?</p>
 <ol class="op">
 <li><code>{ $push: { serveis: "spa" } }</code></li>
@@ -704,7 +704,7 @@ WHERE codi_servei = 46;</pre></div>
 <pre class="js" data-run>db.hotels_proves.drop()</pre>
 <pre class="out">true</pre>
 
-<div class="test" data-k="16">
+<div class="test" data-k="1u">
 <p class="q">Un programa executa <code>db.reserves.deleteMany({ "client._id": idClient })</code>, però per un error la variable <code>idClient</code> no té valor i el filtre s'acaba enviant com <code>{}</code>. Què passa?</p>
 <ol class="op">
 <li>MongoDB dona un error perquè el filtre no pot ser buit</li>
@@ -715,7 +715,7 @@ WHERE codi_servei = 46;</pre></div>
 <div class="exp"><p>El filtre buit coincideix amb tots els documents, i <code>deleteMany</code> els esborra tots sense avisar. És l'equivalent d'un <code>DELETE</code> sense <code>WHERE</code>. Per això cal validar les dades abans de construir un filtre, i provar-lo abans amb <code>countDocuments</code>.</p></div>
 </div>
 
-<div class="test" data-k="17">
+<div class="test" data-k="1f">
 <p class="q">Quina diferència hi ha entre <code>updateOne(f, { $set: { nom: "X" } })</code> i <code>replaceOne(f, { nom: "X" })</code>?</p>
 <ol class="op">
 <li><code>replaceOne</code> deixa el document només amb <code>_id</code> i <code>nom</code></li>

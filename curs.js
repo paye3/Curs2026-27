@@ -80,7 +80,8 @@ self.CURS = {
         { id: 'agregacions', titol: '9. Agregacions', desc: 'La canonada d\'etapes: $match, $project, $sort, $limit, $group (GROUP BY), $unwind i $lookup (JOIN).', url: 'teoria/u8/9-agregacions.html' },
         { id: 'rendiment', titol: '10. Rendiment i seguretat de les dades', desc: 'Índexs, explain, atomicitat d\'un document i transaccions, i còpies amb mongodump i mongorestore.', url: 'teoria/u8/10-rendiment-seguretat.html' },
         { id: 'javascript', titol: '11. MongoDB i JavaScript', desc: 'filter, map i reduce, JavaScript dins de mongosh, una pàgina amb dades exportades sense servidor i, després, un servidor amb Node.js sense frameworks, el driver oficial, fetch i contrasenyes fora del codi.', url: 'teoria/u8/11-mongodb-javascript.html' },
-        { id: 'practica', titol: '12. Pràctica resolta: opinions i reserves', desc: 'Què queda a MySQL i què passa a MongoDB, disseny dels documents, càrrega i consultes, API i pàgina web, proves i errors freqüents.', url: 'teoria/u8/12-practica-resolta.html' }
+        { id: 'practica', titol: '12. Pràctica resolta: opinions i reserves', desc: 'Què queda a MySQL i què passa a MongoDB, disseny dels documents, càrrega i consultes, API i pàgina web, proves i errors freqüents.', url: 'teoria/u8/12-practica-resolta.html' },
+        { id: 'repas', titol: '13. Repàs', desc: 'Equivalències entre SQL i MongoDB, guia per triar una base de dades, exercicis de consolidació i glossari.', url: 'teoria/u8/13-repas.html' }
       ],
       activitats: []
     }

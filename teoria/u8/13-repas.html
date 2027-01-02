@@ -1,0 +1,544 @@
+<!DOCTYPE html>
+<html lang="ca">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>13. Repàs · Tema 8 · Bases de dades</title>
+<meta name="robots" content="noindex">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<script>document.write('<link rel="stylesheet" href="../teoria.css?v=' + Date.now() + '">')</script>
+</head>
+<body data-apartat="u8" data-sub="teoria" data-element="repas">
+<header class="top"><div class="in">
+  <div class="crumbs"><a href="../../">← Curs</a><span>Tema 8 · Bases de dades no relacionals</span><span>Part III · Apartat 13 de 13</span></div>
+  <h1>13. Repàs</h1>
+  <p class="lead">Aquest darrer apartat recull el tema sencer en quatre eines de repàs: una taula per passar de SQL a MongoDB i al revés, una guia per decidir quin tipus de base de dades convé en cada cas, una sèrie d'exercicis resolts que barregen tots els apartats i un glossari. Al final, una mirada a com continuareu fent servir tot això a segon curs.</p>
+</div></header>
+
+<div class="wrap">
+<nav class="toc" id="toc" aria-label="Índex de l'apartat"></nav>
+<article>
+
+<section class="obj">
+  <h2>Objectius de l'apartat</h2>
+  <ul>
+    <li>Traduir amb seguretat operacions i consultes entre SQL i MongoDB.</li>
+    <li>Triar el model de dades adequat a partir de les característiques d'un problema.</li>
+    <li>Consolidar les consultes, les actualitzacions, les agregacions, els índexs i el disseny amb exercicis que barregen apartats.</li>
+    <li>Tenir a mà el vocabulari del tema.</li>
+  </ul>
+</section>
+
+<h2 id="s13-1">13.1 Taula d'equivalències SQL ↔ MongoDB</h2>
+
+<p>Les equivalències que hem anat veient, reunides. Recorda que són equivalències aproximades: els dos models no pensen igual, i sovint la bona solució a MongoDB no és traduir la consulta SQL, sinó dissenyar els documents perquè la consulta no calgui (per exemple, incrustant en lloc de fer <code>JOIN</code>).</p>
+
+<h3>Conceptes</h3>
+
+<div class="tw"><table>
+<thead><tr><th>SQL (MySQL)</th><th>MongoDB</th><th>Apartat</th></tr></thead>
+<tbody>
+<tr><td>Base de dades</td><td>Base de dades</td><td>4</td></tr>
+<tr><td>Taula</td><td>Col·lecció</td><td>4</td></tr>
+<tr><td>Fila</td><td>Document (BSON)</td><td>4</td></tr>
+<tr><td>Columna</td><td>Camp (pot ser un subdocument o un array)</td><td>4</td></tr>
+<tr><td>Esquema fix (<code>CREATE TABLE</code>)</td><td>Esquema flexible; validació opcional amb <code>$jsonSchema</code></td><td>4 i 8.6</td></tr>
+<tr><td>Clau primària</td><td><code>_id</code> (obligatori, únic; per defecte un <code>ObjectId</code>)</td><td>4</td></tr>
+<tr><td>Clau forana</td><td>Referència (un <code>_id</code> guardat en un altre document), sense comprovació automàtica</td><td>8.2</td></tr>
+<tr><td>Taula de relació N:M</td><td>Array de referències en un dels costats (o en tots dos)</td><td>8.3</td></tr>
+<tr><td><code>JOIN</code></td><td>Incrustar (en dissenyar) o <code>$lookup</code> (en consultar)</td><td>8 i 9</td></tr>
+<tr><td><code>DECIMAL</code>, <code>DATE</code>, <code>AUTO_INCREMENT</code></td><td><code>Decimal128</code>, <code>Date</code>, <code>ObjectId</code> (o un <code>_id</code> propi)</td><td>4</td></tr>
+<tr><td>Índex</td><td>Índex (simple, compost, únic, multiclau, TTL, parcial)</td><td>10 i 12</td></tr>
+<tr><td>Transacció</td><td>Operació sobre un document (sempre atòmica) o transacció amb sessió</td><td>10.3</td></tr>
+<tr><td>Usuari i <code>GRANT</code></td><td>Usuari i rols (<code>createUser</code>, <code>read</code>, <code>readWrite</code>…)</td><td>5.4</td></tr>
+</tbody>
+</table></div>
+
+<h3>Operacions</h3>
+
+<div class="tw"><table>
+<thead><tr><th>SQL</th><th>MongoDB</th></tr></thead>
+<tbody>
+<tr><td><code>CREATE TABLE t (…)</code></td><td><code>db.createCollection("t", { validator: … })</code>, o res: es crea en inserir</td></tr>
+<tr><td><code>ALTER TABLE</code></td><td>No cal per afegir camps; <code>collMod</code> per canviar el validador</td></tr>
+<tr><td><code>DROP TABLE t</code></td><td><code>db.t.drop()</code></td></tr>
+<tr><td><code>INSERT INTO t VALUES (…)</code></td><td><code>insertOne({…})</code>, <code>insertMany([…])</code></td></tr>
+<tr><td><code>SELECT * FROM t</code></td><td><code>find()</code></td></tr>
+<tr><td><code>SELECT a, b FROM t</code></td><td><code>find({}, { a: 1, b: 1 })</code></td></tr>
+<tr><td><code>WHERE a = 5 AND b &gt; 3</code></td><td><code>find({ a: 5, b: { $gt: 3 } })</code></td></tr>
+<tr><td><code>WHERE a = 5 OR b &gt; 3</code></td><td><code>find({ $or: [{ a: 5 }, { b: { $gt: 3 } }] })</code></td></tr>
+<tr><td><code>WHERE a IN (1, 2)</code> / <code>NOT IN</code></td><td><code>{ a: { $in: [1, 2] } }</code> / <code>$nin</code></td></tr>
+<tr><td><code>WHERE a IS NULL</code></td><td><code>{ a: null }</code> (nul o inexistent), <code>{ a: { $exists: false } }</code></td></tr>
+<tr><td><code>WHERE nom LIKE '%mar%'</code></td><td><code>{ nom: { $regex: "mar", $options: "i" } }</code></td></tr>
+<tr><td><code>ORDER BY a DESC</code></td><td><code>.sort({ a: -1 })</code></td></tr>
+<tr><td><code>LIMIT 10 OFFSET 20</code></td><td><code>.skip(20).limit(10)</code></td></tr>
+<tr><td><code>SELECT COUNT(*) … WHERE …</code></td><td><code>countDocuments({ … })</code></td></tr>
+<tr><td><code>SELECT DISTINCT a</code></td><td><code>distinct("a")</code></td></tr>
+<tr><td><code>UPDATE t SET a = 1 WHERE …</code></td><td><code>updateMany({ … }, { $set: { a: 1 } })</code> (o <code>updateOne</code>)</td></tr>
+<tr><td><code>SET n = n + 1</code></td><td><code>{ $inc: { n: 1 } }</code></td></tr>
+<tr><td><code>INSERT … ON DUPLICATE KEY UPDATE</code></td><td><code>updateOne(…, …, { upsert: true })</code></td></tr>
+<tr><td><code>DELETE FROM t WHERE …</code></td><td><code>deleteMany({ … })</code> (o <code>deleteOne</code>)</td></tr>
+<tr><td><code>GROUP BY a</code> amb <code>COUNT</code>, <code>SUM</code>, <code>AVG</code>, <code>MIN</code>, <code>MAX</code></td><td><code>{ $group: { _id: "$a", n: { $sum: 1 }, t: { $sum: "$x" }, … } }</code></td></tr>
+<tr><td><code>HAVING</code></td><td><code>$match</code> després del <code>$group</code></td></tr>
+<tr><td><code>LEFT JOIN</code></td><td><code>$lookup</code> (i <code>$unwind</code> si cal un document per parella)</td></tr>
+<tr><td><code>CREATE TABLE r AS SELECT …</code></td><td><code>$out</code> al final d'una agregació</td></tr>
+<tr><td><code>EXPLAIN SELECT …</code></td><td><code>.explain("executionStats")</code></td></tr>
+<tr><td><code>mysqldump</code> / importar</td><td><code>mongodump</code>, <code>mongorestore</code> / <code>mongoimport</code>, <code>mongoexport</code></td></tr>
+</tbody>
+</table></div>
+
+<h3>Una mateixa pregunta, dues vegades</h3>
+
+<p>Les ciutats amb més de 60 reserves fetes per Booking, de més a menys. A MySQL calen un <code>JOIN</code> (la ciutat és a <code>Hotels</code>), un <code>GROUP BY</code> i un <code>HAVING</code>; a MongoDB, la ciutat ja és dins de cada reserva i n'hi ha prou amb tres etapes:</p>
+
+<div class="cols">
+<div><pre class="sql" data-t="SQL">SELECT h.ciutat, COUNT(*) AS reserves
+FROM Reserves r
+JOIN Hotels h ON h.codi_hotel = r.codi_hotel
+WHERE r.canal_reserva = 'booking'
+GROUP BY h.ciutat
+HAVING COUNT(*) &gt; 60
+ORDER BY reserves DESC;</pre>
+<pre class="out">+-----------+----------+
+| ciutat    | reserves |
++-----------+----------+
+| Palma     |      158 |
+| Calvià    |      117 |
+| Barcelona |       90 |
+| Alcúdia   |       86 |
+| Eivissa   |       72 |
++-----------+----------+</pre></div>
+<div><pre class="js" data-run data-t="MongoDB">db.reserves.aggregate([
+  { $match: { canal: "booking" } },
+  { $group: { _id: "$hotel.ciutat", reserves: { $sum: 1 } } },
+  { $match: { reserves: { $gt: 60 } } },
+  { $sort: { reserves: -1 } }
+])</pre>
+<pre class="out">[
+  { _id: 'Palma', reserves: 158 },
+  { _id: 'Calvià', reserves: 117 },
+  { _id: 'Barcelona', reserves: 90 },
+  { _id: 'Alcúdia', reserves: 86 },
+  { _id: 'Eivissa', reserves: 72 }
+]</pre></div>
+</div>
+
+<div class="test" data-k="11">
+<p class="q">Quina és l'equivalència a MongoDB de <code>UPDATE Hotels SET estrelles = estrelles + 1 WHERE codi_hotel = 7</code>?</p>
+<ol class="op">
+<li><code>updateOne({ _id: 7 }, { estrelles: "$estrelles" + 1 })</code></li>
+<li><code>updateOne({ _id: 7 }, { $inc: { estrelles: 1 } })</code></li>
+<li><code>updateOne({ _id: 7 }, { $set: { estrelles: 1 } })</code></li>
+<li><code>updateMany({ estrelles: 1 }, { $inc: { _id: 7 } })</code></li>
+</ol>
+<div class="exp"><p><code>$inc</code> suma el valor indicat al camp, en una sola operació atòmica. Amb <code>$set: { estrelles: 1 }</code> el camp passaria a valer 1. El segon intent barreja JavaScript amb una expressió d'agregació i no és vàlid com a actualització, i el quart té el filtre i la modificació capgirats.</p></div>
+</div>
+
+<h2 id="s13-2">13.2 Guia per decidir</h2>
+
+<p>Triar una base de dades no és triar la «millor», sinó la que s'adapta a les dades i a l'ús que se'n farà. Aquestes preguntes, en aquest ordre, resolen la majoria de casos (i recullen el que vam veure als apartats 2 i 3):</p>
+
+<figure>
+<div class="fbox">
+<svg viewBox="0 0 720 420" width="720" role="img" aria-label="Guia de decisió: si hi ha moltes relacions i operacions que afecten diverses entitats amb diners, base de dades relacional. Si s'accedeix sempre per una clau i cal molta velocitat o caducitat, clau-valor com Redis. Si les relacions són el centre de les consultes, graf com Neo4j. Si hi ha un volum enorme d'escriptures amb consultes conegudes, columnes com Cassandra. Si les dades són entitats autònomes d'estructura variable que es llegeixen senceres, documents com MongoDB. En cas de dubte, relacional.">
+<g class="svgtxt" font-size="13">
+<rect x="10" y="10" width="470" height="52" rx="8" style="fill:var(--tint);stroke:var(--mute)" stroke-width="1.5"/>
+<text x="20" y="32">Hi ha moltes relacions i operacions que afecten diverses</text><text x="20" y="50">entitats alhora (diners, estocs, integritat estricta)?</text>
+<path d="M480 36 H525" style="stroke:var(--ink)" stroke-width="2" marker-end="url(#fl13)"/><text x="502" y="28" text-anchor="middle" font-size="11">sí</text>
+<rect x="530" y="14" width="180" height="44" rx="8" style="fill:var(--skybg);stroke:var(--sky)" stroke-width="2"/><text x="620" y="41" text-anchor="middle" font-weight="700">Relacional (MySQL)</text>
+<path d="M60 62 V84" style="stroke:var(--ink)" stroke-width="2" marker-end="url(#fl13)"/><text x="72" y="78" font-size="11">no</text>
+
+<rect x="10" y="88" width="470" height="52" rx="8" style="fill:var(--tint);stroke:var(--mute)" stroke-width="1.5"/>
+<text x="20" y="110">S'hi accedeix sempre per una clau i cal molta velocitat,</text><text x="20" y="128">comptadors o que les dades caduquin soles?</text>
+<path d="M480 114 H525" style="stroke:var(--ink)" stroke-width="2" marker-end="url(#fl13)"/><text x="502" y="106" text-anchor="middle" font-size="11">sí</text>
+<rect x="530" y="92" width="180" height="44" rx="8" style="fill:var(--pinkbg);stroke:var(--pink)" stroke-width="2"/><text x="620" y="119" text-anchor="middle" font-weight="700">Clau-valor (Redis)</text>
+<path d="M60 140 V162" style="stroke:var(--ink)" stroke-width="2" marker-end="url(#fl13)"/><text x="72" y="156" font-size="11">no</text>
+
+<rect x="10" y="166" width="470" height="52" rx="8" style="fill:var(--tint);stroke:var(--mute)" stroke-width="1.5"/>
+<text x="20" y="188">Les preguntes són sobre les relacions mateixes (camins,</text><text x="20" y="206">amics d'amics, recomanacions)?</text>
+<path d="M480 192 H525" style="stroke:var(--ink)" stroke-width="2" marker-end="url(#fl13)"/><text x="502" y="184" text-anchor="middle" font-size="11">sí</text>
+<rect x="530" y="170" width="180" height="44" rx="8" style="fill:var(--greenbg);stroke:var(--green)" stroke-width="2"/><text x="620" y="197" text-anchor="middle" font-weight="700">Graf (Neo4j)</text>
+<path d="M60 218 V240" style="stroke:var(--ink)" stroke-width="2" marker-end="url(#fl13)"/><text x="72" y="234" font-size="11">no</text>
+
+<rect x="10" y="244" width="470" height="52" rx="8" style="fill:var(--tint);stroke:var(--mute)" stroke-width="1.5"/>
+<text x="20" y="266">Hi ha un volum enorme d'escriptures (sensors, registres)</text><text x="20" y="284">i les consultes es coneixen per endavant?</text>
+<path d="M480 270 H525" style="stroke:var(--ink)" stroke-width="2" marker-end="url(#fl13)"/><text x="502" y="262" text-anchor="middle" font-size="11">sí</text>
+<rect x="530" y="248" width="180" height="44" rx="8" style="fill:var(--goldbg);stroke:var(--gold)" stroke-width="2"/><text x="620" y="275" text-anchor="middle" font-weight="700">Columnes (Cassandra)</text>
+<path d="M60 296 V318" style="stroke:var(--ink)" stroke-width="2" marker-end="url(#fl13)"/><text x="72" y="312" font-size="11">no</text>
+
+<rect x="10" y="322" width="470" height="52" rx="8" style="fill:var(--tint);stroke:var(--mute)" stroke-width="1.5"/>
+<text x="20" y="344">Són entitats autònomes, d'estructura variable, que es</text><text x="20" y="362">llegeixen i s'escriuen senceres?</text>
+<path d="M480 348 H525" style="stroke:var(--ink)" stroke-width="2" marker-end="url(#fl13)"/><text x="502" y="340" text-anchor="middle" font-size="11">sí</text>
+<rect x="530" y="326" width="180" height="44" rx="8" style="fill:var(--goldbg);stroke:var(--gold)" stroke-width="3"/><text x="620" y="353" text-anchor="middle" font-weight="700">Documents (MongoDB)</text>
+<path d="M60 374 V396" style="stroke:var(--ink)" stroke-width="2" marker-end="url(#fl13)"/><text x="72" y="390" font-size="11">no, o no ho sé</text>
+<text x="20" y="414" font-weight="700">Relacional: és l'opció més general i la que menys sorpreses dona.</text>
+</g>
+<defs><marker id="fl13" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10 z" style="fill:var(--ink)"/></marker></defs>
+</svg>
+</div>
+<figcaption>Una guia ràpida. No és una regla automàtica: serveix per fer-se les preguntes correctes.</figcaption>
+</figure>
+
+<p>Tres idees per completar la guia:</p>
+<ul>
+<li><strong>No cal triar-ne només una.</strong> Com a la pràctica de l'apartat 12, una mateixa aplicació pot guardar les reserves a MySQL, les opinions a MongoDB i les sessions a Redis. Cada base de dades més, però, és una peça més per instal·lar, vigilar i copiar: només té sentit si aporta alguna cosa clara.</li>
+<li><strong>Els models s'acosten.</strong> MySQL té columnes <code>JSON</code> (apartat 1) i MongoDB té transaccions (apartat 10). La diferència ja no és el que «es pot» fer, sinó el que cada model fa de manera natural i eficient.</li>
+<li><strong>Compta també les persones.</strong> Si l'equip domina SQL i les dades encaixen en taules, canviar de tecnologia té un cost que s'ha de justificar.</li>
+</ul>
+
+<h3>Casos per practicar</h3>
+
+<p>Pensa-hi abans d'obrir la resposta de cada cas.</p>
+
+<div class="tw"><table>
+<thead><tr><th>Cas</th><th>Proposta</th></tr></thead>
+<tbody>
+<tr><td>El cistell de la compra d'una botiga en línia, que ha de desaparèixer si l'usuari no torna en dues hores</td><td><details><summary>Resposta</summary>Clau-valor (Redis): s'hi accedeix per l'identificador de la sessió, s'hi escriu molt sovint i es pot fer caducar sol. Quan es confirma la comanda, passa a la base de dades relacional.</details></td></tr>
+<tr><td>Les lectures de temperatura dels 4.000 termòstats dels hotels de la cadena, cada minut, durant anys</td><td><details><summary>Resposta</summary>Columnes (Cassandra): milions d'escriptures, sempre afegint, i consultes conegudes («les lectures d'un termòstat entre dues dates»). MongoDB també té col·leccions especials per a sèries temporals, i seria una bona alternativa si ja es fa servir.</details></td></tr>
+<tr><td>El catàleg d'una botiga d'electrònica: cada tipus de producte té característiques diferents (polzades, memòria, potència…)</td><td><details><summary>Resposta</summary>Documents (MongoDB): cada producte és una unitat autònoma amb camps diferents, que es llegeix sencera. En una taula hi hauria moltes columnes buides o una taula de característiques difícil de consultar.</details></td></tr>
+<tr><td>La facturació i la comptabilitat d'una empresa</td><td><details><summary>Resposta</summary>Relacional: moltes relacions, operacions amb diners que afecten diverses taules i han de ser atòmiques, i informes amb SQL.</details></td></tr>
+<tr><td>Una xarxa professional que suggereix contactes «que potser coneixes» a partir dels contactes dels teus contactes</td><td><details><summary>Resposta</summary>Graf (Neo4j): la consulta principal recorre relacions a diversos nivells de profunditat, que en SQL serien molts <code>JOIN</code> encadenats.</details></td></tr>
+<tr><td>Una aplicació petita per gestionar els préstecs de la biblioteca de l'institut</td><td><details><summary>Resposta</summary>Relacional: llibres, alumnes i préstecs són entitats ben definides i relacionades, i el volum és petit. No hi ha cap motiu per complicar-ho.</details></td></tr>
+</tbody>
+</table></div>
+
+<div class="test" data-k="12">
+<p class="q">Una aplicació ha de guardar, per a cada usuari connectat, el nombre de peticions que ha fet en l'últim minut, per bloquejar els abusos. Quin tipus de base de dades encaixa millor?</p>
+<ol class="op">
+<li>Una de grafs com Neo4j, perquè cada usuari està relacionat amb les seves peticions</li>
+<li>Una relacional, amb una taula de peticions i un <code>COUNT(*)</code> per minut</li>
+<li>Una de documents com MongoDB, amb un array de peticions dins de l'usuari</li>
+<li>Una de clau-valor com Redis, amb comptadors que caduquen</li>
+</ol>
+<div class="exp"><p>És l'ús típic de Redis: una clau per usuari, un comptador que s'incrementa amb una operació atòmica molt ràpida i una caducitat d'un minut que el fa desaparèixer sol. Una taula o un array de peticions creixerien sense parar i s'haurien de netejar, i aquí no hi ha cap relació que calgui recórrer.</p></div>
+</div>
+
+<h2 id="s13-3">13.3 Exercicis de consolidació</h2>
+
+<p>Aquests exercicis barregen els apartats del tema. Fes-los amb la base de dades <code>cadena</code> (apartat 5.5) i compara el teu resultat amb el de la solució, que és el resultat real.</p>
+
+<div class="ex">
+<h4><span class="lv">Nivell 1</span>Exercici 1 · Resorts amb piscina i spa</h4>
+<p>Els cinc hotels de tipus <code>resort</code> millor valorats que tenen <strong>alhora</strong> piscina i spa. Mostra'n el nom, la ciutat i la valoració mitjana.</p>
+<details class="sol"><summary>Solució</summary>
+<pre class="js" data-run>db.hotels.find(
+  { tipus: "resort", serveis: { $all: ["piscina", "spa"] } },
+  { _id: 0, nom: 1, "adreca.ciutat": 1, "valoracio.mitjana": 1 }
+).sort({ "valoracio.mitjana": -1 }).limit(5)</pre>
+<pre class="out">[
+  {
+    nom: 'Mediterrània Blava Barcelona Barceloneta',
+    adreca: { ciutat: 'Barcelona' },
+    valoracio: { mitjana: 4.22 }
+  },
+  {
+    nom: 'Llevant Resort Platja de Muro',
+    adreca: { ciutat: 'Alcúdia' },
+    valoracio: { mitjana: 3.96 }
+  },
+  {
+    nom: 'Llevant Resort Cala en Blanes',
+    adreca: { ciutat: 'Ciutadella de Menorca' },
+    valoracio: { mitjana: 3.95 }
+  },
+  {
+    nom: 'Tramuntana Eivissa Marina Botafoc',
+    adreca: { ciutat: 'Eivissa' },
+    valoracio: { mitjana: 3.89 }
+  },
+  {
+    nom: 'Llevant Resort Alcanada',
+    adreca: { ciutat: 'Alcúdia' },
+    valoracio: { mitjana: 3.58 }
+  }
+]</pre>
+<p><code>$all</code> exigeix que l'array contingui tots els valors, en qualsevol ordre (apartat 7.5). Amb <code>serveis: ["piscina", "spa"]</code> només trobaríem els hotels que tenen exactament aquests dos serveis i en aquest ordre.</p>
+</details>
+</div>
+
+<div class="ex">
+<h4><span class="lv">Nivell 1</span>Exercici 2 · Un servei nou, sense repetir-lo</h4>
+<p>Els hotels de Sóller comencen a llogar bicicletes. Afegeix el servei <code>bicicletes</code> als seus serveis de manera que, si l'ordre s'executa dues vegades, no quedi repetit. Comprova-ho executant-la dues vegades.</p>
+<details class="sol"><summary>Solució</summary>
+<pre class="js" data-run>db.hotels.updateMany({ "adreca.ciutat": "Sóller" }, { $addToSet: { serveis: "bicicletes" } })</pre>
+<pre class="out">{
+  acknowledged: true,
+  insertedId: null,
+  matchedCount: 2,
+  modifiedCount: 2,
+  upsertedCount: 0
+}</pre>
+<pre class="js" data-run>db.hotels.updateMany({ "adreca.ciutat": "Sóller" }, { $addToSet: { serveis: "bicicletes" } })</pre>
+<pre class="out">{
+  acknowledged: true,
+  insertedId: null,
+  matchedCount: 2,
+  modifiedCount: 0,
+  upsertedCount: 0
+}</pre>
+<p>La primera vegada es modifiquen els dos hotels; la segona, <code>matchedCount</code> continua sent 2 però <code>modifiedCount</code> és 0, perquè <code>$addToSet</code> no afegeix un valor que ja hi és (apartat 6.4). Amb <code>$push</code>, la segona execució l'hauria repetit.</p>
+</details>
+</div>
+
+<div class="ex">
+<h4><span class="lv">Nivell 2</span>Exercici 3 · Ingressos per mes</h4>
+<p>Per a cada mes del primer semestre del 2026, el nombre d'estades acabades (<code>check_out</code>) i la suma dels imports finals, segons la data de sortida.</p>
+<details class="sol"><summary>Solució</summary>
+<pre class="js" data-run>db.reserves.aggregate([
+  { $match: { estat: "check_out", sortida: { $gte: new Date("2026-01-01"), $lt: new Date("2026-07-01") } } },
+  { $group: {
+      _id: { $dateToString: { format: "%Y-%m", date: "$sortida" } },
+      estades: { $sum: 1 },
+      ingressos: { $sum: "$imports.final" } } },
+  { $sort: { _id: 1 } }
+])</pre>
+<pre class="out">[
+  { _id: '2026-01', estades: 111, ingressos: Decimal128('100469.96') },
+  { _id: '2026-02', estades: 102, ingressos: Decimal128('98583.96') },
+  { _id: '2026-03', estades: 154, ingressos: Decimal128('164752.91') },
+  { _id: '2026-04', estades: 183, ingressos: Decimal128('291433.13') },
+  { _id: '2026-05', estades: 217, ingressos: Decimal128('345959.00') },
+  { _id: '2026-06', estades: 230, ingressos: Decimal128('484861.96') }
+]</pre>
+<p>El filtre de dates fa servir <code>$lt</code> amb l'1 de juliol, i no <code>$lte</code> amb el 30 de juny, perquè així s'inclou tot el darrer dia sigui quina sigui l'hora. Els ingressos són <code>Decimal128</code> perquè <code>$sum</code> de decimals dona un decimal exacte.</p>
+</details>
+</div>
+
+<div class="ex">
+<h4><span class="lv">Nivell 2</span>Exercici 4 · Els millors clients particulars</h4>
+<p>Els tres clients <strong>particulars</strong> (no empreses ni agències) amb més reserves i, en cas d'empat, més despesa. Mostra'n el nom complet, la nacionalitat, el nombre de reserves i el total gastat. La col·lecció <code>reserves</code> no sap el tipus de client: l'has d'anar a buscar a <code>clients</code>.</p>
+<details class="sol"><summary>Solució</summary>
+<pre class="js" data-run>db.reserves.aggregate([
+  { $group: { _id: "$client._id", reserves: { $sum: 1 }, gastat: { $sum: "$imports.final" } } },
+  { $lookup: { from: "clients", localField: "_id", foreignField: "_id", as: "client" } },
+  { $unwind: "$client" },
+  { $match: { "client.tipus": "particular" } },
+  { $sort: { reserves: -1, gastat: -1 } },
+  { $limit: 3 },
+  { $project: {
+      _id: 0,
+      nom: { $concat: ["$client.nom", " ", "$client.cognoms"] },
+      nacionalitat: "$client.nacionalitat",
+      reserves: 1, gastat: 1 } }
+])</pre>
+<pre class="out">[
+  {
+    reserves: 5,
+    gastat: Decimal128('18959.41'),
+    nom: 'Wouter Mulder',
+    nacionalitat: 'Països Baixos'
+  },
+  {
+    reserves: 5,
+    gastat: Decimal128('16982.85'),
+    nom: 'Megan Williams',
+    nacionalitat: 'Regne Unit'
+  },
+  {
+    reserves: 5,
+    gastat: Decimal128('10931.95'),
+    nom: 'Damià Bosch Fiol',
+    nacionalitat: 'Espanya'
+  }
+]</pre>
+<p>Primer s'agrupa (queden 2.600 documents, un per client) i després es fa el <code>$lookup</code>: fer-lo abans hauria suposat buscar el client per a cadascuna de les 5.879 reserves. <code>$unwind</code> converteix l'array que torna <code>$lookup</code> en un subdocument (apartat 9.5).</p>
+</details>
+</div>
+
+<div class="ex">
+<h4><span class="lv">Nivell 2</span>Exercici 5 · Un índex per a una consulta</h4>
+<p>L'aplicació de màrqueting busca sovint els clients VIP d'una nacionalitat. Comprova com s'executa ara <code>find({ nacionalitat: "Alemanya", vip: true })</code>, crea l'índex adequat i comprova quants documents s'examinen després.</p>
+<details class="sol"><summary>Solució</summary>
+<pre class="js" data-run>db.clients.find({ nacionalitat: "Alemanya", vip: true }).explain("executionStats").executionStats.totalDocsExamined</pre>
+<pre class="out">2600</pre>
+<pre class="js" data-run>db.clients.createIndex({ nacionalitat: 1, vip: 1 })</pre>
+<pre class="out">nacionalitat_1_vip_1</pre>
+<pre class="js" data-run>db.clients.find({ nacionalitat: "Alemanya", vip: true }).explain("executionStats").executionStats.totalDocsExamined</pre>
+<pre class="out">9</pre>
+<p>Sense índex, el servidor recorre tota la col·lecció per trobar-ne 9; amb l'índex compost en llegeix exactament 9 (apartats 10.1 i 10.2). Tots dos camps són d'igualtat, i per tant l'ordre dins de l'índex no és crític; posar primer el més selectiu, però, és un bon costum.</p>
+</details>
+</div>
+
+<div class="ex">
+<h4><span class="lv">Nivell 3</span>Exercici 6 · El millor de cada tipus</h4>
+<p>Per a cada tipus d'hotel, el nom de l'hotel amb la valoració mitjana més alta i aquesta valoració. Ordena el resultat de més a menys valoració.</p>
+<details class="sol"><summary>Solució</summary>
+<pre class="js" data-run>db.hotels.aggregate([
+  { $sort: { "valoracio.mitjana": -1 } },
+  { $group: { _id: "$tipus", millor: { $first: "$nom" }, valoracio: { $first: "$valoracio.mitjana" } } },
+  { $sort: { valoracio: -1 } }
+])</pre>
+<pre class="out">[
+  {
+    _id: 'business',
+    millor: 'Tramuntana Maó Port de Maó',
+    valoracio: 4.33
+  },
+  {
+    _id: 'resort',
+    millor: 'Mediterrània Blava Barcelona Barceloneta',
+    valoracio: 4.22
+  },
+  {
+    _id: 'boutique',
+    millor: 'Tramuntana Palma Platja de Palma',
+    valoracio: 4.14
+  },
+  { _id: 'urbà', millor: 'Urban Stay Palma Catedral', valoracio: 3.93 },
+  { _id: 'econòmic', millor: 'Econotel Santa Ponça', valoracio: 3.54 }
+]</pre>
+<p>El truc és ordenar <strong>abans</strong> d'agrupar: dins de cada grup, els documents arriben ordenats, i <code>$first</code> es queda amb el primer, que és el millor valorat. En SQL, aquesta consulta necessitaria una subconsulta o funcions de finestra.</p>
+</details>
+</div>
+
+<div class="ex">
+<h4><span class="lv">Nivell 3</span>Exercici 7 · Dissenyar els menús del restaurant</h4>
+<p>Cada hotel té un restaurant amb una carta de plats. Cada plat té un nom, un preu, una categoria (entrant, principal, postres) i una llista d'al·lèrgens. La carta canvia cada temporada, i els cambrers la consulten sencera a la tauleta. A més, cada nit es registren les comandes de cada taula amb els plats demanats. Proposa com ho guardaries a MongoDB i justifica-ho.</p>
+<details class="sol"><summary>Solució</summary>
+<p>Una proposta raonable és:</p>
+<ul>
+<li><strong>Col·lecció <code>cartes</code></strong>: un document per hotel i temporada, amb els plats <strong>incrustats</strong> en un array. Cada plat té els al·lèrgens com a array de textos. La carta es llegeix sencera i sempre junta, té com a molt unes desenes de plats (l'array no creix sense límit) i canvia com un tot. Un índex multiclau sobre <code>plats.alergens</code> permetria cercar plats sense un al·lergen.</li>
+<li><strong>Col·lecció <code>comandes</code></strong>: un document per comanda (hotel, taula, data), amb les línies incrustades, i a cada línia una <strong>còpia</strong> del nom i del preu del plat en aquell moment (referència estesa). Les comandes no es poden incrustar a la carta perquè creixerien cada nit sense límit, i el preu s'ha de copiar perquè, si la carta canvia, les comandes antigues han de conservar el preu que es va cobrar.</li>
+</ul>
+<p>És la mateixa lògica que les reserves de la col·lecció <code>reserves</code>, que guarden el preu per nit de cada habitació (apartat 8.7).</p>
+</details>
+</div>
+
+<div class="ex">
+<h4><span class="lv">Nivell 3</span>Exercici 8 · De SQL a MongoDB</h4>
+<p>Tradueix aquesta consulta a MongoDB. Abans de començar, pensa on és cada dada a la base de dades <code>cadena</code>.</p>
+<pre class="sql">SELECT c.nacionalitat, COUNT(*) AS reserves, ROUND(AVG(r.nombre_nits), 1) AS nits
+FROM Reserves r
+JOIN Clients c ON c.codi_client = r.codi_client
+WHERE r.estat = 'check_out' AND c.tipus = 'particular'
+GROUP BY c.nacionalitat
+HAVING COUNT(*) &gt;= 300
+ORDER BY reserves DESC;</pre>
+<details class="sol"><summary>Solució</summary>
+<p>La nacionalitat i el tipus de client no són a les reserves (cada reserva només copia el nom i el país del client), i per tant cal un <code>$lookup</code>. Per fer-lo amb menys documents, primer es filtren les reserves:</p>
+<pre class="js" data-run>db.reserves.aggregate([
+  { $match: { estat: "check_out" } },
+  { $lookup: { from: "clients", localField: "client._id", foreignField: "_id", as: "c" } },
+  { $unwind: "$c" },
+  { $match: { "c.tipus": "particular" } },
+  { $group: { _id: "$c.nacionalitat", reserves: { $sum: 1 }, nits: { $avg: "$nits" } } },
+  { $match: { reserves: { $gte: 300 } } },
+  { $sort: { reserves: -1 } },
+  { $set: { nits: { $round: ["$nits", 1] } } }
+])</pre>
+<pre class="out">[
+  { _id: 'Espanya', reserves: 1175, nits: 4.4 },
+  { _id: 'Alemanya', reserves: 437, nits: 4.9 },
+  { _id: 'Regne Unit', reserves: 435, nits: 4.7 }
+]</pre>
+<p>El resultat és el mateix que el de la consulta SQL a MySQL (Espanya 1175 i 4,4; Alemanya 437 i 4,9; Regne Unit 435 i 4,7). Cada clàusula de SQL té la seva etapa: <code>WHERE</code> es divideix en dos <code>$match</code> (un abans i un després del <code>$lookup</code>), <code>GROUP BY</code> és <code>$group</code>, <code>HAVING</code> és el <code>$match</code> posterior i <code>ORDER BY</code> és <code>$sort</code>. Si aquesta consulta fos freqüent, valdria la pena copiar la nacionalitat dins de <code>client</code> a cada reserva, com vam fer amb el país, i el <code>$lookup</code> desapareixeria.</p>
+</details>
+</div>
+
+<h3>Test de repàs</h3>
+
+<div class="test" data-k="1c">
+<p class="q">Un document de <code>hotels</code> té <code>serveis: ["wifi", "spa", "bar"]</code>. Quin filtre el troba?</p>
+<ol class="op">
+<li><code>{ serveis: ["spa"] }</code></li>
+<li><code>{ "serveis.spa": true }</code></li>
+<li><code>{ serveis: "spa" }</code></li>
+<li><code>{ serveis: { spa: 1 } }</code></li>
+</ol>
+<div class="exp"><p>Quan un camp és un array, un filtre d'igualtat amb un valor simple troba els documents on l'array <em>conté</em> aquest valor. <code>["spa"]</code> només trobaria un array exactament igual, i les altres dues formes busquen un subdocument amb un camp <code>spa</code>, que no existeix.</p></div>
+</div>
+
+<div class="test" data-k="1d">
+<p class="q">Una col·lecció <code>comentaris</code> guarda dins de cada notícia un array amb tots els seus comentaris. Algunes notícies en tenen desenes de milers. Quin és el problema principal d'aquest disseny?</p>
+<ol class="op">
+<li>El document creix sense límit i pot superar els 16 MB</li>
+<li>MongoDB no permet arrays de subdocuments dins d'un document</li>
+<li>No es poden crear índexs sobre camps de dins d'un array</li>
+<li>Cada comentari necessitaria un <code>_id</code> igual al de la notícia</li>
+</ol>
+<div class="exp"><p>És l'error dels arrays que creixen sense límit (apartat 8.5): cada comentari nou fa més gran el document, que s'ha de llegir i escriure sencer, i un document no pot passar de 16 MB. Els comentaris haurien d'anar en una col·lecció pròpia amb una referència a la notícia. Els arrays de subdocuments i els índexs multiclau sí que existeixen.</p></div>
+</div>
+
+<div class="test" data-k="12">
+<p class="q">En una agregació, on s'ha de posar el <code>$match</code> que filtra les reserves per estat perquè sigui més eficient?</p>
+<ol class="op">
+<li>Al final, perquè així s'apliquen primer totes les transformacions</li>
+<li>Just després del <code>$group</code>, perquè és on es comporta com <code>WHERE</code></li>
+<li>Al principi: redueix els documents i pot aprofitar un índex</li>
+<li>És igual on es posi: MongoDB reordena sempre totes les etapes</li>
+</ol>
+<div class="exp"><p>Un <code>$match</code> al principi fa que les etapes següents treballin amb menys documents i, a més, és l'única posició on pot aprofitar un índex. Després d'un <code>$group</code>, un <code>$match</code> fa de <code>HAVING</code>, no de <code>WHERE</code>. L'optimitzador fa alguns canvis d'ordre, però no es pot confiar que els faci tots.</p></div>
+</div>
+
+<div class="test" data-k="1k">
+<p class="q">Per què una pàgina web no es connecta directament a MongoDB, sinó a una API?</p>
+<ol class="op">
+<li>Perquè MongoDB només accepta connexions des de <code>mongosh</code> i Compass</li>
+<li>Perquè la contrasenya seria visible i no hi hauria cap regla</li>
+<li>Perquè el JavaScript del navegador no pot treballar amb objectes JSON</li>
+<li>Perquè les consultes des del navegador no poden fer servir índexs</li>
+</ol>
+<div class="exp"><p>El codi d'una pàgina el pot llegir tothom, i amb la contrasenya qualsevol podria accedir a la base de dades. A més, les regles de l'aplicació (qui pot fer què, quines dades són vàlides) només es poden aplicar en un servidor que controlam (apartat 11.4). MongoDB accepta connexions de qualsevol programa amb un driver, com el servidor de Node.js.</p></div>
+</div>
+
+<h2 id="s13-glossari">Glossari</h2>
+
+<div class="tw"><table>
+<thead><tr><th>Terme</th><th>Definició</th></tr></thead>
+<tbody>
+<tr><td>ACID</td><td>Atomicitat, consistència, aïllament i durabilitat: les garanties clàssiques de les transaccions de les bases de dades relacionals.</td></tr>
+<tr><td>Agregació</td><td>Seqüència d'etapes (<code>$match</code>, <code>$group</code>, <code>$lookup</code>…) per on passen els documents per calcular resultats. Equival a <code>GROUP BY</code> i <code>JOIN</code>.</td></tr>
+<tr><td>API</td><td>Conjunt de peticions que accepta un servidor i de respostes que torna. En una API web, rutes HTTP que tornen JSON.</td></tr>
+<tr><td>Atomicitat</td><td>Una operació es fa sencera o no es fa. A MongoDB, qualsevol escriptura sobre un sol document és atòmica.</td></tr>
+<tr><td>BASE</td><td>Disponibilitat bàsica, estat flexible i consistència eventual: el compromís de molts sistemes NoSQL distribuïts.</td></tr>
+<tr><td>BSON</td><td>Format binari en què MongoDB guarda els documents. Amplia JSON amb tipus com <code>Date</code>, <code>ObjectId</code>, <code>Int32</code> o <code>Decimal128</code>.</td></tr>
+<tr><td>CAP (teorema)</td><td>En un sistema distribuït, si la xarxa es parteix, cal triar entre consistència i disponibilitat.</td></tr>
+<tr><td>Col·lecció</td><td>Conjunt de documents. Equival a una taula, però sense esquema obligatori.</td></tr>
+<tr><td>Consistència eventual</td><td>Després d'una escriptura, les rèpliques poden tardar un moment a tenir el valor nou, però hi acaben arribant.</td></tr>
+<tr><td>Cursor</td><td>Objecte que torna <code>find</code> i que va portant els documents del servidor a mesura que es demanen.</td></tr>
+<tr><td>Document</td><td>Registre de MongoDB: un conjunt de parelles camp-valor, que poden ser subdocuments o arrays.</td></tr>
+<tr><td>Driver</td><td>Biblioteca que permet a un llenguatge de programació connectar-se a una base de dades (<code>mongodb</code>, <code>mysql2</code>).</td></tr>
+<tr><td>Escalat horitzontal / vertical</td><td>Afegir servidors / posar un servidor més potent.</td></tr>
+<tr><td>Extended JSON</td><td>Representació en text dels tipus BSON amb objectes com <code>{"$date": …}</code> o <code>{"$numberDecimal": …}</code>.</td></tr>
+<tr><td>Incrustar</td><td>Guardar dades relacionades dins del mateix document, com a subdocument o array.</td></tr>
+<tr><td>Índex multiclau</td><td>Índex sobre un camp array, amb una entrada per a cada element.</td></tr>
+<tr><td>Injecció NoSQL</td><td>Atac que introdueix operadors (<code>$ne</code>, <code>$gt</code>…) en un filtre a través de dades no validades.</td></tr>
+<tr><td>mongosh</td><td>Consola de MongoDB, que és també un intèrpret de JavaScript.</td></tr>
+<tr><td>Node.js</td><td>Entorn per executar JavaScript fora del navegador; permet fer servidors.</td></tr>
+<tr><td>NoSQL</td><td>Nom genèric de les bases de dades que no segueixen el model relacional: documents, clau-valor, columnes i grafs.</td></tr>
+<tr><td>ObjectId</td><td>Identificador de 12 bytes que MongoDB genera per a l'<code>_id</code>; inclou el moment de creació.</td></tr>
+<tr><td>Persistència políglota</td><td>Fer servir diverses bases de dades en una mateixa aplicació, cada una per a les dades on encaixa millor.</td></tr>
+<tr><td>Pool de connexions</td><td>Conjunt de connexions obertes que un servidor reutilitza entre peticions.</td></tr>
+<tr><td>Referència</td><td>Guardar l'<code>_id</code> d'un document d'una altra col·lecció, com una clau forana sense comprovació.</td></tr>
+<tr><td>Referència estesa</td><td>Referència que, a més de l'<code>_id</code>, copia els camps que es mostren sovint (per exemple, el nom).</td></tr>
+<tr><td>Replicació</td><td>Tenir còpies de les dades en diversos servidors (un conjunt de rèpliques: un primari i secundaris).</td></tr>
+<tr><td>Sharding</td><td>Repartir les dades d'una col·lecció entre diversos servidors segons una clau.</td></tr>
+<tr><td>Upsert</td><td>Actualització que insereix el document si no n'hi ha cap que compleixi el filtre.</td></tr>
+<tr><td>Validador</td><td>Regles <code>$jsonSchema</code> que una col·lecció imposa als documents que s'hi insereixen o s'hi modifiquen.</td></tr>
+<tr><td>Variable d'entorn</td><td>Valor de configuració que el programa rep del sistema (<code>process.env</code>), fora del codi; per exemple, la cadena de connexió.</td></tr>
+</tbody>
+</table></div>
+
+<h2 id="s13-4">13.4 Què en fareu servir a segon</h2>
+
+<p>Aquest tema és la base de moltes coses que veureu a segon curs de DAW. Sense entrar en detalls, us trobareu:</p>
+
+<ul>
+<li><strong>Frameworks de servidor.</strong> El servidor de l'apartat 11.8 l'hem escrit tot a mà: partir la ruta, llegir el cos, convertir errors en respostes. Els frameworks de servidor fan aquesta feina repetitiva, i us permetran escriure APIs més grans amb menys codi. Entendre què passa per sota us ajudarà a fer-los servir bé.</li>
+<li><strong>Frameworks de client.</strong> La pàgina de l'apartat 12.5 crea i actualitza els elements a mà amb el DOM. Els frameworks de client ho fan a partir de l'estat de les dades. Les peticions amb <code>fetch</code> a una API continuaran sent les mateixes.</li>
+<li><strong>Biblioteques que modelen les dades.</strong> Hi ha biblioteques que, a sobre del driver, permeten definir l'estructura dels documents en el codi i validar-los (els ODM per a MongoDB i els ORM per a les bases de dades relacionals). Fan el que hem fet amb <code>validacio.js</code> i el <code>$jsonSchema</code>, però de manera automàtica.</li>
+<li><strong>Autenticació.</strong> A la pràctica hem fet servir una clau compartida. Les aplicacions reals tenen usuaris amb contrasenyes guardades de manera segura, sessions o <em>tokens</em>, i permisos per a cada usuari.</li>
+<li><strong>Desplegament.</strong> Posar una aplicació com la de l'apartat 12 a Internet: servidors, contenidors (el Docker que ja coneixeu), bases de dades al núvol com MongoDB Atlas, variables d'entorn en producció, còpies de seguretat i TLS.</li>
+</ul>
+
+<p>En tots aquests casos, les idees d'aquest tema continuaran sent vàlides: dissenyar segons les consultes, validar al servidor, no exposar mai la base de dades i triar en cada cas la base de dades que s'adapta a les dades.</p>
+
+<nav class="pager" id="pager" aria-label="Apartats del tema"></nav>
+</article>
+</div>
+
+<script src="../../hotel-sql/config.js"></script>
+<script>document.write('<script src="../../curs.js?v=' + Date.now() + '"><\/script>')</script>
+<script>document.write('<script src="../teoria.js?v=' + Date.now() + '"><\/script>')</script>
+</body>
+</html>

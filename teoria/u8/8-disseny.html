@@ -142,7 +142,7 @@
 
 <p>Fixa't que la segona consulta fa servir l'<code>_id</code> que ha tornat la primera. És exactament el que fa una aplicació: llegeix el document principal i, si cal, va a buscar el que hi està referenciat. Dues consultes ràpides per <code>_id</code> o per un camp indexat no són cap problema; el que s'ha d'evitar és haver-ne de fer desenes per mostrar una sola pantalla.</p>
 
-<div class="test" data-k="i">
+<div class="test" data-k="12">
 <p class="q">Una reserva té, com a molt, unes poques habitacions, que no tenen sentit sense la reserva i que sempre es mostren juntes amb ella. On és millor guardar-les?</p>
 <ol class="op">
 <li>En una col·lecció <code>habitacions_reserves</code>, amb una referència a la reserva</li>
@@ -201,7 +201,7 @@
 <pre class="js" data-run>db.hotels.find({ serveis: "spa", "adreca.ciutat": "Palma" }, { _id: 0, nom: 1 })</pre>
 <pre class="out">[ { nom: 'Tramuntana Palma Cala Major' } ]</pre>
 
-<div class="test" data-k="s">
+<div class="test" data-k="g">
 <p class="q">Cada habitació té un sensor que envia la temperatura cada minut. Com guardaries les lectures?</p>
 <ol class="op">
 <li>En un array <code>lectures</code> dins del document de cada habitació</li>
@@ -304,7 +304,7 @@
 
 <p>La mitjana ha passat de 3.55 a 3.58 i el comptador, de 55 a 56. A MySQL, això ho hauria fet un trigger; a MongoDB, ho ha de fer l'aplicació cada vegada que insereix una ressenya.</p>
 
-<div class="test" data-k="t">
+<div class="test" data-k="1h">
 <p class="q">Quina d'aquestes dades és millor <strong>no</strong> copiar dins de cada reserva, sinó llegir-la sempre del document original?</p>
 <ol class="op">
 <li>El nom de l'hotel on es fa l'estada</li>
@@ -353,7 +353,7 @@
 <li><strong>Duplicar sense pla.</strong> Copiar dades a molts llocs sense haver previst com es mantindran al dia.</li>
 </ul>
 
-<div class="test" data-k="19">
+<div class="test" data-k="1l">
 <p class="q">Un company proposa guardar totes les ressenyes dins del document de l'hotel, perquè «la fitxa de l'hotel ja les mostra». Quin és el problema principal?</p>
 <ol class="op">
 <li>L'array creix sense límit i cada lectura de la fitxa les porta totes</li>
@@ -502,7 +502,7 @@ Additional information: {
 <p>Un validador comprova la <strong>forma</strong> del document (camps, tipus, rangs), però no pot comprovar que l'hotel 18 existeixi a la col·lecció <code>hotels</code>. Aquesta comprovació continua sent feina de l'aplicació.</p>
 </div>
 
-<div class="test" data-k="1u">
+<div class="test" data-k="1a">
 <p class="q">Un validador té <code>valoracio: { bsonType: "int", minimum: 1, maximum: 5 }</code>. Per què falla <code>insertOne({ …, valoracio: 4.5 })</code> fet des de <code>mongosh</code>?</p>
 <ol class="op">
 <li>Perquè 4.5 no és un valor que estigui entre 1 i 5 segons el validador</li>

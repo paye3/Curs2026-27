@@ -158,7 +158,7 @@ WHERE categoria = 5
 <p>A SQL, <code>WHERE estat &lt;&gt; 'cancelada'</code> no torna les files on <code>estat</code> és <code>NULL</code>. A MongoDB, <code>{ estat: { $ne: "cancelada" } }</code> sí que torna els documents que <strong>no tenen</strong> el camp <code>estat</code>, perquè per a ells tampoc no és «cancelada». A les nostres reserves tots tenen estat, però en una col·lecció amb camps opcionals és una font d'errors. Ho veurem a l'apartat 7.6.</p>
 </div>
 
-<div class="test" data-k="11">
+<div class="test" data-k="l">
 <p class="q">Quin filtre troba les reserves amb un import final entre 1.000 i 2.000 euros, tots dos inclosos?</p>
 <ol class="op">
 <li><code>{ "imports.final": { $gte: 1000 }, "imports.final": { $lte: 2000 } }</code></li>
@@ -228,7 +228,7 @@ WHERE codi_hotel = 2
 
 <p>A la nostra col·lecció dona el mateix perquè tots els hotels tenen estrelles. <code>$nor</code> és el contrari de <code>$or</code>: el document no ha de complir <strong>cap</strong> de les condicions.</p>
 
-<div class="test" data-k="y">
+<div class="test" data-k="m">
 <p class="q">Per què el filtre <code>{ $or: [{ canal: "web" }], $or: [{ estat: "pendent" }] }</code> no fa el que esperaries?</p>
 <ol class="op">
 <li>Perquè <code>$or</code> només admet arrays amb un sol element a dins</li>
@@ -483,7 +483,7 @@ LIMIT 5;</pre></div>
 <p>Si totes les condicions sobre un array de subdocuments s'han de complir <strong>en el mateix element</strong>, fes servir <code>$elemMatch</code>. Si només n'hi ha una, la notació amb punt és suficient. Pensa-ho com a SQL: les condicions sobre la mateixa fila de <code>Reserves_Habitacions</code> van juntes.</p>
 </div>
 
-<div class="test" data-k="1j">
+<div class="test" data-k="1n">
 <p class="q">Volem les reserves amb algun servei de «Bugaderia» amb una quantitat superior a 2. Quin filtre és correcte?</p>
 <ol class="op">
 <li><code>{ serveis: { $exists: true }, "serveis.nom": "Bugaderia", "serveis.quantitat": { $gt: 2 } }</code></li>
@@ -596,7 +596,7 @@ LIMIT 5;</pre></div>
 <p>Les expressions regulars comparen caràcters: <code>/soller/i</code> no troba «Sóller», perquè <code>o</code> i <code>ó</code> són caràcters diferents. A més, una expressió que no comença per <code>^</code> obliga a revisar tots els documents, encara que hi hagi un índex (apartat 10). Per a cercadors de text de veritat, MongoDB té índexs de text i cerques amb col·lacions que ignoren accents, que queden fora d'aquest tema.</p>
 </div>
 
-<div class="test" data-k="1t">
+<div class="test" data-k="1d">
 <p class="q">Quin filtre troba només els clients que <strong>no tenen</strong> el camp <code>empresa</code>, encara que n'hi hagi algun amb <code>empresa: null</code>?</p>
 <ol class="op">
 <li><code>{ empresa: null, tipus: "empresa" }</code></li>
