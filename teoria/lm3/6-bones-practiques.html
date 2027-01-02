@@ -1,0 +1,637 @@
+<!DOCTYPE html>
+<html lang="ca">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>6. Bones pràctiques amb JavaScript · Tema 3 · Llenguatge de marques</title>
+<meta name="robots" content="noindex">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<script>document.write('<link rel="stylesheet" href="../teoria.css?v=' + Date.now() + '">')</script>
+</head>
+<body data-apartat="lm3" data-sub="teoria" data-element="bones-practiques">
+<header class="top"><div class="in">
+  <div class="crumbs"><a href="../../">← Curs</a><span>Tema 3 · JavaScript</span><span>Apartat 6</span></div>
+  <h1>6. Bones pràctiques amb JavaScript</h1>
+  <p class="lead">Un programa que funciona no és necessàriament un bon programa. El codi es llegeix moltes més vegades de les que s'escriu: el llegirà un company, el professor, o tu mateix d'aquí a tres mesos, quan no recordis per què ho vas fer així. Les <strong>bones pràctiques</strong> són un conjunt de costums que fan que el codi sigui fàcil de llegir, de modificar i de corregir, i que eviten errors abans que passin. En aquest apartat les repassem totes, des d'on es posa l'script a la pàgina fins a com es tracten els errors, i al final aplicarem les millores a un programa real.</p>
+</div></header>
+
+<div class="wrap">
+<nav class="toc" id="toc" aria-label="Índex de l'apartat"></nav>
+<article>
+
+<section class="obj">
+  <h2>Objectius de l'apartat</h2>
+  <ul>
+    <li>Saber on s'ha de posar el JavaScript d'una pàgina i què fa l'atribut <code>defer</code>.</li>
+    <li>Entendre per què s'ha d'evitar <code>document.write</code>.</li>
+    <li>Escriure codi llegible: noms clars, <code>const</code> i <code>let</code>, <code>===</code>, constants, funcions curtes, retorns anticipats, comentaris útils i un format net.</li>
+    <li>Activar el mode estricte amb <code>"use strict"</code>.</li>
+    <li>Tractar els errors amb <code>throw</code>, <code>try</code>, <code>catch</code> i <code>finally</code>.</li>
+    <li>Depurar un programa amb la consola i amb <code>debugger</code>.</li>
+  </ul>
+</section>
+
+<h2 id="s6-1">6.1 On es posa el JavaScript</h2>
+
+<p>A l'apartat 1 vam veure que el codi pot anar dins un <code>&lt;script&gt;</code> a l'HTML o en un fitxer <code>.js</code> a part. La primera bona pràctica és clara: <strong>el codi va en fitxers a part</strong>. L'HTML queda net, el mateix fitxer es pot fer servir a diverses pàgines, el navegador el guarda a la memòria cau i cada llenguatge queda al seu lloc.</p>
+
+<h3>El codi de dins i el de fora de les funcions</h3>
+
+<p>Quan el navegador carrega un script, l'executa de dalt a baix. Hi ha una diferència important entre dos tipus de codi:</p>
+<ul>
+<li>El codi que està <strong>fora de les funcions</strong> s'executa en el moment de carregar-se.</li>
+<li>El codi que està <strong>dins de les funcions</strong> només es <em>prepara</em>: no s'executa fins que algú crida la funció.</li>
+</ul>
+
+<p>Per això una bona organització és tenir un fitxer amb les funcions i, al final, una sola crida que posa el programa en marxa:</p>
+
+<pre class="js" data-t="js/funcions.js">function esPrimer(n) {
+  // …
+}
+
+function mostrarPrimers(fins) {
+  // …
+}</pre>
+
+<pre class="js" data-t="js/main.js">function iniciar() {
+  let num = Number(prompt("Escriu un número"));
+  mostrarPrimers(num);
+}
+
+iniciar();   // l'única línia que s'executa en carregar</pre>
+
+<h3>Al HEAD, al BODY o amb <code>defer</code>?</h3>
+
+<p>Quan el navegador troba un <code>&lt;script&gt;</code> normal mentre llegeix l'HTML, s'atura: descarrega el fitxer, l'executa, i només llavors continua llegint la resta de la pàgina. Això té dues conseqüències:</p>
+<ul>
+<li>Si l'script és al <code>&lt;head&gt;</code>, la pàgina es queda en blanc fins que s'ha descarregat i executat.</li>
+<li>L'script no pot fer servir els elements de la pàgina que hi ha més avall, perquè encara no existeixen.</li>
+</ul>
+
+<p>Hi ha tres maneres habituals de posar-lo:</p>
+
+<div class="tw"><table>
+<thead><tr><th>On</th><th>Com</th><th>Què passa</th></tr></thead>
+<tbody>
+<tr><td>Al <code>&lt;head&gt;</code></td><td><code>&lt;script src="js/main.js"&gt;&lt;/script&gt;</code></td><td>Atura la càrrega de la pàgina. Només té sentit per a codi que s'ha d'executar abans de tot.</td></tr>
+<tr><td>Al final del <code>&lt;body&gt;</code></td><td><code>&lt;script src="js/main.js"&gt;&lt;/script&gt;</code> just abans de <code>&lt;/body&gt;</code></td><td>La pàgina ja s'ha llegit quan s'executa. És l'opció clàssica i funciona bé.</td></tr>
+<tr><td>Al <code>&lt;head&gt;</code> amb <code>defer</code></td><td><code>&lt;script src="js/main.js" defer&gt;&lt;/script&gt;</code></td><td>El navegador el descarrega mentre llegeix la pàgina, sense aturar-se, i l'executa quan l'ha acabada de llegir. <strong>És l'opció recomanada.</strong></td></tr>
+</tbody>
+</table></div>
+
+<p>Amb <code>defer</code>, els scripts s'executen en l'ordre en què apareixen a l'HTML. Així, si <code>main.js</code> fa servir les funcions de <code>funcions.js</code>, n'hi ha prou de posar-los en aquest ordre:</p>
+
+<pre class="html" data-t="index.html">&lt;!DOCTYPE html&gt;
+&lt;html lang="ca"&gt;
+&lt;head&gt;
+  &lt;meta charset="utf-8"&gt;
+  &lt;title&gt;Nombres primers&lt;/title&gt;
+  &lt;link rel="stylesheet" href="css/estils.css"&gt;
+  &lt;script src="js/funcions.js" defer&gt;&lt;/script&gt;
+  &lt;script src="js/main.js" defer&gt;&lt;/script&gt;
+&lt;/head&gt;
+&lt;body&gt;
+  &lt;h1&gt;Nombres primers&lt;/h1&gt;
+&lt;/body&gt;
+&lt;/html&gt;</pre>
+
+<p>Existeix també <code>async</code>, que tampoc no atura la pàgina però executa cada script tan bon punt es descarrega, sense respectar l'ordre. És útil per a scripts independents (com un comptador de visites), però no per al codi de la nostra aplicació.</p>
+
+<div class="box compte"><b>Un script dins l'HTML no espera els <code>defer</code></b>
+<p><code>defer</code> només funciona amb fitxers externs (amb <code>src</code>). Si hi ha un <code>&lt;script&gt;</code> amb codi directament dins el <code>&lt;body&gt;</code> que crida una funció d'un fitxer amb <code>defer</code>, falla: el codi del body s'executa abans que el fitxer diferit.</p>
+<pre class="err">Uncaught ReferenceError: esPrimer is not defined</pre>
+<p>És un motiu més per tenir <strong>tot</strong> el codi en fitxers, amb <code>defer</code>, i cap script dins l'HTML.</p>
+</div>
+
+<p>Una altra petita pràctica: les rutes dels scripts han de ser <strong>relatives</strong> (<code>js/main.js</code>). Una ruta que comença per <code>/</code>, com <code>/static/js/funcions.js</code>, es busca a l'arrel del servidor i deixa de funcionar quan la web es posa dins una carpeta o s'obre des del disc.</p>
+
+<div class="test" data-k="yt">
+<p class="q">Què fa <code>&lt;script src="js/main.js" defer&gt;&lt;/script&gt;</code> posat al <code>&lt;head&gt;</code>?</p>
+<ol class="op">
+<li>L'executa abans de començar a llegir la pàgina</li>
+<li>L'executa quan s'ha acabat de llegir la pàgina</li>
+<li>L'executa només si l'usuari fa clic a la pàgina</li>
+<li>L'executa quan s'ha descarregat, sense cap ordre</li>
+</ol>
+<div class="exp"><p><code>defer</code> descarrega el fitxer sense aturar la lectura de l'HTML i l'executa quan la pàgina ja està llegida, respectant l'ordre dels scripts. El que s'executa tan bon punt es descarrega, sense ordre, és <code>async</code>.</p></div>
+</div>
+
+<h2 id="s6-2">6.2 Per què no <code>document.write</code></h2>
+
+<p>En molts exemples antics es fa servir <code>document.write(…)</code> per escriure text dins la pàgina mentre es carrega:</p>
+
+<pre class="js">document.write("Números primers: ");
+document.write("&lt;p&gt;El 7 és primer&lt;/p&gt;");</pre>
+
+<p>Funciona, però avui es considera una <strong>mala pràctica</strong>, i fins i tot els navegadors en desaconsellen l'ús:</p>
+<ul>
+<li><strong>Només funciona mentre la pàgina s'està llegint.</strong> Si s'executa després (per exemple, en prémer un botó o dins un <code>setTimeout</code>), <strong>esborra tota la pàgina</strong> i hi deixa només el que s'ha escrit.</li>
+<li><strong>No funciona amb <code>defer</code> ni <code>async</code>.</strong> El navegador ho ignora i avisa a la consola:
+<pre class="err">Failed to execute 'write' on 'Document': It isn't possible to write into a document from an asynchronously-loaded external script unless it is explicitly opened.</pre></li>
+<li><strong>Atura la càrrega de la pàgina</strong>, igual que un script normal al <code>&lt;head&gt;</code>.</li>
+<li>Barreja HTML dins de textos de JavaScript, cosa que fa el codi difícil de llegir i fàcil de trencar.</li>
+</ul>
+
+<p>Mentre no aprenem a modificar la pàgina amb el <strong>DOM</strong> (ho farem més endavant, amb <code>textContent</code> i companyia), farem servir <code>console.log</code> i <code>alert</code> per mostrar els resultats. Al laboratori d'algunes activitats podràs fer servir <code>document.write</code> per veure'n l'efecte, i la consola t'avisarà que és una mala pràctica.</p>
+
+<h2 id="s6-3">6.3 Noms que s'expliquen sols</h2>
+
+<p>Un bon nom estalvia un comentari. Compara:</p>
+
+<div class="cols">
+<pre class="js" data-t="Abans">let a = 28;
+let b = 2;
+let c = a + b;
+function f(x) {
+  return x >= 5;
+}</pre>
+<pre class="js" data-t="Després">let alumnes = 28;
+let alumnesNous = 2;
+let totalAlumnes = alumnes + alumnesNous;
+function esAprovat(nota) {
+  return nota >= 5;
+}</pre>
+</div>
+
+<p>Les regles que ja coneixem, juntes:</p>
+<ul>
+<li><strong>Variables</strong>: noms descriptius en camelCase (<code>notaMitjana</code>). Els noms d'una lletra només per als comptadors dels bucles (<code>i</code>, <code>j</code>).</li>
+<li><strong>Funcions</strong>: comencen amb un verb (<code>calcularMitjana</code>, <code>mostrarLlista</code>).</li>
+<li><strong>Booleans</strong> i funcions que retornen <code>true</code> o <code>false</code>: com una pregunta (<code>esPrimer</code>, <code>teAccents</code>, <code>aprovat</code>).</li>
+<li><strong>Constants</strong> amb valors fixos: en majúscules i amb guió baix (<code>NOTA_APROVAT</code>).</li>
+<li><strong>Arrays</strong>: en plural (<code>notes</code>, <code>alumnes</code>), i l'element d'un bucle, en singular (<code>for (let nota of notes)</code>).</li>
+<li>Tria un idioma i mantén-lo: no barregis <code>calcularTotal</code> amb <code>getNota</code>.</li>
+</ul>
+
+<h2 id="s6-4">6.4 <code>const</code> i <code>let</code>, mai <code>var</code></h2>
+
+<ul>
+<li>Declara amb <strong><code>const</code></strong> tot el que no s'ha de tornar a assignar. Si algú (o tu) ho intenta per error, el navegador ho dirà.</li>
+<li>Fes servir <strong><code>let</code></strong> només per a les variables que canvien: comptadors, acumuladors, resultats que es van construint.</li>
+<li>No facis servir <strong><code>var</code></strong>: és de l'època anterior a 2015 i té comportaments estranys (es pot declarar dues vegades, no respecta els blocs…).</li>
+<li>Declara cada variable com més a prop millor del lloc on es fa servir, i no en reaprofitis una per a dues coses diferents.</li>
+</ul>
+
+<pre class="js">const IVA = 0.21;                 // no canviarà mai
+const preus = [10, 25, 40];       // l'array no es reassigna (encara que se li puguin afegir elements)
+let total = 0;                    // canvia a cada volta
+for (const preu of preus) {       // a cada volta és una variable nova que no canvia
+  total += preu * (1 + IVA);
+}</pre>
+
+<h2 id="s6-5">6.5 Compara amb <code>===</code> i converteix tu</h2>
+
+<p>L'operador <code>==</code> converteix els tipus abans de comparar i dona resultats difícils de preveure (<code>"" == 0</code> és <code>true</code>, <code>"0" == false</code> també). Fes servir <strong>sempre <code>===</code> i <code>!==</code></strong> i, quan calgui canviar de tipus, fes-ho tu de manera explícita, amb <code>Number</code> o <code>String</code>, en un sol lloc i al principi:</p>
+
+<div class="cols">
+<pre class="js" data-t="Abans">let edat = prompt("Edat?");
+if (edat == 18) { … }
+let lletres = edat + 1;   // "181"!</pre>
+<pre class="js" data-t="Després">const edat = Number(prompt("Edat?"));
+if (edat === 18) { … }
+const edatAnyQueVe = edat + 1;   // 19</pre>
+</div>
+
+<h2 id="s6-6">6.6 Funcions curtes que fan una sola cosa</h2>
+
+<p>Mirem la funció de l'exemple del principi d'aquest tema, tal com es trobava en un material antic:</p>
+
+<pre class="js" data-t="Abans">function calculaSiPrimer(n){
+  for (let i = 2; i&lt;= n -1; i++){
+    console.log(" i = ", i );
+    if (n%i==0){
+      console.log(n ,"no és primer");
+      return 0;
+    }
+  }
+  return n;
+}</pre>
+
+<p>Funciona, però té diversos problemes: el nom no diu què retorna; retorna <code>0</code> o el mateix número, quan la pregunta «és primer?» es respon amb <code>true</code> o <code>false</code>; mostra missatges per la consola (que eren per depurar i s'hi han quedat), de manera que no es pot fer servir en cap altre lloc sense que ompli la consola; fa servir <code>==</code>; i diu que l'1 i el 0 «són primers». Una versió millor:</p>
+
+<pre class="js" data-t="Després">function esPrimer(n) {
+  if (n &lt; 2) {
+    return false;
+  }
+  for (let divisor = 2; divisor &lt; n; divisor++) {
+    if (n % divisor === 0) {
+      return false;
+    }
+  }
+  return true;
+}</pre>
+
+<p>Ara el nom és una pregunta, retorna un booleà, no mostra res (qui la crida decideix què fer amb el resultat) i els casos especials estan resolts. Aquesta és la idea: <strong>una funció, una tasca</strong>; les funcions que calculen <strong>retornen</strong>, no mostren; i reben el que necessiten per <strong>paràmetre</strong>, en lloc de llegir variables globals.</p>
+
+<div class="test" data-k="71">
+<p class="q">Quin és el principal problema de deixar <code>console.log</code> dins d'una funció que calcula i retorna un resultat?</p>
+<ol class="op">
+<li>Que fa la funció més lenta que sense els console.log</li>
+<li>Que els console.log impedeixen que la funció retorni</li>
+<li>Que no es pot reutilitzar sense omplir la consola</li>
+<li>Que el navegador mostra un error en executar-la</li>
+</ol>
+<div class="exp"><p>Una funció que calcula ha de fer només això. Si a més mostra missatges, cada vegada que algú la fa servir (en un altre programa, en un bucle de mil voltes) omple la consola de missatges que no ha demanat. Els <code>console.log</code> per depurar s'han de treure quan ja no calen.</p></div>
+</div>
+
+<h2 id="s6-7">6.7 Constants en lloc de números màgics</h2>
+
+<p>Un <strong>número màgic</strong> és un número que apareix al codi sense que se sàpiga d'on surt. Qui llegeix <code>if (edat >= 18)</code> ho pot endevinar, però <code>preu * 1.21</code> o <code>/ 86400000</code> obliguen a pensar. A més, si el valor canvia (l'IVA, la nota per aprovar), s'ha de cercar i canviar a tot arreu.</p>
+
+<div class="cols">
+<pre class="js" data-t="Abans">if (nota >= 5) { … }
+let total = preu * 1.21;
+let dies = ms / 86400000;</pre>
+<pre class="js" data-t="Després">const NOTA_APROVAT = 5;
+const IVA = 0.21;
+const MS_DIA = 1000 * 60 * 60 * 24;
+
+if (nota >= NOTA_APROVAT) { … }
+let total = preu * (1 + IVA);
+let dies = ms / MS_DIA;</pre>
+</div>
+
+<p>Les constants es declaren una vegada, al principi del fitxer. Fixa't que <code>MS_DIA</code> s'escriu com una multiplicació: així s'entén d'on surt el número.</p>
+
+<h2 id="s6-8">6.8 No et repeteixis</h2>
+
+<p>El principi <strong>DRY</strong> (<em>Don't Repeat Yourself</em>, no et repeteixis) diu que cada idea ha d'estar escrita en un sol lloc. Si copies i enganxes un tros de codi i en canvies dues coses, és el moment de fer una funció o un bucle:</p>
+
+<div class="cols">
+<pre class="js" data-t="Abans">let mitjanaAina = (7 + 8 + 6) / 3;
+console.log("Aina: " + mitjanaAina);
+let mitjanaBiel = (5 + 4 + 6) / 3;
+console.log("Biel: " + mitjanaBiel);
+let mitjanaCarla = (9 + 8 + 10) / 3;
+console.log("Carla: " + mitjanaCarla);</pre>
+<pre class="js" data-t="Després">const NOMS = ["Aina", "Biel", "Carla"];
+const NOTES = [[7, 8, 6], [5, 4, 6], [9, 8, 10]];
+
+function mitjana(notes) {
+  let suma = 0;
+  for (const nota of notes) {
+    suma += nota;
+  }
+  return suma / notes.length;
+}
+
+for (let i = 0; i &lt; NOMS.length; i++) {
+  console.log(`${NOMS[i]}: ${mitjana(NOTES[i])}`);
+}</pre>
+</div>
+
+<p>La segona versió és més llarga amb tres alumnes, però amb trenta és igual de llarga, i si la forma de calcular la mitjana canvia, només s'ha de tocar un lloc.</p>
+
+<h2 id="s6-9">6.9 Retorns anticipats</h2>
+
+<p>Quan una funció té moltes condicions, els <code>if</code> niuats fan que el codi camini cap a la dreta i costi de seguir. Una alternativa és tractar primer els casos especials i sortir de la funció de seguida amb <code>return</code> (les anomenades <em>clàusules de guarda</em>):</p>
+
+<div class="cols">
+<pre class="js" data-t="Abans">function preuEntrada(edat) {
+  if (edat >= 0) {
+    if (edat &lt; 4) {
+      return 0;
+    } else {
+      if (edat >= 65) {
+        return 5;
+      } else {
+        return 10;
+      }
+    }
+  } else {
+    return -1;
+  }
+}</pre>
+<pre class="js" data-t="Després">function preuEntrada(edat) {
+  if (edat &lt; 0) {
+    return -1;
+  }
+  if (edat &lt; 4) {
+    return 0;
+  }
+  if (edat >= 65) {
+    return 5;
+  }
+  return 10;
+}</pre>
+</div>
+
+<h2 id="s6-10">6.10 Comentaris útils</h2>
+
+<p>Un bon comentari explica <strong>per què</strong> es fa una cosa, no <strong>què</strong> fa el codi (això ja ho diu el codi, si els noms són bons):</p>
+
+<pre class="js">// Malament: repeteix el que diu el codi
+i++;   // incrementa i
+
+// Bé: explica una decisió que no es veu
+avui.setHours(0, 0, 0, 0);   // a mitjanit, perquè la diferència surti en dies sencers</pre>
+
+<p>Per a les funcions, hi ha un format estàndard, <strong>JSDoc</strong>, que descriu què fa la funció, què rep i què retorna. Els editors com Visual Studio Code el llegeixen i el mostren quan escrius una crida a la funció:</p>
+
+<pre class="js">/**
+ * Calcula la mitjana d'un array de notes.
+ * @param {number[]} notes Les notes, de 0 a 10.
+ * @returns {number} La mitjana, o 0 si l'array és buit.
+ */
+function mitjana(notes) {
+  // …
+}</pre>
+
+<p>I un comentari desactualitzat és pitjor que cap: si canvies el codi, canvia també el comentari. El codi comentat que ja no es fa servir s'ha d'esborrar, no deixar-lo «per si de cas».</p>
+
+<h2 id="s6-11">6.11 Un format net</h2>
+
+<ul>
+<li><strong>Sagnat</strong> coherent: dos espais (o quatre) per cada nivell, sempre el mateix.</li>
+<li><strong>Claus sempre</strong>, encara que el bloc tingui una sola línia. Sense claus, l'<code>if</code> només afecta la primera sentència, i és molt fàcil afegir-ne una segona que sembla que hi és però no hi és:
+<pre class="js">if (nota &lt; 5)
+  suspesos++;
+  console.log("Suspès");    // s'executa SEMPRE, encara que el sagnat digui el contrari</pre></li>
+<li><strong>Punt i coma</strong> al final de cada sentència.</li>
+<li><strong>Espais</strong> al voltant dels operadors (<code>a + b</code>, <code>i &lt; n</code>) i després de les comes.</li>
+<li><strong>Línies curtes</strong> (unes 80–100 columnes) i una línia en blanc per separar els blocs que fan coses diferents.</li>
+</ul>
+
+<p>Als projectes professionals, el format el fa una eina automàticament cada vegada que es desa el fitxer, perquè tot l'equip escrigui igual.</p>
+
+<h2 id="s6-12">6.12 El mode estricte: <code>"use strict"</code></h2>
+
+<p>JavaScript, per compatibilitat amb el codi antic, accepta coses que són errors segurs. La més perillosa: si assignes un valor a una variable que no existeix (per exemple, perquè t'has equivocat en escriure'n el nom), <strong>en crea una de nova</strong> sense avisar:</p>
+
+<pre class="js">let total = 0;
+totl = total + 5;        // error d'escriptura: crea una variable «totl» global
+console.log(total);      // 0, i no sabem per què</pre>
+
+<p>Si el fitxer comença amb la línia <code>"use strict";</code>, JavaScript funciona en <strong>mode estricte</strong> i converteix aquests descuits en errors:</p>
+
+<pre class="js">"use strict";
+
+let total = 0;
+totl = total + 5;</pre>
+<pre class="err">Uncaught ReferenceError: totl is not defined</pre>
+
+<p>El mode estricte també prohibeix altres coses confuses, com fer servir noms reservats per al futur o repetir el nom d'un paràmetre. Per això és una bona pràctica posar <code>"use strict";</code> com a <strong>primera línia</strong> de cada fitxer. (Els mòduls de JavaScript, que veureu més endavant, ja són estrictes sense posar-ho.) Les comprovacions del laboratori de les activitats sempre fan servir el mode estricte.</p>
+
+<div class="test" data-k="u9">
+<p class="q">Què passa amb <code>"use strict";</code> si s'assigna un valor a una variable que no s'ha declarat mai?</p>
+<ol class="op">
+<li>Es crea una variable global nova, sense avisar</li>
+<li>L'assignació s'ignora i el programa continua</li>
+<li>La variable es declara automàticament amb let</li>
+<li>Es produeix un ReferenceError</li>
+</ol>
+<div class="exp"><p>Sense el mode estricte, es crearia una variable global sense avisar, i l'error d'escriptura passaria desapercebut. Amb <code>"use strict"</code>, surt un <code>ReferenceError</code> que indica el nom i la línia.</p></div>
+</div>
+
+<h2 id="s6-13">6.13 Tractar els errors</h2>
+
+<p>Fins ara, quan alguna cosa anava malament, el programa s'aturava amb un error a la consola. Però hi ha errors previsibles (un usuari que escriu una lletra en lloc d'una nota, una divisió per zero) que el programa hauria de <strong>gestionar</strong>, no deixar que l'aturin.</p>
+
+<h3>Llançar un error: <code>throw</code></h3>
+
+<p>Una funció que rep dades que no pot tractar no hauria de retornar un valor inventat (com el <code>-1</code> o el <code>0</code> de l'exemple dels primers): hauria de <strong>llançar un error</strong> que expliqui què passa. Es fa amb <code>throw new Error("missatge")</code>:</p>
+
+<pre class="js">function dividir(a, b) {
+  if (b === 0) {
+    throw new Error("No es pot dividir per 0");
+  }
+  return a / b;
+}</pre>
+
+<p><code>throw</code> atura la funció (com un <code>return</code>), però en lloc de tornar un valor, llança l'error cap a qui l'ha cridada. Si ningú no el recull, el programa s'atura i l'error surt a la consola.</p>
+
+<h3>Recollir un error: <code>try…catch</code></h3>
+
+<p>El codi que pot fallar es posa dins un bloc <code>try</code>. Si s'hi produeix un error, el programa salta al bloc <code>catch</code>, que rep l'error en una variable; si no, el bloc <code>catch</code> no s'executa:</p>
+
+<pre class="js">try {
+  console.log(dividir(10, 2));
+  console.log(dividir(1, 0));       // aquí es llança l'error
+  console.log("Això no s'executa");
+} catch (error) {
+  console.log("Error: " + error.message);
+} finally {
+  console.log("Fi");
+}</pre>
+<pre class="out">5
+Error: No es pot dividir per 0
+Fi</pre>
+
+<ul>
+<li><code>error.message</code> és el text que es va posar a <code>new Error(…)</code>, i <code>error.name</code> el tipus (<code>"Error"</code>, <code>"TypeError"</code>…).</li>
+<li>El bloc <code>finally</code> és opcional i s'executa sempre, hi hagi error o no. Serveix per a tasques que s'han de fer igualment (tancar alguna cosa, mostrar un missatge final).</li>
+<li>Els errors del mateix JavaScript (un <code>TypeError</code>, un <code>ReferenceError</code>…) també es poden recollir amb <code>catch</code>, però <strong>no ho facis servir per amagar errors de programació</strong>: aquests s'han de corregir.</li>
+</ul>
+
+<h3>Validar dades amb errors</h3>
+
+<p>Un ús molt habitual és separar la validació de les dades del programa principal:</p>
+
+<pre class="js">function llegirNota(text) {
+  if (text === null || text === "") {
+    throw new Error("No has escrit cap nota");
+  }
+  const nota = Number(text);
+  if (Number.isNaN(nota)) {
+    throw new Error(`«${text}» no és un número`);
+  }
+  if (nota &lt; 0 || nota > 10) {
+    throw new Error("La nota ha de ser de 0 a 10");
+  }
+  return nota;
+}
+
+try {
+  const nota = llegirNota(prompt("Quina nota has tret?"));
+  alert(`Nota correcta: ${nota}`);
+} catch (error) {
+  alert(error.message);
+}</pre>
+
+<div class="box compte"><b>No deixis el <code>catch</code> buit</b>
+<p>Un <code>catch (error) { }</code> buit «s'empassa» l'error: el programa no falla, però fa una cosa equivocada i ningú no sap per què. Com a mínim, mostra'l amb <code>console.error(error.message)</code> o explica a l'usuari què ha passat.</p>
+</div>
+
+<div class="test" data-k="hn">
+<p class="q">Què mostra aquest codi? <code>try { console.log("A"); throw new Error("B"); console.log("C"); } catch (e) { console.log(e.message); } finally { console.log("D"); }</code></p>
+<ol class="op">
+<li><code>A</code>, <code>C</code> i <code>D</code></li>
+<li><code>A</code> i <code>B</code></li>
+<li><code>A</code>, <code>B</code> i <code>D</code></li>
+<li><code>A</code>, <code>B</code>, <code>C</code> i <code>D</code></li>
+</ol>
+<div class="exp"><p>Es mostra <code>A</code>; el <code>throw</code> salta directament al <code>catch</code>, sense executar <code>console.log("C")</code>, i el <code>catch</code> mostra el missatge, <code>B</code>. El <code>finally</code> s'executa sempre: <code>D</code>.</p></div>
+</div>
+
+<h2 id="s6-14">6.14 Depurar amb la consola</h2>
+
+<p><strong>Depurar</strong> (<em>debug</em>) és trobar i corregir els errors d'un programa. La consola del navegador (<kbd>F12</kbd>) és l'eina principal.</p>
+
+<h3>Llegir el missatge d'error</h3>
+
+<p>El primer pas sempre és llegir l'error sencer. Diu el <strong>tipus</strong>, la <strong>causa</strong> i el <strong>fitxer i la línia</strong> (a la dreta, i s'hi pot fer clic):</p>
+
+<div class="tw"><table>
+<thead><tr><th>Missatge</th><th>Causa habitual</th></tr></thead>
+<tbody>
+<tr><td><code>ReferenceError: x is not defined</code></td><td>La variable o funció no existeix: nom mal escrit (majúscules!), o no declarada.</td></tr>
+<tr><td><code>TypeError: x is not a function</code></td><td>S'intenta cridar una cosa que no és una funció: nom de mètode equivocat, o una variable amb el mateix nom que la funció.</td></tr>
+<tr><td><code>TypeError: Cannot read properties of undefined (reading 'length')</code></td><td>S'ha fet <code>algo.length</code> i <code>algo</code> és <code>undefined</code>: una posició d'array que no existeix, una funció que no retorna res…</td></tr>
+<tr><td><code>SyntaxError: Unexpected token …</code></td><td>El codi està mal escrit: parèntesis, claus o cometes sense tancar, una coma que sobra…</td></tr>
+<tr><td><code>TypeError: Assignment to constant variable.</code></td><td>S'intenta canviar una constant.</td></tr>
+</tbody>
+</table></div>
+
+<h3>Mirar els valors</h3>
+
+<p>Quan no hi ha cap error però el resultat és equivocat, cal veure què val cada variable en cada moment:</p>
+
+<pre class="js">console.log("suma abans del bucle:", suma);   // amb una etiqueta, per saber què és cada valor
+console.table(notes);                          // un array o una matriu, com una taula
+console.warn("Nota fora de rang:", nota);      // un avís, en groc
+console.error("No s'ha pogut calcular");       // un error, en vermell</pre>
+
+<p>Recorda treure els <code>console.log</code> de depuració quan hagis trobat l'error.</p>
+
+<h3>Aturar el programa: <code>debugger</code> i punts d'aturada</h3>
+
+<p>Si escrius la sentència <code>debugger;</code> en un lloc del codi i tens les eines de desenvolupador obertes, el navegador <strong>atura el programa en aquell punt</strong>. Llavors pots:</p>
+<ul>
+<li>passar el ratolí per sobre de qualsevol variable per veure'n el valor;</li>
+<li>avançar <strong>línia a línia</strong> (<kbd>F10</kbd>), entrar dins d'una funció (<kbd>F11</kbd>) o continuar fins al final (<kbd>F8</kbd>);</li>
+<li>veure, al panell de la dreta, totes les variables i qui ha cridat la funció actual.</li>
+</ul>
+
+<p>El mateix es pot fer sense tocar el codi: a la pestanya <strong>Fonts</strong> (<em>Sources</em>), obre el fitxer i fes clic al número d'una línia per posar-hi un <strong>punt d'aturada</strong> (<em>breakpoint</em>). Veure com canvien els valors volta a volta és la millor manera d'entendre per què un bucle no fa el que esperaves.</p>
+
+<h2 id="s6-15">6.15 Tot junt: millorar un programa</h2>
+
+<p>Apliquem-ho tot a l'exemple dels nombres primers del principi. La versió antiga:</p>
+
+<pre class="html" data-t="Abans: index.html">&lt;html&gt;
+  &lt;head&gt;
+    &lt;script src="/static/js/funcions.js"&gt;&lt;/script&gt;
+  &lt;/head&gt;
+  &lt;body&gt;
+    &lt;script&gt;
+      let num = Number(prompt('escriu un número'  ));
+      document.write("Números anteriors a ", num," que són primers ");
+      for (let j = 2; j&lt;= num - 1; j++){
+        if (calculaSiPrimer(j)!=0){
+          document.write("&lt;p&gt;");
+          document.write("El ",j," és primer");
+        }
+      }
+    &lt;/script&gt;
+  &lt;/body&gt;
+&lt;/html&gt;</pre>
+
+<p>I la versió millorada, amb tot el codi en fitxers, <code>defer</code>, mode estricte, noms clars, funcions que retornen, validació amb errors i sense <code>document.write</code>:</p>
+
+<pre class="html" data-t="Després: index.html">&lt;!DOCTYPE html&gt;
+&lt;html lang="ca"&gt;
+&lt;head&gt;
+  &lt;meta charset="utf-8"&gt;
+  &lt;title&gt;Nombres primers&lt;/title&gt;
+  &lt;script src="js/primers.js" defer&gt;&lt;/script&gt;
+&lt;/head&gt;
+&lt;body&gt;
+  &lt;h1&gt;Nombres primers&lt;/h1&gt;
+  &lt;p&gt;Obre la consola per veure el resultat.&lt;/p&gt;
+&lt;/body&gt;
+&lt;/html&gt;</pre>
+
+<pre class="js" data-t="Després: js/primers.js">"use strict";
+
+/**
+ * Indica si un número és primer.
+ * @param {number} n
+ * @returns {boolean}
+ */
+function esPrimer(n) {
+  if (n &lt; 2) {
+    return false;
+  }
+  for (let divisor = 2; divisor &lt; n; divisor++) {
+    if (n % divisor === 0) {
+      return false;
+    }
+  }
+  return true;
+}
+
+/**
+ * Retorna els nombres primers més petits que límit.
+ * @param {number} limit
+ * @returns {number[]}
+ */
+function primersMenorsQue(limit) {
+  const primers = [];
+  for (let n = 2; n &lt; limit; n++) {
+    if (esPrimer(n)) {
+      primers.push(n);
+    }
+  }
+  return primers;
+}
+
+/**
+ * Converteix el text d'un prompt en un enter positiu, o llança un error.
+ * @param {string|null} text
+ * @returns {number}
+ */
+function llegirEnterPositiu(text) {
+  const num = Number(text);
+  if (text === null || text === "" || !Number.isInteger(num) || num &lt; 1) {
+    throw new Error("Cal escriure un número enter positiu");
+  }
+  return num;
+}
+
+function iniciar() {
+  try {
+    const limit = llegirEnterPositiu(prompt("Escriu un número"));
+    console.log(`Primers més petits que ${limit}: ${primersMenorsQue(limit).join(", ")}`);
+  } catch (error) {
+    alert(error.message);
+  }
+}
+
+iniciar();</pre>
+
+<p>(<code>Number.isInteger(x)</code> retorna <code>true</code> si <code>x</code> és un número sense decimals.) El programa fa el mateix, però ara cada funció es pot entendre i provar per separat, els errors de l'usuari es tracten i la pàgina no depèn de com ni quan es carregui l'script.</p>
+
+<h2 id="s6-16">6.16 Resum: la llista de comprovació</h2>
+
+<div class="tw"><table>
+<thead><tr><th>Pràctica</th><th>En una frase</th></tr></thead>
+<tbody>
+<tr><td>On va el codi</td><td>En fitxers <code>.js</code>, enllaçats al <code>&lt;head&gt;</code> amb <code>defer</code>, amb rutes relatives i cap script dins l'HTML.</td></tr>
+<tr><td>Fora de les funcions</td><td>Només una crida que engega el programa, com <code>iniciar()</code>.</td></tr>
+<tr><td><code>document.write</code></td><td>No: esborra la pàgina, no funciona amb <code>defer</code> i atura la càrrega.</td></tr>
+<tr><td>Noms</td><td>Descriptius, camelCase, verbs per a les funcions, preguntes per als booleans, majúscules per a les constants.</td></tr>
+<tr><td>Variables</td><td><code>const</code> per defecte, <code>let</code> si canvia, mai <code>var</code>.</td></tr>
+<tr><td>Comparacions</td><td><code>===</code> i <code>!==</code>, i conversions explícites amb <code>Number</code>.</td></tr>
+<tr><td>Funcions</td><td>Curtes, una tasca, reben paràmetres i retornen; sense <code>console.log</code> de depuració.</td></tr>
+<tr><td>Números màgics</td><td>A constants amb nom.</td></tr>
+<tr><td>DRY</td><td>Si copies i enganxes, fes una funció o un bucle.</td></tr>
+<tr><td>Condicions</td><td>Retorns anticipats en lloc d'<code>if</code> niuats.</td></tr>
+<tr><td>Comentaris</td><td>El perquè, no el què; JSDoc per a les funcions; esborra el codi mort.</td></tr>
+<tr><td>Format</td><td>Sagnat coherent, claus sempre, punt i coma, espais.</td></tr>
+<tr><td>Mode estricte</td><td><code>"use strict";</code> a la primera línia.</td></tr>
+<tr><td>Errors</td><td><code>throw new Error(…)</code> per a les dades incorrectes, <code>try…catch</code> per gestionar-les, mai un <code>catch</code> buit.</td></tr>
+<tr><td>Depurar</td><td>Llegeix l'error, mira els valors amb <code>console.log</code> i <code>console.table</code>, i atura el programa amb <code>debugger</code> o punts d'aturada.</td></tr>
+</tbody>
+</table></div>
+
+<p>Ara practica-ho a les <strong>Activitats 6</strong> d'aquest tema: en moltes hauràs de millorar codi que ja funciona, sense canviar el que fa.</p>
+
+<nav class="pager" id="pager" aria-label="Apartats del tema"></nav>
+</article>
+</div>
+
+<script src="../../hotel-sql/config.js"></script>
+<script>document.write('<script src="../../curs.js?v=' + Date.now() + '"><\/script>')</script>
+<script>document.write('<script src="../teoria.js?v=' + Date.now() + '"><\/script>')</script>
+</body>
+</html>

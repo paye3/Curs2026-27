@@ -6,8 +6,9 @@
  *              i compara el que mostren (alert i console.log). El worker s'atura si el codi no acaba (2 s).
  * Ús: passos amb { tipus: 'custom', crea: JSLAB({ html, css, inici, solucio, proves, cal }) }
  *   proves: [[resposta1, resposta2, …], …]   (una llista de respostes als prompt per a cada prova; [] si no n'hi ha)
- *   cal:    [{ re, msg, brut, n }]           (expressions que el codi ha de complir; brut: sobre el codi amb comentaris i textos; n: mínim de vegades)
+ *   cal:    [{ re, msg, brut, n, max }]      (expressions que el codi ha de complir; brut: sobre el codi amb comentaris i textos; n: mínim de vegades; max: màxim)
  *   no:     [{ re, msg, brut }]              (expressions que el codi no pot tenir)
+ *   docWrite: true                          (permet document.write, avisant a la consola que és una mala pràctica)
  *   avui:   [any, mes, dia, hora, minut]     (data simulada: new Date() i Date.now() tornen aquest moment; mes de 1 a 12)
  *           una prova també pot ser { e: [respostes], avui: [...] } per provar amb una altra data
  *   crides: [[nom, [arguments], veure?], …]  (crida directament les funcions de l'alumne i compara el que retornen i mostren;
@@ -113,13 +114,15 @@ self.onmessage = e => {
   const alert = (...a) => { push({ t: 'alert', v: a.length ? String(a[0]) : '' }); };
   const prompt = (m, d) => { const r = k < entrades.length ? entrades[k] : null; k++; push({ t: 'prompt', v: m === undefined ? '' : String(m), r }); return r; };
   const confirm = m => { push({ t: 'alert', v: String(m) }); return true; };
+  const escriuDoc = (...a) => push({ t: 'doc', v: a.map(String).join('') });
+  const document = { write: escriuDoc, writeln: escriuDoc };
   const log = t => (...a) => push({ t: 'log', v: a.map(fmt).join(' '), n: t });
   const console = { log: log('log'), info: log('info'), warn: log('warn'), error: log('error'), debug: log('debug'), table: log('table') };
   const noms = crides ? [...new Set(crides.map(c => c[0]))] : [];
   const sufix = noms.length ? '\\n;return {' + noms.map(n => JSON.stringify(n) + ': (typeof ' + n + ' === "function" ? ' + n + ' : undefined)').join(', ') + '};' : '';
   try {
-    const f = new Function('console', 'alert', 'prompt', 'confirm', 'Date', '"use strict";\\n' + codi + sufix);
-    const fs = f(console, alert, prompt, confirm, D) || {};
+    const f = new Function('console', 'alert', 'prompt', 'confirm', 'Date', 'document', '"use strict";\\n' + codi + sufix);
+    const fs = f(console, alert, prompt, confirm, D, document) || {};
     const rets = [];
     if (crides) {
       const n0 = ev.length;
@@ -129,7 +132,7 @@ self.onmessage = e => {
         const copia = structuredClone(args), ini = ev.length;
         try {
           const r = fn(...copia);
-          rets.push({ nom, desc, v: fmtValor(r, false), sortida: ev.slice(ini).filter(x => x.t === 'alert' || x.t === 'log').map(x => (x.t === 'alert' ? 'alert → ' : 'console.log → ') + x.v), desp: veure ? copia.map(a => fmtValor(a, false)).join(', ') : null });
+          rets.push({ nom, desc, v: fmtValor(r, false), sortida: ev.slice(ini).filter(x => x.t === 'alert' || x.t === 'log' || x.t === 'doc').map(x => (x.t === 'alert' ? 'alert → ' : x.t === 'doc' ? 'document.write → ' : 'console.log → ') + x.v), desp: veure ? copia.map(a => fmtValor(a, false)).join(', ') : null });
         } catch (err) { rets.push({ nom, desc, err: (err && err.name || 'Error') + ': ' + (err && err.message || err) }); }
       }
       ev.length = n0;
@@ -154,8 +157,9 @@ self.onmessage = e => {
   self.JSLAB_EXECUTA = executa;
 
   /* ---------- text de cada esdeveniment ---------- */
-  const sortida = ev => ev.filter(x => x.t === 'alert' || x.t === 'log');
-  const linia = x => x.t === 'alert' ? 'alert → ' + x.v : 'console.log → ' + x.v;
+  const sortida = ev => ev.filter(x => x.t === 'alert' || x.t === 'log' || x.t === 'doc');
+  const NOM_T = { alert: 'alert', log: 'console.log', doc: 'document.write' };
+  const linia = x => NOM_T[x.t] + ' → ' + x.v;
   const lliste = v => v.map(x => x === null ? 'Cancel·la' : '«' + x + '»').join(', ');
   const dos = n => (n < 10 ? '0' : '') + n;
   const textAvui = a => dos(a[2]) + '/' + dos(a[1]) + '/' + a[0] + (a.length > 3 ? ' a les ' + dos(a[3] || 0) + ':' + dos(a[4] || 0) : '');
@@ -225,7 +229,7 @@ self.onmessage = e => {
       $('[data-a=net]').onclick = netejaCon;
 
       /* ---- ▶ Executa: la pàgina de veritat en un iframe aïllat ---- */
-      let run = 0;
+      let run = 0, avisDoc = false;
       window.addEventListener('message', e => {
         if (e.source !== view.contentWindow || !e.data || e.data.jl !== uid + ':' + run) return;
         const d = e.data;
@@ -233,12 +237,17 @@ self.onmessage = e => {
         else if (d.t === 'alert') escriu('alert', '<b>alert</b> ' + esc(d.v));
         else if (d.t === 'prompt') escriu('prompt', '<b>prompt</b> ' + esc(d.v) + ' <span class="jl-r">→ ' + (d.r === null ? 'Cancel·la (null)' : '«' + esc(d.r) + '»') + '</span>');
         else if (d.t === 'err') escriu('err', 'Uncaught ' + esc(d.msg) + (d.linia > 0 ? ' <span class="jl-r">(js/script.js, línia ' + d.linia + ')</span>' : ''));
+        else if (d.t === 'doc') {
+          if (!avisDoc) { avisDoc = true; escriu('warn', '⚠ document.write és una mala pràctica: atura la càrrega de la pàgina, l\'esborra sencera si s\'executa quan ja s\'ha carregat i no funciona amb scripts defer o async. Fes servir console.log o alert (i, més endavant, el DOM).'); }
+          escriu('dw', '<b>document.write</b> ' + esc(d.v));
+        }
         else if (d.t === 'fi') escriu('fi', 'Fi de l\'script');
       });
       function prelude(id) {
         const av = o.avui ? 'var R=Date,AV=new R(' + [o.avui[0], o.avui[1] - 1, o.avui[2], o.avui[3] || 0, o.avui[4] || 0].join(',') + ').getTime();window.Date=class extends R{constructor(...a){if(a.length===0){super(AV)}else{super(...a)}}static now(){return AV}};' : '';
         return '<script>(function(){' + av + 'var P=function(o){o.jl=' + JSON.stringify(id) + ';try{parent.postMessage(o,"*")}catch(e){}};' +
           fmtValor.toString().replace(/\n\s*/g, ' ').replace(/<\/script/gi, '<\\/script') + ';var F=function(v){return fmtValor(v,true)};' +
+          '["write","writeln"].forEach(function(n){var w=document[n];document[n]=function(){var a=[].slice.call(arguments);P({t:"doc",v:a.map(String).join("")});return w.apply(document,a)}});' +
           '["log","info","warn","error","debug","table"].forEach(function(n){var o=console[n];console[n]=function(){var a=[].slice.call(arguments);P({t:"log",n:n,v:a.map(F).join(" ")});try{o.apply(console,a)}catch(e){}}});' +
           'var A=window.alert,Q=window.prompt;window.alert=function(m){P({t:"alert",v:arguments.length?String(m):""});return A.call(window,m)};' +
           'window.prompt=function(m,d){var r=d===undefined?Q.call(window,m):Q.call(window,m,d);P({t:"prompt",v:m===undefined?"":String(m),r:r});return r};' +
@@ -246,12 +255,14 @@ self.onmessage = e => {
           '})();<\/script>';
       }
       function executaVista() {
-        run++; const id = uid + ':' + run;
+        run++; const id = uid + ':' + run; avisDoc = false;
         netejaCon();
         if (o.avui) escriu('fi', '🕒 Al laboratori, «avui» és ' + esc(textAvui(o.avui)));
         const codi = protegeix(ta.value).replace(/<\/script/gi, '<\\/script');
         let pag = o.html.replace(/<link[^>]*href="css\/estils\.css"[^>]*>/, '<style>\n' + o.css + '\n</style>');
-        const marca = /<script\s+src="js\/script\.js"\s*><\/script>/;
+        const marca = /<script\s+src="js\/script\.js"([^>]*)><\/script>/, mm = pag.match(marca);
+        // amb defer, el navegador executa l'script quan ja ha llegit tota la pàgina: el posam al final del body
+        if (mm && /\bdefer\b/.test(mm[1])) pag = pag.replace(marca, '').replace(/<\/body>/i, '<script src="js/script.js"></script>\n</body>');
         const abans = pag.split(marca)[0];
         const off = abans.split('\n').length;   // la primera línia de l'script de l'alumne és la línia off+1 del document
         const scr = prelude(id).replace('window.__jlOff', String(off)) + '<script>\n' + codi + '\n<\/script><script>parent.postMessage({jl:' + JSON.stringify(id) + ',t:"fi"},"*")<\/script>';
@@ -266,7 +277,7 @@ self.onmessage = e => {
         ta.value = o.inici; pinta(); desa(); ta.focus();
       };
       // la vista comença amb la pàgina sense executar l'script
-      view.srcdoc = o.html.replace(/<link[^>]*href="css\/estils\.css"[^>]*>/, '<style>\n' + o.css + '\n</style>').replace(/<script\s+src="js\/script\.js"\s*><\/script>/, '');
+      view.srcdoc = o.html.replace(/<link[^>]*href="css\/estils\.css"[^>]*>/, '<style>\n' + o.css + '\n</style>').replace(/<script\s+src="js\/script\.js"[^>]*><\/script>/, '');
 
       /* ---- Comprova ---- */
       const cache = {};
@@ -277,7 +288,7 @@ self.onmessage = e => {
         if (!net.trim() || code.trim() === o.inici.trim()) return { buit: true, msg: 'Escriu el teu codi a js/script.js i, abans de comprovar-lo, prova\'l amb ▶ Executa.' };
         for (const c of o.no || []) if (c.re.test(c.brut ? code : net)) return { ok: false, msg: c.msg };
         if (/\bvar\s+[A-Za-z_$]/.test(net)) return { ok: false, msg: 'No facis servir var: declara les variables amb let i les constants amb const.' };
-        if (/\b(document|window)\s*\./.test(net)) return { ok: false, msg: 'En aquestes activitats només fem servir console.log, alert i prompt: no cal tocar document ni window.' };
+        if ((o.docWrite ? /\bwindow\s*\.|\bdocument\s*\.(?!write(ln)?\s*\()/ : /\b(document|window)\s*\./).test(net)) return { ok: false, msg: 'En aquestes activitats només fem servir console.log, alert i prompt' + (o.docWrite ? ' (i document.write, per veure per què no s\'ha de fer servir)' : '') + ': no cal tocar document ni window.' };
         // primer es proven les funcions (missatges més precisos) i després el programa sencer
         if (o.crides && o.crides.length) {
           if (!cache.crides) cache.crides = executa(o.solucio, [], o.crides, o.avui);
@@ -288,6 +299,9 @@ self.onmessage = e => {
             const x = bo.rets[k], y = r.rets[k];
             if (y.falta) return { ok: false, msg: 'No trobo la funció ' + x.nom + '. Comprova que l\'has declarada amb aquest nom exacte (majúscules incloses) i fora de qualsevol bloc.' };
             if (y.err && !x.err) return { ok: false, msg: 'En cridar ' + x.desc + ', la funció s\'atura amb un error: ' + y.err + '.' };
+            if (x.err && !y.err) return { ok: false, msg: 'En cridar ' + x.desc + ', la funció hauria de llançar l\'error «' + x.err + '», però retorna ' + y.v + '.' };
+            if (x.err && y.err && x.err !== y.err) return { ok: false, msg: 'En cridar ' + x.desc + ', la funció hauria de llançar l\'error «' + x.err + '» i llança «' + y.err + '».' };
+            if (x.err) continue;
             const sx = (x.sortida || []).join('\n'), sy = (y.sortida || []).join('\n');
             if (x.v !== y.v) return { ok: false, msg: x.desc + ' hauria de retornar ' + x.v + ' i retorna ' + y.v + '.' + (y.v === 'undefined' ? ((y.sortida || []).length && !(x.sortida || []).length ? ' La funció mostra el resultat en lloc de retornar-lo: fes servir return.' : ' Potser hi falta el return.') : '') };
             if (sx !== sy) {
@@ -320,7 +334,7 @@ self.onmessage = e => {
             if (i >= b.length) msg = 'Falta mostrar: ' + linia(a[i]) + '.';
             else if (i >= a.length || resta(a.slice(i), b.slice(i + 1))) msg = 'Mostres una cosa de més: ' + linia(b[i]) + '.';
             else if (resta(a.slice(i + 1), b.slice(i))) msg = 'Falta mostrar: ' + linia(a[i]) + '.';
-            else if (a[i].t !== b[i].t && a[i].v.trim() === b[i].v.trim()) msg = 'Aquest missatge s\'havia de mostrar amb ' + (a[i].t === 'alert' ? 'alert' : 'console.log') + ' i l\'has mostrat amb ' + (b[i].t === 'alert' ? 'alert' : 'console.log') + '.';
+            else if (a[i].t !== b[i].t && a[i].v.trim() === b[i].v.trim()) msg = 'Aquest missatge s\'havia de mostrar amb ' + NOM_T[a[i].t] + ' i l\'has mostrat amb ' + NOM_T[b[i].t] + '.';
             else if (a[i].t === b[i].t) msg = 'S\'esperava «' + a[i].v + '» i el teu codi mostra «' + b[i].v + '».';
             else msg = 'S\'esperava ' + linia(a[i]) + ' i el teu codi mostra ' + linia(b[i]) + '.';
             const html = '<p>' + esc((amb ? amb.trim() + ': ' : '') + msg) + '</p><div class="jl-cmp"><div><b>S\'esperava</b><pre>' + (a.map(linia).map(esc).join('\n') || '(res)') + '</pre></div><div><b>El teu codi mostra</b><pre>' + (b.map(linia).map(esc).join('\n') || '(res)') + '</pre></div></div>';
@@ -328,7 +342,8 @@ self.onmessage = e => {
           }
         }
         for (const c of o.cal || []) {
-          const txt = c.brut ? code : net, bo = c.n ? (txt.match(new RegExp(c.re.source, 'g')) || []).length >= c.n : c.re.test(txt);
+          const txt = c.brut ? code : net, compte = () => (txt.match(new RegExp(c.re.source, 'g' + c.re.flags.replace('g', ''))) || []).length;
+          const bo = c.max !== undefined ? compte() <= c.max : c.n ? compte() >= c.n : c.re.test(txt);
           if (!bo) return { ok: false, msg: 'El resultat és correcte, però ' + c.msg };
         }
         return true;

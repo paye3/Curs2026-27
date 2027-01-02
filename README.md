@@ -170,6 +170,10 @@ El motor ara accepta comprovacions asíncrones en els passos `custom` i missatge
 
 `activitats/lm3/date/` són les **Activitats 5**: quinze activitats. Perquè els resultats es puguin comprovar, el laboratori fixa «avui»: amb l'opció `avui: [any, mes, dia, hora, minut]`, `new Date()` i `Date.now()` retornen aquest moment tant a ▶ Executa com a Comprova (el laboratori ho indica), i cada prova pot fer servir un altre «avui» (`{ e: [respostes], avui: [...] }`) per detectar valors escrits a mà. La consola mostra les dates com el navegador.
 
+`teoria/lm3/6-bones-practiques.html` és l'**apartat 6 · Bones pràctiques amb JavaScript** (a partir del material del professor, actualitzat i ampliat): codi en fitxers, al `<head>` amb `defer` (i per què un script dins l'HTML no espera els `defer`), codi dins i fora de les funcions, per què no `document.write`, noms, `const`/`let`, `===`, funcions curtes que retornen, números màgics, DRY, retorns anticipats, comentaris i JSDoc, format, `"use strict"`, `throw` i `try…catch…finally`, depurar amb la consola i `debugger`, i l'exemple dels primers del material antic refet pas a pas.
+
+`activitats/lm3/bones/` són les **Activitats 6**: vint activitats, la majoria de millorar codi que ja funciona sense canviar-ne el resultat. Amb l'opció `docWrite: true` el laboratori permet `document.write` (la vista mostra el que s'hi escriu i la consola avisa que és una mala pràctica). Si l'HTML enllaça l'script amb `defer`, ▶ Executa l'executa al final de la pàgina, com el navegador. Les crides a funcions comproven també els errors que s'han de llançar, i les regles `cal` admeten un màxim d'aparicions (`max`).
+
 Llenguatge de marques té **el seu propi rang** (27 rangs, de *Visitant* a *Immortal del web*) i les seves insígnies del mòdul, separats dels de Bases de dades. Les sèries de LM tenen ids que comencen per `lm` (`lm3-introduccio`). El portal mostra el rang del mòdul que s'està mirant.
 
 ## Experiència i rangs comuns
