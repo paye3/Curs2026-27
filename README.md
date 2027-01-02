@@ -158,6 +158,10 @@ Totes les sèries fan servir el mateix motor (`activitats/motor.js`, `motor.css`
 
 El motor ara accepta comprovacions asíncrones en els passos `custom` i missatges d'error amb format.
 
+`teoria/lm3/2-arrays.html` és l'**apartat 2 · Arrays**: crear arrays, índexs, `length` i `at()`; `push`, `pop`, `shift` i `unshift` (cues i piles); els bucles `for` i `for..of` i les receptes habituals (sumar, comptar, màxim, construir un array nou, omplir-lo amb `prompt`); `toString` i `join`; `indexOf`, `lastIndexOf` i `includes`; `slice`, `concat`, `splice`, `toSpliced`, `delete`, `copyWithin` i `flat`; arrays d'arrays; `Array.isArray`, còpies per referència, comparacions i `const`. Té vuit preguntes d'autocomprovació.
+
+`activitats/lm3/arrays/` són les **Activitats 2 · Arrays**: tretze activitats amb el mateix laboratori (la llista de classe, canvis per índex, la cua de la tutoria, la pila d'exàmens, recórrer notes, la mitjana del grup amb `prompt`, cerques, de llista a text, `concat` i `slice`, altes i baixes amb `splice`, còpies i referències, una taula de notes i un repte final). La consola del laboratori mostra els arrays com la del navegador (`(3) ['Aina', 'Biel', 'Carla']`), i quan la sortida no coincideix diu si hi falta o hi sobra una línia.
+
 Llenguatge de marques té **el seu propi rang** (27 rangs, de *Visitant* a *Immortal del web*) i les seves insígnies del mòdul, separats dels de Bases de dades. Les sèries de LM tenen ids que comencen per `lm` (`lm3-introduccio`). El portal mostra el rang del mòdul que s'està mirant.
 
 ## Experiència i rangs comuns

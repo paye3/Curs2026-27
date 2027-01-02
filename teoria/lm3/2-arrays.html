@@ -1,0 +1,712 @@
+<!DOCTYPE html>
+<html lang="ca">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>2. Arrays · Tema 3 · Llenguatge de marques</title>
+<meta name="robots" content="noindex">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<script>document.write('<link rel="stylesheet" href="../teoria.css?v=' + Date.now() + '">')</script>
+</head>
+<body data-apartat="lm3" data-sub="teoria" data-element="arrays">
+<header class="top"><div class="in">
+  <div class="crumbs"><a href="../../">← Curs</a><span>Tema 3 · JavaScript</span><span>Apartat 2</span></div>
+  <h1>2. Arrays</h1>
+  <p class="lead">Fins ara cada variable guardava un sol valor: una nota, un nom. Però una classe té molts alumnes i cada alumne té moltes notes. Crear una variable per a cada una (<code>alumne1</code>, <code>alumne2</code>…) no té sentit. Per guardar <strong>llistes ordenades de valors</strong>, JavaScript té els <strong>arrays</strong>. En aquest apartat aprendrem a crear-los, a llegir-los i modificar-los, a recórrer-los amb bucles i a fer servir els mètodes més habituals per afegir, treure, cercar, tallar i ajuntar elements.</p>
+</div></header>
+
+<div class="wrap">
+<nav class="toc" id="toc" aria-label="Índex de l'apartat"></nav>
+<article>
+
+<section class="obj">
+  <h2>Objectius de l'apartat</h2>
+  <ul>
+    <li>Crear arrays, llegir-ne i modificar-ne els elements per posició i saber quants en tenen amb <code>length</code>.</li>
+    <li>Afegir i treure elements pel principi i pel final amb <code>push</code>, <code>pop</code>, <code>shift</code> i <code>unshift</code>.</li>
+    <li>Recórrer un array amb els bucles <code>for</code> i <code>for..of</code> per sumar, comptar i cercar.</li>
+    <li>Convertir un array en text, cercar-hi valors i fer-ne trossos o combinacions amb <code>join</code>, <code>indexOf</code>, <code>includes</code>, <code>slice</code>, <code>splice</code>, <code>concat</code> i <code>flat</code>.</li>
+    <li>Entendre que els arrays es copien <strong>per referència</strong> i que no es poden comparar amb <code>===</code>.</li>
+  </ul>
+</section>
+
+<p>Tots els exemples es poden provar a la consola del navegador (<kbd>F12</kbd>). Quan hi escrius un array amb <code>console.log</code>, la consola el mostra amb el nombre d'elements davant, per exemple <samp>(3) ['Aina', 'Biel', 'Carla']</samp>, i el pots desplegar amb la fletxeta per veure cada posició. Els resultats d'aquest apartat es mostren en aquest format.</p>
+
+<h2 id="s2-1">2.1 Què és un array</h2>
+
+<p>Un array és una <strong>llista ordenada</strong> de valors guardada en una sola variable. Cada valor és un <strong>element</strong> i ocupa una <strong>posició</strong>, que s'anomena <strong>índex</strong>. Els índexs <strong>comencen per 0</strong>: el primer element és el 0, el segon l'1, i així successivament.</p>
+
+<div class="tw"><table>
+<thead><tr><th>Índex</th><td>0</td><td>1</td><td>2</td><td>3</td></tr></thead>
+<tbody><tr><th>Element</th><td><code>"Aina"</code></td><td><code>"Biel"</code></td><td><code>"Carla"</code></td><td><code>"Dani"</code></td></tr></tbody>
+</table></div>
+
+<h3>Crear un array</h3>
+
+<p>La manera habitual és escriure els elements entre claudàtors, separats per comes:</p>
+
+<pre class="js">let alumnes = ["Aina", "Biel", "Carla", "Dani"];
+let notes = [7, 4.5, 9, 6];
+let buit = [];               // un array sense cap element
+
+console.log(alumnes);
+console.log(notes);</pre>
+<pre class="out">(4) ['Aina', 'Biel', 'Carla', 'Dani']
+(4) [7, 4.5, 9, 6]</pre>
+
+<p>Si la llista és llarga, es pot escriure en diverses línies. Es permet una coma després de l'últim element, i és pràctic perquè després és més fàcil afegir-ne o moure'n:</p>
+
+<pre class="js">let moduls = [
+  "Llenguatge de marques",
+  "Bases de dades",
+  "Programació",
+];</pre>
+
+<p>Un array pot guardar valors de tipus diferents (<code>["Aina", 7, true]</code>), però normalment no té sentit: el més habitual és que tots els elements siguin del mateix tipus i representin el mateix (tots noms, totes notes).</p>
+
+<h3>L'altra manera: <code>new Array()</code></h3>
+
+<p>També es pot crear amb <code>new Array(…)</code>, però té un parany: si li passes <strong>un sol número</strong>, no crea un array amb aquest número, sinó un array de <strong>tantes posicions buides</strong>:</p>
+
+<pre class="js">let a = new Array(3, 4);
+let b = new Array(3);
+console.log(a);
+console.log(b);</pre>
+<pre class="out">(2) [3, 4]
+(3) [empty × 3]</pre>
+
+<p>Per això farem servir sempre els claudàtors, <code>[]</code>: són més curts i no tenen sorpreses.</p>
+
+<h2 id="s2-2">2.2 Accedir als elements</h2>
+
+<p>Per llegir un element s'escriu el nom de l'array i, entre claudàtors, l'índex:</p>
+
+<pre class="js">let alumnes = ["Aina", "Biel", "Carla", "Dani"];
+
+console.log(alumnes[0]);   // el primer
+console.log(alumnes[2]);
+console.log(alumnes[4]);   // no existeix</pre>
+<pre class="out">Aina
+Carla
+undefined</pre>
+
+<p>Demanar una posició que no existeix no dona error: retorna <code>undefined</code>.</p>
+
+<h3>Modificar i afegir</h3>
+
+<p>Amb el mateix sistema es pot canviar un element o posar-ne un de nou:</p>
+
+<pre class="js">let alumnes = ["Aina", "Biel", "Carla"];
+alumnes[1] = "Bernat";     // substitueix el segon
+alumnes[3] = "Dani";       // afegeix un quart element
+console.log(alumnes);</pre>
+<pre class="out">(4) ['Aina', 'Bernat', 'Carla', 'Dani']</pre>
+
+<h3>Quants elements té: <code>length</code></h3>
+
+<p>La propietat <code>length</code> diu quants elements té l'array. Com que els índexs comencen per 0, <strong>l'últim element és a la posició <code>length - 1</code></strong>:</p>
+
+<pre class="js">let alumnes = ["Aina", "Biel", "Carla", "Dani"];
+console.log(alumnes.length);
+console.log(alumnes[alumnes.length - 1]);</pre>
+<pre class="out">4
+Dani</pre>
+
+<h3>Comptar des del final: <code>at()</code></h3>
+
+<p>Els índexs negatius no funcionen amb els claudàtors: <code>alumnes[-1]</code> dona <code>undefined</code>. El mètode <code>at()</code> fa el mateix que <code>[]</code> però, a més, accepta índexs negatius, que compten des del final:</p>
+
+<pre class="js">let alumnes = ["Aina", "Biel", "Carla", "Dani"];
+console.log(alumnes.at(0));    // com alumnes[0]
+console.log(alumnes.at(-1));   // l'últim
+console.log(alumnes.at(-2));   // el penúltim</pre>
+<pre class="out">Aina
+Dani
+Carla</pre>
+
+<div class="test" data-k="gm">
+<p class="q">Amb <code>let dies = ["dl", "dt", "dc", "dj", "dv"];</code>, quina expressió retorna <code>"dj"</code>?</p>
+<ol class="op">
+<li><code>dies[4]</code></li>
+<li><code>dies[dies.length]</code></li>
+<li><code>dies.at(-2)</code></li>
+<li><code>dies[-2]</code></li>
+</ol>
+<div class="exp"><p><code>"dj"</code> és a l'índex 3, que també és el penúltim: <code>dies.at(-2)</code>. <code>dies[4]</code> és <code>"dv"</code>, <code>dies[dies.length]</code> és <code>dies[5]</code>, que no existeix, i els claudàtors no accepten índexs negatius.</p></div>
+</div>
+
+<h2 id="s2-3">2.3 Més sobre <code>length</code></h2>
+
+<p><code>length</code> no compta els elements un per un: és <strong>l'índex més alt més u</strong>. Si assignes un element molt lluny del final, l'array queda amb forats:</p>
+
+<pre class="js">let notes = [7, 4.5, 9];
+notes[5] = 10;
+console.log(notes);
+console.log(notes.length);</pre>
+<pre class="out">(6) [7, 4.5, 9, empty × 2, 10]
+6</pre>
+
+<p>Les posicions 3 i 4 estan buides (si les llegeixes, donen <code>undefined</code>). Els forats fan el codi confús; per afegir al final farem servir <code>push</code> (apartat 2.4).</p>
+
+<p>També es pot <strong>escriure</strong> a <code>length</code>. Si li poses un número més petit, l'array es retalla, i els elements que sobren es perden. Per buidar un array n'hi ha prou amb <code>length = 0</code>:</p>
+
+<pre class="js">let nums = [1, 2, 3, 4, 5];
+nums.length = 2;
+console.log(nums);
+nums.length = 0;
+console.log(nums);</pre>
+<pre class="out">(2) [1, 2]
+[]</pre>
+
+<h2 id="s2-4">2.4 Afegir i treure: <code>push</code>, <code>pop</code>, <code>shift</code> i <code>unshift</code></h2>
+
+<p>Aquests quatre mètodes afegeixen o treuen elements pels extrems de l'array. Tots <strong>modifiquen l'array original</strong>.</p>
+
+<div class="tw"><table>
+<thead><tr><th>Mètode</th><th>Què fa</th><th>Què retorna</th></tr></thead>
+<tbody>
+<tr><td><code>push(x)</code></td><td>Afegeix <code>x</code> al final</td><td>La nova longitud</td></tr>
+<tr><td><code>pop()</code></td><td>Treu l'últim element</td><td>L'element que ha tret</td></tr>
+<tr><td><code>unshift(x)</code></td><td>Afegeix <code>x</code> al principi</td><td>La nova longitud</td></tr>
+<tr><td><code>shift()</code></td><td>Treu el primer element</td><td>L'element que ha tret</td></tr>
+</tbody>
+</table></div>
+
+<pre class="js">let cua = ["Aina", "Biel"];
+
+console.log(cua.push("Carla", "Dani"));   // se'n poden afegir diversos
+console.log(cua);
+console.log(cua.pop());
+console.log(cua.shift());
+console.log(cua.unshift("Eva"));
+console.log(cua);</pre>
+<pre class="out">4
+(4) ['Aina', 'Biel', 'Carla', 'Dani']
+Dani
+Aina
+3
+(3) ['Eva', 'Biel', 'Carla']</pre>
+
+<p>Fixa't que <code>push</code> i <code>unshift</code> retornen la longitud, no l'array. Un error habitual és escriure <code>alumnes = alumnes.push("Eva");</code>: l'array queda substituït per un número.</p>
+
+<h3>Cues i piles</h3>
+
+<p>Amb aquests mètodes, un array pot funcionar de dues maneres molt habituals en programació:</p>
+<ul>
+<li>Una <strong>cua</strong> (<em>FIFO</em>, el primer que entra és el primer que surt), com la cua de la tutoria: qui arriba es posa al final (<code>push</code>) i s'atén el primer (<code>shift</code>).</li>
+<li>Una <strong>pila</strong> (<em>LIFO</em>, l'últim que entra és el primer que surt), com una pila d'exàmens sobre la taula: el que hi poses queda a dalt (<code>push</code>) i el primer que agafes és el de dalt (<code>pop</code>). El botó <em>Desfés</em> d'un editor funciona així.</li>
+</ul>
+
+<div class="box nota"><b>Rendiment</b>
+<p><code>push</code> i <code>pop</code> són molt ràpids, perquè només toquen l'extrem final. <code>shift</code> i <code>unshift</code> són més lents en arrays grans, perquè han de tornar a numerar tots els elements: el que era a la posició 1 passa a la 0, el de la 2 a la 1… Amb les llistes d'aquest curs no es nota, però és bo saber-ho.</p>
+</div>
+
+<div class="test" data-k="kx">
+<p class="q">Què mostra aquest codi? <code>let p = ["A", "B", "C"]; p.push("D"); p.shift(); console.log(p.pop());</code></p>
+<ol class="op">
+<li><code>A</code></li>
+<li><code>C</code></li>
+<li><code>D</code></li>
+<li><code>3</code></li>
+</ol>
+<div class="exp"><p>Després del <code>push</code>, l'array és <code>["A", "B", "C", "D"]</code>; el <code>shift</code> treu la <code>"A"</code>, i el <code>pop</code> treu i retorna l'últim, la <code>"D"</code>.</p></div>
+</div>
+
+<h2 id="s2-5">2.5 Recórrer un array amb bucles</h2>
+
+<p>Molt sovint hem de fer alguna cosa amb <strong>cada</strong> element: mostrar tots els noms, sumar totes les notes, comptar els aprovats. Escriure una línia per element no funciona si no sabem quants n'hi haurà. Per això hi ha els <strong>bucles</strong>, que repeteixen un bloc de codi.</p>
+
+<h3>El bucle <code>for</code></h3>
+
+<pre class="js">for (inici; condició; pas) {
+  // cos: es repeteix mentre la condició sigui certa
+}</pre>
+
+<p>Té tres parts, separades per punts i comes:</p>
+<ol>
+<li><strong>Inici</strong>: s'executa una sola vegada, abans de començar. Normalment declara un comptador: <code>let i = 0</code>.</li>
+<li><strong>Condició</strong>: es comprova <strong>abans de cada volta</strong>. Si és certa, s'executa el cos; si és falsa, el bucle acaba.</li>
+<li><strong>Pas</strong>: s'executa <strong>després de cada volta</strong>. Normalment incrementa el comptador: <code>i++</code>.</li>
+</ol>
+
+<pre class="js">for (let i = 1; i &lt;= 3; i++) {
+  console.log("Volta número " + i);
+}
+console.log("Fi");</pre>
+<pre class="out">Volta número 1
+Volta número 2
+Volta número 3
+Fi</pre>
+
+<p>Pas a pas: <code>i</code> comença a 1; com que 1 ≤ 3, s'executa el cos i <code>i</code> passa a 2; 2 ≤ 3, s'executa i passa a 3; 3 ≤ 3, s'executa i passa a 4; 4 ≤ 3 és fals i el bucle acaba.</p>
+
+<h3>Recórrer un array amb <code>for</code></h3>
+
+<p>Si el comptador va de <code>0</code> a <code>length - 1</code>, a cada volta <code>i</code> és un índex de l'array:</p>
+
+<pre class="js">let alumnes = ["Aina", "Biel", "Carla"];
+
+for (let i = 0; i &lt; alumnes.length; i++) {
+  console.log((i + 1) + ". " + alumnes[i]);
+}</pre>
+<pre class="out">1. Aina
+2. Biel
+3. Carla</pre>
+
+<div class="box compte"><b><code>&lt;</code>, no <code>&lt;=</code></b>
+<p>La condició és <code>i &lt; alumnes.length</code>. Amb <code>i &lt;= alumnes.length</code> el bucle fa una volta de més, amb un índex que no existeix, i mostra un <code>undefined</code> al final. És l'error més habitual amb bucles i arrays.</p>
+</div>
+
+<h3>El bucle <code>for..of</code></h3>
+
+<p>Quan només necessitem els <strong>valors</strong> i no la posició, <code>for..of</code> és més curt i més clar: a cada volta, la variable pren el valor de l'element següent.</p>
+
+<pre class="js">let notes = [7, 4.5, 9];
+
+for (let nota of notes) {
+  console.log(nota);
+}</pre>
+<pre class="out">7
+4.5
+9</pre>
+
+<div class="cols">
+<div><p><strong>Fes servir <code>for</code></strong> quan necessites l'índex: per numerar, per modificar l'element (<code>notes[i] = …</code>) o per comparar amb el següent.</p></div>
+<div><p><strong>Fes servir <code>for..of</code></strong> quan només necessites cada valor: per mostrar-los, sumar-los o comptar-los.</p></div>
+</div>
+
+<p>Existeix també un bucle <code>for..in</code>, però està pensat per als objectes i amb els arrays té problemes: les posicions arriben com a textos (<code>"0"</code>, <code>"1"</code>…) i pot recórrer coses que no són elements. <strong>No el facis servir amb arrays.</strong></p>
+
+<h3>Receptes habituals</h3>
+
+<p>Gairebé tots els problemes amb arrays són variacions d'aquestes quatre idees. Totes fan servir una variable que es prepara <strong>abans</strong> del bucle i que el bucle va actualitzant.</p>
+
+<pre class="js" data-t="Sumar i fer la mitjana">let notes = [7, 4.5, 9, 6];
+let suma = 0;
+for (let nota of notes) {
+  suma += nota;
+}
+console.log("Mitjana: " + suma / notes.length);</pre>
+<pre class="out">Mitjana: 6.625</pre>
+
+<pre class="js" data-t="Comptar els que compleixen una condició">let aprovats = 0;
+for (let nota of notes) {
+  if (nota >= 5) {
+    aprovats++;
+  }
+}
+console.log("Aprovats: " + aprovats);</pre>
+<pre class="out">Aprovats: 3</pre>
+
+<pre class="js" data-t="Trobar el màxim">let maxima = notes[0];        // comencem pel primer element
+for (let nota of notes) {
+  if (nota > maxima) {
+    maxima = nota;
+  }
+}
+console.log("Nota més alta: " + maxima);</pre>
+<pre class="out">Nota més alta: 9</pre>
+
+<pre class="js" data-t="Construir un array nou">let suspesos = [];
+for (let nota of notes) {
+  if (nota &lt; 5) {
+    suspesos.push(nota);
+  }
+}
+console.log(suspesos);</pre>
+<pre class="out">(1) [4.5]</pre>
+
+<div class="box compte"><b>Per què el màxim comença amb <code>notes[0]</code>?</b>
+<p>Si comencéssim amb <code>let maxima = 0;</code>, funcionaria amb notes, però fallaria amb una llista de temperatures negatives: el màxim de <code>[-3, -7]</code> sortiria 0, que ni tan sols hi és. Començar amb el primer element sempre funciona.</p>
+</div>
+
+<h3>Omplir un array amb <code>prompt</code></h3>
+
+<p>Un bucle també serveix per demanar diverses dades a l'usuari i guardar-les:</p>
+
+<pre class="js">let quantes = Number(prompt("Quantes notes vols introduir?"));
+let notes = [];
+
+for (let i = 1; i &lt;= quantes; i++) {
+  let nota = Number(prompt("Nota " + i + ":"));
+  notes.push(nota);
+}
+console.log(notes);</pre>
+
+<div class="test" data-k="dv">
+<p class="q">Quants missatges mostra <code>for (let i = 0; i &lt;= 4; i++) { console.log(i); }</code>?</p>
+<ol class="op">
+<li>4, del 0 al 3</li>
+<li>5, del 0 al 4</li>
+<li>4, de l'1 al 4</li>
+<li>5, de l'1 al 5</li>
+</ol>
+<div class="exp"><p>El comptador comença a 0 i la condició <code>i &lt;= 4</code> encara és certa quan <code>i</code> val 4: es mostren 0, 1, 2, 3 i 4. Quan <code>i</code> arriba a 5 la condició és falsa i el bucle acaba.</p></div>
+</div>
+
+<div class="test" data-k="gj">
+<p class="q">Aquest codi hauria de sumar les notes, però no mostra el resultat correcte. Per què? <code>for (let nota of notes) { let suma = 0; suma += nota; }</code></p>
+<ol class="op">
+<li>Perquè <code>for..of</code> no es pot fer servir per sumar números</li>
+<li>Perquè s'hauria d'escriure <code>suma = suma + nota</code></li>
+<li>Perquè <code>suma</code> torna a començar a 0 a cada volta</li>
+<li>Perquè el bucle hauria de començar a l'índex 1</li>
+</ol>
+<div class="exp"><p>La variable que acumula s'ha de declarar <strong>abans</strong> del bucle. Si es declara a dins, es torna a crear amb el valor 0 a cada volta i, a més, després del bucle ja no existeix.</p></div>
+</div>
+
+<h2 id="s2-6">2.6 Convertir un array en text</h2>
+
+<p>Quan un array s'ha de convertir en text (per exemple, dins un <code>alert</code> o en concatenar-lo), JavaScript fa servir <code>toString()</code>, que posa els elements separats per <strong>comes, sense espais</strong>:</p>
+
+<pre class="js">let alumnes = ["Aina", "Biel", "Carla"];
+alert(alumnes);                        // Aina,Biel,Carla
+console.log("Classe: " + alumnes);
+console.log(String([1, 2, 3]));</pre>
+<pre class="out">Classe: Aina,Biel,Carla
+1,2,3</pre>
+
+<p>Si vols triar el separador, fes servir <code>join()</code>:</p>
+
+<pre class="js">console.log(alumnes.join(", "));
+console.log(alumnes.join(" - "));
+console.log(alumnes.join(""));
+console.log(alumnes.join());          // sense res: una coma</pre>
+<pre class="out">Aina, Biel, Carla
+Aina - Biel - Carla
+AinaBielCarla
+Aina,Biel,Carla</pre>
+
+<div class="box compte"><b>Arrays i el signe <code>+</code></b>
+<p>Com que el <code>+</code> converteix els arrays en text, <code>[1, 2] + [3, 4]</code> no dona un array de quatre números, sinó el text <samp>1,23,4</samp>. Per ajuntar arrays hi ha <code>concat</code> (apartat 2.8).</p>
+</div>
+
+<h2 id="s2-7">2.7 Cercar valors</h2>
+
+<div class="tw"><table>
+<thead><tr><th>Mètode</th><th>Què retorna</th></tr></thead>
+<tbody>
+<tr><td><code>indexOf(x)</code></td><td>La posició de la <strong>primera</strong> aparició de <code>x</code>, o <code>-1</code> si no hi és.</td></tr>
+<tr><td><code>lastIndexOf(x)</code></td><td>La posició de l'<strong>última</strong> aparició, o <code>-1</code>.</td></tr>
+<tr><td><code>includes(x)</code></td><td><code>true</code> si <code>x</code> hi és i <code>false</code> si no.</td></tr>
+</tbody>
+</table></div>
+
+<pre class="js">let notes = [7, 5, 9, 7];
+
+console.log(notes.indexOf(7));
+console.log(notes.lastIndexOf(7));
+console.log(notes.indexOf(8));
+console.log(notes.includes(9));
+console.log(notes.includes("9"));</pre>
+<pre class="out">0
+3
+-1
+true
+false</pre>
+
+<p>Tots tres comparen amb igualtat <strong>estricta</strong>: el text <code>"9"</code> no és el número <code>9</code>. Si el valor que cerques ve d'un <code>prompt</code> i l'array és de números, converteix-lo abans.</p>
+
+<p>Per saber si un element hi és, <code>includes</code> és el més clar. Per saber <strong>on</strong> és, <code>indexOf</code>, comprovant sempre el <code>-1</code>:</p>
+
+<pre class="js">let alumnes = ["Aina", "Biel", "Carla"];
+let nom = prompt("Qui cerques?");
+let pos = alumnes.indexOf(nom);
+
+if (pos === -1) {
+  alert(nom + " no és a la llista");
+} else {
+  alert(nom + " és el número " + (pos + 1));
+}</pre>
+
+<p>Fixa't que la cerca distingeix majúscules i minúscules: <code>"aina"</code> no és <code>"Aina"</code>.</p>
+
+<div class="test" data-k="dz">
+<p class="q">Amb <code>let a = ["dl", "dt", "dc"];</code>, què dona <code>a.indexOf("dj")</code>?</p>
+<ol class="op">
+<li><code>undefined</code>, perquè l'element no existeix</li>
+<li><code>false</code>, perquè l'element no existeix</li>
+<li><code>3</code>, la posició on aniria l'element</li>
+<li><code>-1</code>, el valor que indica que no hi és</li>
+</ol>
+<div class="exp"><p><code>indexOf</code> sempre retorna un número: la posició si el troba i <code>-1</code> si no. El que retorna <code>true</code> o <code>false</code> és <code>includes</code>.</p></div>
+</div>
+
+<h2 id="s2-8">2.8 Tallar, ajuntar i modificar</h2>
+
+<p>Abans de veure cada mètode, la pregunta més important: <strong>modifica l'array original o en crea un de nou?</strong></p>
+
+<div class="tw"><table>
+<thead><tr><th>Modifiquen l'original</th><th>Retornen un array nou i deixen l'original igual</th></tr></thead>
+<tbody><tr><td><code>push</code>, <code>pop</code>, <code>shift</code>, <code>unshift</code>, <code>splice</code>, <code>copyWithin</code></td><td><code>slice</code>, <code>concat</code>, <code>toSpliced</code>, <code>flat</code></td></tr></tbody>
+</table></div>
+
+<h3><code>slice</code>: copiar un tros</h3>
+
+<p><code>slice(inici, fi)</code> retorna un array nou amb els elements <strong>des de <code>inici</code> fins a <code>fi</code>, sense incloure <code>fi</code></strong>. Si no poses <code>fi</code>, arriba fins al final. Els índexs negatius compten des del final. L'original no canvia.</p>
+
+<pre class="js">let alumnes = ["Aina", "Biel", "Carla", "Dani", "Eva"];
+
+console.log(alumnes.slice(1, 3));   // posicions 1 i 2
+console.log(alumnes.slice(3));      // de la 3 fins al final
+console.log(alumnes.slice(-2));     // els dos últims
+console.log(alumnes.length);        // no ha canviat</pre>
+<pre class="out">(2) ['Biel', 'Carla']
+(2) ['Dani', 'Eva']
+(2) ['Dani', 'Eva']
+5</pre>
+
+<h3><code>concat</code>: ajuntar arrays</h3>
+
+<p><code>concat</code> retorna un array nou amb els elements de l'array original seguits dels que li passes (arrays o valors solts):</p>
+
+<pre class="js">let grupA = ["Aina", "Biel"];
+let grupB = ["Carla", "Dani"];
+let tots = grupA.concat(grupB, "Eva");
+console.log(tots);
+console.log(grupA);</pre>
+<pre class="out">(5) ['Aina', 'Biel', 'Carla', 'Dani', 'Eva']
+(2) ['Aina', 'Biel']</pre>
+
+<h3><code>splice</code>: treure, inserir i substituir</h3>
+
+<p><code>splice</code> és el «navalla suïssa» dels arrays: pot treure elements de qualsevol posició, inserir-ne i substituir-ne. <strong>Modifica l'original</strong> i retorna un array amb els elements que ha tret.</p>
+
+<pre class="js">arr.splice(posicio, quantsEnTreu, elementsPerInserir…)</pre>
+
+<pre class="js">let a = ["Aina", "Biel", "Carla", "Dani", "Eva"];
+let trets = a.splice(1, 2);          // a partir de la posició 1, en treu 2
+console.log(trets);
+console.log(a);
+
+let b = ["Aina", "Biel", "Carla"];
+b.splice(1, 0, "Nou", "Nova");       // a la posició 1, no en treu cap i n'insereix 2
+console.log(b);
+
+let c = ["Aina", "Biel", "Carla"];
+c.splice(2, 1, "Xisca");             // a la posició 2, en treu 1 i hi posa la Xisca
+console.log(c);</pre>
+<pre class="out">(2) ['Biel', 'Carla']
+(3) ['Aina', 'Dani', 'Eva']
+(5) ['Aina', 'Nou', 'Nova', 'Biel', 'Carla']
+(3) ['Aina', 'Biel', 'Xisca']</pre>
+
+<p>Combinat amb <code>indexOf</code>, serveix per esborrar un element pel seu valor:</p>
+
+<pre class="js">let pos = alumnes.indexOf("Carla");
+if (pos !== -1) {
+  alumnes.splice(pos, 1);
+}</pre>
+
+<p><code>toSpliced</code> fa el mateix que <code>splice</code>, però sense tocar l'original: retorna l'array nou ja modificat.</p>
+
+<pre class="js">let llista = ["Aina", "Biel", "Carla"];
+let sensePrimer = llista.toSpliced(0, 1);
+console.log(sensePrimer);
+console.log(llista);</pre>
+<pre class="out">(2) ['Biel', 'Carla']
+(3) ['Aina', 'Biel', 'Carla']</pre>
+
+<div class="box compte"><b><code>slice</code> i <code>splice</code> s'assemblen massa</b>
+<p>Només els separa una lletra, però fan coses molt diferents. <code>slice(1, 3)</code> <em>copia</em> les posicions 1 i 2 i no toca res. <code>splice(1, 3)</code> <em>treu</em> tres elements de l'array a partir de la posició 1. Si dubtes, recorda: <strong>s<u>p</u>lice <u>p</u>arteix l'array</strong>.</p>
+</div>
+
+<h3><code>delete</code>: millor no</h3>
+
+<p>L'operador <code>delete</code> esborra el valor d'una posició, però deixa el forat: l'array no es fa més curt.</p>
+
+<pre class="js">let lletres = ["a", "b", "c"];
+delete lletres[1];
+console.log(lletres);
+console.log(lletres.length);</pre>
+<pre class="out">(3) ['a', empty, 'c']
+3</pre>
+
+<p>Per treure elements, fes servir <code>splice</code>, <code>pop</code> o <code>shift</code>.</p>
+
+<h3><code>copyWithin</code>: copiar dins el mateix array</h3>
+
+<p><code>copyWithin(desti, inici, fi)</code> copia els elements de <code>inici</code> a <code>fi</code> (sense incloure <code>fi</code>) a partir de la posició <code>desti</code>, <strong>trepitjant</strong> els que hi havia. No canvia la longitud. Es fa servir poc, però convé reconèixer-lo:</p>
+
+<pre class="js">let n = [1, 2, 3, 4, 5];
+n.copyWithin(0, 3);       // copia les posicions 3 i 4 a partir de la 0
+console.log(n);</pre>
+<pre class="out">(5) [4, 5, 3, 4, 5]</pre>
+
+<div class="test" data-k="9o">
+<p class="q">Amb <code>let x = ["a", "b", "c", "d"];</code>, quina instrucció deixa <code>x</code> com a <code>["a", "d"]</code>?</p>
+<ol class="op">
+<li><code>x.slice(1, 3);</code></li>
+<li><code>x.splice(1, 2);</code></li>
+<li><code>x.splice(1, 3);</code></li>
+<li><code>x = x.slice(0, 2);</code></li>
+</ol>
+<div class="exp"><p><code>splice(1, 2)</code> treu dos elements a partir de la posició 1 (<code>"b"</code> i <code>"c"</code>). <code>slice</code> no modifica l'array, <code>splice(1, 3)</code> en trauria tres i deixaria només <code>["a"]</code>, i <code>slice(0, 2)</code> dona <code>["a", "b"]</code>.</p></div>
+</div>
+
+<h2 id="s2-9">2.9 Arrays dins d'arrays</h2>
+
+<p>Un element d'un array pot ser un altre array. Així es poden representar taules (files i columnes), que s'anomenen <strong>arrays multidimensionals</strong> o <strong>matrius</strong>. Per exemple, les notes de tres alumnes en tres exàmens:</p>
+
+<pre class="js">let notes = [
+  [7, 8, 6],     // fila 0: notes de l'Aina
+  [5, 4, 6],     // fila 1: notes del Biel
+  [9, 9, 10]     // fila 2: notes de la Carla
+];
+
+console.log(notes[1]);      // tota la fila 1
+console.log(notes[1][2]);   // fila 1, columna 2
+console.log(notes.length);  // nombre de files</pre>
+<pre class="out">(3) [5, 4, 6]
+6
+3</pre>
+
+<p>El primer índex tria la fila i el segon, la columna. Per recórrer-ho tot es fan servir dos bucles, un dins l'altre:</p>
+
+<pre class="js">for (let i = 0; i &lt; notes.length; i++) {
+  let suma = 0;
+  for (let nota of notes[i]) {
+    suma += nota;
+  }
+  console.log("Alumne " + (i + 1) + ": " + suma / notes[i].length);
+}</pre>
+<pre class="out">Alumne 1: 7
+Alumne 2: 5
+Alumne 3: 9.333333333333334</pre>
+
+<p>A la consola del navegador, un array d'arrays es mostra abreujat, com <samp>(3) [Array(3), Array(3), Array(3)]</samp>: desplega'l per veure'n el contingut.</p>
+
+<h3><code>flat</code>: aplanar</h3>
+
+<p><code>flat()</code> retorna un array nou en què els arrays de dins s'han «desfet» i els seus elements han passat al primer nivell. Per defecte aplana un nivell; se li pot dir quants:</p>
+
+<pre class="js">let totes = notes.flat();
+console.log(totes);
+console.log([1, [2, [3, [4]]]].flat());
+console.log([1, [2, [3, [4]]]].flat(2));</pre>
+<pre class="out">(9) [7, 8, 6, 5, 4, 6, 9, 9, 10]
+(3) [1, 2, [3, [4]]]
+(4) [1, 2, 3, [4]]</pre>
+
+<p>Amb les notes aplanades és fàcil fer càlculs de tota la classe, com la mitjana general o la nota més alta.</p>
+
+<div class="test" data-k="jy">
+<p class="q">Amb la matriu <code>notes</code> de dalt, què dona <code>notes[2][0]</code>?</p>
+<ol class="op">
+<li><code>9</code>: primera nota de la Carla</li>
+<li><code>6</code>, la tercera nota de l'Aina</li>
+<li><code>7</code>, la primera nota de l'Aina</li>
+<li><code>undefined</code>, perquè no existeix</li>
+</ol>
+<div class="exp"><p>El primer índex (2) tria la tercera fila, la de la Carla, i el segon (0) la primera columna: 9. Per la tercera nota de l'Aina caldria <code>notes[0][2]</code>.</p></div>
+</div>
+
+<h2 id="s2-10">2.10 Els arrays són objectes</h2>
+
+<p>Internament, un array és un tipus especial d'<strong>objecte</strong>. Això té tres conseqüències que cal conèixer.</p>
+
+<h3><code>typeof</code> no el distingeix</h3>
+
+<pre class="js">console.log(typeof [1, 2, 3]);
+console.log(Array.isArray([1, 2, 3]));
+console.log(Array.isArray("hola"));</pre>
+<pre class="out">object
+true
+false</pre>
+
+<p>Per saber si un valor és un array, fes servir <code>Array.isArray(…)</code>.</p>
+
+<h3>Es copien per referència</h3>
+
+<p>Una variable no guarda l'array, sinó una <strong>referència</strong> a l'array (com una adreça). Si l'assignes a una altra variable, no el copies: totes dues apunten al <strong>mateix</strong> array.</p>
+
+<pre class="js">let original = [1, 2];
+let altra = original;     // no és una còpia!
+altra.push(3);
+console.log(original);</pre>
+<pre class="out">(3) [1, 2, 3]</pre>
+
+<p>Per fer una còpia de veritat, fes servir <code>slice()</code> sense arguments (o <code>concat()</code>), que retornen un array nou:</p>
+
+<pre class="js">let copia = original.slice();
+copia.push(4);
+console.log(original);
+console.log(copia);</pre>
+<pre class="out">(3) [1, 2, 3]
+(4) [1, 2, 3, 4]</pre>
+
+<h3>No es comparen amb <code>===</code></h3>
+
+<p>Com que es comparen les referències, dos arrays diferents <strong>mai</strong> no són iguals, encara que tinguin els mateixos elements:</p>
+
+<pre class="js">console.log([1, 2] === [1, 2]);
+let a = [1, 2];
+let b = a;
+console.log(a === b);</pre>
+<pre class="out">false
+true</pre>
+
+<p>Per saber si dos arrays tenen el mateix contingut, s'han de comparar element per element amb un bucle (o, si són llistes simples de números o textos, comparar-ne el <code>join()</code>).</p>
+
+<h3><code>const</code> amb arrays</h3>
+
+<p>Un array declarat amb <code>const</code> es pot <strong>modificar</strong>: el que no es pot fer és assignar-li un altre array. <code>const</code> protegeix la referència, no el contingut.</p>
+
+<pre class="js">const MODULS = ["LM", "BD"];
+MODULS.push("PROG");        // permès: canvia el contingut
+console.log(MODULS);
+MODULS = [];                // no permès: és una altra referència</pre>
+<pre class="out">(3) ['LM', 'BD', 'PROG']</pre>
+<pre class="err">Uncaught TypeError: Assignment to constant variable.</pre>
+
+<p>Per això molts programadors declaren els arrays amb <code>const</code>: el contingut pot canviar, però la variable sempre apunta a la mateixa llista.</p>
+
+<div class="test" data-k="un">
+<p class="q">Què mostra aquest codi? <code>let a = ["x"]; let b = a; b.push("y"); let c = a.slice(); c.push("z"); console.log(a.length);</code></p>
+<ol class="op">
+<li><code>1</code></li>
+<li><code>3</code></li>
+<li><code>2</code></li>
+<li><code>0</code></li>
+</ol>
+<div class="exp"><p><code>b</code> apunta al mateix array que <code>a</code>, així que el <code>push("y")</code> també afecta <code>a</code>: ara té 2 elements. <code>c</code> és una còpia feta amb <code>slice()</code>, i el seu <code>push</code> no toca <code>a</code>.</p></div>
+</div>
+
+<h2 id="s2-11">2.11 Resum</h2>
+
+<div class="tw"><table>
+<thead><tr><th>Concepte</th><th>Com s'escriu</th></tr></thead>
+<tbody>
+<tr><td>Crear</td><td><code>let llista = ["a", "b", "c"];</code> i <code>let buit = [];</code></td></tr>
+<tr><td>Llegir i modificar</td><td><code>llista[0]</code>, <code>llista[1] = "x"</code>, <code>llista.at(-1)</code></td></tr>
+<tr><td>Longitud</td><td><code>llista.length</code>; l'últim és <code>llista[llista.length - 1]</code></td></tr>
+<tr><td>Extrems</td><td><code>push</code> i <code>pop</code> (final), <code>unshift</code> i <code>shift</code> (principi)</td></tr>
+<tr><td>Recórrer</td><td><code>for (let i = 0; i &lt; llista.length; i++)</code> i <code>for (let x of llista)</code></td></tr>
+<tr><td>A text</td><td><code>join(", ")</code>; <code>toString()</code> i <code>String()</code> posen comes</td></tr>
+<tr><td>Cercar</td><td><code>indexOf</code> i <code>lastIndexOf</code> (o <code>-1</code>), <code>includes</code> (<code>true</code>/<code>false</code>)</td></tr>
+<tr><td>Trossos i combinacions</td><td><code>slice</code>, <code>concat</code>, <code>toSpliced</code> i <code>flat</code> no toquen l'original; <code>splice</code> sí</td></tr>
+<tr><td>Arrays d'arrays</td><td><code>matriu[fila][columna]</code> i dos bucles niuats</td></tr>
+<tr><td>Són objectes</td><td><code>Array.isArray</code>; es copien per referència (còpia amb <code>slice()</code>); no es comparen amb <code>===</code></td></tr>
+</tbody>
+</table></div>
+
+<div class="box ok"><b>Recorda</b>
+<ul>
+<li>Els índexs comencen per 0 i l'últim és <code>length - 1</code>: als bucles, <code>i &lt; length</code>.</li>
+<li>La variable que acumula (suma, comptador, màxim) es declara <strong>abans</strong> del bucle.</li>
+<li>Abans de fer servir un mètode, pregunta't si modifica l'array o en retorna un de nou.</li>
+<li><code>let b = a</code> no copia l'array: <code>let b = a.slice()</code>, sí.</li>
+</ul>
+</div>
+
+<p>Ara practica-ho a les <strong>Activitats 2</strong> d'aquest tema.</p>
+
+<nav class="pager" id="pager" aria-label="Apartats del tema"></nav>
+</article>
+</div>
+
+<script src="../../hotel-sql/config.js"></script>
+<script>document.write('<script src="../../curs.js?v=' + Date.now() + '"><\/script>')</script>
+<script>document.write('<script src="../teoria.js?v=' + Date.now() + '"><\/script>')</script>
+</body>
+</html>

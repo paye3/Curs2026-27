@@ -74,11 +74,31 @@
     return 'let __jlVoltes=0;' + out;
   }
 
+  /* ---------- format dels valors com la consola del navegador: (3) ['Aina', 'Biel', 'Carla'] ---------- */
+  // Es fa servir tal qual (amb toString) dins el worker i dins la pàgina de ▶ Executa.
+  function fmtValor(v, top, prof) {
+    prof = prof || 0;
+    if (typeof v === 'string') return top ? v : (v.indexOf("'") >= 0 && v.indexOf('"') < 0 ? '"' + v + '"' : "'" + v.replace(/'/g, "\\'") + "'");
+    if (typeof v === 'number') return Object.is(v, -0) ? '-0' : String(v);
+    if (typeof v === 'bigint') return v + 'n';
+    if (typeof v === 'function') return 'ƒ ' + (v.name || 'anonymous') + '()';
+    if (v === null || typeof v !== 'object') return String(v);
+    if (prof > 4) return Array.isArray(v) ? 'Array(' + v.length + ')' : '{…}';
+    if (Array.isArray(v)) {
+      const parts = []; let buits = 0;
+      const posa = () => { if (buits) { parts.push(buits === 1 ? 'empty' : 'empty × ' + buits); buits = 0; } };
+      for (let i = 0; i < v.length && parts.length < 100; i++) { if (!(i in v)) { buits++; continue; } posa(); parts.push(fmtValor(v[i], false, prof + 1)); }
+      posa();
+      if (v.length > 100 && parts.length >= 100) parts.push('…');
+      return (top && v.length ? '(' + v.length + ') ' : '') + '[' + parts.join(', ') + ']';
+    }
+    try { return '{' + Object.keys(v).map(k => k + ': ' + fmtValor(v[k], false, prof + 1)).join(', ') + '}'; } catch (e) { return String(v); }
+  }
+
   /* ---------- execució per comprovar: Web Worker amb alert, prompt i console simulats ---------- */
   const WORKER = `
-const fmt = v => typeof v === 'string' ? v : typeof v === 'number' ? (Object.is(v, -0) ? '-0' : String(v)) : typeof v === 'bigint' ? v + 'n'
-  : typeof v === 'function' ? 'ƒ ' + (v.name || 'anonymous') + '()' : v === null || v === undefined || typeof v !== 'object' ? String(v)
-  : (() => { try { return JSON.stringify(v); } catch (e) { return String(v); } })();
+${fmtValor.toString()}
+const fmt = v => fmtValor(v, true);
 self.onmessage = e => {
   const { codi, entrades } = e.data, ev = []; let k = 0;
   const push = x => { if (ev.length < 300) ev.push(x); };
@@ -191,7 +211,7 @@ self.onmessage = e => {
       });
       function prelude(id) {
         return '<script>(function(){var P=function(o){o.jl=' + JSON.stringify(id) + ';try{parent.postMessage(o,"*")}catch(e){}};' +
-          'var F=function(v){if(typeof v==="string")return v;if(typeof v==="number"&&Object.is(v,-0))return"-0";if(v!==null&&typeof v==="object"){try{return JSON.stringify(v)}catch(e){}}return String(v)};' +
+          fmtValor.toString().replace(/\n\s*/g, ' ').replace(/<\/script/gi, '<\\/script') + ';var F=function(v){return fmtValor(v,true)};' +
           '["log","info","warn","error","debug"].forEach(function(n){var o=console[n];console[n]=function(){var a=[].slice.call(arguments);P({t:"log",n:n,v:a.map(F).join(" ")});try{o.apply(console,a)}catch(e){}}});' +
           'var A=window.alert,Q=window.prompt;window.alert=function(m){P({t:"alert",v:arguments.length?String(m):""});return A.call(window,m)};' +
           'window.prompt=function(m,d){var r=d===undefined?Q.call(window,m):Q.call(window,m,d);P({t:"prompt",v:m===undefined?"":String(m),r:r});return r};' +
@@ -243,13 +263,17 @@ self.onmessage = e => {
           const a = sortida(bo.ev), b = sortida(r.ev);
           const np = r.ev.filter(x => x.t === 'prompt').length, npb = bo.ev.filter(x => x.t === 'prompt').length;
           if (np !== npb) return { ok: false, msg: 'El programa ha de demanar ' + npb + (npb === 1 ? ' dada' : ' dades') + ' amb prompt i el teu en demana ' + np + '.' };
-          let i = 0; while (i < a.length && i < b.length && a[i].t === b[i].t && a[i].v.trim().replace(/\s+/g, ' ') === b[i].v.trim().replace(/\s+/g, ' ')) i++;
+          const igual = (x, y) => x.t === y.t && x.v.trim().replace(/\s+/g, ' ') === y.v.trim().replace(/\s+/g, ' ');
+          const resta = (x, y) => x.length === y.length && x.every((e, k) => igual(e, y[k]));
+          let i = 0; while (i < a.length && i < b.length && igual(a[i], b[i])) i++;
           if (i < a.length || i < b.length) {
             let msg;
             if (i >= b.length) msg = 'Falta mostrar: ' + linia(a[i]) + '.';
-            else if (i >= a.length) msg = 'Mostres una cosa de més: ' + linia(b[i]) + '.';
-            else if (a[i].t !== b[i].t) msg = 'Aquest missatge s\'havia de mostrar amb ' + (a[i].t === 'alert' ? 'alert' : 'console.log') + ' i l\'has mostrat amb ' + (b[i].t === 'alert' ? 'alert' : 'console.log') + '.';
-            else msg = 'S\'esperava «' + a[i].v + '» i el teu codi mostra «' + b[i].v + '».';
+            else if (i >= a.length || resta(a.slice(i), b.slice(i + 1))) msg = 'Mostres una cosa de més: ' + linia(b[i]) + '.';
+            else if (resta(a.slice(i + 1), b.slice(i))) msg = 'Falta mostrar: ' + linia(a[i]) + '.';
+            else if (a[i].t !== b[i].t && a[i].v.trim() === b[i].v.trim()) msg = 'Aquest missatge s\'havia de mostrar amb ' + (a[i].t === 'alert' ? 'alert' : 'console.log') + ' i l\'has mostrat amb ' + (b[i].t === 'alert' ? 'alert' : 'console.log') + '.';
+            else if (a[i].t === b[i].t) msg = 'S\'esperava «' + a[i].v + '» i el teu codi mostra «' + b[i].v + '».';
+            else msg = 'S\'esperava ' + linia(a[i]) + ' i el teu codi mostra ' + linia(b[i]) + '.';
             const html = '<p>' + esc((amb ? amb.trim() + ': ' : '') + msg) + '</p><div class="jl-cmp"><div><b>S\'esperava</b><pre>' + (a.map(linia).map(esc).join('\n') || '(res)') + '</pre></div><div><b>El teu codi mostra</b><pre>' + (b.map(linia).map(esc).join('\n') || '(res)') + '</pre></div></div>';
             return { ok: false, msg, html };
           }

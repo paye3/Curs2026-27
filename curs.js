@@ -107,10 +107,12 @@ self.CURS = {
         { id: 'lm2', titol: 'CSS', teoria: [], activitats: [] },
         { id: 'lm3', titol: 'JavaScript',
           teoria: [
-            { id: 'introduccio', titol: '1. Introducció a JavaScript', desc: 'On s\'escriu el codi, console.log, alert i prompt, variables i constants, tipus de dades, operacions, textos i conversions, comparacions, if, else if, operadors lògics, el ternari i switch.', url: 'teoria/lm3/1-introduccio.html' }
+            { id: 'introduccio', titol: '1. Introducció a JavaScript', desc: 'On s\'escriu el codi, console.log, alert i prompt, variables i constants, tipus de dades, operacions, textos i conversions, comparacions, if, else if, operadors lògics, el ternari i switch.', url: 'teoria/lm3/1-introduccio.html' },
+            { id: 'arrays', titol: '2. Arrays', desc: 'Crear arrays, índexs, length i at(); push, pop, shift i unshift; recórrer-los amb for i for..of; join, indexOf, includes, slice, splice, concat, flat; arrays d\'arrays, còpies per referència i const.', url: 'teoria/lm3/2-arrays.html' }
           ],
           activitats: [
-            { id: 'introduccio', titol: 'Activitats 1 · Introducció', desc: '10 activitats sobre l\'apartat 1: l\'HTML i el CSS de cada pàgina ja estan fets i l\'alumne escriu el JavaScript, amb comprovació automàtica, pistes, experiència i insígnies.', url: 'activitats/lm3/introduccio/', analisi: 'activitats/lm3/introduccio/professor.html' }
+            { id: 'introduccio', titol: 'Activitats 1 · Introducció', desc: '10 activitats sobre l\'apartat 1: l\'HTML i el CSS de cada pàgina ja estan fets i l\'alumne escriu el JavaScript, amb comprovació automàtica, pistes, experiència i insígnies.', url: 'activitats/lm3/introduccio/', analisi: 'activitats/lm3/introduccio/professor.html' },
+            { id: 'arrays', titol: 'Activitats 2 · Arrays', desc: '13 activitats sobre l\'apartat 2: llistes, cues i piles, bucles, cerques, slice, splice i concat, còpies i arrays d\'arrays, amb el laboratori de JavaScript, experiència i insígnies.', url: 'activitats/lm3/arrays/', analisi: 'activitats/lm3/arrays/professor.html' }
           ] }
       ]
     }
