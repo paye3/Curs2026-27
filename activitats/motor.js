@@ -87,10 +87,11 @@ function gate(t, p) {
   g.innerHTML = '<div><h2>' + esc(t) + '</h2><p>' + esc(p) + '</p><a class="btn pri" href="' + ARREL + '">Ves al curs</a></div>';
   document.body.appendChild(g); document.querySelectorAll('main,header').forEach(e => e.setAttribute('inert', ''));
 }
+const MOD = /^lm/.test(D.id) ? 'lm' : 'bd';   // mòdul de la sèrie: cada mòdul té el seu rang
 function renderTop() {
-  const xp = xpTotal(), r = self.JOC ? self.JOC.info(xp) : { i: 0, nom: '', falten: 0, pct: 0, seguent: null };
+  const xp = xpTotal(), r = self.JOC ? self.JOC.info(xp, MOD) : { i: 0, nom: '', falten: 0, pct: 0, seguent: null };
   $('rkN').textContent = r.i + 1; $('rkNom').textContent = r.nom;
-  $('rkXp').textContent = xp + ' XP del curs' + (r.seguent ? ' · ' + r.falten + ' per a ' + r.seguent : '');
+  $('rkXp').textContent = xp + ' XP del mòdul' + (r.seguent ? ' · ' + r.falten + ' per a ' + r.seguent : '');
   $('rkBar').style.width = r.pct + '%';
 }
 function renderMapa() {
@@ -536,7 +537,11 @@ const PASSOS = {
     const c = p.crea(cos, H, { a, n, p, primer });
     self.__pas = c;
     return { el, focus: c.focus,
-      check() { let r; try { r = c.check(); } catch (e) { r = { ok: false, msg: 'No s\'ha pogut comprovar: ' + (e.message || e) }; } return r === true ? { ok: true } : r; },
+      check() {
+        let r; try { r = c.check(); } catch (e) { r = { ok: false, msg: 'No s\'ha pogut comprovar: ' + (e.message || e) }; }
+        if (r && typeof r.then === 'function') return r.then(x => x === true ? { ok: true } : x, e => ({ ok: false, msg: 'No s\'ha pogut comprovar: ' + (e && e.message || e) }));
+        return r === true ? { ok: true } : r;
+      },
       solucio() { c.solucio(); },
       bloqueja() { if (c.bloqueja) c.bloqueja(); } };
   },
@@ -582,11 +587,17 @@ function pintaPas() {
   if (st.focus) st.focus.focus();
 }
 function fb(tipus, titol, html) { $('fb').innerHTML = '<div class="fb ' + tipus + '" role="status"><b class="t">' + esc(titol) + '</b>' + (html || '') + '</div>'; }
-function comprova() {
-  const p = RUN.a.passos[RUN.pas], r = RUN.st.check();
+async function comprova() {
+  const p = RUN.a.passos[RUN.pas], run = RUN, pas = RUN.pas;
+  let r = RUN.st.check();
+  if (r && typeof r.then === 'function') {
+    const b = $('comprova'); b.disabled = true; b.textContent = 'Comprovant…';
+    try { r = await r; } finally { b.disabled = false; b.textContent = 'Comprova'; }
+    if (RUN !== run || RUN.pas !== pas) return;
+  }
   const extra = RUN.st.errorsPropis ? RUN.st.errorsPropis() : 0;
   if (extra) { RUN.errors += extra; RUN.errPas += extra; RUN.maxErrPas = Math.max(RUN.maxErrPas, RUN.errPas); S.errors[RUN.a.id] = (S.errors[RUN.a.id] || 0) + extra; }
-  if (r.buit) { fb('info', 'Falta alguna cosa', '<p>' + esc(r.msg) + '</p>'); return; }
+  if (r.buit) { fb('info', 'Falta alguna cosa', r.html || '<p>' + esc(r.msg) + '</p>'); return; }
   if (r.ok) {
     RUN.st.bloqueja(); $('comprova').hidden = true; $('veureSol').hidden = true; $('continua').hidden = false; $('continua').focus();
     fb('bo', RUN.errPas ? 'Correcte!' : 'Correcte a la primera!', '<p>' + p.explica + '</p>');
@@ -594,7 +605,7 @@ function comprova() {
   }
   RUN.errors++; RUN.errPas++; RUN.maxErrPas = Math.max(RUN.maxErrPas, RUN.errPas);
   S.errors[RUN.a.id] = (S.errors[RUN.a.id] || 0) + 1; save();
-  fb('mal', 'Encara no', '<p>' + esc(r.msg) + '</p><p><b>Pista:</b> ' + p.pista + '</p>' + (RUN.errPas >= 3 ? '<p>Si t\'has encallat, pots veure la solució, però l\'activitat donarà la meitat d\'XP.</p>' : ''));
+  fb('mal', 'Encara no', (r.html || '<p>' + esc(r.msg) + '</p>') + '<p><b>Pista:</b> ' + p.pista + '</p>' + (RUN.errPas >= 3 ? '<p>Si t\'has encallat, pots veure la solució, però l\'activitat donarà la meitat d\'XP.</p>' : ''));
   if (RUN.errPas >= 3) $('veureSol').hidden = false;
 }
 function veureSolucio() {
@@ -611,7 +622,7 @@ function acaba() {
   const { a } = RUN, prev = S.fets[a.id];
   const perfecte = !RUN.errors && !RUN.solucio;
   const xp = RUN.solucio ? Math.floor(a.xp / 2) : a.xp + (perfecte ? Math.floor(a.xp / 2) : 0);
-  const xpAbans = xpTotal(), rAbans = self.JOC ? self.JOC.rankOf(xpAbans) : 0;
+  const xpAbans = xpTotal(), rAbans = self.JOC ? self.JOC.rankOf(xpAbans, MOD) : 0;
   if (perfecte && RUN.secs < 90) S.flags.llamp = 1;
   if (!RUN.solucio && RUN.maxErrPas >= 3) S.flags.tenac = 1;
   let guany = 0;
@@ -623,20 +634,20 @@ function acaba() {
   noves.forEach(b => { S.badges[b.id] = Date.now(); });
   guany += noves.length * D.XP_INSIGNIA;
   save(true);
-  const rDespres = self.JOC ? self.JOC.rankOf(xpTotal()) : 0;
+  const rDespres = self.JOC ? self.JOC.rankOf(xpTotal(), MOD) : 0;
   const seg = A[RUN.i + 1];
   $('vista').innerHTML = '<div class="final"><div style="font-size:48px" aria-hidden="true">' + (perfecte ? '🏆' : '🎉') + '</div><h2>' + (perfecte ? 'Perfecte! Sense cap errada' : 'Activitat completada') + '</h2>' +
     '<p>' + esc(a.titol) + (RUN.errors ? ' · ' + RUN.errors + (RUN.errors === 1 ? ' errada' : ' errades') : '') + (RUN.solucio ? ' · has mirat alguna solució' : '') + '</p>' +
     '<div class="gran">+' + guany + ' XP</div>' +
     (guany === 0 && prev ? '<p>Ja l\'havies feta amb el mateix resultat o millor: l\'XP no es torna a sumar.</p>' : '') +
     (perfecte && guany ? '<p>Inclou ' + Math.floor(a.xp / 2) + ' XP de bonificació per no fallar cap pas.</p>' : '') +
-    (rDespres > rAbans ? '<p><b>Has pujat de rang: ' + esc(self.JOC.RANKS[rDespres][1]) + '!</b></p>' : '') +
+    (rDespres > rAbans ? '<p><b>Has pujat de rang: ' + esc(self.JOC.RANKS_DE(MOD)[rDespres][1]) + '!</b></p>' : '') +
     (noves.length ? '<p><b>Insígnies noves</b></p><div class="ins">' + noves.map(b => '<div class="medalla">' + medalla(b, 64) + '<b>' + esc(b.nom) + '</b></div>').join('') + '</div>' : '') +
     '<div class="accions"><button class="btn" id="fMapa">Torna al mapa</button>' + (seg ? '<button class="btn gold" id="fSeg">Activitat ' + (RUN.i + 2) + ': ' + esc(seg.titol) + '</button>' : '') + '</div></div>';
   $('fMapa').onclick = tornaMapa;
   if (seg) $('fSeg').onclick = () => obre(RUN.i + 1);
   renderTop();
-  if (rDespres > rAbans) toast('Nou rang', self.JOC.RANKS[rDespres][1]);
+  if (rDespres > rAbans) toast('Nou rang', self.JOC.RANKS_DE(MOD)[rDespres][1]);
   noves.forEach(b => toast('Insígnia: ' + b.nom, b.desc));
 }
 
@@ -665,7 +676,7 @@ async function inici() {
     if (r.ok) { const j = await r.json(); if (self.CURS_OBERT && !self.CURS_OBERT(j.obert, ...D.curs)) { gate('Encara no està obert', 'El professorat encara no ha obert aquestes activitats.'); return; } }
   } catch (e) { /* sense connexió: no es bloqueja */ }
   await carrega();
-  if (self.JOC) { const x = await self.JOC.xpCurs(API, SES.token); if (x) XP_ALTRES = self.JOC.suma(x, D.id); }
+  if (self.JOC) { const x = await self.JOC.xpCurs(API, SES.token); if (x) XP_ALTRES = self.JOC.suma(x, D.id, MOD); }
   renderMapa();
 }
 inici();

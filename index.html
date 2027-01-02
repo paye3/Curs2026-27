@@ -242,14 +242,17 @@ async function renderProg() {
   const e = await self.JOC.estatCurs(API, SES.token);
   const x = e && e.xp;
   if (!x) { box.hidden = true; return; }
-  const tot = self.JOC.suma(x), r = self.JOC.info(tot);
-  const ins = e.insignies || [], nOk = ins.filter(b => b.ok).length;
+  const M = modulActual(), m = M && M.id === 'lm' ? 'lm' : 'bd';
+  if (!M || (M.id !== 'bd' && M.id !== 'lm')) { box.hidden = true; return; }
+  const tot = self.JOC.suma(x, null, m), r = self.JOC.info(tot, m);
+  const ins = (e.ins && e.ins[m]) || (m === 'bd' ? e.insignies || [] : []), nOk = ins.filter(b => b.ok).length;
+  const det = Object.entries(x).filter(([k]) => (self.JOC.MODUL ? self.JOC.MODUL(k) : 'bd') === m);
   box.innerHTML = '<div class="rk" aria-hidden="true">' + (r.i + 1) + '</div><div><h2>' + esc(r.nom) + '</h2><div class="xp">' + tot + ' XP' + (r.seguent ? ' · ' + r.falten + ' XP per a ' + esc(r.seguent) : ' · rang màxim') + '</div>' +
     '<div class="bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' + Math.round(r.pct) + '" aria-label="Progrés cap al rang següent"><i style="width:' + r.pct + '%"></i></div>' +
-    '<div class="det">' + Object.entries(x).map(([k, v]) => '<span>' + esc(self.JOC.NOMS[k] || k) + ': <b>' + v + ' XP</b></span>').join('') + '</div></div>' +
-    (ins.length ? '<details><summary>Insígnies del mòdul: ' + nOk + ' de ' + ins.length + '</summary><p class="xp">Es guanyen amb el conjunt de tot el mòdul (Hotel SQL i totes les sèries d\'activitats) i cada una suma experiència al rang.</p><div class="mins">' +
+    '<div class="det">' + det.map(([k, v]) => '<span>' + esc(self.JOC.NOMS[k] || k) + ': <b>' + v + ' XP</b></span>').join('') + '</div></div>' +
+    (ins.length ? '<details><summary>Insígnies del mòdul: ' + nOk + ' de ' + ins.length + '</summary><p class="xp">Es guanyen amb el conjunt de tot el mòdul (' + (m === 'bd' ? 'Hotel SQL i totes les sèries d\'activitats' : 'totes les sèries d\'activitats') + ') i cada una suma experiència al rang.</p><div class="mins">' +
       ins.map(b => '<div class="mi' + (b.ok ? ' ok' : '') + '"><span class="ab" aria-hidden="true">' + esc(b.ab) + '</span><div><b>' + esc(b.nom) + ' · ' + b.xp + ' XP</b><small>' + esc(b.desc) + (b.ok ? ' · aconseguida' : ' · ' + b.prog[0] + '/' + b.prog[1]) + '</small>' + (b.ok ? '' : '<div class="pb" aria-hidden="true"><i style="width:' + Math.round(100 * b.prog[0] / Math.max(1, b.prog[1])) + '%"></i></div>') + '</div></div>').join('') + '</div></details>' : '');
-  const M = modulActual(); box.hidden = !(M && M.id === 'bd');
+  box.hidden = !det.length;
 }
 
 /* ---------- càrrega ---------- */
@@ -339,7 +342,7 @@ $('pwForm').addEventListener('submit', async ev => {
   finally { $('pwOk').disabled = false; }
 });
 
-window.addEventListener('hashchange', () => { if (!$('app').hidden) { render(); window.scrollTo(0, 0); } });
+window.addEventListener('hashchange', () => { if (!$('app').hidden) { render(); renderProg(); window.scrollTo(0, 0); } });
 
 /* ---------- inici ---------- */
 if (!API) { OBERT = PER_DEFECTE; render(); }

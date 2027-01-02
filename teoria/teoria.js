@@ -54,6 +54,28 @@
   }
   document.querySelectorAll('pre.js').forEach(p => { p.innerHTML = hljs(p.textContent); });
 
+  /* ---------- ressaltat d'HTML i CSS: <pre class="html"> i <pre class="css"> ---------- */
+  function hlcss(code) {
+    return code.replace(/(\/\*[\s\S]*?\*\/)|("[^"\n]*"|'[^'\n]*')|([^{}]+)(?=\{)|([\w-]+)(?=\s*:)|(#[0-9a-fA-F]{3,8}\b|-?\d+(?:\.\d+)?(?:px|rem|em|%|vh|vw|s)?)|([\s\S])/g,
+      (m, c, s, sel, prop, num, x) => c ? '<span class="c">' + esc(c) + '</span>' : s ? '<span class="s">' + esc(s) + '</span>' : sel ? '<span class="k">' + esc(sel) + '</span>' :
+        prop ? '<span class="f">' + esc(prop) + '</span>' : num ? '<span class="n">' + esc(num) + '</span>' : esc(x));
+  }
+  function hlhtml(code) {
+    let out = '', re = /(<!--[\s\S]*?-->)|(<script\b[^>]*>)([\s\S]*?)(<\/script>)|(<style\b[^>]*>)([\s\S]*?)(<\/style>)|(<\/?[A-Za-z!][^>]*>)|([^<]+|<)/g, m;
+    const tag = x => x.replace(/^(<\/?)([\w!-]+)([\s\S]*?)(\/?>)$/, (q, a, n, at, z) => esc(a) + '<span class="k">' + esc(n) + '</span>' +
+      at.replace(/([\w-]+)(=)("[^"]*"|'[^']*')|([^]+?)/g, (r, an, eq, v, o) => an ? '<span class="f">' + esc(an) + '</span>' + eq + '<span class="s">' + esc(v) + '</span>' : esc(o)) + esc(z));
+    while ((m = re.exec(code))) {
+      if (m[1]) out += '<span class="c">' + esc(m[1]) + '</span>';
+      else if (m[2]) out += tag(m[2]) + hljs(m[3]) + tag(m[4]);
+      else if (m[5]) out += tag(m[5]) + hlcss(m[6]) + tag(m[7]);
+      else if (m[8]) out += tag(m[8]);
+      else out += esc(m[9]);
+    }
+    return out;
+  }
+  document.querySelectorAll('pre.html').forEach(p => { p.innerHTML = hlhtml(p.textContent); });
+  document.querySelectorAll('pre.css').forEach(p => { p.innerHTML = hlcss(p.textContent); });
+
   /* ---------- diagrames de dependències ---------- */
   const NOM = { c: 'completa', p: 'parcial', t: 'transitiva', a: 'dependència' };
   function dfd(el) {

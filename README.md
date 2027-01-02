@@ -146,6 +146,20 @@ Les consoles i els simuladors són passos `custom` del motor: el pas porta una f
 
 Totes les sèries fan servir el mateix motor (`activitats/motor.js`, `motor.css` i `professor.js`); cada sèrie només té el seu `activitats.js` amb les dades, els passos i les insígnies. El motor té, entre d'altres, passos per classificar, ordenar una llista, calcular tancaments, construir esquemes i completar SQL. Cada alumne veu en un ordre propi els elements a classificar, les opcions dels desplegables, les targetes i les dependències del simulador de tancament, i les respostes correctes mai no segueixen l'ordre de la llista.
 
+## Llenguatge de marques: Tema 3 · JavaScript
+
+`teoria/lm3/1-introduccio.html` és l'**apartat 1 · Introducció a JavaScript**: on s'escriu el codi (`<script>` i fitxers `.js`), `console.log`, `alert` i `prompt`, sentències i comentaris, variables (`let`) i constants (`const`), tipus de dades i `typeof`, operacions, textos i concatenació, conversions (`Number`, `String`, `Number.isNaN`), comparacions (`===`), booleans, `if`/`else if`/`else`, operadors lògics, el ternari i `switch`, amb deu preguntes d'autocomprovació. Les pàgines de teoria ara també ressalten blocs `<pre class="html">` i `<pre class="css">`.
+
+`activitats/lm3/introduccio/` són les **Activitats 1 · Introducció**: deu activitats, cada una amb un pas d'escalfament i un laboratori (`activitats/lm3/jslab.js` i `jslab.css`). Al laboratori, l'alumne veu `index.html` i `css/estils.css` (de només lectura) i escriu `js/script.js`:
+
+- **▶ Executa** carrega la pàgina en un `iframe` aïllat (`sandbox` sense `allow-same-origin`, de manera que el codi de l'alumne no pot tocar la sessió), amb els `alert` i `prompt` reals del navegador. La consola del laboratori mostra els `console.log`, els avisos, les respostes als `prompt` i els errors amb la línia de `js/script.js`. Els bucles infinits s'aturen sols.
+- **Comprova** executa el codi de l'alumne i la solució en un Web Worker (s'atura als 2 segons), amb diverses llistes de respostes als `prompt`, i compara el que mostren amb `alert` i `console.log`. Si no coincideix, diu amb quines respostes ha fallat i què s'esperava. Cada activitat també pot exigir que el codi faci servir una construcció concreta (una constant, `switch`, el ternari…). No es pot fer servir `var`.
+- El codi que l'alumne escriu es guarda al navegador mentre no acaba el pas.
+
+El motor ara accepta comprovacions asíncrones en els passos `custom` i missatges d'error amb format.
+
+Llenguatge de marques té **el seu propi rang** (27 rangs, de *Visitant* a *Immortal del web*) i les seves insígnies del mòdul, separats dels de Bases de dades. Les sèries de LM tenen ids que comencen per `lm` (`lm3-introduccio`). El portal mostra el rang del mòdul que s'està mirant.
+
 ## Experiència i rangs comuns
 
 L'experiència de totes les activitats es suma en un sol rang per a tot el mòdul (`comu/joc.js`, 27 rangs, de *Becari/ària* a *Immortal de l'hostaleria*, a 41.000 XP). L'escala està pensada per a tot el mòdul: Hotel SQL dona fins a 8.850 XP, les sis sèries del tema 6 fins a uns 9.800 (amb les bonificacions i les insígnies) les cinc sèries del tema 7 unes 15.300, les tres sèries del tema 8 unes 4.600 i les insígnies del mòdul 6.950; queda marge per a la resta del tema 8. Amb aquesta escala, l'últim rang només s'aconsegueix amb gairebé tot el mòdul fet.

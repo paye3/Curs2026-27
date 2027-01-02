@@ -784,7 +784,7 @@ const PANELS = {
           '<div class="prog" role="progressbar" aria-valuemin="0" aria-valuemax="' + t + '" aria-valuenow="' + c + '" aria-label="' + esc(b.nom) + '"><i style="width:' + (100 * c / t) + '%"></i></div>' +
           '<div class="cnt">' + (got ? 'Aconseguida · ' + esc(when(S.badges[b.id])) : c + '/' + t) + '</div></div>';
       }).join('') + '</div>' +
-      '<h3>Rangs del curs</h3><p>El rang es calcula amb l\'experiència de totes les activitats del curs' + (XP_DETALL ? ': ' + Object.entries(XP_DETALL).map(([k, v]) => esc((self.JOC && self.JOC.NOMS[k]) || k) + ' ' + (k === 'hotel-sql' ? xpOf(S) : v) + ' XP').join(' · ') : '') + '.</p><div class="ranks">' + RANKS.map((r, i) => '<div class="rk' + (i === ri ? ' on' : '') + '"><span>' + (i + 1) + '. ' + esc(r[1]) + '</span><span>' + r[0] + ' XP</span></div>').join('') + '</div>' +
+      '<h3>Rangs del curs</h3><p>El rang es calcula amb l\'experiència de totes les activitats del curs' + (XP_DETALL ? ': ' + Object.entries(XP_DETALL).filter(([k]) => !self.JOC || !self.JOC.MODUL || self.JOC.MODUL(k) === 'bd').map(([k, v]) => esc((self.JOC && self.JOC.NOMS[k]) || k) + ' ' + (k === 'hotel-sql' ? xpOf(S) : v) + ' XP').join(' · ') : '') + '.</p><div class="ranks">' + RANKS.map((r, i) => '<div class="rk' + (i === ri ? ' on' : '') + '"><span>' + (i + 1) + '. ' + esc(r[1]) + '</span><span>' + r[0] + ' XP</span></div>').join('') + '</div>' +
       '<h3>Experiència per planta</h3><p>' + PLANTES.map(p => 'Planta ' + p.n + ' (' + esc(p.nom) + '): ' + p.xp + ' XP per exercici').join('<br>') + '</p>';
   }, () => {}],
   progres: ['El teu progrés', () => {

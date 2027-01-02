@@ -1,0 +1,274 @@
+/* Laboratori de JavaScript per a les activitats de Llenguatge de marques.
+ * L'alumne veu l'HTML i el CSS de la pàgina (només lectura) i escriu el JavaScript de js/script.js.
+ *   ▶ Executa: carrega la pàgina en un iframe aïllat (sandbox sense allow-same-origin), amb alert i prompt de veritat,
+ *              i copia a la consola del laboratori el que fa l'script (console.log, alert, prompt i errors amb la línia).
+ *   Comprova:  executa el codi de l'alumne i la solució en un Web Worker, amb les mateixes respostes als prompt,
+ *              i compara el que mostren (alert i console.log). El worker s'atura si el codi no acaba (2 s).
+ * Ús: passos amb { tipus: 'custom', crea: JSLAB({ html, css, inici, solucio, proves, cal }) }
+ *   proves: [[resposta1, resposta2, …], …]   (una llista de respostes als prompt per a cada prova; [] si no n'hi ha)
+ *   cal:    [{ re, msg, brut, n }]           (expressions que el codi ha de complir; brut: sobre el codi amb comentaris i textos; n: mínim de vegades)
+ *   no:     [{ re, msg }]                    (expressions que el codi no pot tenir) */
+(function () {
+  const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+  /* ---------- ressaltat ---------- */
+  const KW = new Set('const let var if else switch case default break return function for while do new typeof true false null undefined NaN Infinity of in'.split(' '));
+  function hlJs(code) {
+    const re = /(\/\/[^\n]*|\/\*[\s\S]*?(?:\*\/|$))|("(?:[^"\\\n]|\\.)*"?|'(?:[^'\\\n]|\\.)*'?|`(?:[^`\\]|\\.)*`?)|(\b\d+(?:\.\d+)?\b)|([A-Za-z_$][\w$]*)(?=\s*\()|([A-Za-z_$][\w$]*)|([\s\S])/g;
+    let out = '', m;
+    while ((m = re.exec(code))) {
+      if (m[1]) out += '<span class="c">' + esc(m[1]) + '</span>';
+      else if (m[2]) out += '<span class="s">' + esc(m[2]) + '</span>';
+      else if (m[3]) out += '<span class="n">' + m[3] + '</span>';
+      else if (m[4]) out += KW.has(m[4]) ? '<span class="k">' + m[4] + '</span>' : '<span class="f">' + esc(m[4]) + '</span>';
+      else if (m[5]) out += KW.has(m[5]) ? '<span class="k">' + m[5] + '</span>' : esc(m[5]);
+      else out += esc(m[6]);
+    }
+    return out;
+  }
+  function hlCss(code) {
+    return code.replace(/(\/\*[\s\S]*?\*\/)|("[^"\n]*"|'[^'\n]*')|([^{}]+)(?=\{)|([\w-]+)(?=\s*:)|(#[0-9a-fA-F]{3,8}\b|-?\d+(?:\.\d+)?(?:px|rem|em|%|vh|vw|s|fr)?)|([\s\S])/g,
+      (m, c, s, sel, prop, num, x) => c ? '<span class="c">' + esc(c) + '</span>' : s ? '<span class="s">' + esc(s) + '</span>' : sel ? '<span class="k">' + esc(sel) + '</span>' :
+        prop ? '<span class="f">' + esc(prop) + '</span>' : num ? '<span class="n">' + esc(num) + '</span>' : esc(x));
+  }
+  function hlHtml(code) {
+    const tag = x => x.replace(/^(<\/?)([\w!-]+)([\s\S]*?)(\/?>)$/, (q, a, n, at, z) => esc(a) + '<span class="k">' + esc(n) + '</span>' +
+      at.replace(/([\w-]+)(=)("[^"]*"|'[^']*')|([^]+?)/g, (r, an, eq, v, o) => an ? '<span class="f">' + esc(an) + '</span>' + eq + '<span class="s">' + esc(v) + '</span>' : esc(o)) + esc(z));
+    let out = '', m; const re = /(<!--[\s\S]*?-->)|(<\/?[A-Za-z!][^>]*>)|([^<]+|<)/g;
+    while ((m = re.exec(code))) out += m[1] ? '<span class="c">' + esc(m[1]) + '</span>' : m[2] ? tag(m[2]) : esc(m[3]);
+    return out;
+  }
+
+  /* ---------- codi sense comentaris i amb els textos buidats (per a les comprovacions de cal i no) ---------- */
+  function senseComentaris(code) {
+    return code.replace(/("(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*'|`(?:[^`\\]|\\.)*`)|\/\/[^\n]*|\/\*[\s\S]*?(?:\*\/|$)/g, (m, s) => s ? s[0] + s[0] : ' ');
+  }
+
+  /* ---------- protecció contra bucles infinits a ▶ Executa (a la vista no es pot aturar un script) ---------- */
+  // Afegeix un comptador a l'inici del cos de cada for, while i do { }: no canvia els números de línia.
+  function protegeix(code) {
+    const G = 'if(++__jlVoltes>10000000){throw new Error("Bucle infinit: s\'ha aturat després de 10 milions de voltes")}';
+    let out = '', i = 0; const n = code.length;
+    const salta = j => {   // si a la posició j comença un comentari o un text, torna on acaba
+      const c = code[j], d = code[j + 1];
+      if (c === '/' && d === '/') { const k = code.indexOf('\n', j); return k < 0 ? n : k; }
+      if (c === '/' && d === '*') { const k = code.indexOf('*/', j + 2); return k < 0 ? n : k + 2; }
+      if (c === '"' || c === "'" || c === '`') { let k = j + 1; while (k < n && code[k] !== c && !(c !== '`' && code[k] === '\n')) k += code[k] === '\\' ? 2 : 1; return k + 1; }
+      return -1;
+    };
+    while (i < n) {
+      const s = salta(i);
+      if (s > i) { out += code.slice(i, s); i = s; continue; }
+      const m = /^(for|while)\s*\(/.exec(code.slice(i, i + 12)), dm = /^do\s*\{/.exec(code.slice(i, i + 12));
+      const abans = i ? code[i - 1] : ' ';
+      if ((m || dm) && !/[\w$.]/.test(abans)) {
+        if (dm) { out += dm[0] + G; i += dm[0].length; continue; }
+        let j = i + m[0].length, prof = 1;
+        while (j < n && prof) { const s2 = salta(j); if (s2 > j) { j = s2; continue; } if (code[j] === '(') prof++; else if (code[j] === ')') prof--; j++; }
+        let k = j; while (k < n && /\s/.test(code[k])) k++;
+        if (code[k] === '{') { out += code.slice(i, k + 1) + G; i = k + 1; continue; }
+        out += code.slice(i, j); i = j; continue;
+      }
+      out += code[i]; i++;
+    }
+    return 'let __jlVoltes=0;' + out;
+  }
+
+  /* ---------- execució per comprovar: Web Worker amb alert, prompt i console simulats ---------- */
+  const WORKER = `
+const fmt = v => typeof v === 'string' ? v : typeof v === 'number' ? (Object.is(v, -0) ? '-0' : String(v)) : typeof v === 'bigint' ? v + 'n'
+  : typeof v === 'function' ? 'ƒ ' + (v.name || 'anonymous') + '()' : v === null || v === undefined || typeof v !== 'object' ? String(v)
+  : (() => { try { return JSON.stringify(v); } catch (e) { return String(v); } })();
+self.onmessage = e => {
+  const { codi, entrades } = e.data, ev = []; let k = 0;
+  const push = x => { if (ev.length < 300) ev.push(x); };
+  const alert = (...a) => { push({ t: 'alert', v: a.length ? String(a[0]) : '' }); };
+  const prompt = (m, d) => { const r = k < entrades.length ? entrades[k] : null; k++; push({ t: 'prompt', v: m === undefined ? '' : String(m), r }); return r; };
+  const confirm = m => { push({ t: 'alert', v: String(m) }); return true; };
+  const log = t => (...a) => push({ t: 'log', v: a.map(fmt).join(' '), n: t });
+  const console = { log: log('log'), info: log('info'), warn: log('warn'), error: log('error'), debug: log('debug') };
+  try {
+    const f = new Function('console', 'alert', 'prompt', 'confirm', '"use strict";\\n' + codi);
+    f(console, alert, prompt, confirm);
+    postMessage({ ev });
+  } catch (err) {
+    const m = String(err && err.stack || '').match(/<anonymous>:(\\d+):(\\d+)/);
+    postMessage({ ev, err: { nom: err && err.name || 'Error', msg: err && err.message || String(err), linia: m ? +m[1] - 3 : null } });
+  }
+};`;
+  let URL_W = null;
+  function executa(codi, entrades) {
+    return new Promise(res => {
+      if (!URL_W) URL_W = URL.createObjectURL(new Blob([WORKER], { type: 'text/javascript' }));
+      const w = new Worker(URL_W);
+      const t = setTimeout(() => { w.terminate(); res({ ev: [], temps: true }); }, 2000);
+      w.onmessage = e => { clearTimeout(t); w.terminate(); res(e.data); };
+      w.onerror = e => { clearTimeout(t); w.terminate(); e.preventDefault(); res({ ev: [], err: { nom: 'Error', msg: e.message || 'Error', linia: null } }); };
+      w.postMessage({ codi, entrades });
+    });
+  }
+  self.JSLAB_EXECUTA = executa;
+
+  /* ---------- text de cada esdeveniment ---------- */
+  const sortida = ev => ev.filter(x => x.t === 'alert' || x.t === 'log');
+  const linia = x => x.t === 'alert' ? 'alert → ' + x.v : 'console.log → ' + x.v;
+  const lliste = v => v.map(x => x === null ? 'Cancel·la' : '«' + x + '»').join(', ');
+
+  /* ---------- muntatge ---------- */
+  function JSLAB(o) {
+    return (el, H, ctx) => {
+      const clau = 'jslab:' + (H.usuari || 'anonim') + ':' + ctx.a.id + ':' + ctx.n;
+      let desat = null; try { desat = localStorage.getItem(clau); } catch (e) { /* res */ }
+      const uid = 'jl' + Math.random().toString(36).slice(2, 8);
+      el.innerHTML = '<div class="jl">' +
+        '<div class="jl-ed-col"><div class="jl-tabs" role="tablist">' +
+          '<button type="button" role="tab" data-f="html" aria-selected="false">🔒 index.html</button>' +
+          '<button type="button" role="tab" data-f="css" aria-selected="false">🔒 css/estils.css</button>' +
+          '<button type="button" role="tab" data-f="js" aria-selected="true">✏️ js/script.js</button></div>' +
+          '<div class="jl-pane" data-p="html" hidden><div class="jl-ro"><pre class="jl-gut" aria-hidden="true"></pre><pre class="jl-code"></pre></div><p class="jl-nota">Aquest fitxer no es pot modificar.</p></div>' +
+          '<div class="jl-pane" data-p="css" hidden><div class="jl-ro"><pre class="jl-gut" aria-hidden="true"></pre><pre class="jl-code"></pre></div><p class="jl-nota">Aquest fitxer no es pot modificar.</p></div>' +
+          '<div class="jl-pane" data-p="js"><div class="jl-ed"><pre class="jl-gut" aria-hidden="true"></pre><div class="jl-area"><pre class="jl-hl" aria-hidden="true"></pre>' +
+            '<textarea id="' + uid + '" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Codi de js/script.js"></textarea></div></div></div>' +
+          '<div class="jl-bar"><button type="button" class="btn pri" data-a="run">▶ Executa</button><button type="button" class="btn" data-a="reset">↺ Torna a començar</button>' +
+          '<span class="jl-estat" aria-live="polite"></span></div></div>' +
+        '<div class="jl-out-col"><div class="jl-h">Vista de la pàgina</div><iframe class="jl-view" title="Vista de la pàgina" sandbox="allow-scripts allow-modals"></iframe>' +
+          '<div class="jl-h">Consola <button type="button" class="jl-net" data-a="net">Neteja</button></div><div class="jl-con" role="log" aria-live="polite"><div class="jl-buida">Prem ▶ Executa per provar el teu codi.</div></div></div>' +
+        '</div>';
+      const $ = s => el.querySelector(s);
+      const ta = $('textarea'), hl = $('.jl-hl'), gutJs = $('[data-p=js] .jl-gut'), con = $('.jl-con'), view = $('.jl-view'), estat = $('.jl-estat');
+      const posa = (pane, code, fn) => { el.querySelector('[data-p=' + pane + '] .jl-code').innerHTML = fn(code) + '\n'; el.querySelector('[data-p=' + pane + '] .jl-gut').textContent = code.split('\n').map((x, i) => i + 1).join('\n'); };
+      posa('html', o.html, hlHtml); posa('css', o.css, hlCss);
+      el.querySelectorAll('[role=tab]').forEach(b => b.onclick = () => {
+        el.querySelectorAll('[role=tab]').forEach(x => x.setAttribute('aria-selected', x === b ? 'true' : 'false'));
+        el.querySelectorAll('.jl-pane').forEach(p => { p.hidden = p.dataset.p !== b.dataset.f; });
+        if (b.dataset.f === 'js') ta.focus();
+      });
+      let bloquejat = false;
+      function pinta() {
+        hl.innerHTML = hlJs(ta.value) + '\n';
+        const n = ta.value.split('\n').length;
+        gutJs.textContent = Array.from({ length: n }, (x, i) => i + 1).join('\n');
+      }
+      let tDesa = null;
+      function desa() { if (bloquejat) return; clearTimeout(tDesa); tDesa = setTimeout(() => { try { localStorage.setItem(clau, ta.value); } catch (e) { /* res */ } }, 300); }
+      ta.value = desat !== null && desat !== '' ? desat : o.inici;
+      pinta();
+      ta.addEventListener('input', () => { pinta(); desa(); });
+      ta.addEventListener('scroll', () => { hl.scrollTop = ta.scrollTop; hl.scrollLeft = ta.scrollLeft; gutJs.scrollTop = ta.scrollTop; });
+      ta.addEventListener('keydown', e => {
+        if (ta.readOnly) return;
+        const s = ta.selectionStart, f = ta.selectionEnd, v = ta.value;
+        if (e.key === 'Tab' && !e.shiftKey && !e.ctrlKey && !e.altKey) {
+          e.preventDefault(); ta.setRangeText('  ', s, f, 'end'); pinta(); desa();
+        } else if (e.key === 'Enter' && !e.ctrlKey && !e.shiftKey && !e.altKey) {
+          const ini = v.lastIndexOf('\n', s - 1) + 1, sag = (v.slice(ini, s).match(/^[ \t]*/) || [''])[0];
+          const obre = /[{(\[]\s*$/.test(v.slice(ini, s)), extra = obre ? '  ' : '';
+          e.preventDefault();
+          if (obre && /^\s*[}\])]/.test(v.slice(f))) { ta.setRangeText('\n' + sag + extra + '\n' + sag, s, f, 'start'); ta.selectionStart = ta.selectionEnd = s + 1 + sag.length + extra.length; }
+          else ta.setRangeText('\n' + sag + extra, s, f, 'end');
+          pinta(); desa();
+        } else if (e.key === '}' && s === f && /^[ \t]+$/.test(v.slice(v.lastIndexOf('\n', s - 1) + 1, s))) {
+          const ini = v.lastIndexOf('\n', s - 1) + 1, sag = v.slice(ini, s);
+          if (sag.length >= 2) { e.preventDefault(); ta.setRangeText(sag.slice(2) + '}', ini, s, 'end'); pinta(); desa(); }
+        }
+      });
+
+      /* ---- consola ---- */
+      const netejaCon = () => { con.innerHTML = ''; };
+      function escriu(cls, html) { const b = con.querySelector('.jl-buida'); if (b) b.remove(); const d = document.createElement('div'); d.className = 'jl-l ' + cls; d.innerHTML = html; con.appendChild(d); con.scrollTop = con.scrollHeight; }
+      $('[data-a=net]').onclick = netejaCon;
+
+      /* ---- ▶ Executa: la pàgina de veritat en un iframe aïllat ---- */
+      let run = 0;
+      window.addEventListener('message', e => {
+        if (e.source !== view.contentWindow || !e.data || e.data.jl !== uid + ':' + run) return;
+        const d = e.data;
+        if (d.t === 'log') escriu('log' + (d.n === 'error' ? ' err' : d.n === 'warn' ? ' warn' : ''), esc(d.v));
+        else if (d.t === 'alert') escriu('alert', '<b>alert</b> ' + esc(d.v));
+        else if (d.t === 'prompt') escriu('prompt', '<b>prompt</b> ' + esc(d.v) + ' <span class="jl-r">→ ' + (d.r === null ? 'Cancel·la (null)' : '«' + esc(d.r) + '»') + '</span>');
+        else if (d.t === 'err') escriu('err', 'Uncaught ' + esc(d.msg) + (d.linia > 0 ? ' <span class="jl-r">(js/script.js, línia ' + d.linia + ')</span>' : ''));
+        else if (d.t === 'fi') escriu('fi', 'Fi de l\'script');
+      });
+      function prelude(id) {
+        return '<script>(function(){var P=function(o){o.jl=' + JSON.stringify(id) + ';try{parent.postMessage(o,"*")}catch(e){}};' +
+          'var F=function(v){if(typeof v==="string")return v;if(typeof v==="number"&&Object.is(v,-0))return"-0";if(v!==null&&typeof v==="object"){try{return JSON.stringify(v)}catch(e){}}return String(v)};' +
+          '["log","info","warn","error","debug"].forEach(function(n){var o=console[n];console[n]=function(){var a=[].slice.call(arguments);P({t:"log",n:n,v:a.map(F).join(" ")});try{o.apply(console,a)}catch(e){}}});' +
+          'var A=window.alert,Q=window.prompt;window.alert=function(m){P({t:"alert",v:arguments.length?String(m):""});return A.call(window,m)};' +
+          'window.prompt=function(m,d){var r=d===undefined?Q.call(window,m):Q.call(window,m,d);P({t:"prompt",v:m===undefined?"":String(m),r:r});return r};' +
+          'window.onerror=function(msg,src,l){P({t:"err",msg:String(msg).replace(/^Uncaught /,""),linia:l-window.__jlOff});return false};' +
+          '})();<\/script>';
+      }
+      function executaVista() {
+        run++; const id = uid + ':' + run;
+        netejaCon();
+        const codi = protegeix(ta.value).replace(/<\/script/gi, '<\\/script');
+        let pag = o.html.replace(/<link[^>]*href="css\/estils\.css"[^>]*>/, '<style>\n' + o.css + '\n</style>');
+        const marca = /<script\s+src="js\/script\.js"\s*><\/script>/;
+        const abans = pag.split(marca)[0];
+        const off = abans.split('\n').length;   // la primera línia de l'script de l'alumne és la línia off+1 del document
+        const scr = prelude(id).replace('window.__jlOff', String(off)) + '<script>\n' + codi + '\n<\/script><script>parent.postMessage({jl:' + JSON.stringify(id) + ',t:"fi"},"*")<\/script>';
+        pag = pag.replace(marca, () => scr);
+        view.srcdoc = pag;
+        estat.textContent = '';
+      }
+      $('[data-a=run]').onclick = executaVista;
+      $('[data-a=reset]').onclick = () => {
+        if (bloquejat) return;
+        if (ta.value !== o.inici && !confirm('Es perdrà el codi que has escrit i tornarà el codi inicial. Vols continuar?')) return;
+        ta.value = o.inici; pinta(); desa(); ta.focus();
+      };
+      // la vista comença amb la pàgina sense executar l'script
+      view.srcdoc = o.html.replace(/<link[^>]*href="css\/estils\.css"[^>]*>/, '<style>\n' + o.css + '\n</style>').replace(/<script\s+src="js\/script\.js"\s*><\/script>/, '');
+
+      /* ---- Comprova ---- */
+      const cache = {};
+      async function esperat(entr) { const k = JSON.stringify(entr); if (!cache[k]) cache[k] = executa(o.solucio, entr); return cache[k]; }
+      async function check() {
+        const code = ta.value, net = senseComentaris(code);
+        if (code.trim() === o.inici.trim() && senseComentaris(o.inici).trim()) return { buit: true, msg: 'Encara no has modificat el codi inicial. Fes-hi els canvis que demana l\'enunciat i prova\'l amb ▶ Executa.' };
+        if (!net.trim() || code.trim() === o.inici.trim()) return { buit: true, msg: 'Escriu el teu codi a js/script.js i, abans de comprovar-lo, prova\'l amb ▶ Executa.' };
+        for (const c of o.no || []) if (c.re.test(net)) return { ok: false, msg: c.msg };
+        if (/\bvar\s+[A-Za-z_$]/.test(net)) return { ok: false, msg: 'No facis servir var: declara les variables amb let i les constants amb const.' };
+        if (/\b(document|window)\s*\./.test(net)) return { ok: false, msg: 'En aquestes activitats només fem servir console.log, alert i prompt: no cal tocar document ni window.' };
+        const proves = o.proves && o.proves.length ? o.proves : [[]];
+        for (const entr of proves) {
+          const [bo, r] = await Promise.all([esperat(entr), executa(code, entr)]);
+          const amb = entr.length ? ' Amb les respostes ' + lliste(entr) + ' als prompt' : '';
+          if (r.temps) return { ok: false, msg: (amb ? amb.trim() + ', el' : 'El') + ' codi no acaba mai: s\'ha aturat després de 2 segons.' };
+          if (r.err) {
+            const l = r.err.linia > 0 ? ' a la línia ' + r.err.linia : '';
+            const pista = r.err.nom === 'SyntaxError' ? ' És un error d\'escriptura: prem ▶ Executa i la consola et dirà a quina línia és.' : r.err.nom === 'ReferenceError' ? ' Revisa que el nom estigui ben escrit (majúscules i minúscules) i que la variable estigui declarada.' : '';
+            return { ok: false, msg: (amb ? amb.trim() + ', el' : 'El') + ' codi s\'atura amb un error' + l + ': ' + r.err.nom + ': ' + r.err.msg + '.' + pista };
+          }
+          const a = sortida(bo.ev), b = sortida(r.ev);
+          const np = r.ev.filter(x => x.t === 'prompt').length, npb = bo.ev.filter(x => x.t === 'prompt').length;
+          if (np !== npb) return { ok: false, msg: 'El programa ha de demanar ' + npb + (npb === 1 ? ' dada' : ' dades') + ' amb prompt i el teu en demana ' + np + '.' };
+          let i = 0; while (i < a.length && i < b.length && a[i].t === b[i].t && a[i].v.trim().replace(/\s+/g, ' ') === b[i].v.trim().replace(/\s+/g, ' ')) i++;
+          if (i < a.length || i < b.length) {
+            let msg;
+            if (i >= b.length) msg = 'Falta mostrar: ' + linia(a[i]) + '.';
+            else if (i >= a.length) msg = 'Mostres una cosa de més: ' + linia(b[i]) + '.';
+            else if (a[i].t !== b[i].t) msg = 'Aquest missatge s\'havia de mostrar amb ' + (a[i].t === 'alert' ? 'alert' : 'console.log') + ' i l\'has mostrat amb ' + (b[i].t === 'alert' ? 'alert' : 'console.log') + '.';
+            else msg = 'S\'esperava «' + a[i].v + '» i el teu codi mostra «' + b[i].v + '».';
+            const html = '<p>' + esc((amb ? amb.trim() + ': ' : '') + msg) + '</p><div class="jl-cmp"><div><b>S\'esperava</b><pre>' + (a.map(linia).map(esc).join('\n') || '(res)') + '</pre></div><div><b>El teu codi mostra</b><pre>' + (b.map(linia).map(esc).join('\n') || '(res)') + '</pre></div></div>';
+            return { ok: false, msg, html };
+          }
+        }
+        for (const c of o.cal || []) {
+          const txt = c.brut ? code : net, bo = c.n ? (txt.match(new RegExp(c.re.source, 'g')) || []).length >= c.n : c.re.test(txt);
+          if (!bo) return { ok: false, msg: 'El resultat és correcte, però ' + c.msg };
+        }
+        return true;
+      }
+      function mostraSolucio() { bloquejat = true; ta.value = o.solucio; pinta(); ta.readOnly = true; el.querySelector('[data-f=js]').click(); }
+      return {
+        focus: ta,
+        check,
+        solucio: mostraSolucio,
+        fes() { ta.value = o.solucio; pinta(); },
+        bloqueja() { bloquejat = true; ta.readOnly = true; el.querySelector('.jl').classList.add('fet'); $('[data-a=reset]').disabled = true; try { localStorage.removeItem(clau); } catch (e) { /* res */ } }
+      };
+    };
+  }
+  self.JSLAB = JSLAB;
+})();

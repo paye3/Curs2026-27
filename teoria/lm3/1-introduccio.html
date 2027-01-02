@@ -1,0 +1,867 @@
+<!DOCTYPE html>
+<html lang="ca">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>1. Introducció a JavaScript · Tema 3 · Llenguatge de marques</title>
+<meta name="robots" content="noindex">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<script>document.write('<link rel="stylesheet" href="../teoria.css?v=' + Date.now() + '">')</script>
+</head>
+<body data-apartat="lm3" data-sub="teoria" data-element="introduccio">
+<header class="top"><div class="in">
+  <div class="crumbs"><a href="../../">← Curs</a><span>Tema 3 · JavaScript</span><span>Apartat 1</span></div>
+  <h1>1. Introducció a JavaScript</h1>
+  <p class="lead">Fins ara hem fet pàgines amb HTML, que en dona l'<strong>estructura</strong>, i amb CSS, que en decideix la <strong>presentació</strong>. La tercera peça és JavaScript, el llenguatge que hi afegeix el <strong>comportament</strong>: fer càlculs, demanar dades a l'usuari, prendre decisions i reaccionar al que passa. En aquest apartat aprendrem on s'escriu el codi, com es mostren els resultats, com es guarden les dades en variables i com es prenen decisions amb <code>if</code>, el ternari i <code>switch</code>. És la base de tot el que farem després.</p>
+</div></header>
+
+<div class="wrap">
+<nav class="toc" id="toc" aria-label="Índex de l'apartat"></nav>
+<article>
+
+<section class="obj">
+  <h2>Objectius de l'apartat</h2>
+  <ul>
+    <li>Afegir JavaScript a una pàgina, dins l'HTML o en un fitxer <code>.js</code> a part.</li>
+    <li>Mostrar resultats amb <code>console.log</code> i <code>alert</code>, i demanar dades amb <code>prompt</code>.</li>
+    <li>Declarar variables i constants amb <code>let</code> i <code>const</code>, amb noms vàlids i ben triats.</li>
+    <li>Conèixer els tipus de dades, fer operacions i convertir textos en números.</li>
+    <li>Comparar valors i prendre decisions amb <code>if</code>, <code>else</code>, el ternari, <code>switch</code> i els operadors lògics.</li>
+  </ul>
+</section>
+
+<p>Per provar els exemples no cal instal·lar res: tots els navegadors porten JavaScript. Obre les <strong>eines de desenvolupador</strong> amb <kbd>F12</kbd> (o <kbd>Ctrl</kbd>+<kbd>Maj</kbd>+<kbd>I</kbd>) i ves a la pestanya <strong>Consola</strong>: hi pots escriure una línia de JavaScript, prémer <kbd>Retorn</kbd> i veure'n el resultat. Quan l'exemple sigui més llarg, fes una pàgina HTML amb el seu <code>script.js</code> i obre-la al navegador.</p>
+
+<h2 id="s1-1">1.1 Què és JavaScript</h2>
+
+<p>JavaScript és un <strong>llenguatge de programació</strong>. HTML i CSS descriuen com és una pàgina; JavaScript diu què ha de <em>fer</em>. Per exemple, en una pàgina per calcular la nota final d'un mòdul, l'HTML posaria el títol i el text, el CSS els colors i la lletra, i JavaScript demanaria les notes, faria la mitjana i diria si el mòdul està aprovat.</p>
+
+<div class="tw"><table>
+<thead><tr><th>Llenguatge</th><th>Què aporta</th><th>Exemple</th></tr></thead>
+<tbody>
+<tr><td>HTML</td><td>Estructura i contingut</td><td><code>&lt;h1&gt;Calculadora de notes&lt;/h1&gt;</code></td></tr>
+<tr><td>CSS</td><td>Presentació</td><td><code>h1 { color: #2f4ea3; }</code></td></tr>
+<tr><td>JavaScript</td><td>Comportament</td><td><code>alert("Has aprovat!");</code></td></tr>
+</tbody>
+</table></div>
+
+<p>Algunes idees que convé tenir clares des del principi:</p>
+<ul>
+<li>El codi JavaScript d'una pàgina l'executa el <strong>navegador</strong> de qui la visita. No cal compilar-lo: el navegador el llegeix i l'executa directament.</li>
+<li>JavaScript <strong>no té res a veure amb Java</strong>, tot i el nom. Són dos llenguatges diferents.</li>
+<li>El nom oficial de l'estàndard és <strong>ECMAScript</strong>. Cada any se'n publica una versió nova, i els navegadors actuals les entenen. Per això parlam de JavaScript «modern».</li>
+<li>També es pot fer servir fora del navegador (per exemple amb Node.js, que ja coneixeu del mòdul de Bases de dades), però en aquest tema treballarem sempre dins una pàgina web.</li>
+</ul>
+
+<h2 id="s1-2">1.2 On s'escriu el codi</h2>
+
+<p>El codi JavaScript s'afegeix a una pàgina amb l'etiqueta <code>&lt;script&gt;</code>. Hi ha dues maneres de fer-ho.</p>
+
+<h3>Dins del mateix HTML</h3>
+
+<p>Les sentències s'escriuen a l'interior de l'etiqueta. L'etiqueta pot anar dins el <code>&lt;head&gt;</code> o dins el <code>&lt;body&gt;</code>:</p>
+
+<pre class="html" data-t="index.html">&lt;!DOCTYPE html&gt;
+&lt;html lang="ca"&gt;
+&lt;head&gt;
+  &lt;meta charset="utf-8"&gt;
+  &lt;title&gt;Primer script&lt;/title&gt;
+&lt;/head&gt;
+&lt;body&gt;
+  &lt;h1&gt;Primer script&lt;/h1&gt;
+  &lt;script&gt;
+    console.log("Hola des de JavaScript");
+    alert("Benvinguts a primer de DAW");
+  &lt;/script&gt;
+&lt;/body&gt;
+&lt;/html&gt;</pre>
+
+<p>És pràctic per a proves ràpides, però mescla dos llenguatges en el mateix fitxer.</p>
+
+<h3>En un fitxer a part</h3>
+
+<p>La manera habitual és escriure el codi en un fitxer amb l'extensió <code>.js</code> i enllaçar-lo amb l'atribut <code>src</code>. Igual que fem amb el CSS, és una bona pràctica guardar tots els scripts en una carpeta pròpia dins la carpeta del projecte:</p>
+
+<pre class="out">projecte/
+├── index.html
+├── css/
+│   └── estils.css
+└── js/
+    └── script.js</pre>
+
+<pre class="html" data-t="index.html">&lt;body&gt;
+  &lt;h1&gt;Primer script&lt;/h1&gt;
+  &lt;script src="js/script.js"&gt;&lt;/script&gt;
+&lt;/body&gt;</pre>
+
+<pre class="js" data-t="js/script.js">console.log("Hola des de JavaScript");
+alert("Benvinguts a primer de DAW");</pre>
+
+<p>El fitxer <code>.js</code> només conté JavaScript: no hi van les etiquetes <code>&lt;script&gt;</code>. Tenir el codi a part té els mateixos avantatges que tenir el CSS a part: l'HTML queda net, el mateix script es pot fer servir a diverses pàgines i el navegador el pot guardar a la memòria cau.</p>
+
+<div class="box compte"><b>Compte</b>
+<ul>
+<li>Una etiqueta amb <code>src</code> ha de quedar buida. Si escrius codi entre <code>&lt;script src="…"&gt;</code> i <code>&lt;/script&gt;</code>, el navegador l'ignora i només executa el fitxer.</li>
+<li>L'etiqueta <code>&lt;script&gt;</code> sempre s'ha de tancar amb <code>&lt;/script&gt;</code>, encara que estigui buida. No es pot escriure <code>&lt;script src="…" /&gt;</code>.</li>
+<li>La ruta de <code>src</code> és relativa a l'HTML, com la d'una imatge o un full d'estils. Si t'equivoques de ruta, no surt cap avís a la pàgina: l'error només apareix a la consola (<code>404</code>).</li>
+</ul>
+</div>
+
+<p>On posam l'etiqueta? Els scripts s'executen en el moment que el navegador els troba mentre llegeix l'HTML. Per això és habitual posar-los <strong>al final del <code>&lt;body&gt;</code></strong>, quan la resta de la pàgina ja s'ha llegit. En aquest tema no tocarem la pàgina des de JavaScript, així que tant és, però és un bon costum.</p>
+
+<div class="test" data-k="2y">
+<p class="q">Tens l'script a <code>js/notes.js</code> i l'HTML a l'arrel del projecte. Quina és la manera correcta d'enllaçar-lo?</p>
+<ol class="op">
+<li><code>&lt;script href="js/notes.js"&gt;&lt;/script&gt;</code></li>
+<li><code>&lt;link rel="script" src="js/notes.js"&gt;</code></li>
+<li><code>&lt;script src="js/notes.js"&gt;&lt;/script&gt;</code></li>
+<li><code>&lt;script src="js/notes.js" /&gt;</code></li>
+</ol>
+<div class="exp"><p>Els scripts s'enllacen amb l'atribut <code>src</code> de l'etiqueta <code>&lt;script&gt;</code>, que s'ha de tancar sempre amb <code>&lt;/script&gt;</code>. L'atribut <code>href</code> i l'etiqueta <code>&lt;link&gt;</code> són per als fulls d'estils, i la forma <code>/&gt;</code> no tanca un <code>&lt;script&gt;</code>: el navegador es pensaria que tota la resta de la pàgina és part de l'script.</p></div>
+</div>
+
+<h2 id="s1-3">1.3 Mostrar resultats</h2>
+
+<p>Al principi mostrarem els resultats dels nostres scripts de dues maneres.</p>
+
+<h3>Per la consola: <code>console.log</code></h3>
+
+<p><code>console.log(…)</code> escriu a la consola de les eines de desenvolupador. L'usuari normal no la veu, però per a qui programa és l'eina més útil: hi podem anar escrivint els valors per comprovar què fa el programa, i és on apareixen els errors.</p>
+
+<pre class="js">console.log("Benvinguts a DAW");
+console.log(2027);
+console.log("Nota:", 7.5);</pre>
+<pre class="out">Benvinguts a DAW
+2027
+Nota: 7.5</pre>
+
+<p>Dins els parèntesis hi pot anar un text entre cometes, un número, una variable o una operació. Si hi posam diversos valors separats per comes, la consola els escriu un rere l'altre amb un espai entremig.</p>
+
+<h3>Amb una finestra d'avís: <code>alert</code></h3>
+
+<p><code>alert(…)</code> mostra una finestra amb un missatge i un botó <em>D'acord</em>. Mentre la finestra està oberta, la pàgina s'atura: l'script no continua fins que l'usuari la tanca.</p>
+
+<pre class="js">alert("Has aprovat el mòdul!");</pre>
+
+<p>A diferència de <code>console.log</code>, <code>alert</code> només mostra <strong>un</strong> valor. Si hi poses <code>alert("Nota:", 7.5)</code> només sortirà <samp>Nota:</samp>; per mostrar-ne més d'un, s'han d'unir en un sol text (ho veurem a l'apartat 1.10).</p>
+
+<div class="box nota"><b>Quan faig servir cada un?</b>
+<p>L'<code>alert</code> és per a l'usuari de la pàgina i la consola és per a qui programa. A les pàgines reals gairebé no es fan servir finestres d'avís, perquè són molestes; més endavant aprendrem a escriure els resultats dins la mateixa pàgina. De moment, però, són la manera més senzilla de veure què fa el nostre codi.</p>
+</div>
+
+<h2 id="s1-4">1.4 Sentències i punt i coma</h2>
+
+<p>Un script està format per <strong>sentències</strong>, les instruccions que s'executen una rere l'altra, en l'ordre en què les hem escrites. Cada sentència acaba amb un punt i coma:</p>
+
+<pre class="js">console.log("Primer");
+console.log("Segon");
+console.log("Tercer");</pre>
+<pre class="out">Primer
+Segon
+Tercer</pre>
+
+<p>Hi ha llenguatges en què el <code>;</code> és obligatori (Java, C++) i d'altres que no el fan servir (Python). JavaScript és un cas estrany: moltes vegades el pots ometre i el navegador l'afegeix tot sol, però hi ha casos en què endevina malament on acaba la sentència. Per no haver de pensar quan cal i quan no, el posarem <strong>sempre</strong>.</p>
+
+<p>Altres regles de l'escriptura:</p>
+<ul>
+<li>Els espais i els salts de línia de més no compten. Els feim servir per fer el codi llegible, amb el sagnat (dos o quatre espais) dins cada bloc.</li>
+<li>Els <strong>blocs</strong> de sentències s'agrupen entre claus <code>{ }</code>. Els farem servir amb <code>if</code> i <code>switch</code>.</li>
+<li>JavaScript distingeix <strong>majúscules i minúscules</strong> (és <em>case sensitive</em>). <code>console.log</code> funciona, però <code>Console.log</code> dona l'error <code>ReferenceError: Console is not defined</code>.</li>
+</ul>
+
+<h2 id="s1-5">1.5 Comentaris</h2>
+
+<p>Els comentaris són text que el navegador no executa. Serveixen per explicar el codi, a qui el llegirà després i a nosaltres mateixos d'aquí a un mes. Hi ha dues maneres d'escriure'ls:</p>
+
+<pre class="js">// Comentari d'una sola línia: va de les dues barres fins al final de la línia
+let nota = 7; // també pot anar darrere una sentència
+
+/* Comentari de diverses línies:
+   tot el que hi ha entre l'obertura i el tancament
+   és un comentari. */</pre>
+
+<p>També són útils per <strong>desactivar</strong> una línia sense esborrar-la mentre provam coses. Posar <code>//</code> davant d'una sentència és «comentar-la».</p>
+
+<pre class="js">console.log("Aquesta línia s'executa");
+// console.log("Aquesta no");</pre>
+
+<h2 id="s1-6">1.6 Variables</h2>
+
+<p>Els programes han de guardar dades: el nom de l'alumne, la nota de l'examen, el nombre d'alumnes del grup. Per guardar-les feim servir <strong>variables</strong>, que són com capses amb un nom on posam un valor. En JavaScript modern, una variable es declara amb <code>let</code>:</p>
+
+<pre class="js">let usuari;</pre>
+
+<p>A les versions antigues de JavaScript es feia servir <code>var</code>. Encara funciona, i el trobareu en molts exemples d'Internet, però té comportaments estranys que <code>let</code> corregeix. <strong>No el farem servir.</strong></p>
+
+<pre class="js">var usuari;   // antic: no el facis servir</pre>
+
+<h3>Donar un valor a una variable</h3>
+
+<p>El valor s'assigna amb el signe <code>=</code>. Es pot fer en el mateix moment de declarar-la o més tard:</p>
+
+<pre class="js">let edat = 18;            // es declara i es dona valor alhora
+
+let nomUsuari;            // es declara sense valor
+nomUsuari = "alumneDAW";  // i més endavant se li assigna
+
+let nota = 6;
+nota = 8;                 // el valor d'una variable pot canviar
+console.log(nota);</pre>
+<pre class="out">8</pre>
+
+<p>Fixa't que <code>let</code> només es posa la primera vegada. Si tornes a escriure <code>let nota = 8;</code> amb una variable que ja existeix, dona l'error <code>SyntaxError: Identifier 'nota' has already been declared</code>. Una variable declarada però sense valor conté el valor especial <code>undefined</code>, i si fas servir una variable que no has declarat mai, el navegador s'atura amb un error:</p>
+
+<pre class="js">let resultat;
+console.log(resultat);
+console.log(resutlat);   // mal escrit</pre>
+<pre class="out">undefined</pre>
+<pre class="err">Uncaught ReferenceError: resutlat is not defined</pre>
+
+<div class="box compte"><b>El signe <code>=</code> no és «igual»</b>
+<p>En programació, <code>=</code> vol dir «guarda a la variable de l'esquerra el valor de la dreta». Per això <code>nota = nota + 1</code> té sentit: calcula <code>nota + 1</code> i ho guarda a <code>nota</code>. Per comparar si dos valors són iguals hi ha altres operadors (<code>===</code>), que veurem a l'apartat 1.13.</p>
+</div>
+
+<h3>Noms de les variables</h3>
+
+<p>Els noms de les variables segueixen aquestes regles:</p>
+<ul>
+<li>Només poden tenir lletres, dígits i els símbols <code>$</code> i <code>_</code>. No hi pot haver espais ni guions.</li>
+<li>El primer caràcter <strong>no</strong> pot ser un dígit.</li>
+<li>No poden ser paraules reservades del llenguatge (<code>let</code>, <code>const</code>, <code>if</code>, <code>else</code>, <code>switch</code>, <code>typeof</code>…).</li>
+<li>Es distingeixen majúscules i minúscules: <code>usuari</code> i <code>USUARI</code> són dues variables diferents.</li>
+</ul>
+
+<pre class="js">let nomUsuari;    // correcte
+let prova123;     // correcte
+let _total;       // correcte
+let $preu;        // correcte
+let 1a;           // incorrecte: comença amb un dígit
+let nom-usuari;   // incorrecte: el guió és l'operador de restar
+let nom usuari;   // incorrecte: no hi pot haver espais
+let let;          // incorrecte: paraula reservada</pre>
+
+<p>A més de les regles, hi ha uns <strong>convenis</strong> que segueix tothom i que seguirem nosaltres:</p>
+<ul>
+<li>Noms <strong>descriptius</strong>: <code>notaExamen</code> diu molt més que <code>n</code> o <code>x2</code>.</li>
+<li>En <strong>minúscules</strong>.</li>
+<li>Si el nom té més d'una paraula, en <strong>camelCase</strong>: la primera paraula en minúscules i les següents amb la inicial en majúscula: <code>nomUsuari</code>, <code>notaMitjana</code>, <code>nombreAlumnes</code>.</li>
+<li>Evitarem accents i la ç als noms de variables (<code>notaPractica</code>, no <code>notaPràctica</code>). JavaScript els accepta, però poden donar problemes quan el fitxer passa per altres programes.</li>
+</ul>
+
+<div class="test" data-k="t4">
+<p class="q">Quina d'aquestes declaracions és correcta i, a més, segueix els convenis?</p>
+<ol class="op">
+<li><code>let nota-final = 7;</code></li>
+<li><code>let notaFinal = 7;</code></li>
+<li><code>let 2aNota = 7;</code></li>
+<li><code>let NotaFinal = 7;</code></li>
+</ol>
+<div class="exp"><p><code>notaFinal</code> és vàlid i està en camelCase. <code>nota-final</code> no és vàlid perquè el guió és l'operador de restar, i <code>2aNota</code> tampoc, perquè comença amb un dígit. <code>NotaFinal</code> sí que funciona, però no segueix el conveni de començar en minúscula.</p></div>
+</div>
+
+<h2 id="s1-7">1.7 Constants</h2>
+
+<p>Una <strong>constant</strong> és com una variable, però un cop té valor, ja no es pot canviar. Es declara amb <code>const</code> i s'ha de donar el valor en el mateix moment:</p>
+
+<pre class="js">const NOTA_APROVAT = 5;
+const COLOR_PRIMARI = "#FF7F00";
+
+NOTA_APROVAT = 4;</pre>
+<pre class="err">Uncaught TypeError: Assignment to constant variable.</pre>
+
+<p>Si declares una constant sense valor (<code>const IVA;</code>), l'error és <code>SyntaxError: Missing initializer in const declaration</code>.</p>
+
+<p>Per conveni, les constants que representen valors fixos del programa, coneguts abans d'executar-lo (la nota per aprovar, un color, el nombre màxim d'alumnes), s'escriuen en <strong>majúscules</strong> i, si tenen més d'una paraula, se separen amb guió baix: <code>NOTA_APROVAT</code>, <code>MAX_ALUMNES</code>.</p>
+
+<div class="box idea"><b>let o const?</b>
+<p>Molts programadors fan servir <code>const</code> per defecte i només passen a <code>let</code> quan el valor ha de canviar. Així, si algú intenta canviar per error un valor que no s'havia de tocar, el navegador l'avisa. Nosaltres farem servir <code>const</code> per als valors fixos i <code>let</code> per a la resta.</p>
+</div>
+
+<h2 id="s1-8">1.8 Tipus de dades</h2>
+
+<p>Quan declaram una variable no deim de quin tipus és: una mateixa variable pot guardar un número i, més endavant, un text. El tipus el decideix el <strong>valor</strong> que hi guardam en cada moment. Per això es diu que JavaScript és un llenguatge de <strong>tipatge dinàmic</strong>.</p>
+
+<pre class="js">let dada = 7;        // ara és un número
+dada = "set";        // ara és un text</pre>
+
+<p>JavaScript té aquests tipus de dades:</p>
+
+<div class="tw"><table>
+<thead><tr><th>Tipus</th><th>Què guarda</th><th>Exemples</th></tr></thead>
+<tbody>
+<tr><td><code>Number</code></td><td>Números, enters o amb decimals</td><td><code>7</code>, <code>-3</code>, <code>7.5</code></td></tr>
+<tr><td><code>BigInt</code></td><td>Enters molt grans</td><td><code>9007199254740993n</code></td></tr>
+<tr><td><code>String</code></td><td>Text</td><td><code>"Aina"</code>, <code>'DAW'</code></td></tr>
+<tr><td><code>Boolean</code></td><td>Cert o fals</td><td><code>true</code>, <code>false</code></td></tr>
+<tr><td><code>undefined</code></td><td>Variable sense valor</td><td><code>undefined</code></td></tr>
+<tr><td><code>null</code></td><td>«Cap valor», posat a propòsit</td><td><code>null</code></td></tr>
+<tr><td><code>Symbol</code></td><td>Identificadors únics</td><td><code>Symbol("id")</code></td></tr>
+<tr><td><code>Object</code></td><td>Col·leccions de dades</td><td><code>{ nom: "Aina", nota: 7 }</code></td></tr>
+</tbody>
+</table></div>
+
+<p>En aquest apartat treballarem amb els quatre primers que farem servir sempre (<code>Number</code>, <code>String</code>, <code>Boolean</code> i <code>undefined</code>) i amb <code>null</code>. Els objectes els veurem més endavant; <code>BigInt</code> i <code>Symbol</code> són per a casos especials.</p>
+
+<h3>Saber el tipus: <code>typeof</code></h3>
+
+<p>L'operador <code>typeof</code> retorna, en forma de text, el tipus d'un valor o d'una variable:</p>
+
+<pre class="js">let nota = 7.5;
+let nom = "Aina";
+let aprovat = true;
+let telefon;
+
+console.log(typeof nota);
+console.log(typeof nom);
+console.log(typeof aprovat);
+console.log(typeof telefon);
+console.log(typeof null);</pre>
+<pre class="out">number
+string
+boolean
+undefined
+object</pre>
+
+<p>L'últim resultat és un error antic del llenguatge que ja no es pot corregir sense espatllar milers de webs: <code>null</code> no és un objecte, però <code>typeof null</code> diu <code>"object"</code>. Només cal saber-ho.</p>
+
+<div class="box def"><b><code>undefined</code> i <code>null</code></b>
+<p>Tots dos volen dir «no hi ha valor», però amb intenció diferent. <code>undefined</code> és el que té una variable que encara no ha rebut cap valor: el posa JavaScript. <code>null</code> el posam nosaltres, a propòsit, per dir «aquí no hi ha res». Per exemple, <code>prompt</code> retorna <code>null</code> quan l'usuari prem <em>Cancel·la</em> (apartat 1.11).</p>
+</div>
+
+<h3>El tipus Number</h3>
+
+<p>El tipus <code>Number</code> inclou tant els enters (<code>1</code>, <code>57</code>, <code>190</code>) com els números amb decimals (<code>1.89</code>, <code>23.33</code>). La part decimal se separa amb un <strong>punt</strong>, no amb una coma: <code>7.5</code>, mai <code>7,5</code>.</p>
+
+<p>Hi ha tres valors especials que també són del tipus <code>Number</code>:</p>
+
+<pre class="js">console.log(10 / 0);
+console.log(-10 / 0);
+console.log("hola" * 2);</pre>
+<pre class="out">Infinity
+-Infinity
+NaN</pre>
+
+<p><code>NaN</code> (<em>Not a Number</em>) representa el resultat d'un càlcul que no té sentit. És contagiós: qualsevol operació amb un <code>NaN</code> dona <code>NaN</code>. Quan vegis un <code>NaN</code>, busca d'on ve: gairebé sempre és un text que no s'ha pogut convertir en número.</p>
+
+<p>Els números amb decimals es guarden en binari, i per això algunes operacions donen resultats amb una petita imprecisió:</p>
+
+<pre class="js">console.log(0.1 + 0.2);</pre>
+<pre class="out">0.30000000000000004</pre>
+
+<p>No és un error de JavaScript: passa a tots els llenguatges que fan servir aquest format. Més endavant veurem com arrodonir els resultats per mostrar-los.</p>
+
+<div class="test" data-k="91">
+<p class="q">Quin és el tipus de la variable <code>resultat</code> després d'executar <code>let resultat = "hola" * 2;</code>?</p>
+<ol class="op">
+<li><code>string</code>, perquè un dels valors era un text</li>
+<li><code>undefined</code>, perquè l'operació no es pot fer</li>
+<li><code>boolean</code>, perquè el resultat és fals</li>
+<li><code>number</code>, perquè el resultat és <code>NaN</code></li>
+</ol>
+<div class="exp"><p>Multiplicar un text que no és un número dona <code>NaN</code>, i <code>NaN</code>, tot i el nom, és un valor del tipus <code>Number</code>: <code>typeof NaN</code> retorna <code>"number"</code>.</p></div>
+</div>
+
+<h2 id="s1-9">1.9 Operacions amb números</h2>
+
+<div class="tw"><table>
+<thead><tr><th>Operador</th><th>Operació</th><th>Exemple</th><th>Resultat</th></tr></thead>
+<tbody>
+<tr><td><code>+</code></td><td>Suma</td><td><code>7 + 3</code></td><td><code>10</code></td></tr>
+<tr><td><code>-</code></td><td>Resta</td><td><code>7 - 3</code></td><td><code>4</code></td></tr>
+<tr><td><code>*</code></td><td>Multiplicació</td><td><code>7 * 3</code></td><td><code>21</code></td></tr>
+<tr><td><code>/</code></td><td>Divisió</td><td><code>10 / 4</code></td><td><code>2.5</code></td></tr>
+<tr><td><code>%</code></td><td>Mòdul (residu de la divisió entera)</td><td><code>17 % 5</code></td><td><code>2</code></td></tr>
+<tr><td><code>**</code></td><td>Potència</td><td><code>2 ** 3</code></td><td><code>8</code></td></tr>
+</tbody>
+</table></div>
+
+<p>El <strong>mòdul</strong> és el que sobra d'una divisió entera: 17 alumnes en grups de 5 fan 3 grups i en <strong>sobren 2</strong>, i per això <code>17 % 5</code> és <code>2</code>. Serveix per saber si un número és parell (<code>n % 2</code> és <code>0</code>) o si un nombre és múltiple d'un altre. La divisió <code>/</code>, en canvi, sempre fa la divisió amb decimals.</p>
+
+<p>Com a matemàtiques, primer es fan les potències, després les multiplicacions, divisions i mòduls, i al final les sumes i restes. Si vols un altre ordre, posa parèntesis:</p>
+
+<pre class="js">console.log(2 + 3 * 4);
+console.log((2 + 3) * 4);
+let mitjana = (6 + 8 + 7) / 3;
+console.log(mitjana);</pre>
+<pre class="out">14
+20
+7</pre>
+
+<div class="box compte"><b>La mitjana sense parèntesis</b>
+<p><code>6 + 8 + 7 / 3</code> no és la mitjana: primer fa <code>7 / 3</code> i després la suma, i dona <code>16.333333333333332</code>. És un dels errors més habituals.</p>
+</div>
+
+<h3>Increment i decrement</h3>
+
+<p>Una operació molt comuna és sumar o restar 1 a una variable. Es pot fer així:</p>
+
+<pre class="js">a = a + 1;
+b = b - 1;</pre>
+
+<p>Però per abreujar hi ha els operadors d'<strong>increment</strong> (<code>++</code>) i <strong>decrement</strong> (<code>--</code>):</p>
+
+<pre class="js">let alumnes = 27;
+alumnes++;          // arriba un alumne nou: ara n'hi ha 28
+alumnes--;          // un es dona de baixa: tornen a ser 27
+console.log(alumnes);</pre>
+<pre class="out">27</pre>
+
+<h3>Assignació abreujada</h3>
+
+<p>Quan volem fer una operació amb una variable i guardar el resultat a la mateixa variable, hi ha una forma abreujada:</p>
+
+<div class="cols">
+<pre class="js" data-t="Forma llarga">let n = 2;
+n = n + 5;
+n = n * 2;
+console.log(n);   // 14</pre>
+<pre class="js" data-t="Forma abreujada">let n = 2;
+n += 5;
+n *= 2;
+console.log(n);   // 14</pre>
+</div>
+
+<p>Hi ha un operador abreujat per a cada operació: <code>+=</code>, <code>-=</code>, <code>*=</code>, <code>/=</code>, <code>%=</code> i <code>**=</code>.</p>
+
+<div class="test" data-k="p6">
+<p class="q">Què mostra aquest codi? <code>let punts = 10; punts += 5; punts *= 2; punts--; console.log(punts);</code></p>
+<ol class="op">
+<li><code>28</code></li>
+<li><code>29</code></li>
+<li><code>20</code></li>
+<li><code>31</code></li>
+</ol>
+<div class="exp"><p>Pas a pas: <code>punts</code> comença a 10, <code>+= 5</code> el deixa a 15, <code>*= 2</code> a 30 i <code>--</code> li resta 1: 29.</p></div>
+</div>
+
+<h2 id="s1-10">1.10 Textos (String)</h2>
+
+<p>Els textos, o <em>strings</em>, s'escriuen entre cometes dobles o simples. Tant és quines facis servir, però han de ser iguals al principi i al final:</p>
+
+<pre class="js">let str = "Text amb cometes dobles";
+let str2 = 'Text amb cometes simples';
+let frase = "L'Aina ha aprovat";   // l'apòstrof dins cometes dobles no molesta</pre>
+
+<p>Si oblides de tancar les cometes, el navegador no pot entendre el codi: <code>SyntaxError: Invalid or unexpected token</code>.</p>
+
+<h3>Concatenar textos</h3>
+
+<p>L'operació més bàsica amb textos és <strong>concatenar-los</strong>, és a dir, ajuntar-los. Es fa amb el mateix operador que la suma, <code>+</code>:</p>
+
+<pre class="js">let nom = "Aina";
+let cognom = "Riera";
+alert("Hola, " + nom + " " + cognom + "!");</pre>
+<pre class="out">Hola, Aina Riera!</pre>
+
+<p>Els espais no s'afegeixen sols: si no poses <code>" "</code> entre el nom i el cognom, surt <samp>AinaRiera</samp>. Així és com podem mostrar diverses dades amb un sol <code>alert</code>.</p>
+
+<h3>Quan un text es troba amb un número</h3>
+
+<p>Si un dels dos valors d'un <code>+</code> és un text, JavaScript no suma: <strong>concatena</strong>. Amb els altres operadors (<code>-</code>, <code>*</code>, <code>/</code>), en canvi, intenta convertir el text en número:</p>
+
+<pre class="js">console.log("5" + 2);
+console.log("5" - 2);
+console.log("5" * "2");
+console.log(3 + 4 + "5");
+console.log("5" + 3 + 4);</pre>
+<pre class="out">52
+3
+10
+75
+534</pre>
+
+<p>Les dues últimes línies s'expliquen perquè les operacions es fan d'esquerra a dreta: <code>3 + 4</code> són 7 i després <code>7 + "5"</code> concatena; en canvi, <code>"5" + 3</code> ja és un text i tot el que ve darrere s'hi concatena.</p>
+
+<div class="box compte"><b>Per què és important</b>
+<p>Tot el que l'usuari escriu amb <code>prompt</code> arriba com a text. Si demanes dues notes i les sumes sense convertir-les, un 4 i un 3 donen <samp>43</samp>. Ho resoldrem a l'apartat 1.12.</p>
+</div>
+
+<div class="test" data-k="b2">
+<p class="q">Què mostra <code>console.log("Nota: " + 3 + 4);</code>?</p>
+<ol class="op">
+<li><code>Nota: 7</code></li>
+<li><code>Nota: 3 4</code></li>
+<li><code>Nota: 34</code></li>
+<li><code>NaN</code></li>
+</ol>
+<div class="exp"><p>Les operacions es fan d'esquerra a dreta. <code>"Nota: " + 3</code> ja és un text, <code>"Nota: 3"</code>, i el 4 s'hi concatena: <code>"Nota: 34"</code>. Per obtenir <samp>Nota: 7</samp> s'ha d'escriure <code>"Nota: " + (3 + 4)</code>.</p></div>
+</div>
+
+<h2 id="s1-11">1.11 Demanar dades a l'usuari</h2>
+
+<p>De moment, per demanar informació a l'usuari farem servir <code>prompt</code>:</p>
+
+<pre class="js">let resultat = prompt(missatge, valorPerDefecte);</pre>
+
+<p>Mostra una finestra amb el <code>missatge</code>, un camp per escriure i els botons <em>D'acord</em> i <em>Cancel·la</em>. El segon valor és opcional: si el poses, el camp apareix ja escrit amb aquest valor. El que escriu l'usuari es guarda a la variable.</p>
+
+<pre class="js">let nom = prompt("Com et dius?");
+let curs = prompt("De quin curs ets?", "1r DAW");
+alert("Hola, " + nom + ", de " + curs);</pre>
+
+<p>Dues coses importants del valor que retorna:</p>
+<ul>
+<li>Sempre és un <strong>text</strong>, encara que l'usuari escrigui un número. Si escriu <samp>7</samp>, rebem <code>"7"</code>.</li>
+<li>Si l'usuari prem <em>Cancel·la</em> (o la tecla <kbd>Esc</kbd>), retorna <code>null</code>. Si prem <em>D'acord</em> sense escriure res, retorna un text buit, <code>""</code>.</li>
+</ul>
+
+<h2 id="s1-12">1.12 Conversió de tipus</h2>
+
+<p>Les dues conversions més bàsiques són passar qualsevol valor a text i passar un text a número:</p>
+
+<pre class="js">let text = String(valor);   // converteix el valor en text
+let num = Number(text);      // converteix el text en número</pre>
+
+<p>Amb <code>Number</code> podem arreglar el problema de la suma:</p>
+
+<pre class="js">let nota1 = Number(prompt("Primera nota:"));   // l'usuari escriu 4
+let nota2 = Number(prompt("Segona nota:"));    // l'usuari escriu 3
+console.log("La suma és " + (nota1 + nota2));</pre>
+<pre class="out">La suma és 7</pre>
+
+<p>Convé saber què fa <code>Number</code> amb els textos que no són un número net:</p>
+
+<div class="tw"><table>
+<thead><tr><th>Expressió</th><th>Resultat</th><th>Per què</th></tr></thead>
+<tbody>
+<tr><td><code>Number("7.5")</code></td><td><code>7.5</code></td><td>És un número ben escrit.</td></tr>
+<tr><td><code>Number(" 7 ")</code></td><td><code>7</code></td><td>Els espais del principi i del final no compten.</td></tr>
+<tr><td><code>Number("7,5")</code></td><td><code>NaN</code></td><td>Els decimals van amb punt, no amb coma.</td></tr>
+<tr><td><code>Number("set")</code></td><td><code>NaN</code></td><td>No és un número.</td></tr>
+<tr><td><code>Number("")</code></td><td><code>0</code></td><td>Un text buit es converteix en 0.</td></tr>
+<tr><td><code>Number(null)</code></td><td><code>0</code></td><td>Cancel·lar el <code>prompt</code> també dona 0.</td></tr>
+<tr><td><code>Number(true)</code></td><td><code>1</code></td><td><code>true</code> val 1 i <code>false</code> val 0.</td></tr>
+</tbody>
+</table></div>
+
+<p>Per saber si una conversió ha fallat, no es pot comparar amb <code>NaN</code>, perquè <code>NaN</code> no és igual a res, ni tan sols a ell mateix (<code>NaN === NaN</code> és <code>false</code>). Es fa amb <code>Number.isNaN(…)</code>, que retorna <code>true</code> si el valor és <code>NaN</code>:</p>
+
+<pre class="js">let nota = Number(prompt("Quina nota has tret?"));   // l'usuari escriu "set"
+console.log(Number.isNaN(nota));</pre>
+<pre class="out">true</pre>
+
+<div class="test" data-k="164">
+<p class="q">L'usuari escriu <samp>6,5</samp> al <code>prompt</code> de <code>let nota = Number(prompt("Nota?"));</code>. Què hi ha a <code>nota</code>?</p>
+<ol class="op">
+<li><code>6.5</code>, perquè <code>Number</code> canvia la coma per un punt</li>
+<li><code>NaN</code>, perquè la coma no serveix per als decimals</li>
+<li><code>6</code>, perquè <code>Number</code> s'atura en arribar a la coma</li>
+<li><code>"6,5"</code>, perquè el que retorna <code>prompt</code> és un text</li>
+</ol>
+<div class="exp"><p>Per a JavaScript, els decimals es marquen amb un punt. <code>"6,5"</code> no és un número ben escrit i <code>Number</code> retorna <code>NaN</code>. És un error habitual dels usuaris, i per això els programes comproven el resultat amb <code>Number.isNaN</code>.</p></div>
+</div>
+
+<h2 id="s1-13">1.13 Comparacions</h2>
+
+<p>Sovint hem de comparar valors. El resultat d'una comparació sempre és un booleà: <code>true</code> o <code>false</code> (en minúscules).</p>
+
+<div class="tw"><table>
+<thead><tr><th>Operador</th><th>Significat</th><th>Exemple</th><th>Resultat</th></tr></thead>
+<tbody>
+<tr><td><code>&lt;</code></td><td>Menor que</td><td><code>4 &lt; 5</code></td><td><code>true</code></td></tr>
+<tr><td><code>&gt;</code></td><td>Major que</td><td><code>4 &gt; 5</code></td><td><code>false</code></td></tr>
+<tr><td><code>&lt;=</code></td><td>Menor o igual que</td><td><code>5 &lt;= 5</code></td><td><code>true</code></td></tr>
+<tr><td><code>&gt;=</code></td><td>Major o igual que</td><td><code>4.9 &gt;= 5</code></td><td><code>false</code></td></tr>
+<tr><td><code>===</code></td><td>Estrictament igual (mateix valor i mateix tipus)</td><td><code>5 === 5</code></td><td><code>true</code></td></tr>
+<tr><td><code>!==</code></td><td>Estrictament diferent</td><td><code>5 !== "5"</code></td><td><code>true</code></td></tr>
+<tr><td><code>==</code></td><td>Igual, convertint els tipus si cal</td><td><code>5 == "5"</code></td><td><code>true</code></td></tr>
+<tr><td><code>!=</code></td><td>Diferent, convertint els tipus si cal</td><td><code>5 != "5"</code></td><td><code>false</code></td></tr>
+</tbody>
+</table></div>
+
+<h3><code>==</code> o <code>===</code>?</h3>
+
+<p>L'operador <code>==</code> converteix els valors abans de comparar-los, i això dona resultats sorprenents:</p>
+
+<pre class="js">console.log("5" == 5);
+console.log(0 == false);
+console.log(null == undefined);
+console.log("5" === 5);</pre>
+<pre class="out">true
+true
+true
+false</pre>
+
+<p>L'operador <code>===</code> (igualtat estricta) no converteix res: dos valors només són iguals si tenen el mateix valor <strong>i</strong> el mateix tipus. És més previsible, i per això farem servir <strong>sempre</strong> <code>===</code> i <code>!==</code>.</p>
+
+<div class="box compte"><b>Comparar textos no és comparar números</b>
+<p>Dos textos es comparen lletra a lletra, com en un diccionari. Per això <code>"10" &lt; "9"</code> és <code>true</code>: el caràcter <code>"1"</code> va abans que el <code>"9"</code>. Si compares el que arriba d'un <code>prompt</code> sense convertir-ho amb <code>Number</code>, les comparacions poden fallar.</p>
+</div>
+
+<div class="test" data-k="5x">
+<p class="q">Amb <code>let edat = prompt("Edat?");</code> l'usuari escriu <samp>18</samp>. Quina d'aquestes comparacions dona <code>true</code>?</p>
+<ol class="op">
+<li><code>edat === 18</code></li>
+<li><code>Number(edat) !== 18</code></li>
+<li><code>edat &gt;= "2"</code></li>
+<li><code>Number(edat) === 18</code></li>
+</ol>
+<div class="exp"><p><code>edat</code> conté el text <code>"18"</code>. Amb <code>===</code>, un text mai no és igual a un número, així que cal convertir-lo: <code>Number(edat) === 18</code>. La comparació <code>edat &gt;= "2"</code> compara dos textos lletra a lletra, i <code>"1"</code> va abans que <code>"2"</code>: dona <code>false</code>.</p></div>
+</div>
+
+<h2 id="s1-14">1.14 Booleans</h2>
+
+<p>El tipus <code>Boolean</code> només té dos valors: <code>true</code> (cert) i <code>false</code> (fals). Els podem escriure directament o guardar-hi el resultat d'una comparació:</p>
+
+<pre class="js">let delegat = false;
+let nota = 6;
+let aprovat = nota >= 5;
+console.log(aprovat);</pre>
+<pre class="out">true</pre>
+
+<p>A les condicions, JavaScript accepta també valors que no són booleans i els converteix. Els valors que es consideren <strong>falsos</strong> (<em>falsy</em>) són pocs i convé saber-los: <code>false</code>, <code>0</code>, <code>""</code> (text buit), <code>null</code>, <code>undefined</code> i <code>NaN</code>. <strong>Tots els altres</strong> són certs (<em>truthy</em>), fins i tot <code>"0"</code> i <code>"false"</code>, perquè són textos que no estan buits. La funció <code>Boolean(…)</code> fa aquesta conversió:</p>
+
+<pre class="js">console.log(Boolean(""));
+console.log(Boolean("0"));
+console.log(Boolean(0));</pre>
+<pre class="out">false
+true
+false</pre>
+
+<h2 id="s1-15">1.15 La sentència <code>if</code></h2>
+
+<p>La sentència <code>if</code> ens permet prendre decisions mentre s'executa el codi:</p>
+
+<pre class="js">if (nota === 10) {
+  alert("Matrícula d'honor!");
+}</pre>
+
+<p>Primer s'avalua la condició de dins els parèntesis. Si és certa, s'executen les sentències de dins les claus; si no, se salten i el programa continua després de la clau de tancament.</p>
+
+<h3>La clàusula <code>else</code></h3>
+
+<p>Opcionalment, <code>if</code> pot anar acompanyat de <code>else</code> («si no», «en cas contrari»), amb les sentències que s'han d'executar quan la condició no es compleix:</p>
+
+<pre class="js">if (nota >= 5) {
+  alert("Has aprovat!");
+} else {
+  alert("Has suspès!");
+}</pre>
+
+<p>Sempre s'executa <strong>un</strong> dels dos blocs, mai els dos ni cap.</p>
+
+<h3>La clàusula <code>else if</code></h3>
+
+<p>Si hem de comprovar més d'una condició, les encadenam amb <code>else if</code>. Les condicions es proven <strong>en ordre</strong>, i en el moment que una es compleix s'executa el seu bloc i ja no es mira cap més:</p>
+
+<pre class="js">let nota = Number(prompt("Quina nota has tret?"));
+
+if (nota &lt; 5) {
+  alert("Has tret un INSUFICIENT");
+} else if (nota &lt; 6) {
+  alert("Has tret un SUFICIENT");
+} else if (nota &lt; 7) {
+  alert("Has tret un BÉ");
+} else if (nota &lt; 9) {
+  alert("Has tret un NOTABLE");
+} else if (nota &lt;= 10) {
+  alert("Has tret un EXCEL·LENT");
+} else {
+  alert("La nota introduïda no és vàlida.");
+}</pre>
+
+<p>Com que les condicions es proven en ordre, a la segona ja sabem que la nota no és menor que 5, i no cal escriure <code>nota >= 5 &amp;&amp; nota &lt; 6</code>. Per la mateixa raó, l'ordre importa: si la primera condició fos <code>nota &lt; 9</code>, un 3 sortiria com a notable.</p>
+
+<div class="box compte"><b>Errors habituals amb <code>if</code></b>
+<ul>
+<li>Escriure <code>if (nota = 10)</code>: això no compara, <strong>assigna</strong> 10 a <code>nota</code>, i la condició sempre és certa. Per comparar, <code>===</code>.</li>
+<li>Posar un punt i coma després del parèntesi: <code>if (nota >= 5); { … }</code>. El <code>;</code> acaba l'<code>if</code> allà mateix i el bloc s'executa sempre.</li>
+<li>Oblidar les claus. Sense claus, l'<code>if</code> només afecta la primera sentència. Posa-les sempre.</li>
+</ul>
+</div>
+
+<div class="test" data-k="bj">
+<p class="q">Amb el codi de les qualificacions de dalt, què passa si l'usuari escriu <samp>6</samp>?</p>
+<ol class="op">
+<li>Surten dos avisos: SUFICIENT i BÉ</li>
+<li>Surt SUFICIENT, perquè 6 és més petit que 7</li>
+<li>Surt BÉ: és la primera condició que es compleix</li>
+<li>Surt BÉ i després NOTABLE, perquè 6 és menor que 9</li>
+</ol>
+<div class="exp"><p>Les condicions es proven en ordre: 6 no és menor que 5 ni menor que 6, però sí menor que 7. S'executa aquest bloc i la resta d'<code>else if</code> ja no es miren. Mai no s'executa més d'un bloc.</p></div>
+</div>
+
+<h2 id="s1-16">1.16 Operadors lògics</h2>
+
+<p>Els operadors lògics combinen condicions per fer-ne de més complexes.</p>
+
+<div class="tw"><table>
+<thead><tr><th>Operador</th><th>Nom</th><th>Resultat</th></tr></thead>
+<tbody>
+<tr><td><code>||</code></td><td>OR (o)</td><td>Cert si <strong>alguna</strong> de les condicions és certa.</td></tr>
+<tr><td><code>&amp;&amp;</code></td><td>AND (i)</td><td>Cert si <strong>totes</strong> les condicions són certes.</td></tr>
+<tr><td><code>!</code></td><td>NOT (no)</td><td>Inverteix el valor: <code>true</code> passa a <code>false</code> i al revés.</td></tr>
+</tbody>
+</table></div>
+
+<h3>OR: <code>||</code></h3>
+
+<p>N'hi ha prou que <strong>una</strong> de les condicions sigui certa perquè el resultat sigui cert:</p>
+
+<pre class="js">if (nota &lt; 0 || nota > 10) {
+  alert("La nota introduïda no és vàlida");
+}</pre>
+
+<h3>AND: <code>&amp;&amp;</code></h3>
+
+<p>Perquè el resultat sigui cert, <strong>totes</strong> les condicions han de ser certes:</p>
+
+<pre class="js">if (notaExamen >= 5 &amp;&amp; notaPractica >= 5) {
+  alert("Has aprovat");
+} else {
+  alert("Has suspès");
+}</pre>
+
+<h3>NOT: <code>!</code></h3>
+
+<p>L'operador <code>!</code> inverteix un valor booleà:</p>
+
+<pre class="js">let nota = 6;
+let aprovat = nota >= 5;
+
+if (!aprovat) {
+  alert("Has SUSPÈS");
+} else {
+  alert("Has APROVAT");
+}</pre>
+
+<p>Quan es mesclen, primer s'avalua <code>!</code>, després <code>&amp;&amp;</code> i al final <code>||</code>. Si en dubtes, posa parèntesis: fan el codi més clar.</p>
+
+<div class="box compte"><b>Un interval s'escriu amb <code>&amp;&amp;</code></b>
+<p>A matemàtiques escrivim 0 ≤ nota ≤ 10, però en JavaScript <code>0 &lt;= nota &lt;= 10</code> <strong>no</strong> fa el que sembla: primer calcula <code>0 &lt;= nota</code>, que dona <code>true</code> o <code>false</code>, i després compara aquest booleà amb 10. Amb una nota de 15 dona <code>true</code>! L'interval s'escriu <code>nota >= 0 &amp;&amp; nota &lt;= 10</code>.</p>
+</div>
+
+<div class="test" data-k="a5">
+<p class="q">Quina condició és certa només quan la nota <strong>no</strong> és vàlida (és <code>NaN</code>, menor que 0 o major que 10)?</p>
+<ol class="op">
+<li><code>Number.isNaN(nota) &amp;&amp; nota &lt; 0 &amp;&amp; nota > 10</code></li>
+<li><code>Number.isNaN(nota) || nota &lt; 0 || nota > 10</code></li>
+<li><code>!Number.isNaN(nota) || nota >= 0 || nota &lt;= 10</code></li>
+<li><code>Number.isNaN(nota) || 0 > nota > 10</code></li>
+</ol>
+<div class="exp"><p>N'hi ha prou que es compleixi <strong>un</strong> dels tres problemes perquè la nota no sigui vàlida: per això és un OR. Amb <code>&amp;&amp;</code> s'haurien de complir tots tres alhora, cosa impossible. I <code>0 > nota > 10</code> no és un interval en JavaScript.</p></div>
+</div>
+
+<h2 id="s1-17">1.17 L'operador ternari</h2>
+
+<p>Quan volem triar entre <strong>dos valors</strong> segons una condició, hi ha una forma curta d'escriure un <code>if … else</code>: l'operador ternari (el nom ve del fet que té tres parts).</p>
+
+<pre class="js">condicio ? valorSiEsCert : valorSiEsFals</pre>
+
+<div class="cols">
+<pre class="js" data-t="Amb if … else">let resultat;
+if (nota >= 5) {
+  resultat = "aprovat";
+} else {
+  resultat = "suspès";
+}</pre>
+<pre class="js" data-t="Amb el ternari">let resultat = nota >= 5 ? "aprovat" : "suspès";</pre>
+</div>
+
+<p>També es pot fer servir directament dins una expressió:</p>
+
+<pre class="js">let alumnes = 1;
+console.log("Hi ha " + alumnes + (alumnes === 1 ? " alumne" : " alumnes"));</pre>
+<pre class="out">Hi ha 1 alumne</pre>
+
+<p>El ternari és per triar un <strong>valor</strong>. Si en cada cas s'han de fer coses diferents, o hi ha més de dues opcions, és més clar un <code>if</code>.</p>
+
+<h2 id="s1-18">1.18 La sentència <code>switch</code></h2>
+
+<p>Quan hem de comparar <strong>una mateixa variable</strong> amb molts valors concrets, una cadena d'<code>else if</code> es fa llarga. La sentència <code>switch</code> ho fa més llegible:</p>
+
+<pre class="js">let dia = Number(prompt("Número del dia (1-7):"));
+let nomDia;
+
+switch (dia) {
+  case 1:
+    nomDia = "dilluns";
+    break;
+  case 2:
+    nomDia = "dimarts";
+    break;
+  case 3:
+    nomDia = "dimecres";
+    break;
+  case 4:
+    nomDia = "dijous";
+    break;
+  case 5:
+    nomDia = "divendres";
+    break;
+  case 6:
+  case 7:
+    nomDia = "cap de setmana";
+    break;
+  default:
+    nomDia = "un dia que no existeix";
+}
+
+console.log("Avui és " + nomDia);</pre>
+
+<p>Com funciona:</p>
+<ul>
+<li>El valor de dins els parèntesis es compara amb cada <code>case</code>, de dalt a baix, amb igualtat <strong>estricta</strong> (<code>===</code>).</li>
+<li>Quan en troba un d'igual, executa les sentències a partir d'aquell punt fins que troba un <code>break</code>, que fa sortir del <code>switch</code>.</li>
+<li>Si no coincideix amb cap <code>case</code>, s'executa el bloc <code>default</code> (que és opcional).</li>
+<li>Diversos <code>case</code> seguits sense res entremig comparteixen les sentències, com el 6 i el 7 de l'exemple.</li>
+</ul>
+
+<div class="box compte"><b>Dos errors clàssics amb <code>switch</code></b>
+<ul>
+<li><strong>Oblidar el <code>break</code>.</strong> Sense <code>break</code>, l'execució continua pels <code>case</code> següents encara que no coincideixin. Si al cas 1 de l'exemple falta el <code>break</code>, el dilluns acaba sent <em>dimarts</em>.</li>
+<li><strong>Comparar un text amb números.</strong> Com que la comparació és estricta, si fas <code>switch (prompt("Dia?"))</code> el valor és el text <code>"3"</code> i no coincideix amb <code>case 3</code>: sempre acaba al <code>default</code>. Converteix-lo abans amb <code>Number</code>.</li>
+</ul>
+</div>
+
+<div class="test" data-k="yf">
+<p class="q">En l'exemple dels dies, el programador ha oblidat el <code>break</code> del <code>case 4</code>. Què mostra si l'usuari escriu <samp>4</samp>?</p>
+<ol class="op">
+<li><code>Avui és divendres</code></li>
+<li><code>Avui és dijous</code></li>
+<li><code>Avui és un dia que no existeix</code></li>
+<li><code>Avui és dijous divendres</code></li>
+</ol>
+<div class="exp"><p>El <code>case 4</code> guarda <code>"dijous"</code>, però com que no hi ha <code>break</code>, l'execució continua amb les sentències del <code>case 5</code>, que guarda <code>"divendres"</code> a la mateixa variable i llavors sí que troba un <code>break</code>. El valor final és el del divendres.</p></div>
+</div>
+
+<h2 id="s1-19">1.19 Resum</h2>
+
+<div class="tw"><table>
+<thead><tr><th>Concepte</th><th>Com s'escriu</th></tr></thead>
+<tbody>
+<tr><td>Enllaçar un script</td><td><code>&lt;script src="js/script.js"&gt;&lt;/script&gt;</code>, normalment al final del <code>&lt;body&gt;</code>.</td></tr>
+<tr><td>Mostrar resultats</td><td><code>console.log(…)</code> per a la consola i <code>alert(…)</code> per a l'usuari.</td></tr>
+<tr><td>Demanar dades</td><td><code>prompt(missatge, valorPerDefecte)</code>: retorna un text, o <code>null</code> si es cancel·la.</td></tr>
+<tr><td>Comentaris</td><td><code>// una línia</code> i <code>/* diverses línies */</code>.</td></tr>
+<tr><td>Variables i constants</td><td><code>let nomVariable = valor;</code> i <code>const NOM_CONSTANT = valor;</code>. Mai <code>var</code>.</td></tr>
+<tr><td>Tipus</td><td><code>number</code>, <code>string</code>, <code>boolean</code>, <code>undefined</code>, <code>null</code>… i <code>typeof</code> per saber-lo.</td></tr>
+<tr><td>Operacions</td><td><code>+ - * / % **</code>, <code>++</code>, <code>--</code>, <code>+=</code>, <code>-=</code>, <code>*=</code>…</td></tr>
+<tr><td>Textos</td><td>Entre cometes; <code>+</code> concatena si algun valor és un text.</td></tr>
+<tr><td>Conversions</td><td><code>Number(text)</code>, <code>String(valor)</code>, <code>Boolean(valor)</code> i <code>Number.isNaN(valor)</code>.</td></tr>
+<tr><td>Comparacions</td><td><code>&lt; &gt; &lt;= &gt;=</code> i sempre <code>===</code> i <code>!==</code>.</td></tr>
+<tr><td>Decisions</td><td><code>if</code>, <code>else if</code>, <code>else</code>; el ternari <code>c ? a : b</code>; <code>switch</code> amb <code>case</code>, <code>break</code> i <code>default</code>.</td></tr>
+<tr><td>Operadors lògics</td><td><code>||</code> (alguna), <code>&amp;&amp;</code> (totes) i <code>!</code> (inverteix).</td></tr>
+</tbody>
+</table></div>
+
+<div class="box ok"><b>Recorda</b>
+<ul>
+<li>Posa sempre el punt i coma, fes servir <code>let</code> i <code>const</code>, i compara amb <code>===</code>.</li>
+<li>Tot el que arriba d'un <code>prompt</code> és un text: converteix-lo amb <code>Number</code> abans de fer càlculs o comparacions.</li>
+<li>Quan alguna cosa no funciona, obre la consola (<kbd>F12</kbd>): el missatge d'error diu què ha fallat i a quina línia.</li>
+<li>Un interval s'escriu amb <code>&amp;&amp;</code>, i els <code>else if</code> es proven en ordre.</li>
+</ul>
+</div>
+
+<p>Ara practica-ho a les <strong>Activitats 1</strong> d'aquest tema: hi trobaràs l'HTML i el CSS de cada pàgina ja fets, i hauràs d'escriure el JavaScript.</p>
+
+<nav class="pager" id="pager" aria-label="Apartats del tema"></nav>
+</article>
+</div>
+
+<script src="../../hotel-sql/config.js"></script>
+<script>document.write('<script src="../../curs.js?v=' + Date.now() + '"><\/script>')</script>
+<script>document.write('<script src="../teoria.js?v=' + Date.now() + '"><\/script>')</script>
+</body>
+</html>

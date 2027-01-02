@@ -42,7 +42,8 @@ article p{margin:0 0 14px}
 article ul,article ol{margin:0 0 14px;padding-left:24px}
 article li{margin-bottom:6px}
 code{font-family:"JetBrains Mono",ui-monospace,Consolas,monospace;font-size:.88em;background:var(--tint);padding:1px 5px;border-radius:4px}
-.kbd{font-family:"JetBrains Mono",monospace;font-size:.85em;border:1px solid var(--line);border-bottom-width:2px;border-radius:5px;padding:0 5px}
+kbd,.kbd{font-family:"JetBrains Mono",monospace;font-size:.85em;border:1px solid var(--line);border-bottom-width:2px;border-radius:5px;padding:0 5px}
+samp{font-family:"JetBrains Mono",monospace;font-size:.92em;background:var(--tint);border-radius:4px;padding:0 4px}
 dfn{font-style:normal;font-weight:700}
 .obj{background:var(--tint);border-radius:14px;padding:16px 18px;margin:0 0 24px}
 .obj h2{font-size:18px;margin:0 0 8px;border:0;padding:0}
