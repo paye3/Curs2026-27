@@ -329,7 +329,7 @@ const PASSOS = {
   grid(p, a, n) {
     const el = document.createElement('div'), st = {};
     p.files.forEach(f => { st[f] = new Set(); });
-    el.innerHTML = '<div class="tw"><table class="grid"><thead><tr><th>Columna</th>' + p.taules.map(t => '<th>' + esc(t) + '</th>').join('') + '</tr></thead><tbody>' +
+    el.innerHTML = visual(p) + '<div class="tw"><table class="grid"><thead><tr><th>' + esc(p.capFila || 'Columna') + '</th>' + p.taules.map(t => '<th>' + esc(t) + '</th>').join('') + '</tr></thead><tbody>' +
       barreja(p.files, llavor(a, n, 'g')).map(f => '<tr data-f="' + esc(f) + '"><td><code>' + esc(f) + '</code></td>' + p.taules.map((t, j) => '<td><button type="button" aria-pressed="false" data-j="' + j + '" aria-label="' + esc(f) + ' a ' + esc(t) + '"></button></td>').join('') + '</tr>').join('') + '</tbody></table></div>';
     el.querySelectorAll('button').forEach(b => b.onclick = () => {
       const f = b.closest('tr').dataset.f, j = +b.dataset.j, s = st[f];
@@ -339,10 +339,10 @@ const PASSOS = {
     return { el,
       check() {
         const buides = p.files.filter(f => !st[f].size);
-        if (buides.length) return { buit: true, msg: 'Totes les columnes han d\'anar com a mínim a una taula. Falten: ' + buides.join(', ') + '.' };
+        if (buides.length) return { buit: true, msg: (p.capFila ? 'Cada fila ha de tenir alguna opció marcada. Falten: ' : 'Totes les columnes han d\'anar com a mínim a una taula. Falten: ') + buides.join(', ') + '.' };
         const mal = p.files.filter(f => !igual(f));
         el.querySelectorAll('tr[data-f]').forEach(tr => tr.classList.toggle('mal', mal.includes(tr.dataset.f)));
-        return mal.length ? { ok: false, msg: mal.length + (mal.length === 1 ? ' columna no està ben repartida (en vermell).' : ' columnes no estan ben repartides (en vermell).') } : { ok: true };
+        return mal.length ? { ok: false, msg: mal.length + (p.capFila ? (mal.length === 1 ? ' fila no és correcta (en vermell).' : ' files no són correctes (en vermell).') : (mal.length === 1 ? ' columna no està ben repartida (en vermell).' : ' columnes no estan ben repartides (en vermell).')) } : { ok: true };
       },
       solucio() {
         el.querySelectorAll('tr[data-f]').forEach(tr => { const f = tr.dataset.f; st[f] = new Set(p.ok[f]); tr.classList.remove('mal'); tr.querySelectorAll('button').forEach(b => { const on = st[f].has(+b.dataset.j); b.setAttribute('aria-pressed', on); b.textContent = on ? '✓' : ''; }); });
@@ -524,6 +524,21 @@ const PASSOS = {
       },
       solucio() { ord = p.ok.slice(); pinta(); ol.querySelectorAll('li').forEach(li => li.classList.add('bo')); },
       bloqueja() { ol.querySelectorAll('button').forEach(b => { b.disabled = true; }); ol.querySelectorAll('li').forEach(li => { li.draggable = false; }); ol.style.pointerEvents = 'none'; } };
+  },
+  // pas a mida: la sèrie el construeix amb p.crea(element, ajudes, context) i retorna { check, solucio, bloqueja, fes?, focus? }.
+  // check torna true o { ok, msg } o { buit, msg }. fes() aplica la solució (per a les proves automàtiques).
+  custom(p, a, n) {
+    const el = document.createElement('div');
+    el.innerHTML = visual(p);
+    const cos = document.createElement('div'); el.appendChild(cos);
+    const H = { esc, barreja, activable, ordreOpcions, hash, llavor: x => llavor(a, n, x), usuari: USR, mode: MODE };
+    const primer = a.passos.findIndex(x => x.tipus === 'custom' && (x.grup || '') === (p.grup || '')) === n;
+    const c = p.crea(cos, H, { a, n, p, primer });
+    self.__pas = c;
+    return { el, focus: c.focus,
+      check() { let r; try { r = c.check(); } catch (e) { r = { ok: false, msg: 'No s\'ha pogut comprovar: ' + (e.message || e) }; } return r === true ? { ok: true } : r; },
+      solucio() { c.solucio(); },
+      bloqueja() { if (c.bloqueja) c.bloqueja(); } };
   },
   match(p, a, n) {
     const el = document.createElement('div');

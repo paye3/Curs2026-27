@@ -91,7 +91,11 @@ self.CURS = {
             { id: 'practica', titol: '12. Pràctica resolta: opinions i reserves', desc: 'Què queda a MySQL i què passa a MongoDB, disseny dels documents, càrrega i consultes, API i pàgina web, proves i errors freqüents.', url: 'teoria/u8/12-practica-resolta.html' },
             { id: 'repas', titol: '13. Repàs', desc: 'Equivalències entre SQL i MongoDB, guia per triar una base de dades, exercicis de consolidació i glossari.', url: 'teoria/u8/13-repas.html' }
           ],
-          activitats: []
+          activitats: [
+            { id: 'per-que', titol: 'Activitats 1 · Per què existeixen', desc: '10 activitats sobre l\'apartat 8.1: les garanties del model relacional, el JOIN de vuit taules, l\'estructura variable, els volums, la història de NoSQL, els mites i l\'esquema flexible, amb una consola de MongoDB simulada, experiència i insígnies.', url: 'activitats/u8/per-que/', analisi: 'activitats/u8/per-que/professor.html' },
+            { id: 'tipus', titol: 'Activitats 2 · Els quatre grans tipus', desc: '15 activitats sobre l\'apartat 8.2: documents amb una consola de MongoDB, claus, caducitat, comptadors i rànquings amb una consola de Redis, particions de Cassandra, patrons de Neo4j i com triar el tipus, amb experiència i insígnies.', url: 'activitats/u8/tipus/', analisi: 'activitats/u8/tipus/professor.html' },
+            { id: 'per-dins', titol: 'Activitats 3 · Com funcionen per dins', desc: '20 activitats sobre l\'apartat 8.3 amb simuladors: escalar un servei, fer caure el primari d\'un conjunt de rèpliques, llegir d\'un secundari endarrerit, repartir dades entre fragments, una partició de xarxa (CAP) i una arquitectura políglota, amb experiència i insígnies.', url: 'activitats/u8/per-dins/', analisi: 'activitats/u8/per-dins/professor.html' }
+          ]
         }
       ]
     },

@@ -1,0 +1,48 @@
+/* Tema 8: consoles simulades (mongosh, redis-cli) i simulacions de sistemes distribuïts */
+.u8c{border:1px solid #1d3550;border-radius:12px;overflow:hidden;background:#0b1622;color:#e6edf5;margin-bottom:10px}
+.u8c-bar{display:flex;flex-wrap:wrap;gap:6px;align-items:center;background:#122436;padding:6px 10px;font-size:13px}
+.u8c-nom{font-weight:700;margin-right:auto;color:#8fd3ff}
+.u8c-bar button{background:#ffffff14;border:1px solid #ffffff33;color:#e6edf5;border-radius:8px;padding:3px 9px;font-size:12.5px;cursor:pointer;min-height:28px}
+.u8c-bar button:hover{background:#ffffff26}
+.u8c-rel{font-size:12.5px;color:#ffc94d;margin-right:4px}
+.u8c-out{max-height:340px;min-height:120px;overflow:auto;padding:8px 12px 2px;font:13.5px/1.45 "JetBrains Mono",ui-monospace,monospace;cursor:text}
+.u8c-out pre{margin:2px 0 8px;white-space:pre-wrap;word-break:break-word;font:inherit;color:#cfe0f0;background:none;border:0;padding:0}
+.u8c-out pre.err{color:#ff8fab}
+.u8c-l .u8c-cmd{white-space:pre-wrap;color:#fff}
+.u8c-pr{color:#7ee2a8;white-space:pre}
+.u8c.redis .u8c-pr{color:#ffb86b}
+.u8c-nota{color:#ffc94d;font-style:italic;margin:2px 0 8px}
+.u8c-in{display:flex;align-items:flex-start;gap:0;padding:4px 12px 10px;font:13.5px/1.45 "JetBrains Mono",ui-monospace,monospace}
+.u8c-in textarea{flex:1;background:transparent;border:0;outline:0;color:#fff;font:inherit;resize:none;padding:0;min-height:1.45em;overflow:hidden}
+.u8c-in textarea:focus-visible{outline:0}
+.u8c:focus-within{box-shadow:0 0 0 3px var(--sky)}
+.u8c-ajuda{margin:0;padding:6px 12px 8px;font-size:12.5px;color:#9db0c4;background:#0f1e2e;text-align:left}
+.u8c-ajuda kbd{background:#ffffff1a;border-radius:4px;padding:0 4px;font-size:11.5px}
+.u8c-sol pre{white-space:pre-wrap}
+
+/* dades de mostra dins d'un enunciat */
+.u8-doc{font:13px/1.45 "JetBrains Mono",ui-monospace,monospace;background:var(--tint);border:1px solid var(--line);border-radius:10px;padding:10px 12px;white-space:pre;overflow:auto;margin:0 0 12px;max-height:320px}
+.u8-fila{display:flex;flex-wrap:wrap;gap:12px;margin-bottom:12px}.u8-fila>*{flex:1 1 260px}
+
+/* simulacions (apartat 8.3) */
+.sim{border:1px solid var(--line);border-radius:14px;background:var(--card);padding:12px;margin-bottom:10px}
+.sim-svg{width:100%;height:auto;display:block;max-height:340px}
+.sim-svg text{font:13px Inter,system-ui,sans-serif;fill:var(--ink)}
+.sim-svg .pet{font-size:11px;fill:var(--mute)}
+.sim-ctl{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:8px}
+.sim-ctl .btn{min-height:38px;padding:0 12px;font-size:14px}
+.sim-ctl select,.sim-ctl input{font:inherit;font-size:14px;border:1px solid var(--line);border-radius:10px;padding:7px 10px;background:var(--card)}
+.sim-log{margin-top:8px;max-height:170px;overflow:auto;background:var(--tint);border-radius:10px;padding:8px 10px;font-size:13.5px}
+.sim-log div{padding:2px 0;border-bottom:1px dashed var(--line)}.sim-log div:last-child{border-bottom:0}
+.sim-log .ko{color:var(--pink)}.sim-log .ok{color:var(--green)}
+.sim-dades{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;margin-top:8px}
+.sim-dades .caixa{border:1px solid var(--line);border-radius:10px;padding:8px;background:var(--tint);font-size:13px}
+.sim-dades .caixa b{display:block;margin-bottom:4px}
+.sim-dades .caixa.off{opacity:.45}
+.sim-dades .barra{height:10px;border-radius:99px;background:var(--line);overflow:hidden;margin-top:4px}.sim-dades .barra i{display:block;height:100%;background:var(--violet)}
+.sim-dades .barra.calenta i{background:var(--pink)}
+.sim-xip{display:inline-block;font:12px "JetBrains Mono",monospace;background:var(--card);border:1px solid var(--line);border-radius:6px;padding:0 5px;margin:2px}
+.sim-xip.nou{background:var(--goldbg);border-color:var(--gold)}
+.sim-indic{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+.sim-indic span{background:var(--tint);border-radius:999px;padding:3px 10px;font-size:13px;font-weight:600}
+.sim-indic span.ok{background:var(--greenbg);color:var(--green)}.sim-indic span.ko{background:var(--pinkbg);color:var(--pink)}
