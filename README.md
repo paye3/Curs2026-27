@@ -166,6 +166,10 @@ El motor ara accepta comprovacions asíncrones en els passos `custom` i missatge
 
 `activitats/lm3/funcions/` (**Activitats 3**) i `activitats/lm3/matrius/` (**Activitats 4**) tenen quinze activitats cadascuna. A més de comparar el que mostra el programa, el laboratori **crida directament les funcions** de l'alumne amb molts arguments (opció `crides` de `JSLAB`) i compara el que retornen i el que mostren amb la solució; si cal, comprova també que la funció no modifiqui l'array que rep. Quan una funció mostra el resultat en lloc de retornar-lo, el missatge ho diu. Les comprovacions de codi (`cal`, `no`) veuen les expressions de dins de les plantilles de text.
 
+`teoria/lm3/5-date.html` és l'**apartat 5 · L'objecte Date** (a partir del material del professor, ampliat i corregit): crear dates amb números (mesos de 0 a 11), amb una marca de temps i amb un text (i el parany de la zona horària), els mètodes `get…` i `set…`, la correcció automàtica (sumar dies, dies del mes), les còpies, `toLocaleDateString("ca-ES")` amb opcions, un format propi, comparar, `Math.round`/`floor`/`ceil`/`trunc`/`abs` i `toFixed`, diferències en dies (i l'horari d'estiu), els dies que falten per a un aniversari i l'edat. Sis preguntes d'autocomprovació.
+
+`activitats/lm3/date/` són les **Activitats 5**: quinze activitats. Perquè els resultats es puguin comprovar, el laboratori fixa «avui»: amb l'opció `avui: [any, mes, dia, hora, minut]`, `new Date()` i `Date.now()` retornen aquest moment tant a ▶ Executa com a Comprova (el laboratori ho indica), i cada prova pot fer servir un altre «avui» (`{ e: [respostes], avui: [...] }`) per detectar valors escrits a mà. La consola mostra les dates com el navegador.
+
 Llenguatge de marques té **el seu propi rang** (27 rangs, de *Visitant* a *Immortal del web*) i les seves insígnies del mòdul, separats dels de Bases de dades. Les sèries de LM tenen ids que comencen per `lm` (`lm3-introduccio`). El portal mostra el rang del mòdul que s'està mirant.
 
 ## Experiència i rangs comuns

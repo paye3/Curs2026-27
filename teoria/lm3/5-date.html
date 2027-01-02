@@ -1,0 +1,433 @@
+<!DOCTYPE html>
+<html lang="ca">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>5. L'objecte Date · Tema 3 · Llenguatge de marques</title>
+<meta name="robots" content="noindex">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<script>document.write('<link rel="stylesheet" href="../teoria.css?v=' + Date.now() + '">')</script>
+</head>
+<body data-apartat="lm3" data-sub="teoria" data-element="date">
+<header class="top"><div class="in">
+  <div class="crumbs"><a href="../../">← Curs</a><span>Tema 3 · JavaScript</span><span>Apartat 5</span></div>
+  <h1>5. L'objecte Date</h1>
+  <p class="lead">Moltes aplicacions treballen amb dates: quan és l'examen, quants dies falten per a les vacances, quina edat té un alumne o quin dia de la setmana cau una data. JavaScript té l'objecte <strong>Date</strong> per crear dates, llegir-ne cada part (l'any, el mes, el dia, l'hora…), modificar-les, comparar-les, calcular diferències i mostrar-les en el format que vulguem. En aquest apartat també veurem les funcions de <code>Math</code> per arrodonir, que necessitarem per comptar dies.</p>
+</div></header>
+
+<div class="wrap">
+<nav class="toc" id="toc" aria-label="Índex de l'apartat"></nav>
+<article>
+
+<section class="obj">
+  <h2>Objectius de l'apartat</h2>
+  <ul>
+    <li>Crear dates amb <code>new Date()</code> de les diferents maneres i saber que els mesos comencen per 0.</li>
+    <li>Obtenir i modificar les parts d'una data amb els mètodes <code>get…</code> i <code>set…</code>.</li>
+    <li>Mostrar dates en formats llegibles, en català.</li>
+    <li>Comparar dates i calcular-ne la diferència en dies, arrodonint amb <code>Math</code>.</li>
+    <li>Resoldre problemes habituals: dies que falten per a una data, edat, sumar dies, últim dia del mes.</li>
+  </ul>
+</section>
+
+<h2 id="s5-1">5.1 Què és un objecte Date</h2>
+
+<p>Fins ara hem treballat amb números, textos, booleans i arrays. Una data és una mica més complexa: té any, mes, dia, hora, minuts, segons… JavaScript la representa amb un <strong>objecte</strong> del tipus <code>Date</code>. Un objecte és un valor que agrupa dades i que porta les seves pròpies funcions, que s'anomenen <strong>mètodes</strong> i s'escriuen darrere un punt (com ja fèiem amb <code>llista.push()</code>).</p>
+
+<p>Internament, una data és només un número: els <strong>mil·lisegons</strong> que han passat des de l'1 de gener de 1970 a les 00:00 UTC. Aquest moment es diu <em>època Unix</em>, i aquest número, la <em>marca de temps</em> (<em>timestamp</em>). Tota la resta (el mes, el dia de la setmana, l'hora de Palma…) JavaScript ho calcula a partir d'aquest número.</p>
+
+<h2 id="s5-2">5.2 Crear dates</h2>
+
+<p>Les dates es creen amb <code>new Date(…)</code>. La paraula <code>new</code> indica que volem crear un objecte nou. Segons el que posem dins els parèntesis, hi ha quatre maneres de fer-ho.</p>
+
+<h3>La data i l'hora d'ara</h3>
+
+<pre class="js">let avui = new Date();
+console.log(avui);</pre>
+<pre class="out">Thu Jan 14 2027 10:30:00 GMT+0100 (hora estàndard del Centre d’Europa)</pre>
+
+<p>Sense arguments, <code>new Date()</code> crea la data i l'hora del moment en què s'executa, segons el rellotge de l'ordinador. La consola la mostra en anglès i amb la zona horària (el nom de la zona depèn de l'idioma del navegador). A l'apartat 5.5 veurem com mostrar-la en català.</p>
+
+<h3>Amb números: any, mes, dia, hora…</h3>
+
+<pre class="js">let examen = new Date(2027, 0, 14);               // 14 de gener de 2027, a les 00:00
+let classe = new Date(2027, 0, 14, 10, 30);       // 14 de gener de 2027, a les 10:30
+let detallada = new Date(2025, 1, 19, 10, 30, 0, 0);  // 19 de febrer de 2025, 10:30:00.000</pre>
+
+<p>L'ordre és: any, mes, dia, hores, minuts, segons i mil·lisegons. Només l'any i el mes són obligatoris; la resta, si no es posen, valen 1 (el dia) o 0 (les hores, minuts…).</p>
+
+<div class="box compte"><b>Els mesos comencen per 0</b>
+<p>És la font d'errors més habitual amb les dates: <strong>gener és el mes 0 i desembre, l'11</strong>. Per això <code>new Date(2025, 1, 19)</code> és el 19 de <strong>febrer</strong>, no de gener. Els dies del mes, en canvi, comencen per 1, com al calendari. Quan el mes ve d'un usuari (que diu «2» per febrer), s'ha de restar 1: <code>new Date(any, mes - 1, dia)</code>.</p>
+</div>
+
+<h3>Amb una marca de temps</h3>
+
+<p>Amb un sol número, es crea la data que correspon a aquests mil·lisegons des de 1970:</p>
+
+<pre class="js">console.log(new Date(0));
+console.log(new Date(1708349400000));</pre>
+<pre class="out">Thu Jan 01 1970 01:00:00 GMT+0100 (hora estàndard del Centre d’Europa)
+Mon Feb 19 2024 14:30:00 GMT+0100 (hora estàndard del Centre d’Europa)</pre>
+
+<p>La primera surt a la 01:00 i no a les 00:00 perquè el moment zero és a mitjanit de Greenwich (UTC), que a Espanya és la una de la matinada a l'hivern. La marca de temps del moment actual es pot obtenir amb <code>Date.now()</code>.</p>
+
+<h3>Amb un text</h3>
+
+<p>També es pot crear a partir d'un text en el format estàndard <code>"AAAA-MM-DD"</code> (any, mes i dia, amb els mesos que comencen per 1, com els escrivim normalment):</p>
+
+<pre class="js">let data1 = new Date("2025-02-19");
+let data2 = new Date("2025-02-19T10:30");</pre>
+
+<div class="box compte"><b>El parany de la zona horària</b>
+<p>Un text només amb la data, com <code>"2025-02-19"</code>, s'interpreta en hora <strong>UTC</strong> (Greenwich), no en l'hora d'Espanya. Per això aquesta data, a Palma, és a la <strong>01:00</strong> a l'hivern (i a les 02:00 a l'estiu), i no a les 00:00:</p>
+<pre class="js">console.log(new Date("2025-02-19").getHours());   // 1</pre>
+<p>Normalment no es nota, però pot fer fallar comparacions i càlculs d'hores. En canvi, si el text porta l'hora (<code>"2025-02-19T10:30"</code>) s'interpreta en l'hora local. Per evitar confusions, <strong>en aquest curs crearem les dates amb números</strong>: <code>new Date(2025, 1, 19)</code>, que sempre són en l'hora local.</p>
+</div>
+
+<h3>Dates no vàlides</h3>
+
+<p>Si el text no és una data, no hi ha error: es crea una data no vàlida, que es mostra com <samp>Invalid Date</samp> i la marca de temps de la qual és <code>NaN</code>. Es pot detectar amb <code>Number.isNaN(data.getTime())</code>.</p>
+
+<div class="test" data-k="11m">
+<p class="q">Quina instrucció crea el 5 de març de 2027?</p>
+<ol class="op">
+<li><code>new Date(2027, 3, 5)</code></li>
+<li><code>new Date(2027, 5, 3)</code></li>
+<li><code>new Date(2027, 2, 5)</code></li>
+<li><code>new Date(5, 3, 2027)</code></li>
+</ol>
+<div class="exp"><p>L'ordre és any, mes, dia, i els mesos comencen per 0: gener és 0, febrer 1 i març 2. <code>new Date(2027, 3, 5)</code> seria el 5 d'abril.</p></div>
+</div>
+
+<h2 id="s5-3">5.3 Obtenir les parts d'una data</h2>
+
+<p>Un cop tenim una data, els mètodes <code>get…</code> en retornen cada part com un número:</p>
+
+<div class="tw"><table>
+<thead><tr><th>Mètode</th><th>Retorna</th><th>Amb el 14/01/2027 a les 10:30</th></tr></thead>
+<tbody>
+<tr><td><code>getFullYear()</code></td><td>L'any, amb quatre xifres</td><td><code>2027</code></td></tr>
+<tr><td><code>getMonth()</code></td><td>El mes, <strong>de 0 a 11</strong></td><td><code>0</code> (gener)</td></tr>
+<tr><td><code>getDate()</code></td><td>El dia del mes, d'1 a 31</td><td><code>14</code></td></tr>
+<tr><td><code>getDay()</code></td><td>El dia de la setmana, <strong>de 0 (diumenge) a 6 (dissabte)</strong></td><td><code>4</code> (dijous)</td></tr>
+<tr><td><code>getHours()</code></td><td>L'hora, de 0 a 23</td><td><code>10</code></td></tr>
+<tr><td><code>getMinutes()</code></td><td>Els minuts, de 0 a 59</td><td><code>30</code></td></tr>
+<tr><td><code>getSeconds()</code></td><td>Els segons, de 0 a 59</td><td><code>0</code></td></tr>
+<tr><td><code>getMilliseconds()</code></td><td>Els mil·lisegons, de 0 a 999</td><td><code>0</code></td></tr>
+<tr><td><code>getTime()</code></td><td>La marca de temps: mil·lisegons des de 1970</td><td><code>1799919000000</code></td></tr>
+</tbody>
+</table></div>
+
+<div class="box compte"><b><code>getDate</code> no és <code>getDay</code></b>
+<p>Els noms enganyen: <code>getDate()</code> és el dia del <strong>mes</strong> (14) i <code>getDay()</code>, el dia de la <strong>setmana</strong> (4, dijous). I la setmana comença en diumenge (0), com als calendaris anglesos, no en dilluns. També existeix un <code>getYear()</code> antic que no s'ha de fer servir: retorna l'any menys 1900.</p>
+</div>
+
+<h3>Noms de mesos i dies</h3>
+
+<p>Com que el mes i el dia de la setmana són números que comencen per 0, es poden fer servir directament com a índex d'un array de noms:</p>
+
+<pre class="js">const MESOS = ["gener", "febrer", "març", "abril", "maig", "juny",
+  "juliol", "agost", "setembre", "octubre", "novembre", "desembre"];
+const DIES = ["diumenge", "dilluns", "dimarts", "dimecres", "dijous", "divendres", "dissabte"];
+
+let data = new Date(2027, 0, 14);
+console.log(`Avui és ${DIES[data.getDay()]}, ${data.getDate()} de ${MESOS[data.getMonth()]} de ${data.getFullYear()}`);</pre>
+<pre class="out">Avui és dijous, 14 de gener de 2027</pre>
+
+<p>Fixa't que l'array <code>DIES</code> comença en diumenge, perquè <code>getDay()</code> retorna 0 per al diumenge. Per mostrar el número del mes com el coneixem, s'ha de sumar 1: <code>data.getMonth() + 1</code>.</p>
+
+<div class="test" data-k="gx">
+<p class="q">Amb <code>let d = new Date(2027, 11, 25);</code> (dissabte), què retorna <code>d.getDay()</code>?</p>
+<ol class="op">
+<li><code>25</code>, el dia del mes</li>
+<li><code>11</code>, el mes de desembre</li>
+<li><code>6</code>, perquè és dissabte</li>
+<li><code>5</code>, perquè és el sisè dia</li>
+</ol>
+<div class="exp"><p><code>getDay()</code> retorna el dia de la setmana començant per diumenge = 0: el dissabte és 6. El dia del mes (25) el dona <code>getDate()</code>.</p></div>
+</div>
+
+<h2 id="s5-4">5.4 Modificar una data</h2>
+
+<p>Per a cada <code>get…</code> hi ha un <code>set…</code> que canvia aquella part de la data: <code>setFullYear</code>, <code>setMonth</code>, <code>setDate</code>, <code>setHours</code>, <code>setMinutes</code>, <code>setSeconds</code>, <code>setMilliseconds</code> i <code>setTime</code>. Modifiquen la mateixa data, no en creen una de nova:</p>
+
+<pre class="js">let data = new Date(2027, 0, 14, 10, 30);
+data.setFullYear(2030);   // canvia l'any
+data.setMonth(5);         // canvia el mes a juny
+data.setDate(15);         // canvia el dia a 15
+data.setHours(12);        // canvia l'hora a 12
+console.log(data);</pre>
+<pre class="out">Sat Jun 15 2030 12:30:00 GMT+0200 (hora d’estiu del Centre d’Europa)</pre>
+
+<p><code>setHours</code> pot rebre també els minuts, els segons i els mil·lisegons: <code>data.setHours(0, 0, 0, 0)</code> posa la data a mitjanit, cosa que farem sovint quan només ens interessi el dia.</p>
+
+<h3>La correcció automàtica</h3>
+
+<p>Si algun valor surt del seu rang, JavaScript no dona error: <strong>ajusta la data</strong> passant al mes o a l'any següent (o anterior). El 30 de febrer no existeix, i es converteix en el 2 de març:</p>
+
+<pre class="js">console.log(new Date(2027, 1, 30));</pre>
+<pre class="out">Tue Mar 02 2027 00:00:00 GMT+0100 (hora estàndard del Centre d’Europa)</pre>
+
+<p>Aquesta correcció és molt útil per <strong>sumar o restar dies</strong> sense preocupar-se de quants dies té cada mes:</p>
+
+<pre class="js">let data = new Date(2027, 0, 14);
+data.setDate(data.getDate() + 30);          // 30 dies més tard
+console.log(data.toLocaleDateString("ca-ES"));</pre>
+<pre class="out">13/2/2027</pre>
+
+<p>I també per saber quants dies té un mes: el dia 0 d'un mes és l'últim dia del mes anterior.</p>
+
+<pre class="js">console.log(new Date(2027, 2, 0).getDate());   // dies de febrer de 2027
+console.log(new Date(2028, 2, 0).getDate());   // dies de febrer de 2028 (any de traspàs)</pre>
+<pre class="out">28
+29</pre>
+
+<h3>Les dates també es copien per referència</h3>
+
+<p>Una data és un objecte, i passa el mateix que amb els arrays (apartat 2.10): <code>let b = a</code> no la copia, i un <code>set…</code> fet a través de <code>b</code> també canvia <code>a</code>. Per fer una còpia, es crea una data nova a partir de l'original:</p>
+
+<pre class="js">let inici = new Date(2027, 0, 14);
+let fi = new Date(inici);          // una còpia: una data nova amb el mateix moment
+fi.setDate(fi.getDate() + 7);
+console.log(inici.getDate(), fi.getDate());</pre>
+<pre class="out">14 21</pre>
+
+<div class="test" data-k="18r">
+<p class="q">Què mostra <code>let d = new Date(2027, 0, 31); d.setDate(d.getDate() + 1); console.log(d.getMonth(), d.getDate());</code>?</p>
+<ol class="op">
+<li><code>0 32</code></li>
+<li><code>1 1</code></li>
+<li><code>1 32</code></li>
+<li><code>0 1</code></li>
+</ol>
+<div class="exp"><p>El 32 de gener no existeix: JavaScript el corregeix i passa a l'1 de febrer. El mes és 1 (febrer) i el dia, 1.</p></div>
+</div>
+
+<h2 id="s5-5">5.5 Mostrar una data</h2>
+
+<p>Hi ha diversos mètodes que converteixen una data en text:</p>
+
+<pre class="js">let data = new Date(2027, 0, 14, 10, 30);
+
+console.log(data.toDateString());
+console.log(data.toISOString());
+console.log(data.toLocaleDateString("ca-ES"));
+console.log(data.toLocaleTimeString("ca-ES"));</pre>
+<pre class="out">Thu Jan 14 2027
+2027-01-14T09:30:00.000Z
+14/1/2027
+10:30:00</pre>
+
+<ul>
+<li><code>toDateString()</code> dona la data, sense l'hora, en anglès.</li>
+<li><code>toISOString()</code> dona el format estàndard internacional, que és el que es fa servir per guardar dates o enviar-les a un servidor. Fixa't que està en hora <strong>UTC</strong> (la <code>Z</code> final): les 10:30 d'Espanya a l'hivern són les 09:30 UTC.</li>
+<li><code>toLocaleDateString</code> i <code>toLocaleTimeString</code> donen la data i l'hora en el format habitual d'un idioma i un país. Amb <code>"ca-ES"</code>, en català.</li>
+</ul>
+
+<p>A <code>toLocaleDateString</code> se li poden passar opcions per triar quines parts es mostren i com:</p>
+
+<pre class="js">console.log(data.toLocaleDateString("ca-ES", { weekday: "long", day: "numeric", month: "long", year: "numeric" }));
+console.log(data.toLocaleDateString("ca-ES", { day: "2-digit", month: "2-digit", year: "numeric" }));</pre>
+<pre class="out">dijous, 14 de gener del 2027
+14/01/2027</pre>
+
+<h3>Un format propi</h3>
+
+<p>Si vols un format concret i no depèn del navegador, el pots construir amb els <code>get…</code>. Per posar un zero davant dels números d'una xifra, n'hi ha prou amb una funció petita:</p>
+
+<pre class="js">function dosXifres(n) {
+  return n &lt; 10 ? "0" + n : String(n);
+}
+
+function formatData(data) {
+  return `${dosXifres(data.getDate())}/${dosXifres(data.getMonth() + 1)}/${data.getFullYear()}`;
+}
+
+console.log(formatData(new Date(2027, 0, 5)));</pre>
+<pre class="out">05/01/2027</pre>
+
+<div class="test" data-k="n6">
+<p class="q">Per què <code>new Date(2027, 0, 14, 10, 30).toISOString()</code> dona <code>"2027-01-14T09:30:00.000Z"</code>?</p>
+<ol class="op">
+<li>Perquè toISOString resta sempre una hora</li>
+<li>Perquè toISOString dona l'hora en UTC</li>
+<li>Perquè els minuts comencen per 0</li>
+<li>Perquè el navegador té el rellotge malament</li>
+</ol>
+<div class="exp"><p><code>toISOString()</code> sempre mostra l'hora de Greenwich (UTC), marcada amb la <code>Z</code> del final. A Espanya, a l'hivern, l'hora local és UTC + 1, i a l'estiu, UTC + 2.</p></div>
+</div>
+
+<h2 id="s5-6">5.6 Comparar dates</h2>
+
+<p>Les dates es poden comparar amb <code>&lt;</code>, <code>&gt;</code>, <code>&lt;=</code> i <code>&gt;=</code>: JavaScript les converteix en la seva marca de temps, i la data més recent té el número més gran.</p>
+
+<pre class="js">let data1 = new Date(2025, 1, 19);
+let data2 = new Date(2024, 11, 25);
+
+if (data1 > data2) {
+  console.log("La data1 és posterior a la data2");
+} else {
+  console.log("La data1 és anterior o igual a la data2");
+}</pre>
+<pre class="out">La data1 és posterior a la data2</pre>
+
+<div class="box compte"><b>No comparis dates amb <code>===</code></b>
+<p>Com que són objectes, <code>===</code> compara si són el <strong>mateix objecte</strong>, no si són el mateix moment. Dues dates creades per separat mai no són iguals amb <code>===</code>:</p>
+<pre class="js">let a = new Date(2027, 0, 1);
+let b = new Date(2027, 0, 1);
+console.log(a === b);                      // false
+console.log(a.getTime() === b.getTime());  // true</pre>
+<p>Per saber si dues dates són el mateix moment, compara'n les marques de temps amb <code>getTime()</code>.</p>
+</div>
+
+<p>Sovint només volem saber si són el mateix <strong>dia</strong>, encara que l'hora sigui diferent. Llavors es comparen l'any, el mes i el dia, o es posen totes dues a mitjanit amb <code>setHours(0, 0, 0, 0)</code> abans de comparar-les.</p>
+
+<h2 id="s5-7">5.7 Arrodonir amb Math</h2>
+
+<p>Abans de calcular diferències entre dates necessitem saber arrodonir. JavaScript té un objecte <code>Math</code> amb funcions matemàtiques. Les més útils ara són aquestes:</p>
+
+<div class="tw"><table>
+<thead><tr><th>Funció</th><th>Què fa</th><th>Exemples</th></tr></thead>
+<tbody>
+<tr><td><code>Math.round(x)</code></td><td>Arrodoneix a l'enter més proper</td><td><code>Math.round(2.4)</code> → 2, <code>Math.round(2.5)</code> → 3</td></tr>
+<tr><td><code>Math.floor(x)</code></td><td>Arrodoneix cap avall</td><td><code>Math.floor(2.9)</code> → 2, <code>Math.floor(-2.1)</code> → -3</td></tr>
+<tr><td><code>Math.ceil(x)</code></td><td>Arrodoneix cap amunt</td><td><code>Math.ceil(2.1)</code> → 3</td></tr>
+<tr><td><code>Math.trunc(x)</code></td><td>Treu els decimals</td><td><code>Math.trunc(-2.9)</code> → -2</td></tr>
+<tr><td><code>Math.abs(x)</code></td><td>Valor absolut (sense signe)</td><td><code>Math.abs(-7)</code> → 7</td></tr>
+</tbody>
+</table></div>
+
+<p>Per mostrar un número amb un nombre fix de decimals hi ha el mètode <code>toFixed</code>, que retorna un <strong>text</strong>: <code>(7.456).toFixed(2)</code> dona <code>"7.46"</code>.</p>
+
+<p>Fixa't que <code>floor</code> i <code>trunc</code> només es diferencien amb els negatius. Per comptar «dies sencers que han passat», <code>Math.floor</code>; per comptar «dies que falten, encara que en falti un tros», <code>Math.ceil</code>; i per corregir petites diferències, <code>Math.round</code>.</p>
+
+<h2 id="s5-8">5.8 Diferències entre dates</h2>
+
+<p>Si es resten dues dates, el resultat és la diferència en <strong>mil·lisegons</strong>. Per passar-la a dies, es divideix pels mil·lisegons que té un dia: 1000 × 60 × 60 × 24.</p>
+
+<pre class="js">const MS_DIA = 1000 * 60 * 60 * 24;     // 86 400 000 mil·lisegons
+
+let inici = new Date(2025, 1, 1);
+let fi = new Date(2025, 1, 19);
+let dies = (fi - inici) / MS_DIA;
+console.log(`Diferència en dies: ${dies}`);</pre>
+<pre class="out">Diferència en dies: 18</pre>
+
+<div class="box compte"><b>L'horari d'estiu</b>
+<p>El dia que es canvia l'hora (l'últim diumenge de març i l'últim d'octubre) no té 24 hores, sinó 23 o 25. Per això, entre l'1 de març i l'1 d'abril no surten 31 dies exactes:</p>
+<pre class="js">let marc = new Date(2027, 2, 1);
+let abril = new Date(2027, 3, 1);
+console.log((abril - marc) / MS_DIA);               // 30.958333333333332
+console.log(Math.round((abril - marc) / MS_DIA));   // 31</pre>
+<p>Quan es compten dies entre dues dates a mitjanit, <strong>arrodoneix sempre amb <code>Math.round</code></strong>.</p>
+</div>
+
+<p>Amb el mateix sistema es poden calcular hores (<code>/ (1000 * 60 * 60)</code>) o minuts (<code>/ (1000 * 60)</code>). I per sumar un temps a una data, es pot crear una data nova a partir de la marca de temps: <code>new Date(data.getTime() + 2 * 60 * 60 * 1000)</code> és dues hores més tard.</p>
+
+<div class="test" data-k="169">
+<p class="q">Què dona <code>Math.round((new Date(2027, 0, 20) - new Date(2027, 0, 14)) / (1000 * 60 * 60 * 24))</code>?</p>
+<ol class="op">
+<li><code>-6</code>, perquè la primera és anterior</li>
+<li><code>6</code>, els dies que les separen</li>
+<li><code>7</code>, perquè es compten els dos dies</li>
+<li><code>518400000</code>, els mil·lisegons</li>
+</ol>
+<div class="exp"><p>La resta dona els mil·lisegons de sis dies, i en dividir-los pels d'un dia surt 6. El resultat seria negatiu si la primera data fos la més antiga, i seria en mil·lisegons si no es dividís.</p></div>
+</div>
+
+<h2 id="s5-9">5.9 Exemples complets</h2>
+
+<h3>Dies fins al pròxim aniversari</h3>
+
+<p>Aquesta funció retorna quants dies falten per a un aniversari, a partir del dia i el mes (de l'1 al 12):</p>
+
+<pre class="js">const MS_DIA = 1000 * 60 * 60 * 24;
+
+function diesFinsAniversari(dia, mes) {
+  let avui = new Date();
+  avui.setHours(0, 0, 0, 0);                     // només ens interessa el dia
+  let aniversari = new Date(avui.getFullYear(), mes - 1, dia);   // mes - 1: els mesos comencen per 0
+
+  if (aniversari &lt; avui) {                        // si ja ha passat aquest any,
+    aniversari.setFullYear(avui.getFullYear() + 1);   // és el de l'any que ve
+  }
+
+  return Math.round((aniversari - avui) / MS_DIA);
+}
+
+console.log(`Falten ${diesFinsAniversari(25, 6)} dies per al teu aniversari!`);</pre>
+<pre class="out">Falten 162 dies per al teu aniversari!</pre>
+
+<p>(El resultat és el del 14 de gener de 2027: el teu dependrà del dia en què l'executis.) Tres detalls fan que funcioni bé:</p>
+<ul>
+<li><code>setHours(0, 0, 0, 0)</code> posa <code>avui</code> a mitjanit. Si no, la diferència sortiria amb decimals segons l'hora a què s'executi, i el mateix dia de l'aniversari semblaria que ja ha passat.</li>
+<li>Si l'aniversari és avui, <code>aniversari &lt; avui</code> és fals i la funció retorna 0.</li>
+<li><code>Math.round</code> corregeix l'hora de diferència de l'horari d'estiu.</li>
+</ul>
+
+<h3>Calcular l'edat</h3>
+
+<p>L'edat no és la diferència en dies dividida per 365, perquè hi ha anys de traspàs. La manera correcta és restar els anys i, si aquest any encara no ha arribat l'aniversari, restar-ne un:</p>
+
+<pre class="js">function calcularEdat(naixement, avui = new Date()) {
+  let edat = avui.getFullYear() - naixement.getFullYear();
+  let aniversariAquestAny = new Date(avui.getFullYear(), naixement.getMonth(), naixement.getDate());
+  if (avui &lt; aniversariAquestAny) {
+    edat--;                                      // encara no ha fet els anys
+  }
+  return edat;
+}
+
+console.log(calcularEdat(new Date(2008, 5, 25), new Date(2027, 0, 14)));</pre>
+<pre class="out">18</pre>
+
+<div class="test" data-k="199">
+<p class="q">A <code>diesFinsAniversari</code>, per què es fa <code>avui.setHours(0, 0, 0, 0)</code>?</p>
+<ol class="op">
+<li>Perquè new Date() sempre dona una hora errònia</li>
+<li>Perquè els aniversaris només poden ser a les 00:00</li>
+<li>Perquè la diferència compti dies sencers</li>
+<li>Perquè setHours és obligatori abans de restar</li>
+</ol>
+<div class="exp"><p>L'aniversari es crea a les 00:00. Si <code>avui</code> conservés l'hora actual, la diferència tindria decimals i, el mateix dia de l'aniversari, <code>aniversari &lt; avui</code> seria cert i sortiria que falta un any.</p></div>
+</div>
+
+<h2 id="s5-10">5.10 Resum</h2>
+
+<div class="tw"><table>
+<thead><tr><th>Concepte</th><th>Com s'escriu</th></tr></thead>
+<tbody>
+<tr><td>Ara</td><td><code>new Date()</code>; la marca de temps, <code>Date.now()</code></td></tr>
+<tr><td>Una data concreta</td><td><code>new Date(any, mes, dia, hores, minuts)</code> amb el <strong>mes de 0 a 11</strong></td></tr>
+<tr><td>Marca de temps</td><td><code>new Date(ms)</code> i <code>data.getTime()</code>: mil·lisegons des de l'1/1/1970</td></tr>
+<tr><td>Text</td><td><code>new Date("AAAA-MM-DD")</code>: compte, en hora UTC</td></tr>
+<tr><td>Parts</td><td><code>getFullYear</code>, <code>getMonth</code> (0–11), <code>getDate</code> (1–31), <code>getDay</code> (0 = diumenge), <code>getHours</code>…</td></tr>
+<tr><td>Modificar</td><td><code>setFullYear</code>, <code>setMonth</code>, <code>setDate</code>, <code>setHours(0, 0, 0, 0)</code>…; els valors fora de rang es corregeixen sols</td></tr>
+<tr><td>Copiar</td><td><code>new Date(data)</code>; <code>let b = a</code> no copia</td></tr>
+<tr><td>Mostrar</td><td><code>toLocaleDateString("ca-ES", opcions)</code>, <code>toLocaleTimeString</code>, <code>toISOString</code> (UTC)</td></tr>
+<tr><td>Comparar</td><td><code>&lt;</code> i <code>&gt;</code>; per igualtat, <code>a.getTime() === b.getTime()</code></td></tr>
+<tr><td>Diferència</td><td><code>Math.round((fi - inici) / (1000 * 60 * 60 * 24))</code> dies</td></tr>
+<tr><td>Arrodonir</td><td><code>Math.round</code>, <code>Math.floor</code>, <code>Math.ceil</code>, <code>Math.trunc</code>, <code>Math.abs</code> i <code>toFixed</code></td></tr>
+</tbody>
+</table></div>
+
+<div class="box ok"><b>Recorda</b>
+<ul>
+<li>Els mesos van de 0 a 11 i els dies de la setmana comencen en diumenge (0).</li>
+<li><code>getDate</code> és el dia del mes; <code>getDay</code>, el dia de la setmana.</li>
+<li>Per comptar dies, posa les dates a mitjanit i arrodoneix amb <code>Math.round</code>.</li>
+<li>Crea les dates amb números, no amb textos, per evitar el parany de la zona horària.</li>
+</ul>
+</div>
+
+<p>Ara practica-ho a les <strong>Activitats 5</strong> d'aquest tema.</p>
+
+<nav class="pager" id="pager" aria-label="Apartats del tema"></nav>
+</article>
+</div>
+
+<script src="../../hotel-sql/config.js"></script>
+<script>document.write('<script src="../../curs.js?v=' + Date.now() + '"><\/script>')</script>
+<script>document.write('<script src="../teoria.js?v=' + Date.now() + '"><\/script>')</script>
+</body>
+</html>

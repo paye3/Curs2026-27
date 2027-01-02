@@ -40,3 +40,5 @@
 @media (max-width:700px){.jl-cmp{grid-template-columns:1fr}}
 .jl-cmp b{display:block;font-size:12.5px;margin-bottom:3px}
 .jl-cmp pre{margin:0;background:#0b1622;color:#e6edf5;border-radius:8px;padding:8px 10px;font:12.5px/1.45 "JetBrains Mono",monospace;white-space:pre-wrap;word-break:break-word;max-height:220px;overflow:auto}
+.jl-avui{margin:8px 0 0;font-size:13px;color:var(--mute)}
+.jl-avui code{font-size:12px}
