@@ -113,19 +113,20 @@ td.txt{white-space:normal;min-width:260px;max-width:460px}
     <select id="sort" aria-label="Ordena per">
       <option value="nom">Ordena per nom</option><option value="resolts">Més exercicis resolts</option><option value="xp">Més XP</option><option value="activitat">Activitat més recent</option><option value="menys">Menys exercicis resolts</option>
     </select>
+    <select id="fGrup" aria-label="Filtra per grup"><option value="">Tots els grups</option></select>
     <label class="mute"><input type="checkbox" id="showOff"> Mostra els desactivats</label>
   </div>
   <div class="scroll"><table>
-    <thead><tr><th>Alumne</th><th>Usuari</th><th>Resolts</th><th>Progrés</th><th>Plantes 1-5</th><th>XP</th><th>Exercici actual</th><th>Saltats</th><th>Pistes</th><th>Comprovacions</th><th>Última activitat</th><th></th></tr></thead>
-    <tbody id="rows"><tr><td colspan="12" class="mute">Carregant…</td></tr></tbody>
+    <thead><tr><th>Alumne</th><th>Usuari</th><th>Grup</th><th>Resolts</th><th>Progrés</th><th>Plantes 1-5</th><th>XP</th><th>Exercici actual</th><th>Saltats</th><th>Pistes</th><th>Comprovacions</th><th>Última activitat</th><th></th></tr></thead>
+    <tbody id="rows"><tr><td colspan="13" class="mute">Carregant…</td></tr></tbody>
   </table></div>
   </div>
 
   <div class="card" style="margin-top:16px">
     <h2>Donar d'alta alumnes</h2>
-    <p class="mute">Una línia per alumne: <code>usuari; Nom i cognoms; contrasenya</code>. Si deixes la contrasenya en blanc, se'n genera una. L'usuari pot ser el correu de l'alumne (lletres sense accents, números, punt, guió, guió baix i @). Si l'usuari ja existeix, se n'actualitzen el nom i la contrasenya.</p>
+    <p class="mute">Una línia per alumne: <code>usuari; Nom i cognoms; contrasenya; grup</code>. Si deixes la contrasenya en blanc, se'n genera una. Si no poses el grup, van al grup triat a sota. L'usuari pot ser el correu de l'alumne (lletres sense accents, números, punt, guió, guió baix i @). Si l'usuari ja existeix, se n'actualitzen el nom i la contrasenya.</p>
     <textarea id="bulk" placeholder="anna.puig; Anna Puig Serra; &#10;biel.mas; Biel Mas Ferrer; Hotel2027"></textarea>
-    <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:10px"><button class="btn pri" id="addBtn">Dona'ls d'alta</button></div>
+    <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:10px;align-items:center"><label class="mute" for="altaGrup">Grup:</label><input type="text" id="altaGrup" value="IFC33A" list="llistaGrups" maxlength="30" style="max-width:180px"><datalist id="llistaGrups"></datalist><button class="btn pri" id="addBtn">Dona'ls d'alta</button></div>
     <div class="msg" id="addMsg" role="status"></div>
     <div id="creds" hidden>
       <h3 style="margin-top:12px">Credencials per repartir</h3>
@@ -184,12 +185,12 @@ async function start() {
   await load();
 }
 async function load() {
-  $('rows').innerHTML = '<tr><td colspan="12" class="mute">Carregant…</td></tr>';
+  $('rows').innerHTML = '<tr><td colspan="13" class="mute">Carregant…</td></tr>';
   try { CLASSE = (await api('/api/admin/classe')).usuaris; render(); renderEx(); }
-  catch (e) { $('rows').innerHTML = '<tr><td colspan="12" class="msg err">' + esc(e.message) + '</td></tr>'; }
+  catch (e) { $('rows').innerHTML = '<tr><td colspan="13" class="msg err">' + esc(e.message) + '</td></tr>'; }
 }
 $('refresh').onclick = load;
-['q', 'sort', 'showOff'].forEach(id => $(id).addEventListener('input', render));
+['q', 'sort', 'showOff', 'fGrup'].forEach(id => $(id).addEventListener('input', render));
 
 /* ---------- vista per exercici ---------- */
 // resum.ex[id] = [comprovacions, segons actius, pistes vistes, resolt, saltat, a la primera]
@@ -265,13 +266,18 @@ function detallEx(id) {
 
 function rowsSorted() {
   const q = $('q').value.trim().toLowerCase(), off = $('showOff').checked;
-  const r = CLASSE.filter(u => (off || u.actiu) && (!q || (u.nom + ' ' + u.usuari).toLowerCase().includes(q)));
+  const fg = $('fGrup').value;
+  const r = CLASSE.filter(u => (off || u.actiu) && (!q || (u.nom + ' ' + u.usuari).toLowerCase().includes(q)) && (!fg || (u.grup || '-') === fg));
   const k = $('sort').value, R = u => u.resum || {};
   const by = { nom: (a, b) => a.nom.localeCompare(b.nom, 'ca'), resolts: (a, b) => (R(b).resolts || 0) - (R(a).resolts || 0), menys: (a, b) => (R(a).resolts || 0) - (R(b).resolts || 0),
     xp: (a, b) => (R(b).xp || 0) - (R(a).xp || 0), activitat: (a, b) => String(R(b).actualitzat || '').localeCompare(String(R(a).actualitzat || '')) }[k];
   return r.sort(by);
 }
 function render() {
+  const gs = [...new Set(CLASSE.map(u => u.grup || '-'))].sort(), fg = $('fGrup').value;
+  $('fGrup').innerHTML = '<option value="">Tots els grups</option>' + gs.map(g => '<option value="' + esc(g) + '">' + (g === '-' ? 'Sense grup' : 'Grup ' + esc(g)) + '</option>').join('');
+  $('fGrup').value = gs.includes(fg) ? fg : '';
+  $('llistaGrups').innerHTML = gs.filter(g => g !== '-').map(g => '<option value="' + esc(g) + '">').join('');
   const act = CLASSE.filter(u => u.actiu), R = u => u.resum || {};
   const amb = act.filter(u => u.resum);
   const mitjana = amb.length ? amb.reduce((a, u) => a + (R(u).resolts || 0), 0) / amb.length : 0;
@@ -285,13 +291,13 @@ function render() {
   $('rows').innerHTML = rows.length ? rows.map(u => {
     const r = R(u), res = r.resolts || 0;
     const ex = r.actual ? 'Ex. ' + r.actual : '—';
-    return '<tr class="' + (u.actiu ? '' : 'off') + '"><td><b>' + esc(u.nom) + '</b>' + (u.actiu ? '' : ' <span class="mute">(desactivat)</span>') + '</td><td><code>' + esc(u.usuari) + '</code></td>' +
+    return '<tr class="' + (u.actiu ? '' : 'off') + '"><td><b>' + esc(u.nom) + '</b>' + (u.actiu ? '' : ' <span class="mute">(desactivat)</span>') + '</td><td><code>' + esc(u.usuari) + '</code></td><td>' + esc(u.grup || '—') + '</td>' +
       '<td class="num">' + res + '</td><td><div class="bar" title="' + res + ' de ' + EXS.length + '"><i style="width:' + (100 * res / EXS.length) + '%"></i></div></td>' +
       '<td><div class="fl">' + FLOOR_TOTALS.map((t, i) => '<span title="Planta ' + (i + 1) + ': ' + ((r.plantes || [])[i] || 0) + ' de ' + t + '"><i style="width:' + (100 * ((r.plantes || [])[i] || 0) / t) + '%"></i></span>').join('') + '</div></td>' +
       '<td class="num">' + (r.xp || 0) + '</td><td>' + ex + '</td><td class="num">' + (r.saltats || 0) + '</td><td class="num">' + (r.pistes || 0) + '</td><td class="num">' + (r.comprovacions || 0) + '</td>' +
       '<td>' + fmtDate(r.actualitzat) + '</td>' +
       '<td><button class="btn sm" data-det="' + esc(u.usuari) + '">Detall</button> <button class="btn sm" data-pw="' + esc(u.usuari) + '">Contrasenya</button> <button class="btn sm" data-act="' + esc(u.usuari) + '">' + (u.actiu ? 'Desactiva' : 'Activa') + '</button> <button class="btn sm del" data-del="' + esc(u.usuari) + '">Esborra</button></td></tr>';
-  }).join('') : '<tr><td colspan="12" class="mute">Encara no hi ha alumnes. Dona\'ls d\'alta a sota.</td></tr>';
+  }).join('') : '<tr><td colspan="13" class="mute">Encara no hi ha alumnes. Dona\'ls d\'alta a sota.</td></tr>';
 }
 $('rows').addEventListener('click', async ev => {
   const b = ev.target.closest('button'); if (!b) return;
@@ -376,8 +382,8 @@ $('csvBtn').onclick = () => {
     const lines = [...st.values()].map(x => { const t = x.treb || 0, a = k => t ? (x[k] / t) : ''; return [x.e.n, x.e.id, tipusEx(x.e), x.e.lvl, x.e.text, t, x.res, t ? Math.round(100 * x.res / t) : '', t ? a('chk').toFixed(1).replace('.', ',') : '', t ? (a('secs') / 60).toFixed(1).replace('.', ',') : '', t ? a('pistes').toFixed(1).replace('.', ',') : '', x.prim, x.enc, x.salt].map(csvCell).join(';'); });
     download('hotel-sql-exercicis.csv', [head.map(csvCell).join(';')].concat(lines).join('\r\n')); return;
   }
-  const head = ['Usuari', 'Nom', 'Actiu', 'Resolts', 'XP', 'Planta 1', 'Planta 2', 'Planta 3', 'Planta 4', 'Planta 5', 'Exercici actual', 'Saltats', 'Pistes', 'Comprovacions', 'Insígnies', 'Última activitat'];
-  const lines = CLASSE.map(u => { const r = u.resum || {}, p = r.plantes || []; return [u.usuari, u.nom, u.actiu ? 'sí' : 'no', r.resolts || 0, r.xp || 0, p[0] || 0, p[1] || 0, p[2] || 0, p[3] || 0, p[4] || 0, r.actual || '', r.saltats || 0, r.pistes || 0, r.comprovacions || 0, r.insignies || 0, r.actualitzat || ''].map(csvCell).join(';'); });
+  const head = ['Usuari', 'Nom', 'Grup', 'Actiu', 'Resolts', 'XP', 'Planta 1', 'Planta 2', 'Planta 3', 'Planta 4', 'Planta 5', 'Exercici actual', 'Saltats', 'Pistes', 'Comprovacions', 'Insígnies', 'Última activitat'];
+  const lines = CLASSE.map(u => { const r = u.resum || {}, p = r.plantes || []; return [u.usuari, u.nom, u.grup || '', u.actiu ? 'sí' : 'no', r.resolts || 0, r.xp || 0, p[0] || 0, p[1] || 0, p[2] || 0, p[3] || 0, p[4] || 0, r.actual || '', r.saltats || 0, r.pistes || 0, r.comprovacions || 0, r.insignies || 0, r.actualitzat || ''].map(csvCell).join(';'); });
   download('hotel-sql-classe.csv', [head.map(csvCell).join(';')].concat(lines).join('\r\n'));
 };
 
@@ -388,9 +394,11 @@ $('addBtn').onclick = async () => {
   if (!linies.length) { msg.className = 'msg err'; msg.textContent = 'Escriu almenys un alumne.'; return; }
   const items = [];
   for (const [i, l] of linies.entries()) {
-    const [usuari, nom, pw] = l.split(/[;\t]/).map(x => (x || '').trim());
+    const [usuari, nom, pw, gr] = l.split(/[;\t]/).map(x => (x || '').trim());
     if (!/^[A-Za-z0-9][A-Za-z0-9._@-]{1,79}$/.test(usuari || '')) { msg.className = 'msg err'; msg.textContent = 'Línia ' + (i + 1) + ': usuari no vàlid («' + (usuari || '') + '»).'; return; }
-    items.push({ usuari: usuari.toLowerCase(), nom: nom || usuari, contrasenya: pw || genPw() });
+    const grup = gr || $('altaGrup').value.trim();
+    if (grup && !/^[A-Za-z0-9][A-Za-z0-9._-]{0,29}$/.test(grup)) { msg.className = 'msg err'; msg.textContent = 'Línia ' + (i + 1) + ': grup no vàlid («' + grup + '»): lletres sense accents, números, punt, guió i guió baix.'; return; }
+    items.push({ usuari: usuari.toLowerCase(), nom: nom || usuari, contrasenya: pw || genPw(), grup: grup || null });
   }
   $('addBtn').disabled = true; const fets = [];
   try {

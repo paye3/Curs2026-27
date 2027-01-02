@@ -1,9 +1,9 @@
 # Curs 2026-27
 
-Portal del mòdul de **Bases de dades**: 8 apartats, cadascun amb Teoria i Activitats. El professorat decideix què està obert. De moment hi ha l'activitat **Hotel SQL** (apartat 5), un playground gamificat de consultes SQL sobre la base de dades d'una cadena hotelera.
+Portal del curs amb dos mòduls: **Bases de dades** (8 temes) i **Llenguatge de marques** (3 temes: HTML, CSS i JavaScript, encara sense contingut). Cada tema té Teoria i Activitats. El professorat decideix què està obert, en general, per grup o per a un alumne concret. Bases de dades inclou l'activitat **Hotel SQL** (tema 5), un playground gamificat de consultes SQL sobre la base de dades d'una cadena hotelera.
 
 - Alumnat: `https://paye3.github.io/Curs2026-27/` (un sol inici de sessió per a tot el curs)
-- Professorat, què està obert: `https://paye3.github.io/Curs2026-27/professor.html`
+- Professorat, què està obert i grups: `https://paye3.github.io/Curs2026-27/professor.html`
 - Professorat, alumnes i progrés de Hotel SQL: `https://paye3.github.io/Curs2026-27/hotel-sql/professor.html`
 
 ## Com funciona
@@ -19,9 +19,9 @@ Les consultes SQL s'executen al navegador de cada alumne (SQLite amb compatibili
 
 | Carpeta / fitxer | Què és |
 |---|---|
-| `index.html` | Portal de l'alumne: inici de sessió i els 8 apartats amb Teoria i Activitats. |
-| `professor.html` | Panell del curs: obrir i tancar apartats, subapartats i activitats. |
-| `curs.js` | Catàleg del curs: títols dels apartats i llista de teoria i activitats de cadascun. |
+| `index.html` | Portal de l'alumne: inici de sessió, els mòduls i, dins de cada mòdul, els temes amb Teoria i Activitats (`index.html#bd`, `index.html#lm`). |
+| `professor.html` | Panell del curs: obrir i tancar mòduls, temes, subapartats i activitats (en general, per grup o per alumne) i gestionar els grups. |
+| `curs.js` | Catàleg del curs: mòduls, temes i llista de teoria i activitats de cadascun, i les funcions que diuen què és obert. |
 | `hotel-sql/` | L'activitat Hotel SQL (pàgina, motor SQL, exercicis i dades). |
 | `teoria/` | Pàgines de teoria. `teoria/teoria.css` i `teoria/teoria.js` són comuns (estil, índex lateral, diagrames de dependències i control d'accés); `teoria/u6/` conté el tema 6 i, a `fitxers/`, els CSV d'exemple. |
 | `hotel-sql/config.js` | L'adreça del Worker. És l'únic fitxer que s'ha de tocar en posar-ho en marxa. |
@@ -87,9 +87,16 @@ Si deixes la contrasenya en blanc, se'n genera una. Copia o descarrega les crede
 
 ### 6. Obrir el curs
 
-A `professor.html` hi ha un interruptor per a cada apartat, per a la seva Teoria i les seves Activitats, i per a cada element. Un element és accessible només si estan oberts ell, el seu subapartat i el seu apartat; la resta els alumnes ho veuen grisat amb «Properament». Els canvis s'apliquen en prémer **Desa els canvis** i es guarden a `curs.json` del repositori privat. Mentre no hagis desat res, només hi ha obert Hotel SQL.
+A `professor.html`, a **Què està obert**, tries primer **per a qui** (tots els alumnes, un grup o un alumne) i el **mòdul**. Hi ha un control per al mòdul, per a cada tema, per a la seva Teoria i les seves Activitats, i per a cada element. Un element és accessible només si estan oberts ell, el seu subapartat, el seu tema i el seu mòdul; la resta els alumnes ho veuen grisat amb «Properament».
 
-«Vista prèvia de l'alumne» mostra el portal tal com el veuen els alumnes. Si tanques Hotel SQL, un alumne que hi entri per l'adreça directa veu «Activitat tancada».
+- **Tots els alumnes (general)**: interruptors obert o tancat.
+- **Un grup** o **un alumne**: cada control té tres posicions. **Hereta** fa el que diu el nivell de sobre (un alumne hereta del seu grup, i el grup del general); **Obert** i **Tancat** ho canvien només per a aquell grup o alumne. Un asterisc marca el que ve heretat, i «Torna-ho tot a Hereta» esborra els canvis propis.
+
+Els canvis s'apliquen en prémer **Desa els canvis** i es guarden a `curs.json` del repositori privat. Mentre no hagis desat res, només hi ha obert Hotel SQL.
+
+A **Grups i alumnes** es creen i s'esborren grups (un grup només es pot esborrar si no té alumnes) i es canvia el grup de cada alumne, un a un o seleccionant-ne uns quants; el canvi de grup es desa de seguida. Cada alumne és d'un sol grup; també n'hi pot haver sense grup (només els afecta el general). En donar d'alta alumnes a `hotel-sql/professor.html` es pot posar el grup com a quart camp de la línia (`usuari; Nom; contrasenya; grup`) o triar-lo per a tot el lot. Les pàgines d'anàlisi de les activitats i la de Hotel SQL es poden filtrar per grup.
+
+«Vista prèvia de l'alumne» mostra el portal tal com el veuen els alumnes; el desplegable «Mostra-ho com ho veu» permet veure'l com un grup o un alumne concret. Si tanques Hotel SQL, un alumne que hi entri per l'adreça directa veu «Activitat tancada». Cada alumne només rep del servidor el que té obert ell: no veu la configuració dels altres grups ni alumnes.
 
 ## Hotel SQL: consultes i modificacions
 
@@ -141,11 +148,13 @@ A `hotel-sql/professor.html`, el botó **Esborra** d'un alumne elimina el compte
 
 ## Afegir teoria i activitats
 
-El contingut es declara a `curs.js`: cada element de `teoria` o `activitats` és `{ id, titol, desc, url }`, amb `url` relativa a l'arrel (per exemple `teoria/u1/`). Un element nou surt **tancat** fins que l'obris al panell. No canviïs l'`id` d'un element un cop obert, perquè el panell el reconeix per l'`id`.
+El contingut es declara a `curs.js`, dins del seu mòdul: cada element de `teoria` o `activitats` és `{ id, titol, desc, url }`, amb `url` relativa a l'arrel (per exemple `teoria/u1/`). Els temes de Bases de dades tenen els ids `u1`…`u8` i els de Llenguatge de marques `lm1`, `lm2` i `lm3`; les pàgines de teoria ho indiquen amb `data-apartat` al `body`. Un element nou surt **tancat** fins que l'obris al panell. No canviïs l'`id` d'un element un cop obert, perquè el panell el reconeix per l'`id`.
+
+Un mòdul nou és una entrada més a `moduls` (`{ id, titol, desc, apartats }`, amb un `id` de 2 a 4 lletres) i surt tancat per a tothom.
 
 ## Actualitzar el servidor
 
-Quan canviï `servidor/worker.js`, a Cloudflare: Worker → *Edit code*, enganxa-hi el contingut de `https://raw.githubusercontent.com/paye3/Curs2026-27/main/servidor/worker.js` i prem **Deploy**. Les variables es mantenen. `…/api/ping` mostra la versió (ara `1.3`: `/api/xp` retorna també el detall de cada sèrie per a les insígnies del mòdul).
+Quan canviï `servidor/worker.js`, a Cloudflare: Worker → *Edit code*, enganxa-hi el contingut de `https://raw.githubusercontent.com/paye3/Curs2026-27/main/servidor/worker.js` i prem **Deploy**. Les variables es mantenen. `…/api/ping` mostra la versió (ara `2.0`: mòduls, grups i què està obert per a cada grup i alumne). Mentre el Worker sigui l'anterior, el portal continua funcionant (Bases de dades com fins ara i Llenguatge de marques tancat), però el panell no deixa desar fins que l'actualitzis. Un `curs.json` antic es llegeix com a configuració general amb Bases de dades obert.
 
 ## Per a l'alumnat
 

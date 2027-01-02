@@ -5,7 +5,8 @@
  *   usuaris.json          alumnes (contrasenyes xifrades amb PBKDF2)
  *   progres/<usuari>.json estat complet de cada alumne
  *   resum/<usuari>.json   resum petit per al panell del professor
- *   curs.json             apartats, subapartats i activitats que el professor ha obert
+ *   curs.json             què ha obert el professor (mòduls, temes, subapartats i activitats):
+ *                         en general, per grup i per alumne (vegeu llegeixCurs)
  *   activitats/<id>/progres/<usuari>.json  i  activitats/<id>/resum/<usuari>.json
  *                         progrés i resum de les altres activitats del curs (per exemple, les del tema 6)
  *
@@ -17,14 +18,16 @@
  *   BRANCH          text   · opcional, per defecte main
  */
 
-const VERSION = '1.3';
+const VERSION = '2.0';
 const SESSION_DAYS = 30;
 const PBKDF2_ITER = 5000;
 const MAX_STATE = 900000; // bytes de JSON per alumne
-// el que està obert mentre el professor no hagi desat res: només Hotel SQL (apartat 5, Activitats)
-const OBERT_PER_DEFECTE = { 'u5': true, 'u5/activitats': true, 'u5/activitats/hotel-sql': true };
+// el que està obert mentre el professor no hagi desat res: només Hotel SQL (mòdul Bases de dades, apartat 5, Activitats)
+const OBERT_PER_DEFECTE = { 'bd': true, 'u5': true, 'u5/activitats': true, 'u5/activitats/hotel-sql': true };
 const ACT_ID = /^[a-z0-9][a-z0-9-]{1,40}$/;
-const CLAU_CURS = /^u\d{1,2}(\/(teoria|activitats)(\/[a-z0-9][a-z0-9-]{0,59})?)?$/;
+// claus del curs: un mòdul ('bd', 'lm') o un tema ('u6', 'lm1') amb el subapartat i l'element
+const CLAU_CURS = /^([a-z]{2,4}|[a-z]{1,4}\d{1,2}(\/(teoria|activitats)(\/[a-z0-9][a-z0-9-]{0,59})?)?)$/;
+const GRUP = /^[A-Za-z0-9][A-Za-z0-9._-]{0,29}$/;
 
 export default {
   async fetch(request, env) {
@@ -52,7 +55,7 @@ async function route(req, env) {
     const { data } = await readUsers(env);
     const rec = data.usuaris[u];
     if (!rec || !rec.actiu || !(await verifyPassword(env, contrasenya, rec))) throw err(401, 'Usuari o contrasenya incorrectes.');
-    return json(env, { token: await sign(env, { u, r: 'alumne' }), usuari: u, nom: rec.nom });
+    return json(env, { token: await sign(env, { u, r: 'alumne' }), usuari: u, nom: rec.nom, grup: rec.grup || null });
   }
   if (p === '/api/progres' && m === 'GET') {
     const s = await auth(req, env, 'alumne');
@@ -129,27 +132,58 @@ async function route(req, env) {
 
   /* ---- portal del curs: què està obert (alumnes i professor) ---- */
   if (p === '/api/curs' && m === 'GET') {
-    await auth(req, env, ['alumne', 'admin']);
-    const f = await ghGetFile(env, 'curs.json');
-    const d = f ? JSON.parse(f.text) : null;
-    return json(env, { obert: d && d.obert ? d.obert : OBERT_PER_DEFECTE, actualitzat: d ? d.actualitzat : null, perDefecte: !d });
+    const s = await auth(req, env, ['alumne', 'admin']);
+    const c = await llegeixCurs(env);
+    if (s.r === 'alumne') {
+      // l'alumne només rep el que té obert ell (general + el seu grup + el que té ell), no la configuració dels altres
+      const { data } = await readUsers(env);
+      const grup = (data.usuaris[s.u] && data.usuaris[s.u].grup) || null;
+      return json(env, { obert: efectiu(c.config, grup, s.u), grup, actualitzat: c.actualitzat });
+    }
+    const { data } = await readUsers(env);
+    const grups = new Set(Object.keys(c.config.grups));
+    for (const r of Object.values(data.usuaris)) if (r.grup) grups.add(r.grup);
+    return json(env, { obert: Object.assign({ _versio: 2 }, c.config.general), config: c.config, grups: [...grups].sort(), actualitzat: c.actualitzat, perDefecte: c.perDefecte });
   }
 
   /* ---- professor ---- */
   if (p === '/api/admin/curs' && m === 'PUT') {
     await auth(req, env, 'admin');
-    const { obert } = await body(req);
-    if (!obert || typeof obert !== 'object' || Array.isArray(obert)) throw err(400, 'Falta l\'estat del curs.');
-    const net = {};
-    for (const [k, v] of Object.entries(obert)) {
-      if (!CLAU_CURS.test(k)) throw err(400, `Element del curs no vàlid: ${String(k).slice(0, 80)}`);
-      if (v === true) net[k] = true;
+    const b = await body(req);
+    const ant = await llegeixCurs(env);
+    // format antic ({ obert }, d'un panell 1.x): només coneix els temes de Bases de dades;
+    // els mòduls i els temes dels altres mòduls es conserven com estaven
+    let entrada = b;
+    if (!b.general) {
+      if (!b.obert || typeof b.obert !== 'object') throw err(400, 'Falta l\'estat del curs.');
+      const resta = Object.fromEntries(Object.entries(ant.config.general).filter(([k]) => !/^u\d/.test(k)));
+      entrada = { general: Object.assign(resta, b.obert), grups: null, alumnes: null };
     }
-    if (Object.keys(net).length > 2000) throw err(400, 'Massa elements.');
-    const f = await ghGetFile(env, 'curs.json');
+    const config = {
+      general: netejaMapa(entrada.general, false),
+      grups: entrada.grups == null ? ant.config.grups : {},
+      alumnes: entrada.alumnes == null ? ant.config.alumnes : {}
+    };
+    if (entrada.grups != null) {
+      if (typeof entrada.grups !== 'object' || Array.isArray(entrada.grups)) throw err(400, 'Els grups no tenen el format correcte.');
+      for (const [g, mapa] of Object.entries(entrada.grups)) {
+        if (!GRUP.test(g)) throw err(400, `Nom de grup no vàlid: ${String(g).slice(0, 40)}`);
+        config.grups[g] = netejaMapa(mapa, true);   // un grup es conserva encara que no tingui res propi
+      }
+    }
+    if (entrada.alumnes != null) {
+      if (typeof entrada.alumnes !== 'object' || Array.isArray(entrada.alumnes)) throw err(400, 'Els alumnes no tenen el format correcte.');
+      for (const [u, mapa] of Object.entries(entrada.alumnes)) {
+        const nu = normUser(u), net = netejaMapa(mapa, true);
+        if (Object.keys(net).length) config.alumnes[nu] = net;
+      }
+    }
+    const n = Object.keys(config.general).length + [...Object.values(config.grups), ...Object.values(config.alumnes)].reduce((a, x) => a + Object.keys(x).length, 0);
+    if (n > 20000 || Object.keys(config.grups).length > 50) throw err(400, 'Massa elements.');
     const actualitzat = new Date().toISOString();
-    await ghPutFile(env, 'curs.json', JSON.stringify({ obert: net, actualitzat }, null, 2), f && f.sha, 'curs: elements oberts');
-    return json(env, { ok: true, obert: net, actualitzat });
+    // «obert» és el general, perquè un Worker antic (1.x) encara ho entengui
+    await ghPutFile(env, 'curs.json', JSON.stringify({ versio: 2, general: config.general, grups: config.grups, alumnes: config.alumnes, obert: config.general, actualitzat }, null, 2), ant.sha, 'curs: elements oberts');
+    return json(env, { ok: true, obert: Object.assign({ _versio: 2 }, config.general), config, actualitzat });
   }
   if (p === '/api/admin/login' && m === 'POST') {
     const { contrasenya } = await body(req);
@@ -161,14 +195,15 @@ async function route(req, env) {
     await auth(req, env, 'admin');
     const { data } = await readUsers(env);
     const resums = await readResums(env);
-    const usuaris = Object.entries(data.usuaris).map(([usuari, r]) => ({ usuari, nom: r.nom, actiu: r.actiu, creat: r.creat, resum: resums[usuari] || null }));
+    const usuaris = Object.entries(data.usuaris).map(([usuari, r]) => ({ usuari, nom: r.nom, grup: r.grup || null, actiu: r.actiu, creat: r.creat, resum: resums[usuari] || null }));
     return json(env, { usuaris });
   }
   if (p === '/api/admin/usuaris' && m === 'POST') {
     await auth(req, env, 'admin');
     const { usuaris } = await body(req);
     if (!Array.isArray(usuaris) || !usuaris.length) throw err(400, 'No hi ha cap alumne a desar.');
-    if (usuaris.length > 5) throw err(400, 'Com a màxim 5 alumnes per petició (el panell els envia per lots).');
+    // amb contrasenya, com a màxim 5 per petició (el xifratge costa); només canvis de grup o d'estat, fins a 200
+    if (usuaris.length > (usuaris.some(x => x && x.contrasenya) ? 5 : 200)) throw err(400, 'Massa alumnes en una sola petició (el panell els envia per lots).');
     const { data, sha } = await readUsers(env);
     const fets = [];
     for (const x of usuaris) {
@@ -179,6 +214,11 @@ async function route(req, env) {
       if (x.contrasenya) { checkNewPassword(x.contrasenya); Object.assign(rec, await hashPassword(env, String(x.contrasenya)), { canviat: new Date().toISOString() }); }
       else if (!rec.hash) throw err(400, `L'alumne ${u} necessita una contrasenya.`);
       if (x.actiu != null) rec.actiu = !!x.actiu;
+      if (x.grup !== undefined) {
+        if (x.grup === null || x.grup === '') delete rec.grup;
+        else if (!GRUP.test(String(x.grup))) throw err(400, `Nom de grup no vàlid: ${String(x.grup).slice(0, 40)}`);
+        else rec.grup = String(x.grup);
+      }
       data.usuaris[u] = rec;
       fets.push(u);
     }
@@ -196,7 +236,7 @@ async function route(req, env) {
     }
     const { data } = await readUsers(env);
     const resums = await readResums(env, `activitats/${id}/resum`);
-    const usuaris = Object.entries(data.usuaris).map(([usuari, r]) => ({ usuari, nom: r.nom, actiu: r.actiu, creat: r.creat, resum: resums[usuari] || null }));
+    const usuaris = Object.entries(data.usuaris).map(([usuari, r]) => ({ usuari, nom: r.nom, grup: r.grup || null, actiu: r.actiu, creat: r.creat, resum: resums[usuari] || null }));
     return json(env, { usuaris });
   }
   // esborra un alumne i totes les seves dades (compte, progrés i resums de totes les activitats)
@@ -211,6 +251,11 @@ async function route(req, env) {
     for (const f of fitxers) if (await ghDeleteFile(env, f, `esborra alumne: ${u}`)) esborrats.push(f);
     delete data.usuaris[u];
     await ghPutFile(env, 'usuaris.json', JSON.stringify(data, null, 2), sha, `esborra alumne: ${u}`);
+    const c = await llegeixCurs(env);
+    if (c.config.alumnes[u]) {
+      delete c.config.alumnes[u];
+      await ghPutFile(env, 'curs.json', JSON.stringify({ versio: 2, general: c.config.general, grups: c.config.grups, alumnes: c.config.alumnes, obert: c.config.general, actualitzat: c.actualitzat }, null, 2), c.sha, `esborra alumne del curs: ${u}`);
+    }
     return json(env, { ok: true, usuari: u, fitxers: esborrats });
   }
   if (p === '/api/admin/progres' && m === 'GET') {
@@ -339,6 +384,45 @@ async function ghPutFile(env, path, text, sha, message, retry = true) {
   if (!r.ok) throw await ghError(r, 'desar ' + path);
   return (await r.json()).content.sha;
 }
+/* ---------------- què està obert ----------------
+ * curs.json (versió 2):
+ *   { versio: 2, general: { clau: true }, grups: { NOM: { clau: true|false } }, alumnes: { usuari: { clau: true|false } },
+ *     obert: <còpia del general, per als Workers 1.x>, actualitzat }
+ * Una clau és un mòdul ('bd'), un tema ('u6'), un subapartat ('u6/teoria') o un element ('u6/teoria/normalitzar').
+ * El general només guarda el que està obert. Un grup o un alumne guarden el que canvien respecte del nivell de sobre:
+ * true = obert, false = tancat; si no hi és, hereta (alumne → grup → general).
+ * Un curs.json antic ({ obert }) era només de Bases de dades: es llegeix com a general, amb el mòdul 'bd' obert.
+ */
+async function llegeixCurs(env) {
+  const f = await ghGetFile(env, 'curs.json');
+  let d = null;
+  if (f) { try { d = JSON.parse(f.text); } catch (e) { d = null; } }
+  if (!d) return { config: { general: Object.assign({}, OBERT_PER_DEFECTE), grups: {}, alumnes: {} }, actualitzat: null, perDefecte: true, sha: f && f.sha };
+  if (d.versio >= 2) return { config: { general: d.general || {}, grups: d.grups || {}, alumnes: d.alumnes || {} }, actualitzat: d.actualitzat || null, perDefecte: false, sha: f.sha };
+  return { config: { general: Object.assign({ bd: true }, d.obert || {}), grups: {}, alumnes: {} }, actualitzat: d.actualitzat || null, perDefecte: false, sha: f.sha };
+}
+function netejaMapa(mapa, ambTancats) {
+  if (mapa == null) return {};
+  if (typeof mapa !== 'object' || Array.isArray(mapa)) throw err(400, 'L\'estat del curs no té el format correcte.');
+  const net = {};
+  for (const [k, v] of Object.entries(mapa)) {
+    if (!CLAU_CURS.test(k)) throw err(400, `Element del curs no vàlid: ${String(k).slice(0, 80)}`);
+    if (v === true) net[k] = true;
+    else if (v === false && ambTancats) net[k] = false;
+  }
+  if (Object.keys(net).length > 3000) throw err(400, 'Massa elements.');
+  return net;
+}
+function efectiu(config, grup, usuari) {
+  const g = config.general || {}, gr = (grup && config.grups[grup]) || {}, al = config.alumnes[usuari] || {};
+  const out = { _versio: 2 };
+  for (const k of new Set([...Object.keys(g), ...Object.keys(gr), ...Object.keys(al)])) {
+    const v = k in al ? al[k] : k in gr ? gr[k] : g[k];
+    if (v === true) out[k] = true;
+  }
+  return out;
+}
+
 async function readUsers(env) {
   const f = await ghGetFile(env, 'usuaris.json');
   if (!f) return { data: { usuaris: {} }, sha: null };

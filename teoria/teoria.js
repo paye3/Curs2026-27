@@ -162,6 +162,10 @@
       (b ? '<a class="nx" href="' + ROOT + esc(b.url) + '"><small>Següent →</small>' + esc(b.titol) + '</a>' : '');
   }
 
+  /* ---------- l'enllaç «← Curs» porta al mòdul del tema ---------- */
+  const M = self.CURS_MODUL && self.CURS_MODUL(B.apartat);
+  if (M) document.querySelectorAll('.crumbs a').forEach(a => { if (/^(\.\.\/)+$/.test(a.getAttribute('href') || '')) { a.href = a.getAttribute('href') + '#' + M.id; a.textContent = '← ' + M.titol; } });
+
   /* ---------- accés ---------- */
   // El professor (sessió del panell en aquesta pestanya) ho pot veure tot, obert o tancat.
   // Els alumnes només hi entren si han iniciat sessió i el professor ho ha obert.
@@ -177,13 +181,22 @@
   };
   const curs = tok => fetch(API + '/api/curs', { headers: { Authorization: 'Bearer ' + tok } })
     .then(r => r.status === 401 || r.status === 403 ? { caducat: true } : r.ok ? r.json() : null);
-  const avisProfessor = obert => {
+  const avisProfessor = j => {
     const art = document.querySelector('article'); if (!art) return;
-    const ok = obert && self.CURS_OBERT ? self.CURS_OBERT(obert, B.apartat, B.sub, B.element) : null;
+    const obert = j && j.obert, OB = (o) => self.CURS_OBERT(o, B.apartat, B.sub, B.element);
+    const ok = obert && self.CURS_OBERT ? OB(obert) : null;
+    // amb grups: per a quins grups o alumnes és obert, si no ho és per a tothom
+    let altres = '';
+    if (!ok && j && j.config && self.CURS_EFECTIU) {
+      const gs = (j.grups || []).filter(g => OB(self.CURS_EFECTIU(j.config, g, null)));
+      const nal = Object.keys(j.config.alumnes || {}).length;
+      if (gs.length) altres += ' És obert per al grup ' + gs.join(', ') + '.';
+      if (nal) altres += ' Hi ha alumnes amb canvis propis: ho pots comprovar a la vista prèvia del portal.';
+    }
     const d = document.createElement('div'); d.className = 'box noprint ' + (ok ? 'ok' : 'idea');
     d.innerHTML = '<b>Vista del professor</b><p>' + (ok === null ? 'No s\'ha pogut consultar si aquest apartat és obert per als alumnes.'
-      : ok ? 'Aquest apartat és <strong>obert</strong>: els alumnes el poden veure.'
-      : 'Aquest apartat és <strong>tancat</strong> per als alumnes: només tu el pots veure. L\'obres des del panell del curs.') + '</p>';
+      : ok ? 'Aquest apartat és <strong>obert</strong> per a tots els alumnes.'
+      : 'Aquest apartat és <strong>tancat</strong> en general: només el veu qui tu hagis triat al panell del curs.' + altres) + '</p>';
     art.insertBefore(d, art.firstChild);
   };
   const comAlumne = () => {
@@ -197,7 +210,7 @@
   if (prof) {
     curs(prof).then(j => {
       if (j && j.caducat) { try { sessionStorage.removeItem('hotelsql.prof'); } catch (e) { /* res */ } comAlumne(); return; }
-      avisProfessor(j && j.obert);
+      avisProfessor(j);
     }).catch(() => avisProfessor(null));
   } else comAlumne();
 })();

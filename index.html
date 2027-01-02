@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Bases de dades · Curs 2026-27</title>
+<title>Curs 2026-27</title>
 <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
 :root{color-scheme:light dark;--bg:light-dark(#fff,#0b1622);--ink:light-dark(#0a2540,#e6edf5);--mute:light-dark(#53657a,#9db0c4);--line:light-dark(#d9e2ec,#22374d);--card:light-dark(#fff,#0f1e2e);--tint:light-dark(#f2f6fb,#122436);--navy:#0a2540;--sky:#8fd3ff;--gold:#ffc94d;--pink:#e0336a;--green:#14845a;--goldink:light-dark(#8a5a00,#ffc94d)}
@@ -71,6 +71,19 @@ a.item:hover{border-color:var(--gold);box-shadow:0 0 0 2px var(--gold)}
 .unit.off .num{background:var(--tint);color:var(--mute)}
 .lock{width:14px;height:14px;flex:none}
 
+/* mòduls */
+.mods{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:14px}
+.mod{display:grid;grid-template-rows:auto 1fr auto;gap:8px;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px;box-shadow:0 8px 24px #0a254012;text-decoration:none;color:inherit}
+a.mod:hover{border-color:var(--gold);box-shadow:0 0 0 2px var(--gold)}
+.mod .ic{width:52px;height:52px;border-radius:14px;background:var(--gold);color:var(--navy);display:grid;place-items:center;font:700 20px "Space Grotesk",Inter,sans-serif}
+.mod h2{font-size:22px;margin-bottom:4px}.mod p{margin:0;color:var(--mute);font-size:15px}
+.mod .peu{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;font-size:14px;color:var(--mute)}
+.mod.off{opacity:.7}.mod.off .ic{background:var(--tint);color:var(--mute)}
+.back{margin-bottom:12px}
+.top .back{margin:0 0 10px}
+.vista{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:8px}
+.vista select{font:inherit;font-size:15px;border:1px solid var(--line);border-radius:10px;padding:8px 10px;background:var(--card);color:var(--ink);max-width:100%}
+
 /* inici de sessió */
 .login{min-height:100vh;display:grid;place-items:center;background:var(--navy);padding:16px}
 .login form{background:var(--bg);border-radius:18px;padding:24px;width:min(400px,100%)}
@@ -87,7 +100,7 @@ a.item:hover{border-color:var(--gold);box-shadow:0 0 0 2px var(--gold)}
 <body>
 <section class="login" id="loginView" hidden>
   <form id="loginForm">
-    <h1 id="loginTitle">Bases de dades</h1>
+    <h1 id="loginTitle">Curs 2026-27</h1>
     <p>Entra amb l'usuari i la contrasenya que t'ha donat el professorat.</p>
     <label for="logUser">Usuari</label>
     <input type="text" id="logUser" autocomplete="username" autocapitalize="none" spellcheck="false" required>
@@ -101,11 +114,12 @@ a.item:hover{border-color:var(--gold);box-shadow:0 0 0 2px var(--gold)}
 
 <div id="app" hidden>
 <header class="top"><div class="row">
-  <div class="tit"><h1 id="titol">Bases de dades</h1><div class="subt" id="subtitol"></div></div>
+  <div class="tit"><a class="btn back" id="backMods" href="#" hidden>← Tots els mòduls</a><h1 id="titol">Curs 2026-27</h1><div class="subt" id="subtitol"></div></div>
   <div class="who" id="who"></div>
 </div></header>
 <main>
   <div id="banners"></div>
+  <div class="mods" id="mods" hidden></div>
   <section class="prog" id="prog" hidden aria-label="El meu progrés"></section>
   <div id="units"></div>
 </main>
@@ -129,7 +143,8 @@ a.item:hover{border-color:var(--gold);box-shadow:0 0 0 2px var(--gold)}
 {
 const API = String(self.HOTEL_API || '').replace(/\/+$/, '');
 const C = self.CURS, OBERT_FN = self.CURS_OBERT;
-const PER_DEFECTE = { 'u5': true, 'u5/activitats': true, 'u5/activitats/hotel-sql': true };
+const PER_DEFECTE = { _versio: 2, 'bd': true, 'u5': true, 'u5/activitats': true, 'u5/activitats/hotel-sql': true };
+const MOD_OBERT = self.CURS_MODUL_OBERT;
 const $ = id => document.getElementById(id);
 const esc = v => String(v == null ? '' : v).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const LOCK = '<svg class="lock" viewBox="0 0 16 16" aria-hidden="true"><rect x="2.5" y="7" width="11" height="8" rx="2" fill="currentColor"/><path d="M5 7V5a3 3 0 0 1 6 0v2" fill="none" stroke="currentColor" stroke-width="1.8"/></svg>';
@@ -139,8 +154,9 @@ let SES = null; try { SES = JSON.parse(ls.get('hotelsql.sessio') || 'null'); } c
 let PROF = null; try { PROF = sessionStorage.getItem('hotelsql.prof'); } catch (e) { PROF = null; }
 let OBERT = null; try { OBERT = JSON.parse(ls.get('curs.obert') || 'null'); } catch (e) { OBERT = null; }
 
-document.title = C.titol + ' · ' + C.subtitol.replace(/^.*·\s*/, '');
-$('titol').textContent = C.titol; $('subtitol').textContent = C.subtitol; $('loginTitle').textContent = C.titol;
+$('loginTitle').textContent = C.titol;
+let CONFIG = null, CLASSE = null, VISTA = '';   // només per a la vista prèvia del professor
+const modulActual = () => { const id = decodeURIComponent(location.hash.slice(1)); return C.moduls.find(m => m.id === id) || null; };
 
 async function api(path, opts, token) {
   opts = opts || {};
@@ -180,10 +196,31 @@ function subHtml(a, sub, nom) {
   else body = '<p class="empty">' + (ok ? 'Encara no hi ha contingut.' : LOCK + 'Properament') + '</p>';
   return '<section class="sub" aria-label="' + esc(nom) + '"><h3>' + (ok ? '' : LOCK) + esc(nom) + '</h3>' + body + '</section>';
 }
+function renderModuls() {
+  $('mods').innerHTML = C.moduls.map(m => {
+    const ok = MOD_OBERT(OBERT, m.id);
+    const temes = m.apartats.length, oberts = m.apartats.filter(a => OBERT_FN(OBERT, a.id)).length;
+    const peu = '<div class="peu"><span>' + temes + (temes === 1 ? ' tema' : ' temes') + (ok ? ' · ' + oberts + (oberts === 1 ? ' obert' : ' oberts') : '') + '</span>' +
+      (ok ? '<span class="badge on">Obert</span>' : '<span class="badge off">' + LOCK + 'Properament</span>') + '</div>';
+    const cos = '<div class="ic" aria-hidden="true">' + esc(m.id.toUpperCase()) + '</div><div><h2>' + esc(m.titol) + '</h2>' + (m.desc ? '<p>' + esc(m.desc) + '</p>' : '') + '</div>' + peu;
+    return ok || PROF && !SES ? '<a class="mod' + (ok ? '' : ' off') + '" href="#' + esc(m.id) + '">' + cos + '</a>' : '<div class="mod off" aria-disabled="true">' + cos + '</div>';
+  }).join('');
+}
 function render() {
   renderWho();
-  $('units').innerHTML = C.apartats.map((a, i) => {
-    const ok = OBERT_FN(OBERT, a.id);
+  const M = modulActual();
+  document.title = (M ? M.titol + ' · ' : '') + C.titol;
+  $('titol').textContent = M ? M.titol : C.titol; $('subtitol').textContent = M ? C.titol : C.subtitol;
+  $('backMods').hidden = !M;
+  $('mods').hidden = !!M; $('units').hidden = !M;
+  $('prog').hidden = !(M && M.id === 'bd' && $('prog').innerHTML);
+  if (!M) { renderModuls(); $('loginView').hidden = true; $('app').hidden = false; return; }
+  if (!MOD_OBERT(OBERT, M.id) && !(PROF && !SES)) {
+    $('units').innerHTML = '<div class="banner">' + LOCK + ' Aquest mòdul encara no està obert. <a href="#">Torna als mòduls</a></div>';
+    $('loginView').hidden = true; $('app').hidden = false; return;
+  }
+  $('units').innerHTML = M.apartats.map((a, i) => {
+    const ok = OBERT_FN(OBERT, a.id) && MOD_OBERT(OBERT, M.id);
     return '<article class="unit' + (ok ? '' : ' off') + '" id="' + esc(a.id) + '"><header><div class="num">' + (i + 1) + '</div><h2>' + esc(a.titol) + '</h2>' +
       (ok ? '<span class="badge on">Obert</span>' : '<span class="badge off">' + LOCK + 'Properament</span>') + '</header>' +
       '<div class="subs">' + subHtml(a, 'teoria', 'Teoria') + subHtml(a, 'activitats', 'Activitats') + '</div></article>';
@@ -205,17 +242,21 @@ async function renderProg() {
     '<div class="det">' + Object.entries(x).map(([k, v]) => '<span>' + esc(self.JOC.NOMS[k] || k) + ': <b>' + v + ' XP</b></span>').join('') + '</div></div>' +
     (ins.length ? '<details><summary>Insígnies del mòdul: ' + nOk + ' de ' + ins.length + '</summary><p class="xp">Es guanyen amb el conjunt de tot el mòdul (Hotel SQL i totes les sèries d\'activitats) i cada una suma experiència al rang.</p><div class="mins">' +
       ins.map(b => '<div class="mi' + (b.ok ? ' ok' : '') + '"><span class="ab" aria-hidden="true">' + esc(b.ab) + '</span><div><b>' + esc(b.nom) + ' · ' + b.xp + ' XP</b><small>' + esc(b.desc) + (b.ok ? ' · aconseguida' : ' · ' + b.prog[0] + '/' + b.prog[1]) + '</small>' + (b.ok ? '' : '<div class="pb" aria-hidden="true"><i style="width:' + Math.round(100 * b.prog[0] / Math.max(1, b.prog[1])) + '%"></i></div>') + '</div></div>').join('') + '</div></details>' : '');
-  box.hidden = false;
+  const M = modulActual(); box.hidden = !(M && M.id === 'bd');
 }
 
 /* ---------- càrrega ---------- */
 async function load() {
   $('banners').innerHTML = '';
-  if (PROF && !SES) banner('<b>Vista prèvia del professor.</b> Així veuen el curs els alumnes amb el que tens obert ara. Com a professor, també pots obrir el que està tancat.');
   if (OBERT) render();   // pinta de seguida amb l'última còpia i després actualitza
   try {
     const j = await api('/api/curs', {}, SES ? SES.token : PROF);
-    OBERT = j.obert || {}; ls.set('curs.obert', JSON.stringify(OBERT));
+    if (PROF && !SES) {
+      CONFIG = j.config || null;
+      OBERT = j.obert || {};
+      bannerProf(j.grups || []);
+      aplicaVista();
+    } else { OBERT = j.obert || {}; ls.set('curs.obert', JSON.stringify(OBERT)); }
     renderProg();
   } catch (e) {
     if (e.status === 401 || e.status === 403) {
@@ -227,6 +268,26 @@ async function load() {
     else { OBERT = OBERT || PER_DEFECTE; banner('No s\'ha pogut actualitzar què hi ha obert (' + esc(e.message) + '). Es mostra l\'última informació desada.', true); }
   }
   render();
+}
+/* ---------- vista prèvia del professor: com ho veu el general, un grup o un alumne ---------- */
+function bannerProf(grups) {
+  banner('<b>Vista prèvia del professor.</b> Així veuen el curs els alumnes. Com a professor, també pots obrir el que està tancat.' +
+    (CONFIG ? '<div class="vista"><label for="vistaSel" style="margin:0">Mostra-ho com ho veu:</label><select id="vistaSel"><option value="">Tots els alumnes (general)</option>' +
+      grups.map(g => '<option value="g:' + esc(g) + '">Grup ' + esc(g) + '</option>').join('') + '</select></div>' : ''));
+  const sel = $('vistaSel'); if (!sel) return;
+  sel.value = VISTA;
+  sel.onchange = () => { VISTA = sel.value; aplicaVista(); render(); };
+  api('/api/admin/classe', {}, PROF).then(j => {
+    CLASSE = (j.usuaris || []).filter(u => u.actiu).sort((a, b) => a.nom.localeCompare(b.nom, 'ca'));
+    sel.insertAdjacentHTML('beforeend', '<optgroup label="Un alumne">' + CLASSE.map(u => '<option value="a:' + esc(u.usuari) + '">' + esc(u.nom) + (u.grup ? ' (' + esc(u.grup) + ')' : '') + '</option>').join('') + '</optgroup>');
+    sel.value = VISTA;
+  }).catch(() => { /* sense llista d'alumnes */ });
+}
+function aplicaVista() {
+  if (!CONFIG) return;
+  if (VISTA.startsWith('g:')) OBERT = self.CURS_EFECTIU(CONFIG, VISTA.slice(2), null);
+  else if (VISTA.startsWith('a:')) { const u = (CLASSE || []).find(x => x.usuari === VISTA.slice(2)); OBERT = self.CURS_EFECTIU(CONFIG, u && u.grup, VISTA.slice(2)); }
+  else OBERT = self.CURS_EFECTIU(CONFIG, null, null);
 }
 function showLogin(msg, user) {
   $('app').hidden = true; $('loginView').hidden = false;
@@ -241,7 +302,7 @@ $('loginForm').addEventListener('submit', async ev => {
   $('logBtn').disabled = true; $('logMsg').textContent = '';
   try {
     const j = await api('/api/login', { method: 'POST', body: JSON.stringify({ usuari, contrasenya }) });
-    SES = { token: j.token, usuari: j.usuari, nom: j.nom };
+    SES = { token: j.token, usuari: j.usuari, nom: j.nom, grup: j.grup || null };
     ls.set('hotelsql.sessio', JSON.stringify(SES));
     $('logPass').value = '';
     await load();
@@ -270,6 +331,8 @@ $('pwForm').addEventListener('submit', async ev => {
   } catch (e) { msg.className = 'msg err'; msg.textContent = e.message; }
   finally { $('pwOk').disabled = false; }
 });
+
+window.addEventListener('hashchange', () => { if (!$('app').hidden) { render(); window.scrollTo(0, 0); } });
 
 /* ---------- inici ---------- */
 if (!API) { OBERT = PER_DEFECTE; render(); }

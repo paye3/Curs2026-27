@@ -11,13 +11,16 @@
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif}
 h1,h2,h3{font-family:"Space Grotesk",Inter,sans-serif;margin:0;line-height:1.15}
-button,input{font:inherit;color:inherit}
+button,input,select{font:inherit;color:inherit}
 :focus-visible{outline:3px solid var(--sky);outline-offset:2px}
 [hidden]{display:none!important}
 .btn{min-height:44px;padding:0 16px;border-radius:10px;border:1px solid var(--line);background:var(--card);font-weight:600;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:8px;text-decoration:none;color:inherit}
 .btn.pri{background:var(--navy);color:#fff;border-color:var(--navy)}
+.btn.sm{min-height:34px;padding:0 10px;font-size:14px}
+.btn.del{color:var(--pink)}
 .btn:disabled{opacity:.5;cursor:not-allowed}
-input[type=password]{font-size:16px;border:1px solid var(--line);border-radius:10px;padding:10px 12px;background:var(--card);width:100%}
+input[type=password],input[type=text],input[type=search],select{font-size:16px;border:1px solid var(--line);border-radius:10px;padding:9px 12px;background:var(--card)}
+input[type=password]{width:100%}
 .msg{min-height:22px;font-weight:600}.msg.err{color:var(--pink)}.msg.ok{color:var(--green)}
 .mute{color:var(--mute)}
 .top{background:var(--navy);color:#fff;padding:14px 16px}
@@ -25,31 +28,40 @@ input[type=password]{font-size:16px;border:1px solid var(--line);border-radius:1
 .top h1{font-size:24px;margin-right:auto}.top small{color:var(--sky);display:block;font-size:13px}
 .top .btn{background:#ffffff14;border-color:#ffffff40;color:#fff}
 main{max-width:1100px;margin:0 auto;padding:16px 16px 120px}
+.tabs{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:14px}
+.tabs button{min-height:40px;padding:0 14px;border-radius:999px;border:1px solid var(--line);background:var(--card);font-weight:600;cursor:pointer}
+.tabs button[aria-selected=true]{background:var(--navy);color:#fff;border-color:var(--navy)}
+.tabs.big button{min-height:46px;font-size:16px}
 .analisi{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px 16px;margin-bottom:16px}
 .analisi h2{font-size:20px;margin-bottom:2px}.analisi p{margin:0 0 10px}
 .acts{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:10px}
 .acts a{display:block;border:1px solid var(--line);border-radius:10px;padding:10px 12px;text-decoration:none;color:inherit;background:var(--tint)}
 .acts a:hover{border-color:var(--gold);box-shadow:0 0 0 2px var(--gold)}
 .acts b{display:block}.acts small{color:var(--mute)}
-.intro{background:var(--tint);border-radius:12px;padding:12px 14px;margin-bottom:16px}
-.intro p{margin:0}
+.ambit{background:var(--card);border:1px solid var(--line);border-left:4px solid var(--gold);border-radius:12px;padding:12px 14px;margin-bottom:14px;display:grid;gap:8px}
+.ambit .row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.ambit label{font-weight:700}
+.ambit select{min-width:260px;max-width:100%}
+.ambit p{margin:0;font-size:14px;color:var(--mute)}
+.modcard{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 14px;margin-bottom:12px}
+.modcard h2{font-size:20px}
 .unit{background:var(--card);border:1px solid var(--line);border-radius:14px;margin-bottom:12px;overflow:hidden}
 .unit>header{display:grid;grid-template-columns:44px minmax(0,1fr) auto;gap:12px;align-items:center;padding:12px 14px;border-bottom:1px solid var(--line)}
 .num{width:44px;height:44px;border-radius:12px;background:var(--gold);color:var(--navy);display:grid;place-items:center;font:700 22px "Space Grotesk"}
 .unit.off .num{background:var(--tint);color:var(--mute)}
 .unit h2{font-size:18px}
 .subs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;padding:12px 14px 14px}
-@media(max-width:760px){.subs{grid-template-columns:minmax(0,1fr)}.unit>header{grid-template-columns:44px minmax(0,1fr)}.unit>header .sw{grid-column:1/-1}}
+@media(max-width:760px){.subs{grid-template-columns:minmax(0,1fr)}.unit>header{grid-template-columns:44px minmax(0,1fr)}.unit>header .ctl{grid-column:1/-1}}
 .sub{background:var(--tint);border-radius:10px;padding:10px 12px}
-.sub>.sw{font-weight:700}
+.sub>.ctl{font-weight:700}
 .els{margin-top:8px;padding-left:14px;border-left:2px solid var(--line)}
-.els .sw{font-weight:500}
-.els small{display:block;color:var(--mute);font-size:13px;margin:-4px 0 6px 52px}
+.els .ctl{font-weight:500}
+.els small{display:block;color:var(--mute);font-size:13px;margin:-2px 0 8px}
 .els small a{color:var(--ink);font-weight:600}
 .empty{color:var(--mute);font-size:14px;margin:6px 0 0}
 .dim{opacity:.55}
 .note{font-size:13px;color:var(--mute);margin:4px 0 0}
-/* interruptor */
+/* interruptor (general) */
 .sw{display:flex;align-items:center;gap:10px;min-height:40px;cursor:pointer}
 .sw input{position:absolute;opacity:0;width:1px;height:1px}
 .sw .tr{width:42px;height:24px;border-radius:12px;background:light-dark(#c3cfdb,#33506b);position:relative;flex:none;transition:background .15s}
@@ -58,10 +70,34 @@ main{max-width:1100px;margin:0 auto;padding:16px 16px 120px}
 .sw input:checked+.tr::after{transform:translateX(18px)}
 .sw input:focus-visible+.tr{outline:3px solid var(--sky);outline-offset:2px}
 .sw .st{font-size:12px;font-weight:600;color:var(--mute);margin-left:auto;white-space:nowrap}
+/* tres estats (grup o alumne) */
+.tri{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;min-height:40px}
+.tri .lbl{margin-right:auto}
+.tri .seg{display:inline-flex;border:1px solid var(--line);border-radius:999px;overflow:hidden;background:var(--card);flex:none}
+.tri .seg button{border:0;background:none;padding:5px 10px;font-size:13px;font-weight:600;cursor:pointer;color:var(--mute);min-height:32px}
+.tri .seg button+button{border-left:1px solid var(--line)}
+.tri .seg button[aria-pressed=true]{background:var(--navy);color:#fff}
+.tri .seg button[aria-pressed=true].o{background:var(--green)}
+.tri .seg button[aria-pressed=true].t{background:var(--pink)}
+.tri .res{font-size:12px;font-weight:700;white-space:nowrap;min-width:56px;text-align:right}
+.tri .res.o{color:var(--green)}.tri .res.t{color:var(--mute)}
+/* grups i alumnes */
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px 16px;margin-bottom:14px}
+.card h2{font-size:20px;margin-bottom:6px}
+.grups{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}
+.gchip{display:inline-flex;align-items:center;gap:8px;border:1px solid var(--line);border-radius:999px;padding:4px 6px 4px 12px;background:var(--tint);font-weight:600}
+.gchip small{color:var(--mute);font-weight:500}
+.tools{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0}
+.scroll{overflow:auto;max-height:560px;border:1px solid var(--line);border-radius:10px}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{padding:7px 10px;border-bottom:1px solid var(--line);text-align:left;vertical-align:middle}
+th{position:sticky;top:0;background:var(--tint);font-size:13px}
+td select{padding:5px 8px;font-size:14px}
+tr.off td{color:var(--mute)}
 /* barra de desat */
 .savebar{position:fixed;left:0;right:0;bottom:0;background:var(--card);border-top:1px solid var(--line);box-shadow:0 -8px 24px #0a254018;padding:10px 16px;z-index:20}
 .savebar .row{max-width:1100px;margin:0 auto;display:flex;flex-wrap:wrap;gap:10px;align-items:center}
-.savebar .msg{margin-right:auto}
+.savebar .msg{margin-right:auto;max-height:66px;overflow:auto}
 .login{min-height:100vh;display:grid;place-items:center;background:var(--navy);padding:16px}
 .login form{background:var(--bg);border-radius:18px;padding:24px;width:min(400px,100%)}
 .login h1{font-size:26px;margin-bottom:6px}.login p{color:var(--mute);margin:0 0 12px}
@@ -72,7 +108,7 @@ main{max-width:1100px;margin:0 auto;padding:16px 16px 120px}
 <section class="login" id="loginView">
   <form id="loginForm">
     <h1>Panell del curs</h1>
-    <p>Accés del professorat: què veuen obert els alumnes, i alumnes i progrés.</p>
+    <p>Accés del professorat: què veuen obert els alumnes, grups, i alumnes i progrés.</p>
     <label for="pw" style="font-weight:600;font-size:14px">Contrasenya de professor</label>
     <input type="password" id="pw" autocomplete="current-password" required>
     <div style="height:12px"></div>
@@ -89,13 +125,59 @@ main{max-width:1100px;margin:0 auto;padding:16px 16px 120px}
   <button class="btn" id="outBtn">Surt</button>
 </div></header>
 <main>
-  <section class="analisi" id="analisi" hidden>
-    <h2>Anàlisi de les activitats</h2>
-    <p class="mute">Progrés de cada alumne, exercicis resolts, on s'encallen i les consultes que han escrit.</p>
-    <div class="acts" id="acts"></div>
+  <div class="tabs big" role="tablist" aria-label="Seccions del panell">
+    <button role="tab" id="tabObert" aria-selected="true" aria-controls="vObert">Què està obert</button>
+    <button role="tab" id="tabGrups" aria-selected="false" aria-controls="vGrups">Grups i alumnes</button>
+  </div>
+
+  <section id="vObert" role="tabpanel" aria-labelledby="tabObert">
+    <section class="analisi" id="analisi" hidden>
+      <h2>Anàlisi de les activitats</h2>
+      <p class="mute">Progrés de cada alumne, exercicis resolts, on s'encallen i les respostes que han donat.</p>
+      <div class="acts" id="acts"></div>
+    </section>
+
+    <section class="ambit" aria-label="Per a qui">
+      <div class="row">
+        <label for="ambitSel">Per a qui:</label>
+        <select id="ambitSel"></select>
+        <button class="btn sm" id="resetAmbit" hidden>Torna-ho tot a «Hereta»</button>
+      </div>
+      <p id="ambitTxt"></p>
+    </section>
+
+    <div class="tabs" role="tablist" aria-label="Mòduls" id="modTabs"></div>
+    <div id="units"></div>
   </section>
-  <div class="intro"><p>Un element és accessible per als alumnes només si estan oberts <b>ell, el seu subapartat i el seu apartat</b>. El que està tancat ho veuen grisat amb un cadenat i «Properament». Els canvis no s'apliquen fins que prems <b>Desa els canvis</b>.</p></div>
-  <div id="units"></div>
+
+  <section id="vGrups" role="tabpanel" aria-labelledby="tabGrups" hidden>
+    <div class="card">
+      <h2>Grups</h2>
+      <p class="mute">Cada alumne és d'un grup. Al panell pots obrir i tancar coses per a tot un grup o per a un sol alumne. Els grups nous i els esborrats es desen amb <b>Desa els canvis</b>.</p>
+      <div class="grups" id="grups"></div>
+      <div class="tools">
+        <input type="text" id="nouGrup" placeholder="Nom del grup nou (per exemple, IFC33B)" aria-label="Nom del grup nou" maxlength="30">
+        <button class="btn" id="creaGrup">Crea el grup</button>
+        <span class="msg" id="grupMsg" role="status"></span>
+      </div>
+    </div>
+    <div class="card">
+      <h2>Alumnes</h2>
+      <p class="mute">El canvi de grup d'un alumne es desa de seguida. Per donar d'alta alumnes, ves a «Alumnes i contrasenyes».</p>
+      <div class="tools">
+        <input type="search" id="qAl" placeholder="Cerca un alumne" aria-label="Cerca un alumne">
+        <select id="fGrup" aria-label="Filtra per grup"></select>
+        <span class="mute">Seleccionats:</span>
+        <select id="mouGrup" aria-label="Grup per als seleccionats"></select>
+        <button class="btn sm" id="mouBtn">Mou-los a aquest grup</button>
+        <span class="msg" id="alMsg" role="status"></span>
+      </div>
+      <div class="scroll"><table>
+        <thead><tr><th><input type="checkbox" id="totsAl" aria-label="Selecciona tots els alumnes de la llista"></th><th>Alumne</th><th>Usuari</th><th>Grup</th><th>Obert només per a ell</th></tr></thead>
+        <tbody id="alRows"><tr><td colspan="5" class="mute">Carregant…</td></tr></tbody>
+      </table></div>
+    </div>
+  </section>
 </main>
 <div class="savebar"><div class="row">
   <div class="msg" id="saveMsg" role="status" aria-live="polite"></div>
@@ -109,11 +191,17 @@ main{max-width:1100px;margin:0 auto;padding:16px 16px 120px}
 <script>
 {
 const API = String(self.HOTEL_API || '').replace(/\/+$/, '');
-const C = self.CURS, OBERT_FN = self.CURS_OBERT;
+const C = self.CURS, OBERT_FN = self.CURS_OBERT, EFECTIU = self.CURS_EFECTIU;
 const $ = id => document.getElementById(id);
 const esc = v => String(v == null ? '' : v).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const copia = o => JSON.parse(JSON.stringify(o));
+const GRUP_RE = /^[A-Za-z0-9][A-Za-z0-9._-]{0,29}$/;
 let TOKEN = null; try { TOKEN = sessionStorage.getItem('hotelsql.prof'); } catch (e) { TOKEN = null; }
-let DESAT = {}, OBERT = {}, ACTUALITZAT = null, PER_DEFECTE = false;
+let CONFIG = { general: {}, grups: {}, alumnes: {} }, DESAT = copia(CONFIG);
+let ACTUALITZAT = null, PER_DEFECTE = false, CLASSE = [], GRUPS_USUARIS = [];
+let AMBIT = '', MOD = C.moduls[0].id;
+try { MOD = sessionStorage.getItem('panell.modul') || MOD; } catch (e) { /* res */ }
+if (!C.moduls.some(m => m.id === MOD)) MOD = C.moduls[0].id;
 
 async function api(path, opts) {
   opts = opts || {};
@@ -130,65 +218,221 @@ async function api(path, opts) {
   }
   return j;
 }
-const same = (a, b) => { const ka = Object.keys(a).filter(k => a[k]).sort(), kb = Object.keys(b).filter(k => b[k]).sort(); return ka.join('|') === kb.join('|'); };
-const dirty = () => !same(OBERT, DESAT);
 
-function sw(k, label, extra) {
-  return '<label class="sw' + (extra || '') + '"><input type="checkbox" role="switch" data-k="' + esc(k) + '"' + (OBERT[k] ? ' checked' : '') + '><span class="tr"></span><span>' + label + '</span><span class="st">' + (OBERT[k] ? 'Obert' : 'Tancat') + '</span></label>';
+/* ---------- l'estat ---------- */
+const ordena = o => Array.isArray(o) || o === null || typeof o !== 'object' ? o : Object.keys(o).sort().reduce((a, k) => (a[k] = ordena(o[k]), a), {});
+const neta = c => ({ general: c.general, grups: c.grups, alumnes: Object.fromEntries(Object.entries(c.alumnes).filter(([, m]) => Object.keys(m).length)) });
+const dirty = () => JSON.stringify(ordena(neta(CONFIG))) !== JSON.stringify(ordena(neta(DESAT)));
+const grups = () => [...new Set([...Object.keys(CONFIG.grups), ...CLASSE.map(u => u.grup).filter(Boolean)])].sort((a, b) => a.localeCompare(b, 'ca'));
+const alumne = u => CLASSE.find(x => x.usuari === u) || { usuari: u, nom: u, grup: null };
+const ambitTipus = () => AMBIT ? AMBIT[0] : '';                    // '' general · 'g' grup · 'a' alumne
+const ambitNom = () => AMBIT.slice(2);
+function mapaAmbit(crea) {
+  if (!AMBIT) return CONFIG.general;
+  if (ambitTipus() === 'g') { if (!CONFIG.grups[ambitNom()] && crea) CONFIG.grups[ambitNom()] = {}; return CONFIG.grups[ambitNom()] || {}; }
+  if (!CONFIG.alumnes[ambitNom()] && crea) CONFIG.alumnes[ambitNom()] = {};
+  return CONFIG.alumnes[ambitNom()] || {};
 }
-function subHtml(a, sub, nom) {
-  const k = a.id + '/' + sub, els = a[sub] || [];
-  const parentOff = !OBERT[a.id];
-  let h = '<section class="sub' + (parentOff ? ' dim' : '') + '">' + sw(k, esc(nom));
-  if (!els.length) h += '<p class="empty">Encara no hi ha contingut' + (sub === 'teoria' ? ' de teoria' : ' d\'activitats') + '. Si l\'obres, els alumnes veuran «Encara no hi ha contingut».</p>';
-  else {
-    h += '<div class="els' + (OBERT[k] ? '' : ' dim') + '">' + els.map(el => sw(k + '/' + el.id, esc(el.titol)) + '<small>' + (el.desc ? esc(el.desc) + ' · ' : '') + '<a href="' + esc(el.url) + '">Veure-ho</a>' + (el.analisi ? ' · <a href="' + esc(el.analisi) + '">Anàlisi dels alumnes</a>' : '') + '</small>').join('') + '</div>';
+// valor que hereta una clau en l'àmbit actual (del grup, si és un alumne; si no, del general)
+function heretat(k) {
+  if (ambitTipus() === 'a') {
+    const g = alumne(ambitNom()).grup, mg = g && CONFIG.grups[g];
+    if (mg && k in mg) return { v: mg[k], de: 'grup ' + g };
   }
+  return { v: !!CONFIG.general[k], de: 'general' };
+}
+function efectiuAmbit() {
+  if (!AMBIT) return EFECTIU(CONFIG, null, null);
+  if (ambitTipus() === 'g') return EFECTIU(CONFIG, ambitNom(), null);
+  return EFECTIU(CONFIG, alumne(ambitNom()).grup, ambitNom());
+}
+const nCanvis = m => Object.keys(m || {}).length;
+
+/* ---------- pintar: què està obert ---------- */
+function ctl(k, label) {
+  if (!AMBIT) {
+    const on = !!CONFIG.general[k];
+    return '<label class="sw ctl"><input type="checkbox" role="switch" data-k="' + esc(k) + '"' + (on ? ' checked' : '') + '><span class="tr"></span><span>' + label + '</span><span class="st">' + (on ? 'Obert' : 'Tancat') + '</span></label>';
+  }
+  const m = mapaAmbit(false), h = heretat(k), propi = k in m, v = propi ? m[k] : h.v;
+  const b = (val, txt, cls, t) => '<button type="button" class="' + cls + '" data-k="' + esc(k) + '" data-v="' + val + '" aria-pressed="' + ((val === 'h' && !propi) || (val === '1' && propi && m[k]) || (val === '0' && propi && !m[k])) + '" title="' + esc(t) + '">' + txt + '</button>';
+  return '<div class="tri ctl" role="group" aria-label="' + esc(label.replace(/<[^>]+>/g, '')) + '"><span class="lbl">' + label + '</span><span class="seg">' +
+    b('h', 'Hereta', 'h', 'Com el ' + h.de + ': ' + (h.v ? 'obert' : 'tancat')) + b('1', 'Obert', 'o', 'Obert per a aquest ' + (ambitTipus() === 'g' ? 'grup' : 'alumne')) + b('0', 'Tancat', 't', 'Tancat per a aquest ' + (ambitTipus() === 'g' ? 'grup' : 'alumne')) +
+    '</span><span class="res ' + (v ? 'o' : 't') + '">' + (v ? 'Obert' : 'Tancat') + (propi ? '' : '*') + '</span></div>';
+}
+function subHtml(a, sub, nom, ef) {
+  const k = a.id + '/' + sub, els = a[sub] || [];
+  let h = '<section class="sub' + (ef[a.id] ? '' : ' dim') + '">' + ctl(k, esc(nom));
+  if (!els.length) h += '<p class="empty">Encara no hi ha contingut' + (sub === 'teoria' ? ' de teoria' : ' d\'activitats') + '. Si l\'obres, els alumnes veuran «Encara no hi ha contingut».</p>';
+  else h += '<div class="els' + (ef[k] ? '' : ' dim') + '">' + els.map(el => ctl(k + '/' + el.id, esc(el.titol)) + '<small>' + (el.desc ? esc(el.desc) + ' · ' : '') + '<a href="' + esc(el.url) + '">Veure-ho</a>' + (el.analisi ? ' · <a href="' + esc(el.analisi) + '">Anàlisi dels alumnes</a>' : '') + '</small>').join('') + '</div>';
   return h + '</section>';
 }
+function renderAmbit() {
+  const gs = grups(), sel = $('ambitSel');
+  const opt = (v, t) => '<option value="' + esc(v) + '"' + (v === AMBIT ? ' selected' : '') + '>' + esc(t) + '</option>';
+  const amb = CLASSE.filter(u => u.actiu || nCanvis(CONFIG.alumnes[u.usuari])).sort((a, b) => a.nom.localeCompare(b.nom, 'ca'));
+  sel.innerHTML = opt('', 'Tots els alumnes (general)') +
+    (gs.length ? '<optgroup label="Un grup">' + gs.map(g => opt('g:' + g, 'Grup ' + g + (nCanvis(CONFIG.grups[g]) ? ' · ' + nCanvis(CONFIG.grups[g]) + ' canvis propis' : ''))).join('') + '</optgroup>' : '') +
+    (amb.length ? '<optgroup label="Un alumne">' + amb.map(u => opt('a:' + u.usuari, u.nom + (u.grup ? ' (' + u.grup + ')' : '') + (nCanvis(CONFIG.alumnes[u.usuari]) ? ' · ' + nCanvis(CONFIG.alumnes[u.usuari]) + ' canvis propis' : ''))).join('') + '</optgroup>' : '');
+  if (AMBIT && ![...sel.options].some(o => o.value === AMBIT)) { AMBIT = ''; sel.value = ''; }
+  const t = ambitTipus();
+  $('ambitTxt').innerHTML = !t ? 'El que obres aquí és per a <b>tots els alumnes</b>. Després, per a un grup o un alumne concret, pots obrir-hi o tancar-hi més coses.'
+    : t === 'g' ? 'Canvis per al <b>grup ' + esc(ambitNom()) + '</b> (' + (n => n + (n === 1 ? ' alumne' : ' alumnes'))(CLASSE.filter(u => u.grup === ambitNom()).length) + '). <b>Hereta</b> fa el que diu el general; <b>Obert</b> o <b>Tancat</b> ho canvia només per a aquest grup. L\'asterisc (*) marca el que ve heretat.'
+    : 'Canvis només per a <b>' + esc(alumne(ambitNom()).nom) + '</b>' + (alumne(ambitNom()).grup ? ' (grup ' + esc(alumne(ambitNom()).grup) + ')' : ' (sense grup)') + '. <b>Hereta</b> fa el que diu el seu grup o, si el grup no diu res, el general. L\'asterisc (*) marca el que ve heretat.';
+  $('resetAmbit').hidden = !t || !nCanvis(mapaAmbit(false));
+}
+function renderMods(ef) {
+  $('modTabs').innerHTML = C.moduls.map(m => '<button role="tab" data-mod="' + esc(m.id) + '" aria-selected="' + (m.id === MOD) + '">' + esc(m.titol) + (ef[m.id] ? '' : ' · tancat') + '</button>').join('');
+}
 function render() {
-  $('units').innerHTML = C.apartats.map((a, i) => {
-    const on = !!OBERT[a.id];
-    return '<article class="unit' + (on ? '' : ' off') + '"><header><div class="num">' + (i + 1) + '</div><h2>' + esc(a.titol) + '</h2>' + sw(a.id, 'Apartat') + '</header>' +
-      '<div class="subs">' + subHtml(a, 'teoria', 'Teoria') + subHtml(a, 'activitats', 'Activitats') + '</div>' +
-      (on ? '' : '<p class="note" style="padding:0 14px 12px">Apartat tancat: els alumnes el veuen amb «Properament», encara que hi hagi subapartats oberts a dins.</p>') + '</article>';
-  }).join('');
+  renderAmbit();
+  const ef = efectiuAmbit();
+  renderMods(ef);
+  const M = C.moduls.find(m => m.id === MOD);
+  $('units').innerHTML = '<div class="modcard">' + ctl(M.id, '<h2>' + esc(M.titol) + '</h2>') + '<p class="note">' + (ef[M.id] ? 'Mòdul obert: es veuen els temes que obris a sota.' : 'Mòdul tancat: els alumnes el veuen amb «Properament», encara que hi hagi temes oberts a dins.') + '</p></div>' +
+    M.apartats.map((a, i) => {
+      const on = !!ef[a.id] && !!ef[M.id];
+      return '<article class="unit' + (on ? '' : ' off') + (ef[M.id] ? '' : ' dim') + '"><header><div class="num">' + (i + 1) + '</div><h2>' + esc(a.titol) + '</h2>' + ctl(a.id, 'Tema') + '</header>' +
+        '<div class="subs">' + subHtml(a, 'teoria', 'Teoria', ef) + subHtml(a, 'activitats', 'Activitats', ef) + '</div>' +
+        (ef[a.id] ? '' : '<p class="note" style="padding:0 14px 12px">Tema tancat: els alumnes el veuen amb «Properament», encara que hi hagi subapartats oberts a dins.</p>') + '</article>';
+    }).join('');
+  renderAnalisi(ef);
+  renderGrups();
   updateBar();
-  renderAnalisi();
 }
-function renderAnalisi() {
+function renderAnalisi(ef) {
   const acts = [];
-  C.apartats.forEach((a, i) => (a.activitats || []).forEach(el => { if (el.analisi) acts.push({ a, i, el }); }));
+  C.moduls.forEach(m => m.apartats.forEach((a, i) => (a.activitats || []).forEach(el => { if (el.analisi) acts.push({ m, a, i, el }); })));
   $('analisi').hidden = !acts.length;
-  $('acts').innerHTML = acts.map(x => '<a href="' + esc(x.el.analisi) + '"><b>' + esc(x.el.titol) + ' →</b><small>Apartat ' + (x.i + 1) + ' · Activitats · ' +
-    (OBERT_FN(OBERT, x.a.id, 'activitats', x.el.id) ? 'oberta als alumnes' : 'tancada als alumnes') + '</small></a>').join('');
+  $('acts').innerHTML = acts.map(x => '<a href="' + esc(x.el.analisi) + '"><b>' + esc(x.el.titol) + ' →</b><small>' + esc(x.m.titol) + ' · tema ' + (x.i + 1) + ' · ' +
+    (OBERT_FN(ef, x.a.id, 'activitats', x.el.id) ? 'oberta' : 'tancada') + (AMBIT ? ' per a aquesta selecció' : ' en general') + '</small></a>').join('');
 }
-function accessibles() {
+function accessibles(ef) {
   const out = [];
-  for (const a of C.apartats) for (const sub of ['teoria', 'activitats']) for (const el of (a[sub] || [])) if (OBERT_FN(OBERT, a.id, sub, el.id)) out.push(el.titol);
+  for (const a of C.apartats) for (const sub of ['teoria', 'activitats']) for (const el of (a[sub] || [])) if (OBERT_FN(ef, a.id, sub, el.id)) out.push(el.titol);
   return out;
 }
 function updateBar() {
   const d = dirty();
   $('saveBtn').disabled = !d; $('undoBtn').disabled = !d;
-  const acc = accessibles();
+  const acc = accessibles(efectiuAmbit());
+  const qui = !AMBIT ? 'a tots els alumnes' : ambitTipus() === 'g' ? 'al grup ' + ambitNom() : 'a ' + alumne(ambitNom()).nom;
   const m = $('saveMsg');
   m.className = 'msg' + (d ? '' : ' ok');
-  m.textContent = (d ? 'Canvis sense desar. ' : 'Desat. ') + 'Accessible per als alumnes: ' + (acc.length ? acc.join(', ') : 'res') + '.';
+  m.textContent = (d ? 'Canvis sense desar. ' : 'Desat. ') + 'Accessible per ' + qui + ': ' + (acc.length ? acc.length + (acc.length === 1 ? ' element' : ' elements') + ' (' + acc.slice(0, 6).join(', ') + (acc.length > 6 ? '…' : '') + ')' : 'res') + '.';
   $('sub').textContent = PER_DEFECTE ? 'Encara no has desat res: es mostra la configuració inicial' : (ACTUALITZAT ? 'Últim canvi desat: ' + new Date(ACTUALITZAT).toLocaleString('ca-ES') : 'Què poden obrir els alumnes');
 }
-$('units').addEventListener('change', e => {
-  const k = e.target.dataset && e.target.dataset.k; if (!k) return;
-  if (e.target.checked) OBERT[k] = true; else delete OBERT[k];
+
+/* ---------- pintar: grups i alumnes ---------- */
+function renderGrups() {
+  const gs = grups();
+  $('grups').innerHTML = gs.length ? gs.map(g => {
+    const n = CLASSE.filter(u => u.grup === g).length;
+    return '<span class="gchip">' + esc(g) + ' <small>' + n + (n === 1 ? ' alumne' : ' alumnes') + (nCanvis(CONFIG.grups[g]) ? ' · ' + nCanvis(CONFIG.grups[g]) + ' canvis propis' : '') + '</small>' +
+      (n ? '' : '<button class="btn sm del" data-delgrup="' + esc(g) + '" aria-label="Esborra el grup ' + esc(g) + '">Esborra</button>') + '</span>';
+  }).join('') : '<span class="mute">Encara no hi ha cap grup.</span>';
+  const fg = $('fGrup').value;
+  $('fGrup').innerHTML = '<option value="">Tots els grups</option>' + gs.map(g => '<option value="' + esc(g) + '">' + esc(g) + '</option>').join('') + '<option value="-">Sense grup</option>';
+  $('fGrup').value = [...$('fGrup').options].some(o => o.value === fg) ? fg : '';
+  const mg = $('mouGrup').value;
+  $('mouGrup').innerHTML = gs.map(g => '<option value="' + esc(g) + '">' + esc(g) + '</option>').join('') + '<option value="-">Sense grup</option>';
+  if ([...$('mouGrup').options].some(o => o.value === mg)) $('mouGrup').value = mg;
+  renderAlumnes();
+}
+function llistaAlumnes() {
+  const q = $('qAl').value.trim().toLowerCase(), fg = $('fGrup').value;
+  return CLASSE.filter(u => (!q || (u.nom + ' ' + u.usuari).toLowerCase().includes(q)) && (!fg || (fg === '-' ? !u.grup : u.grup === fg)))
+    .sort((a, b) => a.nom.localeCompare(b.nom, 'ca'));
+}
+function renderAlumnes() {
+  const gs = grups(), l = llistaAlumnes();
+  $('alRows').innerHTML = l.length ? l.map(u => '<tr class="' + (u.actiu ? '' : 'off') + '"><td><input type="checkbox" data-sel="' + esc(u.usuari) + '" aria-label="Selecciona ' + esc(u.nom) + '"></td><td><b>' + esc(u.nom) + '</b>' + (u.actiu ? '' : ' <span class="mute">(desactivat)</span>') + '</td><td><code>' + esc(u.usuari) + '</code></td>' +
+    '<td><select data-grup="' + esc(u.usuari) + '" aria-label="Grup de ' + esc(u.nom) + '">' + gs.map(g => '<option' + (g === u.grup ? ' selected' : '') + '>' + esc(g) + '</option>').join('') + '<option value=""' + (u.grup ? '' : ' selected') + '>Sense grup</option></select></td>' +
+    '<td>' + (nCanvis(CONFIG.alumnes[u.usuari]) ? nCanvis(CONFIG.alumnes[u.usuari]) + ' canvis · ' : '') + '<button class="btn sm" data-veure="' + esc(u.usuari) + '">Què té obert</button></td></tr>').join('')
+    : '<tr><td colspan="5" class="mute">Cap alumne.</td></tr>';
+  $('totsAl').checked = false;
+}
+async function desaGrups(usuaris, grup) {
+  const msg = $('alMsg'); msg.className = 'msg'; msg.textContent = 'Desant…';
+  try {
+    for (let i = 0; i < usuaris.length; i += 100) await api('/api/admin/usuaris', { method: 'POST', body: JSON.stringify({ usuaris: usuaris.slice(i, i + 100).map(usuari => ({ usuari, grup: grup || null })) }) });
+    usuaris.forEach(u => { alumne(u).grup = grup || null; });
+    msg.className = 'msg ok'; msg.textContent = usuaris.length + (usuaris.length === 1 ? ' alumne' : ' alumnes') + (grup ? ' al grup ' + grup : ' sense grup') + '.';
+  } catch (e) { msg.className = 'msg err'; msg.textContent = e.message; }
+  renderGrups(); renderAmbit();
+}
+
+/* ---------- esdeveniments ---------- */
+function canviaClau(k, v) {
+  if (!AMBIT) { if (v) CONFIG.general[k] = true; else delete CONFIG.general[k]; }
+  else { const m = mapaAmbit(true); if (v === 'h') delete m[k]; else m[k] = v === '1'; }
   const scroll = window.scrollY; render(); window.scrollTo(0, scroll);
+}
+$('units').addEventListener('change', e => {
+  const k = e.target.dataset && e.target.dataset.k; if (!k || AMBIT) return;
+  canviaClau(k, e.target.checked);
   const again = document.querySelector('input[data-k="' + CSS.escape(k) + '"]'); if (again) again.focus();
 });
-$('undoBtn').onclick = () => { OBERT = Object.assign({}, DESAT); render(); };
+$('units').addEventListener('click', e => {
+  const b = e.target.closest('button[data-v]'); if (!b) return;
+  const k = b.dataset.k, v = b.dataset.v;
+  canviaClau(k, v);
+  const again = document.querySelector('button[data-k="' + CSS.escape(k) + '"][data-v="' + v + '"]'); if (again) again.focus();
+});
+$('modTabs').addEventListener('click', e => {
+  const b = e.target.closest('button[data-mod]'); if (!b) return;
+  MOD = b.dataset.mod; try { sessionStorage.setItem('panell.modul', MOD); } catch (x) { /* res */ }
+  render();
+});
+$('ambitSel').onchange = () => { AMBIT = $('ambitSel').value; render(); };
+$('resetAmbit').onclick = () => {
+  if (ambitTipus() === 'g') CONFIG.grups[ambitNom()] = {}; else delete CONFIG.alumnes[ambitNom()];
+  render();
+};
+function tab(quin) {
+  $('tabObert').setAttribute('aria-selected', quin === 'obert'); $('tabGrups').setAttribute('aria-selected', quin === 'grups');
+  $('vObert').hidden = quin !== 'obert'; $('vGrups').hidden = quin !== 'grups';
+}
+$('tabObert').onclick = () => tab('obert'); $('tabGrups').onclick = () => tab('grups');
+$('creaGrup').onclick = () => {
+  const g = $('nouGrup').value.trim(), msg = $('grupMsg');
+  if (!GRUP_RE.test(g)) { msg.className = 'msg err'; msg.textContent = 'El nom només pot tenir lletres sense accents, números, punt, guió i guió baix (fins a 30).'; return; }
+  if (grups().includes(g)) { msg.className = 'msg err'; msg.textContent = 'Ja hi ha un grup ' + g + '.'; return; }
+  CONFIG.grups[g] = {}; $('nouGrup').value = '';
+  msg.className = 'msg ok'; msg.textContent = 'Grup ' + g + ' creat. Desa els canvis perquè quedi guardat.';
+  render();
+};
+$('grups').addEventListener('click', e => {
+  const b = e.target.closest('button[data-delgrup]'); if (!b) return;
+  const g = b.dataset.delgrup;
+  if (!confirm('Vols esborrar el grup ' + g + ' i el que tenia obert o tancat només per a ell?')) return;
+  delete CONFIG.grups[g]; if (AMBIT === 'g:' + g) AMBIT = '';
+  render();
+});
+['qAl', 'fGrup'].forEach(id => $(id).addEventListener('input', renderAlumnes));
+$('totsAl').onchange = () => document.querySelectorAll('#alRows input[data-sel]').forEach(c => { c.checked = $('totsAl').checked; });
+$('alRows').addEventListener('change', e => {
+  const s = e.target.closest('select[data-grup]'); if (!s) return;
+  desaGrups([s.dataset.grup], s.value);
+});
+$('alRows').addEventListener('click', e => {
+  const b = e.target.closest('button[data-veure]'); if (!b) return;
+  AMBIT = 'a:' + b.dataset.veure; const u = alumne(b.dataset.veure);
+  const M = C.moduls.find(m => m.apartats.some(a => nCanvis(CONFIG.alumnes[u.usuari]) && Object.keys(CONFIG.alumnes[u.usuari]).some(k => k.split('/')[0] === a.id)));
+  if (M) MOD = M.id;
+  tab('obert'); render(); window.scrollTo(0, 0);
+});
+$('mouBtn').onclick = () => {
+  const sel = [...document.querySelectorAll('#alRows input[data-sel]:checked')].map(c => c.dataset.sel);
+  if (!sel.length) { $('alMsg').className = 'msg err'; $('alMsg').textContent = 'Selecciona algun alumne.'; return; }
+  const g = $('mouGrup').value; desaGrups(sel, g === '-' ? '' : g);
+};
+$('undoBtn').onclick = () => { CONFIG = copia(DESAT); if (AMBIT.startsWith('g:') && !grups().includes(ambitNom())) AMBIT = ''; render(); };
 $('saveBtn').onclick = async () => {
   $('saveBtn').disabled = true; $('saveMsg').className = 'msg'; $('saveMsg').textContent = 'Desant…';
   try {
-    const j = await api('/api/admin/curs', { method: 'PUT', body: JSON.stringify({ obert: OBERT }) });
-    DESAT = Object.assign({}, j.obert); OBERT = Object.assign({}, j.obert); ACTUALITZAT = j.actualitzat; PER_DEFECTE = false;
+    const j = await api('/api/admin/curs', { method: 'PUT', body: JSON.stringify(neta(CONFIG)) });
+    CONFIG = Object.assign({ general: {}, grups: {}, alumnes: {} }, j.config); DESAT = copia(CONFIG); ACTUALITZAT = j.actualitzat; PER_DEFECTE = false;
     render();
   } catch (e) { $('saveMsg').className = 'msg err'; $('saveMsg').textContent = e.message; $('saveBtn').disabled = false; }
 };
@@ -198,8 +442,15 @@ async function load() {
   $('loginView').hidden = true; $('app').hidden = false;
   $('saveMsg').className = 'msg'; $('saveMsg').textContent = 'Carregant…';
   try {
-    const j = await api('/api/curs');
-    DESAT = Object.assign({}, j.obert); OBERT = Object.assign({}, j.obert); ACTUALITZAT = j.actualitzat; PER_DEFECTE = !!j.perDefecte;
+    const [j, cl] = await Promise.all([api('/api/curs'), api('/api/admin/classe').catch(() => ({ usuaris: [] }))]);
+    CLASSE = cl.usuaris || [];
+    if (!j.config) {   // Worker 1.x: només hi ha el general
+      const ob = Object.assign({}, j.obert); delete ob._versio; ob.bd = true;
+      j.config = { general: ob, grups: {}, alumnes: {} };
+      setTimeout(() => { $('saveMsg').className = 'msg err'; $('saveMsg').textContent = 'El servidor és la versió anterior: per fer servir els mòduls, els grups i els alumnes, actualitza el Worker (servidor/worker.js, versió 2.0).'; $('saveBtn').disabled = true; }, 0);
+    }
+    CONFIG = Object.assign({ general: {}, grups: {}, alumnes: {} }, j.config); DESAT = copia(CONFIG);
+    ACTUALITZAT = j.actualitzat; PER_DEFECTE = !!j.perDefecte;
     render();
   } catch (e) { if (e.status !== 401) { render(); $('saveMsg').className = 'msg err'; $('saveMsg').textContent = e.message; $('saveBtn').disabled = true; } }
 }
