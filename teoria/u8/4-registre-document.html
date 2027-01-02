@@ -100,7 +100,7 @@
 <p>Quan escrivim consultes a <code>mongosh</code> no escrivim JSON, sinó <strong>JavaScript</strong>: per això podrem posar noms sense cometes (<code>{ nom: "Palma" }</code>), cometes simples, comentaris amb <code>//</code> i crides com <code>new Date()</code>. En canvi, els fitxers que importarem o exportarem sí que han de ser JSON vàlid. A l'apartat 11 veurem com passar d'un a l'altre amb <code>JSON.parse</code> i <code>JSON.stringify</code>.</p>
 </div>
 
-<div class="test" data-k="6">
+<div class="test" data-k="12">
 <p class="q">Quin d'aquests textos és JSON vàlid?</p>
 <ol class="op">
 <li><code>{ "codi": "UST-002", "estrelles": 4, "serveis": [], }</code></li>
@@ -218,7 +218,7 @@
 <pre class="js" data-run>[ typeof r.nits, r.entrada instanceof Date, r.imports.final instanceof Decimal128 ]</pre>
 <pre class="out">[ 'number', true, true ]</pre>
 
-<div class="test" data-k="w">
+<div class="test" data-k="o">
 <p class="q">La cadena vol guardar el preu per nit de cada habitació en una col·lecció de MongoDB. Quin tipus és el més adequat?</p>
 <ol class="op">
 <li><code>Double</code>, perquè és el tipus que fa servir mongosh per defecte</li>
@@ -357,7 +357,7 @@ permet_mascotes: 0
 
 <p>L'agència no té cognoms, data de naixement, fidelitat ni preferències. A MySQL aquests camps serien <code>NULL</code>; aquí, senzillament, no hi són. Això té conseqüències a l'hora de consultar («els clients sense fidelitat» són els que no tenen el camp), que veurem a l'apartat 7.6.</p>
 
-<div class="test" data-k="u">
+<div class="test" data-k="q">
 <p class="q">A la col·lecció <code>clients</code>, l'agència 793 no té el camp <code>cognoms</code>. Què vol dir això?</p>
 <ol class="op">
 <li>Que el document no inclou aquest camp perquè no hi ha cap valor per guardar</li>
@@ -552,7 +552,7 @@ permet_mascotes: 0
 
 <p>Decidir què va a dins (<em>incrustar</em>) i què va en una altra col·lecció (<em>referenciar</em>) és el tema central de l'apartat 8.</p>
 
-<div class="test" data-k="1q">
+<div class="test" data-k="1u">
 <p class="q">Quin filtre troba les reserves amb algun servei anomenat «Esmorzar bufet»?</p>
 <ol class="op">
 <li><code>{ serveis: "Esmorzar bufet" }</code></li>
@@ -563,7 +563,7 @@ permet_mascotes: 0
 <div class="exp"><p>Amb la notació amb punt, <code>"serveis.nom"</code> mira el camp <code>nom</code> de tots els elements de l'array <code>serveis</code>. El segon filtre buscaria un element de l'array que fos exactament el text «Esmorzar bufet» (i són objectes, no textos). La sintaxi <code>[0]</code> no existeix als filtres, i el quart buscaria un camp <code>nom</code> al primer nivell del document.</p></div>
 </div>
 
-<div class="test" data-k="20">
+<div class="test" data-k="14">
 <p class="q">Per què un document amb un array d'habitacions no compleix la primera forma normal?</p>
 <ol class="op">
 <li>Perquè els documents de MongoDB no poden tenir clau primària</li>

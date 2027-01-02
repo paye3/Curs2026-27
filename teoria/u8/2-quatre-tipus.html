@@ -175,7 +175,7 @@ WHERE ciutat = 'Palma'
 
 <p><strong>Usos típics:</strong> catàlegs de productes amb característiques diferents, gestors de continguts (articles, comentaris), perfils d'usuari, aplicacions web i mòbils, i en general qualsevol aplicació on les dades es llegeixen com a «fitxes» completes.</p>
 
-<div class="test" data-k="b">
+<div class="test" data-k="13">
 <p class="q">En una base de dades documental, a què s'assembla més una <em>col·lecció</em>?</p>
 <ol class="op">
 <li>A una columna d'una taula que guarda text en format JSON per a cada fila</li>
@@ -288,7 +288,7 @@ OK
 
 <p><strong>Usos típics:</strong> memòria cau (guardar uns segons el resultat d'una consulta lenta de MySQL), sessions d'usuari, carros de la compra, comptadors i rànquings en temps real, cues de tasques i límits de peticions («com a màxim 5 intents d'inici de sessió per minut»). Gairebé mai és l'única base de dades d'una aplicació: acompanya les altres.</p>
 
-<div class="test" data-k="13">
+<div class="test" data-k="z">
 <p class="q">La web de la cadena vol tancar automàticament la sessió dels usuaris que porten 30 minuts sense fer res. Quina característica de Redis ho fa senzill?</p>
 <ol class="op">
 <li>Les claus poden caducar i el servidor les esborra soles</li>
@@ -362,7 +362,7 @@ WHERE codi_client = 309;</pre>
 
 <p><strong>Usos típics:</strong> lectures de sensors (els termòmetres de les habitacions), registres d'activitat i de clics, historials de missatges, sèries temporals i qualsevol cas amb moltíssimes escriptures i consultes que sempre es fan per la mateixa clau.</p>
 
-<div class="test" data-k="w">
+<div class="test" data-k="1c">
 <p class="q">A Cassandra tenim la taula <code>reserves_per_client</code> i ara necessitem les reserves de cada hotel. Què és el més habitual?</p>
 <ol class="op">
 <li>Fer un <code>JOIN</code> entre <code>reserves_per_client</code> i una taula d'hotels</li>
@@ -464,7 +464,7 @@ LIMIT 3;</pre>
 
 <p><strong>Usos típics:</strong> xarxes socials, sistemes de recomanació («qui ha comprat això també ha comprat…»), detecció de frau (comptes que comparteixen telèfons, adreces o targetes), rutes i mapes, i grafs de coneixement.</p>
 
-<div class="test" data-k="q">
+<div class="test" data-k="1e">
 <p class="q">Quina d'aquestes preguntes aprofita millor una base de dades de grafs?</p>
 <ol class="op">
 <li>Quina és la suma de tots els imports facturats a la cadena durant l'any 2025?</li>
@@ -501,7 +501,7 @@ LIMIT 3;</pre>
 
 <p>Ara et toca a tu. Per a cada cas, pensa quina pregunta es farà més sovint a les dades i com es llegiran: per clau, com a fitxa completa, en grans quantitats ordenades en el temps o seguint relacions. Recorda que «relacional» també és una resposta vàlida.</p>
 
-<div class="test" data-k="1e">
+<div class="test" data-k="12">
 <p class="q"><b>Cas 1.</b> La recepció necessita saber, en tot moment i amb milers de consultes per minut, quantes habitacions lliures queden per a cada hotel i cada nit. El valor canvia cada vegada que entra o s'anul·la una reserva.</p>
 <ol class="op">
 <li>De grafs, perquè cada habitació està relacionada amb una nit</li>
@@ -512,7 +512,7 @@ LIMIT 3;</pre>
 <div class="exp"><p>Es llegeix sempre per una clau coneguda (hotel i nit) i s'ha de sumar i restar de manera atòmica i molt ràpida: és el cas típic d'un comptador a Redis, com el <code>DECR</code> de l'apartat 2.2. La reserva en si continuaria guardada a MySQL; Redis només n'accelera la consulta.</p></div>
 </div>
 
-<div class="test" data-k="1z">
+<div class="test" data-k="1j">
 <p class="q"><b>Cas 2.</b> Cada habitació té un termòmetre que envia la temperatura cada minut. Les 2.300 habitacions generen més de tres milions de lectures diàries, i la consulta habitual és «les lectures d'una habitació durant un dia».</p>
 <ol class="op">
 <li>De columnes, amb particions per habitació i dia ordenades per hora</li>
@@ -523,7 +523,7 @@ LIMIT 3;</pre>
 <div class="exp"><p>Moltes escriptures, dades ordenades en el temps i sempre la mateixa pregunta per una clau (habitació i dia): és el terreny de Cassandra. Amb la partició <code>(habitacio, dia)</code> totes les lectures d'un dia queden juntes i ordenades. Un graf amb milions de nodes de lectura no aportaria res, i una sola clau seria un valor gegant impossible de consultar.</p></div>
 </div>
 
-<div class="test" data-k="1z">
+<div class="test" data-k="1f">
 <p class="q"><b>Cas 3.</b> La cadena vol una botiga en línia de records i productes locals. Cada producte té característiques diferents: una samarreta té talles i colors; un oli, volum i origen; un llibre, autor i pàgines. La web mostra fitxes completes i permet filtrar per qualsevol característica.</p>
 <ol class="op">
 <li>Clau-valor, amb una clau per producte i les característiques com a text</li>
@@ -534,7 +534,7 @@ LIMIT 3;</pre>
 <div class="exp"><p>Estructura variable, fitxes que es llegeixen senceres i filtres per qualsevol camp: és l'ús més clàssic de MongoDB. En un sistema clau-valor no es podria filtrar per característica, i a Cassandra caldria una taula per a cada filtre possible.</p></div>
 </div>
 
-<div class="test" data-k="2c">
+<div class="test" data-k="1o">
 <p class="q"><b>Cas 4.</b> El departament de comptabilitat ha de guardar les factures i els pagaments, assegurar que cap pagament no queda sense la seva factura i treure cada mes informes amb sumes per hotel, per forma de pagament i per país del client.</p>
 <ol class="op">
 <li>Clau-valor, perquè les factures sempre es busquen pel seu número</li>

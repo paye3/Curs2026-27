@@ -1,0 +1,1155 @@
+<!DOCTYPE html>
+<html lang="ca">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>12. Pràctica resolta: opinions i reserves · Tema 8 · Bases de dades</title>
+<meta name="robots" content="noindex">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<script>document.write('<link rel="stylesheet" href="../teoria.css?v=' + Date.now() + '">')</script>
+</head>
+<body data-apartat="u8" data-sub="teoria" data-element="practica" data-prep="cd node/practica &amp;&amp; /tmp/mdb/node_modules/.bin/mongosh --quiet crea-opinions.js &amp;&amp; node --env-file=.env migra.js">
+<header class="top"><div class="in">
+  <div class="crumbs"><a href="../../">← Curs</a><span>Tema 8 · Bases de dades no relacionals</span><span>Part III · Apartat 12 de 13</span></div>
+  <h1>12. Pràctica resolta: opinions i reserves de CadenaHotelera</h1>
+  <p class="lead">En aquest apartat resolem, pas a pas, un cas complet que fa servir tot el que hem vist al tema. La cadena vol renovar el sistema d'opinions dels clients. Les reserves continuaran a MySQL, on són ara; les opinions passaran a MongoDB. Prendrem les decisions de disseny, migrarem les dades, farem les consultes i les agregacions, i construirem l'API i la pàgina web que ho uneixen tot.</p>
+</div></header>
+
+<div class="wrap">
+<nav class="toc" id="toc" aria-label="Índex de l'apartat"></nav>
+<article>
+
+<section class="obj">
+  <h2>Objectius de l'apartat</h2>
+  <ul>
+    <li>Decidir quines dades d'un sistema real convé guardar en una base de dades relacional i quines en una documental.</li>
+    <li>Dissenyar una col·lecció a partir de les operacions que en farà l'aplicació, amb validador i índexs.</li>
+    <li>Migrar dades de MySQL a MongoDB amb un programa de Node.js que fa servir els dos drivers.</li>
+    <li>Respondre preguntes de negoci amb consultes i agregacions, i comprovar-les amb SQL.</li>
+    <li>Fer una API que consulta les dues bases de dades i una pàgina web que la fa servir.</li>
+    <li>Provar l'aplicació de manera sistemàtica i reconèixer els errors més freqüents.</li>
+  </ul>
+</section>
+
+<div class="box nota"><b>El codi de la pràctica</b>
+<p>Tot el projecte és a <a href="fitxers/practica-opinions.zip">practica-opinions.zip</a>. Necessites la base de dades <code>CadenaHotelera</code> de MySQL que ja fas servir, MongoDB amb la base de dades <code>cadena</code> carregada (apartat 5.5) i Node.js (apartat 11.6). Tot el que veuràs aquí (sortides, números, errors) és el resultat real d'executar aquest codi.</p>
+</div>
+
+<h2 id="s12-1">12.1 L'enunciat</h2>
+
+<p>A MySQL, les ressenyes dels clients són a la taula <code>Ressenyes</code>: una valoració de l'1 al 5, un títol, un comentari i si recomanaria l'hotel. El departament de màrqueting vol que la nova web d'opinions tingui més possibilitats, i que sigui fàcil anar-ne afegint:</p>
+
+<ol class="passos">
+<li><p><strong>Opinions verificades.</strong> Només pot opinar qui ha fet una estada: el client escriu el codi de la reserva i el correu amb què la va fer, i la reserva ha d'estar acabada (<code>check_out</code>). Cada reserva admet una sola opinió.</p></li>
+<li><p><strong>Etiquetes.</strong> En opinar, el client pot marcar fins a cinc aspectes que destacaria (neteja, personal, esmorzar, vistes…).</p></li>
+<li><p><strong>Resposta de l'hotel.</strong> La direcció de cada hotel pot respondre una opinió.</p></li>
+<li><p><strong>Vots d'«útil».</strong> Els visitants poden marcar una opinió com a útil, i es mostra el recompte.</p></li>
+<li><p><strong>Resum per hotel.</strong> La pàgina de cada hotel mostra la valoració mitjana, el nombre d'opinions, el percentatge de clients que el recomanen i la distribució de valoracions.</p></li>
+<li><p><strong>Informes.</strong> Màrqueting vol poder respondre preguntes com quins hotels estan més ben valorats, com valoren els clients de cada país, quant tarden a opinar després de l'estada o com evoluciona la valoració mes a mes.</p></li>
+<li><p><strong>Sense perdre res.</strong> Les 1.331 ressenyes que ja hi ha a MySQL han de passar al sistema nou.</p></li>
+</ol>
+
+<p>Construirem aquestes peces, i cada una correspon a un apartat del tema:</p>
+
+<div class="tw"><table>
+<thead><tr><th>Fitxer</th><th>Què fa</th><th>Apartat del tema</th></tr></thead>
+<tbody>
+<tr><td><code>crea-opinions.js</code></td><td>Script de <code>mongosh</code> que crea la col·lecció amb el validador i els índexs</td><td>8 i 10</td></tr>
+<tr><td><code>usuari-mysql.sql</code></td><td>L'usuari de MySQL de l'aplicació, amb els permisos mínims</td><td>Tema de MySQL</td></tr>
+<tr><td><code>bd.js</code></td><td>Les connexions a MySQL i a MongoDB, compartides</td><td>11.7</td></tr>
+<tr><td><code>migra.js</code></td><td>Copia les ressenyes de MySQL a MongoDB</td><td>4 i 11</td></tr>
+<tr><td><code>validacio.js</code></td><td>Comprova les dades que arriben del navegador</td><td>11.10</td></tr>
+<tr><td><code>servidor.js</code></td><td>L'API i el servidor de la pàgina</td><td>6, 7, 9 i 11.8</td></tr>
+<tr><td><code>public/</code></td><td>La pàgina web: <code>index.html</code>, <code>estil.css</code> i <code>app.js</code></td><td>11.9</td></tr>
+</tbody>
+</table></div>
+
+<h2 id="s12-2">12.2 Què queda a MySQL i què passa a MongoDB</h2>
+
+<p>La primera decisió no és tècnica, sinó d'arquitectura: no cal (ni convé) passar-ho tot a MongoDB. La cadena té un sistema de reserves a MySQL que funciona, amb altres programes que en depenen (la recepció, la facturació). Es tracta de triar, per a cada conjunt de dades, la base de dades que s'hi adapta millor. És la <strong>persistència políglota</strong> de l'apartat 3.</p>
+
+<div class="tw"><table>
+<thead><tr><th>Dades</th><th>On</th><th>Per què</th></tr></thead>
+<tbody>
+<tr><td>Hotels, habitacions, tarifes</td><td>MySQL</td><td>Dades molt relacionades entre elles i amb les reserves; les fan servir altres aplicacions.</td></tr>
+<tr><td>Clients</td><td>MySQL</td><td>Dades personals amb restriccions d'unicitat (correu, DNI) i relacionades amb reserves i factures.</td></tr>
+<tr><td>Reserves, serveis, factures, pagaments</td><td>MySQL</td><td>Diners: operacions que afecten diverses taules i han de ser atòmiques, integritat referencial, informes comptables amb SQL.</td></tr>
+<tr><td>Opinions</td><td>MongoDB</td><td>Cada opinió és una unitat independent que es llegeix sencera; l'estructura creix (etiquetes, resposta, vots, i en el futur fotos o traduccions); hi ha moltes lectures per hotel i agregacions per a informes.</td></tr>
+</tbody>
+</table></div>
+
+<h3>Com es relacionen les dues bases de dades</h3>
+
+<p>Entre MySQL i MongoDB no hi ha claus foranes: cap base de dades pot comprovar que un valor existeix a l'altra. La relació la manté l'<strong>aplicació</strong>:</p>
+
+<ul>
+<li>Cada opinió guarda el <strong>codi de la reserva</strong> (<code>RES-2026-001983</code>), el <strong>codi de l'hotel</strong> i el <strong>codi del client</strong> de MySQL. Són les «claus» que permeten tornar a MySQL si cal.</li>
+<li>Abans d'inserir una opinió, el servidor <strong>comprova a MySQL</strong> que la reserva existeix, que és d'aquell client i que està acabada.</li>
+<li>Per no haver de consultar MySQL cada vegada que es mostra una opinió, s'hi <strong>copien</strong> les dades que es mostren: el nom de l'hotel, el nom del client, les dates de l'estada. És la referència estesa de l'apartat 8.4.</li>
+</ul>
+
+<div class="box compte"><b>El preu de les còpies</b>
+<p>Si un hotel canvia de nom a MySQL, les opinions antigues continuaran dient el nom vell fins que algú les actualitzi (amb un <code>updateMany</code> com el de l'apartat 8.4). En aquest cas ho acceptam: una opinió és un document històric, escrit quan l'hotel es deia d'una manera, i els canvis de nom són molt rars. El que <strong>no</strong> copiam són les dades que canvien sovint o que són privades, com el correu o el telèfon del client.</p>
+</div>
+
+<div class="test" data-k="a">
+<p class="q">Per què les reserves es queden a MySQL i no es passen també a MongoDB?</p>
+<ol class="op">
+<li>Perquè MongoDB no pot guardar dates d'entrada i de sortida ni imports amb decimals</li>
+<li>Perquè una aplicació no es pot connectar a dues bases de dades alhora</li>
+<li>Per les relacions i els cobraments, que demanen transaccions i integritat</li>
+<li>Perquè MongoDB no permet més de dues col·leccions a la mateixa base de dades</li>
+</ol>
+<div class="exp"><p>Les reserves estan relacionades amb clients, habitacions, serveis i factures, i moltes operacions (cobrar, anul·lar, facturar) afecten diverses taules alhora. Un sistema relacional les resol bé i, a més, altres aplicacions ja en depenen. MongoDB té dates i <code>Decimal128</code>, i la pràctica mateixa es connecta a les dues bases de dades.</p></div>
+</div>
+
+<h2 id="s12-3">12.3 El disseny de la col·lecció <code>opinions</code></h2>
+
+<h3>Primer, les operacions</h3>
+
+<p>Com vam veure a l'apartat 8, a MongoDB es dissenya a partir del que farà l'aplicació. Aquestes són les operacions, de més a menys freqüents:</p>
+
+<div class="tw"><table>
+<thead><tr><th>Operació</th><th>Freqüència</th><th>Què necessita</th></tr></thead>
+<tbody>
+<tr><td>Mostrar les opinions d'un hotel, de la més nova a la més antiga, per pàgines</td><td>Moltíssim</td><td>Filtrar per hotel i ordenar per data; cada opinió amb tot el que es mostra</td></tr>
+<tr><td>Calcular el resum d'un hotel</td><td>Moltíssim</td><td>Agrupar les opinions d'un hotel per valoració</td></tr>
+<tr><td>Votar «útil»</td><td>Sovint</td><td>Incrementar un comptador</td></tr>
+<tr><td>Crear una opinió</td><td>Poc</td><td>Comprovar que la reserva no té cap opinió</td></tr>
+<tr><td>Respondre una opinió</td><td>Poc</td><td>Afegir la resposta a l'opinió</td></tr>
+<tr><td>Informes de màrqueting</td><td>De tant en tant</td><td>Agregacions per hotel, país, mes…</td></tr>
+</tbody>
+</table></div>
+
+<h3>El document</h3>
+
+<p>Amb aquestes operacions, el document d'una opinió queda així. Té tot el que es mostra a la pàgina, i per tant una pàgina d'opinions és una sola consulta, sense <code>$lookup</code>:</p>
+
+<pre class="js" data-t="Una opinió">{
+  _id: ObjectId("6b38b8a075862de0760ea1a4"),
+  reserva: "RES-2026-001983",                               // codi de MySQL; únic
+  hotel: { _id: 19, nom: "Mirador Port de Sóller", ciutat: "Sóller" },
+  client: { _id: 2368, nom: "Birgit", pais: "Alemanya" },   // només el nom de pila
+  estada: { entrada: ISODate("2026-09-07"), sortida: ISODate("2026-09-14"), nits: 7 },
+  valoracio: 5,
+  titol: "Vistes inoblidables",
+  text: "La terrassa sobre el port és espectacular i el personal, molt atent.",
+  recomanaria: true,
+  etiquetes: ["personal", "vistes"],
+  verificada: true,
+  util: 1,
+  data: ISODate("2027-01-02T08:44:24Z"),
+  resposta: { text: "Moltes gràcies, Birgit!…", data: ISODate("…") }   // només si l'hotel ha respost
+}</pre>
+
+<p>Les decisions, una per una:</p>
+
+<div class="tw"><table>
+<thead><tr><th>Decisió</th><th>Alternativa descartada</th><th>Motiu</th></tr></thead>
+<tbody>
+<tr><td><code>hotel</code>, <code>client</code> i <code>estada</code> copiats (referència estesa)</td><td>Guardar només els codis i consultar MySQL en mostrar-les</td><td>Cada pàgina necessitaria consultes a MySQL per a cada opinió. Són dades que gairebé no canvien.</td></tr>
+<tr><td><code>resposta</code> incrustada</td><td>Una col·lecció <code>respostes</code></td><td>És una relació 1:1, petita, i sempre es mostra amb l'opinió (apartat 8.3).</td></tr>
+<tr><td><code>etiquetes</code> com a array de textos</td><td>Nou camps booleans (<code>neteja: true</code>…)</td><td>Es poden afegir etiquetes sense canviar res, i un índex multiclau permetria cercar-hi.</td></tr>
+<tr><td><code>util</code> com a comptador</td><td>Guardar cada vot en un array</td><td>Només es mostra el total. Un array de vots podria créixer sense límit (apartat 8.5).</td></tr>
+<tr><td>Opinions en una col·lecció pròpia</td><td>Incrustar-les dins de cada hotel</td><td>Un hotel pot acumular milers d'opinions: el document creixeria sense límit. I les reserves no són a MongoDB.</td></tr>
+<tr><td>Només el nom de pila del client</td><td>Nom complet i correu</td><td>És l'únic que es publica. Com menys dades personals copiades, menys risc.</td></tr>
+</tbody>
+</table></div>
+
+<h3>El validador i els índexs</h3>
+
+<p>La col·lecció es crea amb un script de <code>mongosh</code> (apartat 11.3) que hi posa un validador <code>$jsonSchema</code> (apartat 8.6) i els dos índexs que necessiten les operacions:</p>
+
+<pre class="js" data-t="crea-opinions.js">// crea-opinions.js (mongosh): crea la col·lecció «opinions» amb el validador i els índexs
+const bd = db.getSiblingDB("cadena");
+bd.opinions.drop();
+
+bd.createCollection("opinions", {
+  validator: {
+    $jsonSchema: {
+      bsonType: "object",
+      required: ["hotel", "client", "valoracio", "text", "verificada", "util", "data"],
+      properties: {
+        reserva:    { bsonType: "string", pattern: "^RES-[0-9]{4}-[0-9]{6}$" },
+        hotel:      { bsonType: "object", required: ["_id", "nom"] },
+        client:     { bsonType: "object", required: ["_id", "nom"] },
+        valoracio:  { bsonType: "int", minimum: 1, maximum: 5 },
+        titol:      { bsonType: "string", maxLength: 120 },
+        text:       { bsonType: "string", minLength: 1, maxLength: 2000 },
+        recomanaria: { bsonType: "bool" },
+        etiquetes:  { bsonType: "array", maxItems: 5, uniqueItems: true, items: { bsonType: "string" } },
+        verificada: { bsonType: "bool" },
+        util:       { bsonType: "int", minimum: 0 },
+        data:       { bsonType: "date" },
+        resposta:   { bsonType: "object", required: ["text", "data"] }
+      }
+    }
+  }
+});
+
+// Una sola opinió per reserva (només per als documents que tenen reserva)
+bd.opinions.createIndex({ reserva: 1 }, { unique: true, partialFilterExpression: { reserva: { $type: "string" } } });
+// La consulta principal de la web: les opinions d'un hotel, de la més nova a la més antiga
+bd.opinions.createIndex({ "hotel._id": 1, data: -1 });
+
+print("Col·lecció creada. Índexs:", bd.opinions.getIndexes().map(i =&gt; i.name).join(", "));</pre>
+
+<pre class="sh" data-t="Terminal">mongosh --quiet crea-opinions.js</pre>
+<pre class="out">Col·lecció creada. Índexs: _id_, reserva_1, hotel._id_1_data_-1</pre>
+
+<p>Dos detalls dels índexs:</p>
+<ul>
+<li><strong>L'índex únic sobre <code>reserva</code> és parcial.</strong> A MySQL hi ha 90 ressenyes antigues sense reserva, i a MongoDB aquestes opinions no tindran el camp. Un índex únic normal consideraria que totes tenen el valor <code>null</code> i no deixaria inserir-ne més d'una. Amb <code>partialFilterExpression</code>, l'índex només inclou els documents on <code>reserva</code> és un text, i la unicitat només s'aplica a aquests. És aquest índex el que garanteix «una sola opinió per reserva», encara que dues peticions arribin alhora.</li>
+<li><strong>L'índex compost <code>{ "hotel._id": 1, data: -1 }</code></strong> serveix alhora per al filtre i per a l'ordenació de la consulta principal (la regla ESR de l'apartat 10): el servidor va directament a les opinions de l'hotel, ja ordenades.</li>
+</ul>
+
+<div class="test" data-k="14">
+<p class="q">Per què l'índex únic sobre <code>reserva</code> té <code>partialFilterExpression: { reserva: { $type: "string" } }</code>?</p>
+<ol class="op">
+<li>Perquè els índexs únics només funcionen si s'indica el tipus del camp</li>
+<li>Perquè les opinions sense reserva no xoquin entre elles com a <code>null</code></li>
+<li>Perquè així l'índex ocupa menys i les consultes per hotel són més ràpides</li>
+<li>Perquè MongoDB no accepta índexs únics sobre camps de tipus text</li>
+</ol>
+<div class="exp"><p>En un índex únic normal, els documents que no tenen el camp hi entren com si valguessin <code>null</code>, i només se'n podria inserir un. L'índex parcial deixa fora aquests documents, i la unicitat s'aplica només a les opinions que tenen reserva. És cert que ocupa una mica menys, però no afecta les consultes per hotel, que fan servir l'altre índex.</p></div>
+</div>
+
+<h2 id="s12-4">12.4 Càrrega, consultes i agregacions</h2>
+
+<h3>L'usuari de MySQL de l'aplicació</h3>
+
+<p>L'aplicació no s'ha de connectar mai a MySQL amb <code>root</code>. Li cream un usuari que només pot <strong>llegir</strong> les quatre taules que necessita. Si algú arribés a robar-ne la contrasenya, no podria modificar ni esborrar res. Executa aquest script a MySQL Workbench o amb el client <code>mysql</code>, canviant-hi la contrasenya:</p>
+
+<pre class="sql" data-t="usuari-mysql.sql">-- usuari-mysql.sql: l'usuari de MySQL de l'aplicació d'opinions, amb només els permisos que necessita
+CREATE USER 'opinions'@'localhost' IDENTIFIED BY 'canvia-aquesta-contrasenya';
+GRANT SELECT ON CadenaHotelera.Hotels    TO 'opinions'@'localhost';
+GRANT SELECT ON CadenaHotelera.Clients   TO 'opinions'@'localhost';
+GRANT SELECT ON CadenaHotelera.Reserves  TO 'opinions'@'localhost';
+GRANT SELECT ON CadenaHotelera.Ressenyes TO 'opinions'@'localhost';</pre>
+
+<p>Si el programa intentàs fer una cosa que no li està permesa, MySQL ho aturaria:</p>
+
+<pre class="err">ER_TABLEACCESS_DENIED_ERROR DELETE command denied to user 'opinions'@'localhost' for table 'Reserves'</pre>
+
+<p>La configuració va al fitxer <code>.env</code> (apartat 11.10). Al zip hi ha un <code>.env.exemple</code>: copia'l amb el nom <code>.env</code> i posa-hi les teves contrasenyes.</p>
+
+<pre class="sh" data-t=".env.exemple">MONGODB_URI=mongodb://localhost:27017
+MONGODB_DB=cadena
+MYSQL_HOST=localhost
+MYSQL_PORT=3306
+MYSQL_USER=opinions
+MYSQL_PASSWORD=canvia-aquesta-contrasenya
+MYSQL_DATABASE=CadenaHotelera
+CLAU_HOTEL=canvia-aquesta-clau
+PORT=3000</pre>
+
+<h3>Les connexions: <code>bd.js</code></h3>
+
+<p>Tant el script de migració com el servidor necessiten les dues connexions. Per no repetir codi, les posam en un mòdul propi que exporta el que els altres fitxers necessiten (<code>export</code>), i els altres l'importen amb <code>import … from "./bd.js"</code>:</p>
+
+<pre class="js" data-t="bd.js">// bd.js: les connexions a les dues bases de dades, compartides per tots els fitxers
+import mysql from "mysql2/promise";
+import { MongoClient } from "mongodb";
+
+// MySQL: un «pool» manté unes quantes connexions obertes i les reparteix entre les peticions
+export const mysqlPool = mysql.createPool({
+  host: process.env.MYSQL_HOST,
+  port: Number(process.env.MYSQL_PORT || 3306),
+  user: process.env.MYSQL_USER,
+  password: process.env.MYSQL_PASSWORD,
+  database: process.env.MYSQL_DATABASE,
+  dateStrings: true,              // les dates arriben com a text ("2025-01-07"), sense canvis d'hora
+  allowPublicKeyRetrieval: true,  // MySQL 8 i 9 sense TLS, al mateix ordinador (apartat 12.6)
+  connectionLimit: 5
+});
+
+// MongoDB: el client també manté les seves connexions
+const client = new MongoClient(process.env.MONGODB_URI);
+await client.connect();
+export const mongo = client.db(process.env.MONGODB_DB);
+export const opinions = mongo.collection("opinions");
+
+// "2025-01-07" o "2025-01-08 14:54:21" (text de MySQL) → Date de JavaScript, en UTC
+export function dataUTC(text) {
+  return new Date(text.length === 10 ? text : text.replace(" ", "T") + "Z");
+}
+
+export async function tanca() {
+  await client.close();
+  await mysqlPool.end();
+}</pre>
+
+<p>Per a MySQL feim servir el paquet <code>mysql2</code> (<code>npm install mysql2</code>), en la versió amb promeses, que funciona amb <code>await</code> igual que el de MongoDB. En lloc d'una connexió, cream un <strong>pool</strong>: un conjunt de connexions obertes que es van reutilitzant. Un servidor web rep moltes peticions alhora, i obrir una connexió nova per a cada una seria lent. Dues opcions mereixen una explicació:</p>
+
+<ul>
+<li><strong><code>dateStrings: true</code>.</strong> Per defecte, <code>mysql2</code> converteix les columnes <code>DATE</code> en objectes <code>Date</code> de JavaScript a les 00:00 <em>hora local</em>. A les Illes, a l'hivern, això és una hora abans en UTC, i en desar-la a MongoDB la data de sortida del 7 de gener quedaria com el 6 de gener a les 23:00:
+<pre class="out">{"codi":"RES-2024-000124","data_sortida":"2025-01-06T23:00:00.000Z","import_final":"2048.60"}</pre>
+Amb <code>dateStrings: true</code>, les dates arriben com a text (<code>'2025-01-07'</code>) i les convertim nosaltres en UTC amb <code>dataUTC</code>. Fixa't també que els <code>DECIMAL</code> arriben com a text (<code>"2048.60"</code>), per no perdre precisió.</li>
+<li><strong><code>allowPublicKeyRetrieval: true</code>.</strong> Les versions 8 i 9 de MySQL fan servir per defecte el mètode d'autenticació <code>caching_sha2_password</code>. Si la connexió no és xifrada, el driver necessita demanar al servidor una clau pública per enviar-hi la contrasenya, i per seguretat no ho fa si no se li permet. Com que el servidor és al mateix ordinador, ho permetem; amb un servidor remot, el correcte és connectar-se amb TLS. A 12.6 hi ha l'error que surt sense aquesta opció.</li>
+</ul>
+
+<h3>La migració: <code>migra.js</code></h3>
+
+<p>Per passar les ressenyes de MySQL a MongoDB no ens serveixen <code>mongoimport</code> ni un CSV, perquè cada document ha de combinar dades de quatre taules i tenir una forma nova. Ho fem amb un programa que llegeix de MySQL amb un <code>JOIN</code>, transforma cada fila en un document amb <code>map</code> i ho insereix tot a MongoDB amb <code>insertMany</code>:</p>
+
+<pre class="js" data-t="migra.js">// migra.js: copia les ressenyes de MySQL a la col·lecció «opinions» de MongoDB
+import { mysqlPool, opinions, dataUTC, tanca } from "./bd.js";
+
+try {
+  const [files] = await mysqlPool.query(`
+    SELECT r.codi_ressenya, r.valoracio, r.titol, r.comentari, r.data_ressenya, r.recomanaria,
+           h.codi_hotel, h.nom AS hotel, h.ciutat,
+           c.codi_client, c.nom AS client, c.pais,
+           re.codi AS reserva, re.data_entrada, re.data_sortida, re.nombre_nits
+    FROM Ressenyes r
+    JOIN Hotels h ON h.codi_hotel = r.codi_hotel
+    JOIN Clients c ON c.codi_client = r.codi_client
+    LEFT JOIN Reserves re ON re.codi_reserva = r.codi_reserva
+    ORDER BY r.codi_ressenya`);
+  console.log("Files llegides de MySQL:", files.length);
+
+  const docs = files.map(f =&gt; {
+    const doc = {
+      hotel: { _id: f.codi_hotel, nom: f.hotel, ciutat: f.ciutat },
+      client: { _id: f.codi_client, nom: f.client, pais: f.pais },
+      valoracio: f.valoracio,
+      titol: f.titol,
+      text: f.comentari,
+      recomanaria: f.recomanaria === 1,
+      verificada: f.reserva !== null,
+      util: 0,
+      data: dataUTC(f.data_ressenya),
+      origen: { mysql: f.codi_ressenya }
+    };
+    if (f.reserva !== null) {
+      doc.reserva = f.reserva;
+      doc.estada = { entrada: dataUTC(f.data_entrada), sortida: dataUTC(f.data_sortida), nits: f.nombre_nits };
+    }
+    return doc;
+  });
+
+  await opinions.deleteMany({});
+  const r = await opinions.insertMany(docs);
+  console.log("Opinions inserides a MongoDB:", r.insertedCount);
+  console.log(await opinions.findOne({ "origen.mysql": 1 }));
+} catch (error) {
+  console.error("La migració ha fallat:", error.message);
+  process.exitCode = 1;
+} finally {
+  await tanca();
+}</pre>
+
+<p>Alguns detalls de la transformació:</p>
+<ul>
+<li>El <code>LEFT JOIN</code> amb <code>Reserves</code> fa que surtin també les 90 ressenyes sense reserva, amb les columnes de la reserva a <code>NULL</code>. Aquests documents no tindran els camps <code>reserva</code> ni <code>estada</code>: a MongoDB, un camp que no té valor simplement no s'escriu.</li>
+<li>A MySQL, <code>recomanaria</code> és un <code>TINYINT(1)</code> que val 0 o 1. El convertim en un booleà de veritat comparant amb 1.</li>
+<li>Guardam <code>origen.mysql</code> amb el codi de la ressenya original: permet comprovar la migració i, si calgués, tornar a l'original.</li>
+<li>Abans d'inserir esborram el que hi hagués, i per tant el script es pot executar tantes vegades com calgui. Els números enters (valoració, nits, codis) el driver els guarda com a <code>int</code>, que és el que exigeix el validador.</li>
+</ul>
+
+<pre class="sh" data-t="Terminal">npm install
+npm run migra</pre>
+<pre class="out">Files llegides de MySQL: 1331
+Opinions inserides a MongoDB: 1331
+{
+  _id: new ObjectId('6b38b855d9a48aa1f3b873a9'),
+  hotel: { _id: 9, nom: 'Tramuntana Palma Platja de Palma', ciutat: 'Palma' },
+  client: { _id: 86, nom: 'Marta', pais: 'Espanya' },
+  valoracio: 3,
+  titol: 'Compleix, sense més',
+  text: "L'hotel és correcte, però les instal·lacions comencen a estar antiquades.",
+  recomanaria: true,
+  verificada: true,
+  util: 0,
+  data: 2025-01-08T14:54:21.000Z,
+  origen: { mysql: 1 },
+  reserva: 'RES-2024-000124',
+  estada: {
+    entrada: 2025-01-03T00:00:00.000Z,
+    sortida: 2025-01-07T00:00:00.000Z,
+    nits: 4
+  }
+}</pre>
+
+<p>L'ordre <code>npm run migra</code> executa el script <code>migra</code> del <code>package.json</code>, que és <code>node --env-file=.env migra.js</code>. Comprovam el resultat a <code>mongosh</code>:</p>
+
+<pre class="js" data-run>db.opinions.countDocuments()</pre>
+<pre class="out">1331</pre>
+
+<pre class="js" data-run>db.opinions.countDocuments({ verificada: true })</pre>
+<pre class="out">1241</pre>
+
+<p>Són les mateixes xifres que a MySQL: 1.331 ressenyes, 1.241 de les quals tenen reserva.</p>
+
+<h3>Consultes</h3>
+
+<p>Les tres darreres opinions del Mirador Port de Sóller, amb els camps que es mostrarien en una llista:</p>
+
+<pre class="js" data-run>db.opinions.find(
+  { "hotel._id": 19 },
+  { _id: 0, valoracio: 1, titol: 1, "client.nom": 1, data: 1 }
+).sort({ data: -1 }).limit(3)</pre>
+<pre class="out">[
+  {
+    client: { nom: 'Davide' },
+    valoracio: 2,
+    titol: 'No compleix les expectatives',
+    data: ISODate('2026-10-05T23:58:33.000Z')
+  },
+  {
+    client: { nom: 'Thijs' },
+    valoracio: 3,
+    titol: 'Ni bé ni malament',
+    data: ISODate('2026-09-29T16:42:32.000Z')
+  },
+  {
+    client: { nom: 'Maarten' },
+    valoracio: 5,
+    titol: 'Excel·lent',
+    data: ISODate('2026-08-30T16:40:15.000Z')
+  }
+]</pre>
+
+<p>Les opinions negatives de novembre i desembre que encara no tenen resposta: la llista de feina de les direccions dels hotels. La condició «no té resposta» és <code>$exists: false</code> (apartat 7):</p>
+
+<pre class="js" data-run>db.opinions.find(
+  { valoracio: { $lte: 2 }, resposta: { $exists: false }, data: { $gte: new Date("2026-11-01") } },
+  { _id: 0, "hotel.nom": 1, valoracio: 1, titol: 1, data: 1 }
+).sort({ data: -1 })</pre>
+<pre class="out">[
+  {
+    hotel: { nom: 'Mirador València Russafa' },
+    valoracio: 2,
+    titol: 'Decebedor',
+    data: ISODate('2026-11-30T17:04:50.000Z')
+  },
+  {
+    hotel: { nom: 'Llevant Resort Port des Torrent' },
+    valoracio: 1,
+    titol: 'Molt mala experiència',
+    data: ISODate('2026-11-27T09:26:48.000Z')
+  },
+  {
+    hotel: { nom: 'Econotel Maó Centre' },
+    valoracio: 2,
+    titol: 'No compleix les expectatives',
+    data: ISODate('2026-11-17T11:03:38.000Z')
+  },
+  {
+    hotel: { nom: 'Urban Stay Sevilla Centro' },
+    valoracio: 1,
+    titol: 'No hi tornarem',
+    data: ISODate('2026-11-06T20:25:09.000Z')
+  }
+]</pre>
+
+<p>Quantes opinions parlen de l'esmorzar, sense distingir majúscules i minúscules:</p>
+
+<pre class="js" data-run>db.opinions.countDocuments({ text: { $regex: "esmorzar", $options: "i" } })</pre>
+<pre class="out">77</pre>
+
+<h3>Agregacions per als informes</h3>
+
+<p><strong>Els hotels més ben valorats</strong>, comptant només els que tenen almenys 20 opinions (perquè una mitjana de dues opinions no és representativa):</p>
+
+<div class="cols">
+<div><pre class="js" data-run data-t="MongoDB">db.opinions.aggregate([
+  { $group: {
+      _id: "$hotel._id",
+      hotel: { $first: "$hotel.nom" },
+      opinions: { $sum: 1 },
+      mitjana: { $avg: "$valoracio" } } },
+  { $match: { opinions: { $gte: 20 } } },
+  { $sort: { mitjana: -1 } },
+  { $limit: 5 },
+  { $project: { _id: 0, hotel: 1, opinions: 1,
+      mitjana: { $round: ["$mitjana", 2] } } }
+])</pre>
+<pre class="out">[
+  {
+    hotel: 'Mediterrània Blava Barcelona Barceloneta',
+    opinions: 37,
+    mitjana: 4.22
+  },
+  {
+    hotel: 'Tramuntana Palma Platja de Palma',
+    opinions: 22,
+    mitjana: 4.14
+  },
+  { hotel: 'Llevant Resort Platja de Muro', opinions: 51, mitjana: 3.96 },
+  { hotel: 'Llevant Resort Cala en Blanes', opinions: 44, mitjana: 3.95 },
+  {
+    hotel: 'Tramuntana Eivissa Marina Botafoc',
+    opinions: 47,
+    mitjana: 3.89
+  }
+]</pre></div>
+<div><pre class="sql" data-t="SQL (MySQL)">SELECT h.nom AS hotel, COUNT(*) AS opinions,
+       ROUND(AVG(r.valoracio), 2) AS mitjana
+FROM Ressenyes r
+JOIN Hotels h ON h.codi_hotel = r.codi_hotel
+GROUP BY h.codi_hotel, h.nom
+HAVING COUNT(*) &gt;= 20
+ORDER BY mitjana DESC
+LIMIT 5;</pre>
+<pre class="out">+-------------------------------------------+----------+---------+
+| hotel                                     | opinions | mitjana |
++-------------------------------------------+----------+---------+
+| Mediterrània Blava Barcelona Barceloneta  |       37 |    4.22 |
+| Tramuntana Palma Platja de Palma          |       22 |    4.14 |
+| Llevant Resort Platja de Muro             |       51 |    3.96 |
+| Llevant Resort Cala en Blanes             |       44 |    3.95 |
+| Tramuntana Eivissa Marina Botafoc         |       47 |    3.89 |
++-------------------------------------------+----------+---------+</pre></div>
+</div>
+
+<p>Els resultats coincideixen amb la consulta SQL sobre la taula original: és una bona manera de comprovar que la migració és correcta. Fixa't que a MongoDB no cal cap <code>JOIN</code>, perquè el nom de l'hotel ja és dins de cada opinió.</p>
+
+<p><strong>Com valoren els clients de cada país</strong> (els cinc països amb més opinions). També aquí, gràcies a la còpia del país del client, no cal anar a buscar res a cap altra col·lecció:</p>
+
+<pre class="js" data-run>db.opinions.aggregate([
+  { $group: { _id: "$client.pais", opinions: { $sum: 1 }, mitjana: { $avg: "$valoracio" } } },
+  { $sort: { opinions: -1 } },
+  { $limit: 5 },
+  { $set: { mitjana: { $round: ["$mitjana", 2] } } }
+])</pre>
+<pre class="out">[
+  { _id: 'Espanya', opinions: 505, mitjana: 3.62 },
+  { _id: 'Alemanya', opinions: 204, mitjana: 3.62 },
+  { _id: 'Regne Unit', opinions: 195, mitjana: 3.44 },
+  { _id: 'França', opinions: 109, mitjana: 3.64 },
+  { _id: 'Itàlia', opinions: 65, mitjana: 3.57 }
+]</pre>
+
+<p><strong>Quant tarden a opinar</strong> des que acaben l'estada. L'operador <code>$dateDiff</code> calcula la diferència entre dues dates en la unitat que li demanem; només té sentit per a les opinions verificades, que tenen <code>estada</code>:</p>
+
+<pre class="js" data-run>db.opinions.aggregate([
+  { $match: { verificada: true } },
+  { $set: { dies: { $dateDiff: { startDate: "$estada.sortida", endDate: "$data", unit: "day" } } } },
+  { $group: { _id: null, mitjana: { $avg: "$dies" }, minim: { $min: "$dies" }, maxim: { $max: "$dies" } } },
+  { $project: { _id: 0, mitjana: { $round: ["$mitjana", 1] }, minim: 1, maxim: 1 } }
+])</pre>
+<pre class="out">[ { minim: Long('0'), maxim: Long('15'), mitjana: 7.6 } ]</pre>
+
+<p>De mitjana, els clients opinen una setmana després de marxar, i mai més tard de quinze dies. (<code>$dateDiff</code> torna enters llargs, i per això <code>mongosh</code> els mostra com a <code>Long</code>.)</p>
+
+<p><strong>L'evolució mes a mes</strong> durant el 2026. <code>$dateToString</code> converteix la data en un text amb el format que volem, i agrupant per aquest text obtenim un grup per mes:</p>
+
+<pre class="js" data-run>db.opinions.aggregate([
+  { $match: { data: { $gte: new Date("2026-01-01") } } },
+  { $group: {
+      _id: { $dateToString: { format: "%Y-%m", date: "$data" } },
+      opinions: { $sum: 1 },
+      mitjana: { $avg: "$valoracio" } } },
+  { $sort: { _id: 1 } },
+  { $set: { mitjana: { $round: ["$mitjana", 2] } } }
+])</pre>
+<pre class="out">[
+  { _id: '2026-01', opinions: 26, mitjana: 3.42 },
+  { _id: '2026-02', opinions: 28, mitjana: 3.57 },
+  { _id: '2026-03', opinions: 48, mitjana: 3.56 },
+  { _id: '2026-04', opinions: 39, mitjana: 3.74 },
+  { _id: '2026-05', opinions: 65, mitjana: 3.66 },
+  { _id: '2026-06', opinions: 62, mitjana: 3.77 },
+  { _id: '2026-07', opinions: 83, mitjana: 3.57 },
+  { _id: '2026-08', opinions: 97, mitjana: 3.46 },
+  { _id: '2026-09', opinions: 92, mitjana: 3.77 },
+  { _id: '2026-10', opinions: 89, mitjana: 3.33 },
+  { _id: '2026-11', opinions: 49, mitjana: 3.57 },
+  { _id: '2026-12', opinions: 3, mitjana: 3 }
+]</pre>
+
+<p>Finalment, comprovam que la consulta principal de la web fa servir l'índex: per tornar les cinc opinions més noves d'un hotel, el servidor n'examina exactament cinc.</p>
+
+<pre class="js" data-run>db.opinions.find({ "hotel._id": 19 }).sort({ data: -1 }).limit(5)
+  .explain("executionStats").executionStats.totalDocsExamined</pre>
+<pre class="out">5</pre>
+
+<div class="test" data-k="u">
+<p class="q">Sense l'opció <code>dateStrings: true</code>, la migració guarda la sortida de la reserva del 7 de gener com <code>2025-01-06T23:00:00Z</code>. Per què?</p>
+<ol class="op">
+<li><code>mysql2</code> fa la data a les 00:00 locals, que en UTC és l'hora abans</li>
+<li>Perquè MySQL guarda les columnes <code>DATE</code> en UTC i MongoDB en hora local</li>
+<li>Perquè MongoDB resta una hora a totes les dates per l'horari d'estiu</li>
+<li>Perquè el validador <code>$jsonSchema</code> arrodoneix les dates a l'hora anterior</li>
+</ol>
+<div class="exp"><p>Una columna <code>DATE</code> no té hora ni zona horària. Per defecte, <code>mysql2</code> la converteix en un <code>Date</code> de JavaScript a la mitjanit de la zona horària de l'ordinador (a les Illes, UTC+1 a l'hivern), que en UTC és les 23:00 del dia anterior. MongoDB guarda les dates en UTC tal com les rep. Amb <code>dateStrings: true</code> rebem el text i el convertim nosaltres en UTC.</p></div>
+</div>
+
+<h2 id="s12-5">12.5 L'API i la pàgina web</h2>
+
+<h3>Les rutes</h3>
+
+<div class="tw"><table>
+<thead><tr><th>Mètode i ruta</th><th>Base de dades</th><th>Què fa</th><th>Respostes</th></tr></thead>
+<tbody>
+<tr><td><code>GET /api/hotels</code></td><td>MySQL</td><td>Hotels actius per al desplegable</td><td>200</td></tr>
+<tr><td><code>GET /api/hotels/:id/opinions?pagina=N</code></td><td>MongoDB</td><td>Una pàgina de cinc opinions, amb el total</td><td>200, 400</td></tr>
+<tr><td><code>GET /api/hotels/:id/estadistiques</code></td><td>MongoDB</td><td>Mitjana, total, % de recomanació i distribució</td><td>200, 400</td></tr>
+<tr><td><code>POST /api/opinions</code></td><td>MySQL i MongoDB</td><td>Comprova la reserva a MySQL i desa l'opinió</td><td>201, 400, 404, 409</td></tr>
+<tr><td><code>POST /api/opinions/:id/util</code></td><td>MongoDB</td><td>Suma un vot d'«útil»</td><td>200, 400, 404</td></tr>
+<tr><td><code>PUT /api/opinions/:id/resposta</code></td><td>MongoDB</td><td>Desa la resposta de l'hotel (cal la clau)</td><td>200, 400, 401, 404</td></tr>
+</tbody>
+</table></div>
+
+<p>Dos codis d'estat nous: <strong>401 Unauthorized</strong>, quan falta la clau o no és correcta, i <strong>409 Conflict</strong>, quan la petició és correcta però xoca amb l'estat de les dades (la reserva ja té opinió, l'estada no ha acabat).</p>
+
+<h3>La validació</h3>
+
+<p>La validació és en un mòdul a part, <code>validacio.js</code>, que exporta la classe <code>ErrorClient</code>, la llista d'etiquetes i les funcions que comproven cada petició. Com a l'apartat 11, cada funció construeix un objecte nou només amb els camps permesos i comprova el tipus de tots:</p>
+
+<pre class="js" data-t="validacio.js">// validacio.js: comprova les dades que arriben del navegador abans de tocar cap base de dades
+
+// Un error causat per la petició, amb el codi HTTP que s'ha de tornar
+export class ErrorClient extends Error {
+  constructor(estat, missatge) {
+    super(missatge);
+    this.estat = estat;
+  }
+}
+
+export const ETIQUETES = ["neteja", "personal", "esmorzar", "habitació", "ubicació", "vistes", "piscina", "soroll", "preu"];
+
+function text(valor, nom, min, max, errors) {
+  if (typeof valor !== "string" || valor.trim().length &lt; min || valor.trim().length &gt; max) {
+    errors.push(`${nom}: text de ${min} a ${max} caràcters`);
+    return null;
+  }
+  return valor.trim();
+}
+
+export function validaOpinio(d) {
+  if (typeof d !== "object" || d === null || Array.isArray(d)) throw new ErrorClient(400, "Cal un objecte JSON");
+  const errors = [];
+  const net = {};
+
+  if (typeof d.reserva !== "string" || !/^RES-\d{4}-\d{6}$/i.test(d.reserva.trim())) errors.push("reserva: format RES-AAAA-NNNNNN");
+  else net.reserva = d.reserva.trim().toUpperCase();
+  if (typeof d.email !== "string" || d.email.length &gt; 100 || !/^[^@\s]+@[^@\s]+$/.test(d.email.trim())) errors.push("email: adreça incorrecta");
+  else net.email = d.email.trim().toLowerCase();
+  if (!Number.isInteger(d.valoracio) || d.valoracio &lt; 1 || d.valoracio &gt; 5) errors.push("valoracio: enter de 1 a 5");
+  net.valoracio = d.valoracio;
+  net.titol = text(d.titol, "titol", 3, 120, errors);
+  net.text = text(d.text, "text", 10, 2000, errors);
+  if (typeof d.recomanaria !== "boolean") errors.push("recomanaria: true o false");
+  net.recomanaria = d.recomanaria;
+
+  const etiquetes = d.etiquetes ?? [];
+  if (!Array.isArray(etiquetes) || etiquetes.length &gt; 5 || !etiquetes.every(e =&gt; ETIQUETES.includes(e))) {
+    errors.push("etiquetes: fins a 5 de la llista " + ETIQUETES.join(", "));
+  }
+  net.etiquetes = [...new Set(etiquetes)];
+
+  if (errors.length &gt; 0) throw new ErrorClient(400, "Dades incorrectes: " + errors.join("; "));
+  return net;
+}
+
+export function validaResposta(d) {
+  const errors = [];
+  const resposta = text(d?.text, "text", 10, 1000, errors);
+  if (errors.length &gt; 0) throw new ErrorClient(400, "Dades incorrectes: " + errors.join("; "));
+  return resposta;
+}</pre>
+
+<h3>El servidor</h3>
+
+<p>L'estructura de <code>servidor.js</code> és la de l'apartat 11.8: utilitats HTTP, una funció per a cada operació, la funció <code>api</code> que tria l'operació segons la ruta, el servei de fitxers de <code>public</code> i el servidor. La diferència és que ara cada operació és una funció amb nom, i el codi de les rutes queda molt curt. Vegem les operacions que aporten coses noves.</p>
+
+<p><strong>La llista i les estadístiques.</strong> La llista exclou amb la projecció les dades que no han de sortir de l'API: el codi del client, l'origen i, sobretot, el <strong>codi de la reserva</strong>, perquè qui el conegués, juntament amb el correu, podria opinar en nom d'un altre. Les estadístiques combinen les dues eines de l'apartat 11.2: MongoDB agrupa per valoració (com a molt, cinc grups) i JavaScript, amb <code>reduce</code> i <code>map</code>, en calcula el total, la mitjana i el percentatge, i omple amb zeros les valoracions que no tenen cap opinió.</p>
+
+<pre class="js" data-t="servidor.js (llista i estadístiques)">// GET /api/hotels: els hotels actius, de MySQL
+async function llistaHotels() {
+  const [files] = await mysqlPool.query(
+    "SELECT codi_hotel AS _id, nom, ciutat FROM Hotels WHERE estat = 'actiu' ORDER BY nom");
+  return files;
+}
+
+// GET /api/hotels/19/opinions?pagina=2: una pàgina d'opinions, de MongoDB
+async function llistaOpinions(idHotel, pagina) {
+  const filtre = { "hotel._id": idHotel };
+  const total = await opinions.countDocuments(filtre);
+  const llista = await opinions.find(filtre, {
+    projection: { "client._id": 0, reserva: 0, origen: 0 }      // dades privades: no surten de l'API
+  }).sort({ data: -1 }).skip((pagina - 1) * PER_PAGINA).limit(PER_PAGINA).toArray();
+  return { total, pagina, pagines: Math.ceil(total / PER_PAGINA), opinions: llista };
+}
+
+// GET /api/hotels/19/estadistiques: una agregació a MongoDB i el toc final amb JavaScript
+async function estadistiques(idHotel) {
+  const grups = await opinions.aggregate([
+    { $match: { "hotel._id": idHotel } },
+    { $group: {
+        _id: "$valoracio",
+        n: { $sum: 1 },
+        recomanen: { $sum: { $cond: ["$recomanaria", 1, 0] } }
+    } }
+  ]).toArray();
+  const total = grups.reduce((s, g) =&gt; s + g.n, 0);
+  if (total === 0) return { total: 0, mitjana: null, recomanen: null, distribucio: [] };
+  return {
+    total,
+    mitjana: Math.round(100 * grups.reduce((s, g) =&gt; s + g._id * g.n, 0) / total) / 100,
+    recomanen: Math.round(100 * grups.reduce((s, g) =&gt; s + g.recomanen, 0) / total),
+    distribucio: [5, 4, 3, 2, 1].map(v =&gt; ({ valoracio: v, n: grups.find(g =&gt; g._id === v)?.n ?? 0 }))
+  };
+}</pre>
+
+<p><strong>Crear una opinió</strong> és l'operació que uneix les dues bases de dades:</p>
+
+<pre class="js" data-t="servidor.js (crear una opinió)">// POST /api/opinions: comprova la reserva a MySQL i desa l'opinió a MongoDB
+async function creaOpinio(dades) {
+  const [files] = await mysqlPool.execute(`
+    SELECT re.codi, re.estat, re.data_entrada, re.data_sortida, re.nombre_nits,
+           h.codi_hotel, h.nom AS hotel, h.ciutat, c.codi_client, c.nom AS client, c.pais
+    FROM Reserves re
+    JOIN Hotels h ON h.codi_hotel = re.codi_hotel
+    JOIN Clients c ON c.codi_client = re.codi_client
+    WHERE re.codi = ? AND c.email = ?`, [dades.reserva, dades.email]);
+
+  if (files.length === 0) throw new ErrorClient(404, "No hi ha cap reserva amb aquest codi i aquest correu");
+  const f = files[0];
+  if (f.estat !== "check_out") throw new ErrorClient(409, "Només es pot opinar d'una estada acabada");
+
+  const opinio = {
+    reserva: f.codi,
+    hotel: { _id: f.codi_hotel, nom: f.hotel, ciutat: f.ciutat },
+    client: { _id: f.codi_client, nom: f.client, pais: f.pais },
+    estada: { entrada: dataUTC(f.data_entrada), sortida: dataUTC(f.data_sortida), nits: f.nombre_nits },
+    valoracio: dades.valoracio,
+    titol: dades.titol,
+    text: dades.text,
+    recomanaria: dades.recomanaria,
+    etiquetes: dades.etiquetes,
+    verificada: true,
+    util: 0,
+    data: new Date()
+  };
+  try {
+    const r = await opinions.insertOne(opinio);
+    return { _id: r.insertedId, hotel: opinio.hotel, valoracio: opinio.valoracio, data: opinio.data };
+  } catch (error) {
+    if (error.code === 11000) throw new ErrorClient(409, "Aquesta reserva ja té una opinió");
+    throw error;
+  }
+}</pre>
+
+<ol class="passos">
+<li><p><strong>Consulta a MySQL amb paràmetres.</strong> El codi de la reserva i el correu van a la consulta amb <code>?</code> i <code>execute</code>, que envia els valors separats de l'SQL (una sentència preparada). Així és impossible la injecció SQL: si algú escriu <code>' OR '1'='1</code> com a correu, MySQL busca un correu que sigui literalment aquest text, i no en troba cap.</p></li>
+<li><p><strong>Un sol missatge per a dos errors.</strong> Si la reserva no existeix o el correu no hi correspon, la resposta és la mateixa. Si diguéssim «el correu no és correcte», estaríem confirmant que la reserva existeix.</p></li>
+<li><p><strong>Comprovar l'estat.</strong> Només les estades acabades (<code>check_out</code>) es poden valorar; si no, 409.</p></li>
+<li><p><strong>Construir el document amb dades de MySQL.</strong> El nom de l'hotel, el del client i les dates de l'estada surten de MySQL, no del navegador: no ens podem refiar del que ens envia el client. Del navegador només agafam el que escriu el client (valoració, títol, text, recomanació i etiquetes), ja validat.</p></li>
+<li><p><strong>Deixar que l'índex únic vigili els duplicats.</strong> No comprovam abans si la reserva ja té opinió: intentam inserir-la i, si MongoDB respon amb l'error <code>11000</code> (<code>E11000 duplicate key</code>), tornam un 409. Si ho comprovàssim primer amb un <code>findOne</code>, dues peticions simultànies podrien passar totes dues la comprovació abans que cap de les dues insereixi.</p></li>
+</ol>
+
+<p><strong>Votar i respondre</strong> fan servir <code>findOneAndUpdate</code> amb <code>$inc</code> i <code>$set</code>. El vot és una operació atòmica sobre un sol document (apartat 10.3): encara que cent persones votin alhora, no se'n perd cap. La resposta comprova primer la capçalera <code>Authorization</code> amb la clau del fitxer <code>.env</code>:</p>
+
+<pre class="js" data-t="servidor.js (votar i respondre)">// POST /api/opinions/:id/util: suma un vot d'«útil»
+async function votaUtil(id) {
+  const r = await opinions.findOneAndUpdate(
+    { _id: id }, { $inc: { util: 1 } }, { returnDocument: "after", projection: { util: 1 } });
+  if (!r) throw new ErrorClient(404, "Aquesta opinió no existeix");
+  return r;
+}
+
+// PUT /api/opinions/:id/resposta: la resposta de l'hotel, només amb la clau
+async function respon(id, req, cos) {
+  if (req.headers.authorization !== `Bearer ${process.env.CLAU_HOTEL}`) {
+    throw new ErrorClient(401, "Cal la clau de l'hotel per respondre");
+  }
+  const resposta = { text: validaResposta(cos), data: new Date() };
+  const r = await opinions.findOneAndUpdate(
+    { _id: id }, { $set: { resposta } }, { returnDocument: "after", projection: { resposta: 1 } });
+  if (!r) throw new ErrorClient(404, "Aquesta opinió no existeix");
+  return r;
+}</pre>
+
+<div class="box compte"><b>Una clau compartida no és un sistema d'usuaris</b>
+<p>Una única clau per a tota la cadena és suficient per a una pràctica, però en una aplicació real cada director tindria el seu usuari i contrasenya, i només podria respondre les opinions del seu hotel. L'autenticació d'usuaris (inicis de sessió, contrasenyes xifrades, sessions o <em>tokens</em>) és un tema propi que treballareu a segon curs.</p>
+</div>
+
+<p>Finalment, les rutes. Cada <code>if</code> comprova el mètode i les parts de la ruta i crida l'operació corresponent; els errors que llancen les operacions arriben al <code>catch</code> del servidor, que els converteix en la resposta adequada:</p>
+
+<pre class="js" data-t="servidor.js (rutes)">// ---------- les rutes ----------
+async function api(req, res, url) {
+  const p = url.pathname.split("/").filter(Boolean);       // ["api", "hotels", "19", "opinions"]
+  const m = req.method;
+
+  if (m === "GET" &amp;&amp; p.length === 2 &amp;&amp; p[1] === "hotels")
+    return envia(res, 200, await llistaHotels());
+  if (m === "GET" &amp;&amp; p.length === 4 &amp;&amp; p[1] === "hotels" &amp;&amp; p[3] === "opinions")
+    return envia(res, 200, await llistaOpinions(enter(p[2], "Codi d'hotel"), enter(url.searchParams.get("pagina") ?? 1, "Pàgina")));
+  if (m === "GET" &amp;&amp; p.length === 4 &amp;&amp; p[1] === "hotels" &amp;&amp; p[3] === "estadistiques")
+    return envia(res, 200, await estadistiques(enter(p[2], "Codi d'hotel")));
+  if (m === "POST" &amp;&amp; p.length === 2 &amp;&amp; p[1] === "opinions")
+    return envia(res, 201, await creaOpinio(validaOpinio(await llegeixCos(req))));
+  if (m === "POST" &amp;&amp; p.length === 4 &amp;&amp; p[1] === "opinions" &amp;&amp; p[3] === "util")
+    return envia(res, 200, await votaUtil(idOpinio(p[2])));
+  if (m === "PUT" &amp;&amp; p.length === 4 &amp;&amp; p[1] === "opinions" &amp;&amp; p[3] === "resposta")
+    return envia(res, 200, await respon(idOpinio(p[2]), req, await llegeixCos(req)));
+
+  throw new ErrorClient(404, "Ruta desconeguda");
+}</pre>
+
+<h3>La pàgina</h3>
+
+<figure>
+<div class="fbox">
+<img src="img/opinions-pagina.png" width="900" height="620" alt="La pàgina d'opinions del Mirador Port de Sóller: nota mitjana 3,75 sobre 24 opinions, el 75 % el recomanen, barres amb la distribució de valoracions i, a sota, la primera opinió, de Birgit, amb cinc estrelles, les etiquetes personal i vistes i el botó És útil." style="display:block;max-width:100%;height:auto;margin:0 auto;border-radius:6px">
+</div>
+<figcaption>La pàgina d'opinions, amb el resum de l'hotel i l'opinió que acabam d'afegir.</figcaption>
+</figure>
+
+<p>L'HTML només té l'esquelet: el desplegable d'hotels, una secció per al resum, una per a les opinions i els botons de pàgina, i el formulari. Les etiquetes del formulari les crea el JavaScript a partir de la llista.</p>
+
+<pre class="js" data-t="public/index.html">&lt;!DOCTYPE html&gt;
+&lt;html lang="ca"&gt;
+&lt;head&gt;
+  &lt;meta charset="utf-8"&gt;
+  &lt;meta name="viewport" content="width=device-width, initial-scale=1"&gt;
+  &lt;title&gt;Opinions · Cadena hotelera&lt;/title&gt;
+  &lt;link rel="stylesheet" href="estil.css"&gt;
+&lt;/head&gt;
+&lt;body&gt;
+  &lt;header&gt;
+    &lt;h1&gt;Opinions dels nostres clients&lt;/h1&gt;
+    &lt;label&gt;Hotel &lt;select id="hotel"&gt;&lt;/select&gt;&lt;/label&gt;
+  &lt;/header&gt;
+
+  &lt;main&gt;
+    &lt;section id="resum" aria-live="polite"&gt;&lt;/section&gt;
+
+    &lt;section&gt;
+      &lt;h2&gt;Què en diuen&lt;/h2&gt;
+      &lt;div id="opinions"&gt;&lt;/div&gt;
+      &lt;nav id="pagines"&gt;&lt;/nav&gt;
+    &lt;/section&gt;
+
+    &lt;section&gt;
+      &lt;h2&gt;Has estat amb nosaltres? Explica'ns com ha anat&lt;/h2&gt;
+      &lt;form id="formulari"&gt;
+        &lt;label&gt;Codi de la reserva &lt;input name="reserva" required placeholder="RES-2026-000123" pattern="RES-\d{4}-\d{6}"&gt;&lt;/label&gt;
+        &lt;label&gt;Correu de la reserva &lt;input name="email" type="email" required&gt;&lt;/label&gt;
+        &lt;label&gt;Valoració
+          &lt;select name="valoracio"&gt;
+            &lt;option value="5"&gt;★★★★★ Excel·lent&lt;/option&gt;&lt;option value="4"&gt;★★★★ Molt bé&lt;/option&gt;
+            &lt;option value="3"&gt;★★★ Correcte&lt;/option&gt;&lt;option value="2"&gt;★★ Fluix&lt;/option&gt;&lt;option value="1"&gt;★ Dolent&lt;/option&gt;
+          &lt;/select&gt;
+        &lt;/label&gt;
+        &lt;label&gt;Títol &lt;input name="titol" required minlength="3" maxlength="120"&gt;&lt;/label&gt;
+        &lt;label&gt;Comentari &lt;textarea name="text" rows="4" required minlength="10" maxlength="2000"&gt;&lt;/textarea&gt;&lt;/label&gt;
+        &lt;fieldset id="etiquetes"&gt;&lt;legend&gt;Què destacaries? (fins a 5)&lt;/legend&gt;&lt;/fieldset&gt;
+        &lt;label class="check"&gt;&lt;input type="checkbox" name="recomanaria" checked&gt; Recomanaria aquest hotel&lt;/label&gt;
+        &lt;button&gt;Envia l'opinió&lt;/button&gt;
+        &lt;p id="missatge" role="status"&gt;&lt;/p&gt;
+      &lt;/form&gt;
+    &lt;/section&gt;
+  &lt;/main&gt;
+  &lt;script type="module" src="app.js"&gt;&lt;/script&gt;
+&lt;/body&gt;
+&lt;/html&gt;</pre>
+
+<p>El JavaScript segueix el patró de l'apartat 11.9, amb dues novetats. La primera és una funció <code>element</code> que crea un element amb una classe i un text, i que fa servir sempre <code>textContent</code>: així és impossible oblidar-se'n. La segona és <code>Promise.all</code>, que llança les dues peticions (resum i opinions) alhora i espera que acabin totes dues, en lloc de fer-les una darrere l'altra:</p>
+
+<pre class="js" data-t="public/app.js">// app.js: la pàgina d'opinions. Només parla amb la nostra API.
+const ETIQUETES = ["neteja", "personal", "esmorzar", "habitació", "ubicació", "vistes", "piscina", "soroll", "preu"];
+const selHotel = document.querySelector("#hotel");
+const formulari = document.querySelector("#formulari");
+const missatge = document.querySelector("#missatge");
+
+// ---------- comunicació amb l'API ----------
+async function api(ruta, opcions = {}) {
+  const resposta = await fetch(ruta, { ...opcions, headers: { "Content-Type": "application/json" } });
+  const dades = await resposta.json();
+  if (!resposta.ok) throw new Error(dades.error || `Error ${resposta.status}`);
+  return dades;
+}
+
+// Crea un element amb una classe i un text (sempre amb textContent)
+function element(etiqueta, classe, text) {
+  const e = document.createElement(etiqueta);
+  if (classe) e.className = classe;
+  if (text !== undefined) e.textContent = text;
+  return e;
+}
+
+// ---------- pintar ----------
+function pintaResum(r) {
+  const capsa = document.querySelector("#resum");
+  capsa.replaceChildren();
+  if (r.total === 0) {
+    capsa.append(element("p", "", "Aquest hotel encara no té opinions."));
+    return;
+  }
+  const esquerra = element("div");
+  esquerra.append(element("div", "nota", r.mitjana.toFixed(2).replace(".", ",")),
+                  element("div", "", `${r.total} opinions`),
+                  element("div", "", `${r.recomanen} % el recomanen`));
+  const dreta = element("div");
+  for (const d of r.distribucio) {
+    const fila = element("div", "barra");
+    const fons = element("div");
+    const ple = element("span");
+    ple.style.width = `${(100 * d.n) / r.total}%`;
+    fons.append(ple);
+    fila.append(element("span", "", `${d.valoracio} ★`), fons, element("span", "", d.n));
+    dreta.append(fila);
+  }
+  capsa.append(esquerra, dreta);
+}
+
+function pintaOpinio(o) {
+  const div = element("article", "opinio");
+  div.append(element("h3", "", `${"★".repeat(o.valoracio)}${"☆".repeat(5 - o.valoracio)} ${o.titol}`));
+  const quan = new Date(o.data).toLocaleDateString("ca-ES", { year: "numeric", month: "long", day: "numeric" });
+  const meta = `${o.client.nom} (${o.client.pais}) · ${quan}` +
+               (o.verificada ? ` · estada verificada de ${o.estada.nits} nits` : "");
+  div.append(element("p", "meta", meta), element("p", "", o.text));
+  for (const e of o.etiquetes ?? []) div.append(element("span", "etiqueta", e));
+  if (o.resposta) {
+    const r = element("div", "resposta");
+    r.append(element("strong", "", "Resposta de l'hotel: "), o.resposta.text);
+    div.append(r);
+  }
+  const boto = element("button", "", `És útil (${o.util})`);
+  boto.addEventListener("click", async () =&gt; {
+    const r = await api(`/api/opinions/${o._id}/util`, { method: "POST" });
+    boto.textContent = `És útil (${r.util})`;
+    boto.disabled = true;
+  });
+  div.append(boto);
+  return div;
+}
+
+async function carrega(pagina = 1) {
+  const id = selHotel.value;
+  const [resum, llista] = await Promise.all([
+    api(`/api/hotels/${id}/estadistiques`),
+    api(`/api/hotels/${id}/opinions?pagina=${pagina}`)
+  ]);
+  pintaResum(resum);
+  document.querySelector("#opinions").replaceChildren(...llista.opinions.map(pintaOpinio));
+  const nav = document.querySelector("#pagines");
+  nav.replaceChildren();
+  for (let p = 1; p &lt;= llista.pagines; p++) {
+    const b = element("button", "", p);
+    b.disabled = p === llista.pagina;
+    b.addEventListener("click", () =&gt; carrega(p));
+    nav.append(b);
+  }
+}
+
+// ---------- el formulari ----------
+for (const e of ETIQUETES) {
+  const l = element("label");
+  const c = element("input");
+  c.type = "checkbox";
+  c.name = "etiqueta";
+  c.value = e;
+  l.append(c, e);
+  document.querySelector("#etiquetes").append(l);
+}
+
+formulari.addEventListener("submit", async (ev) =&gt; {
+  ev.preventDefault();
+  const dades = {
+    reserva: formulari.reserva.value.trim(),
+    email: formulari.email.value.trim(),
+    valoracio: Number(formulari.valoracio.value),
+    titol: formulari.titol.value,
+    text: formulari.text.value,
+    recomanaria: formulari.recomanaria.checked,
+    etiquetes: [...formulari.querySelectorAll("[name=etiqueta]:checked")].map(c =&gt; c.value)
+  };
+  try {
+    const nova = await api("/api/opinions", { method: "POST", body: JSON.stringify(dades) });
+    formulari.reset();
+    missatge.textContent = `Gràcies! Hem publicat la teva opinió sobre ${nova.hotel.nom}.`;
+    missatge.className = "ok";
+    selHotel.value = nova.hotel._id;
+    await carrega();
+  } catch (error) {
+    missatge.textContent = error.message;
+    missatge.className = "error";
+  }
+});
+
+// ---------- inici ----------
+try {
+  for (const h of await api("/api/hotels")) selHotel.append(new Option(`${h.nom} (${h.ciutat})`, h._id));
+  selHotel.addEventListener("change", () =&gt; carrega());
+  await carrega();
+} catch (error) {
+  document.querySelector("#resum").textContent = "No s'han pogut carregar les dades: " + error.message;
+}</pre>
+
+<p>Algunes coses que cal observar:</p>
+<ul>
+<li>Les barres de la distribució són dos <code>div</code> niuats: el de fora és el fons gris, i el de dins té una amplada en percentatge (<code>style.width</code>) calculada amb les dades.</li>
+<li>Les dates arriben de l'API com a text (apartat 11.1), i les convertim amb <code>new Date(o.data)</code> per formatar-les en català amb <code>toLocaleDateString</code>.</li>
+<li>Les opinions antigues sense reserva no tenen <code>estada</code>: per això només es llegeix <code>o.estada.nits</code> quan <code>o.verificada</code> és cert, i <code>o.etiquetes ?? []</code> evita un error amb les que no tenen etiquetes.</li>
+<li>Després de publicar una opinió, la pàgina selecciona l'hotel de l'opinió i torna a carregar, i l'opinió nova apareix la primera, amb el resum ja actualitzat.</li>
+</ul>
+
+<div class="test" data-k="s">
+<p class="q">Per què la consulta a MySQL es fa amb <code>execute("… WHERE re.codi = ? AND c.email = ?", [dades.reserva, dades.email])</code>?</p>
+<ol class="op">
+<li>Perquè <code>mysql2</code> no permet escriure cap valor directament dins d'una consulta</li>
+<li>Perquè així la consulta es fa a MongoDB i a MySQL alhora i és més ràpida</li>
+<li>Perquè els interrogants fan que MySQL ignori les majúscules del correu</li>
+<li>Perquè els valors van separats de l'SQL i no s'executen com a codi</li>
+</ol>
+<div class="exp"><p>Amb els paràmetres <code>?</code>, el servidor rep la consulta i els valors per separat: encara que un valor contingui cometes o SQL, es tracta com a text. És la protecció contra la injecció SQL, igual que comprovar els tipus ho és contra la injecció NoSQL. <code>mysql2</code> permet construir textos de consulta (seria perillós), la consulta només va a MySQL, i les majúscules depenen de la col·lació de la columna.</p></div>
+</div>
+
+<h2 id="s12-6">12.6 Proves i errors freqüents</h2>
+
+<h3>Un pla de proves</h3>
+
+<p>Una aplicació no està acabada quan funciona el cas bo, sinó quan s'ha comprovat que respon bé a tots els casos. Amb el servidor engegat (<code>npm start</code>), aquestes són les proves amb <code>curl</code> i les respostes reals. El cos de les peticions és JSON com el de l'apartat 11.8:</p>
+
+<div class="tw"><table>
+<thead><tr><th>Prova</th><th>Petició</th><th>Resposta</th></tr></thead>
+<tbody>
+<tr><td>Opinió correcta</td><td><code>POST /api/opinions</code> amb la reserva <code>RES-2026-001983</code> i el correu de la clienta</td><td><code>201</code> <code>{"_id":"6b38b8a0…","hotel":{"_id":19,"nom":"Mirador Port de Sóller","ciutat":"Sóller"},"valoracio":5,…}</code></td></tr>
+<tr><td>La mateixa reserva una altra vegada</td><td><code>POST /api/opinions</code></td><td><code>409</code> <code>{"error":"Aquesta reserva ja té una opinió"}</code></td></tr>
+<tr><td>Correu que no és el de la reserva</td><td><code>POST /api/opinions</code></td><td><code>404</code> <code>{"error":"No hi ha cap reserva amb aquest codi i aquest correu"}</code></td></tr>
+<tr><td>Reserva confirmada però no acabada</td><td><code>POST /api/opinions</code> amb <code>RES-2026-002338</code></td><td><code>409</code> <code>{"error":"Només es pot opinar d'una estada acabada"}</code></td></tr>
+<tr><td>Injecció SQL al correu</td><td><code>"email": "' OR '1'='1"</code></td><td><code>400</code> <code>{"error":"Dades incorrectes: email: adreça incorrecta"}</code></td></tr>
+<tr><td>Injecció SQL que passa el format</td><td><code>"email": "x'OR'1'='1@a"</code></td><td><code>404</code> <code>{"error":"No hi ha cap reserva amb aquest codi i aquest correu"}</code></td></tr>
+<tr><td>Dades incorrectes</td><td><code>{"reserva":"123","email":"x","valoracio":"5","titol":"","text":"curt","etiquetes":["gimnàs"]}</code></td><td><code>400</code> amb la llista de tots els errors</td></tr>
+<tr><td>Vot d'«útil»</td><td><code>POST /api/opinions/6b38b8a0…/util</code>, dues vegades</td><td><code>200</code> <code>{"_id":"6b38b8a0…","util":1}</code> i després <code>"util":2</code></td></tr>
+<tr><td>Resposta sense clau</td><td><code>PUT /api/opinions/6b38b8a0…/resposta</code></td><td><code>401</code> <code>{"error":"Cal la clau de l'hotel per respondre"}</code></td></tr>
+<tr><td>Resposta amb clau</td><td>La mateixa, amb <code>-H "Authorization: Bearer …"</code></td><td><code>200</code> <code>{"_id":"6b38b8a0…","resposta":{"text":"Moltes gràcies, Birgit!…","data":"…"}}</code></td></tr>
+<tr><td>Estadístiques després de l'opinió</td><td><code>GET /api/hotels/19/estadistiques</code></td><td><code>200</code> <code>{"total":24,"mitjana":3.75,"recomanen":75,…}</code> (abans: 23 opinions i 3,70)</td></tr>
+</tbody>
+</table></div>
+
+<p>Per exemple, la prova de la resposta amb clau és:</p>
+
+<pre class="sh" data-t="Terminal">curl -X PUT http://localhost:3000/api/opinions/6b38b8a075862de0760ea1a4/resposta \
+  -H "Authorization: Bearer Mirador-19-resposta" \
+  -d '{"text":"Moltes gràcies, Birgit! Us esperam l estiu que ve."}'</pre>
+
+<p>Després de les proves, val la pena mirar a <code>mongosh</code> com ha quedat el document, per comprovar que les dades de MySQL s'hi han copiat bé i que la data de sortida és correcta:</p>
+
+<pre class="js">db.opinions.findOne({ reserva: "RES-2026-001983" }, { _id: 0, origen: 0 })</pre>
+<pre class="out">{
+  reserva: 'RES-2026-001983',
+  hotel: { _id: 19, nom: 'Mirador Port de Sóller', ciutat: 'Sóller' },
+  client: { _id: 2368, nom: 'Birgit', pais: 'Alemanya' },
+  estada: {
+    entrada: ISODate('2026-09-07T00:00:00.000Z'),
+    sortida: ISODate('2026-09-14T00:00:00.000Z'),
+    nits: 7
+  },
+  valoracio: 5,
+  titol: 'Vistes inoblidables',
+  text: 'La terrassa sobre el port és espectacular i el personal, molt atent.',
+  recomanaria: true,
+  etiquetes: [ 'personal', 'vistes' ],
+  verificada: true,
+  util: 1,
+  data: ISODate('2027-01-02T08:44:24.113Z')
+}</pre>
+
+<p>I a la pàgina, el cas de la reserva repetida mostra el missatge <em>Aquesta reserva ja té una opinió</em> en vermell sota el formulari.</p>
+
+<h3>Errors freqüents</h3>
+
+<p>Aquests són els errors que més sovint apareixen en fer aquesta pràctica, amb el missatge real i la solució:</p>
+
+<div class="tw"><table>
+<thead><tr><th>Missatge</th><th>Causa</th><th>Solució</th></tr></thead>
+<tbody>
+<tr><td><code>connect ECONNREFUSED 127.0.0.1:3306</code></td><td>MySQL no està engegat, o és en un altre port</td><td><code>sudo systemctl start mysql</code>, o revisa <code>MYSQL_PORT</code></td></tr>
+<tr><td><code>MongoServerSelectionError: connect ECONNREFUSED 127.0.0.1:27017</code></td><td>MongoDB no està engegat, o el contenidor està aturat</td><td><code>sudo systemctl start mongod</code> o <code>docker start mongo</code></td></tr>
+<tr><td><code>Access denied for user 'opinions'@'localhost' (using password: YES)</code></td><td>Contrasenya de MySQL incorrecta, o l'usuari no existeix</td><td>Revisa <code>.env</code> i <code>usuari-mysql.sql</code></td></tr>
+<tr><td><code>Server requested authentication using caching_sha2_password, which needs the server's RSA public key…</code></td><td>MySQL 8 o 9 sense TLS i sense <code>allowPublicKeyRetrieval</code></td><td>L'opció de <code>bd.js</code> (en local) o una connexió TLS</td></tr>
+<tr><td><code>ER_TABLEACCESS_DENIED_ERROR … command denied</code></td><td>L'usuari no té permís per a aquella taula o operació</td><td>Si la consulta és correcta, afegeix el <code>GRANT</code> just; no facis servir <code>root</code></td></tr>
+<tr><td><code>MongoServerError: Authentication failed.</code></td><td>Usuari o contrasenya de MongoDB incorrectes a <code>MONGODB_URI</code></td><td>Revisa la cadena de connexió (apartat 5.4)</td></tr>
+<tr><td><code>MongoServerError: Document failed validation</code> (codi 121)</td><td>Un document no compleix el <code>$jsonSchema</code>; per exemple, <code>valoracio: "5"</code> com a text</td><td>Converteix els tipus abans d'inserir (<code>Number</code>) i valida al servidor</td></tr>
+<tr><td><code>E11000 duplicate key error … reserva_1</code></td><td>Ja hi ha una opinió amb aquesta reserva</td><td>És el comportament volgut: es converteix en un 409</td></tr>
+<tr><td><code>Warning: Module type of file:///…/migra.js is not specified</code></td><td>Falta <code>"type": "module"</code> al <code>package.json</code></td><td><code>npm pkg set type=module</code></td></tr>
+<tr><td><code>TypeError: Cannot read properties of undefined (reading 'startsWith')</code></td><td>S'ha engegat amb <code>node servidor.js</code>, sense <code>--env-file</code></td><td><code>npm start</code></td></tr>
+<tr><td><code>Error: listen EADDRINUSE: address already in use 0.0.0.0:3000</code></td><td>Ja hi ha un servidor engegat en aquest port</td><td>Atura'l amb <kbd>Ctrl</kbd>+<kbd>C</kbd> o canvia <code>PORT</code></td></tr>
+<tr><td>Les dates surten un dia abans</td><td>Dates de MySQL convertides en hora local</td><td><code>dateStrings: true</code> i <code>dataUTC</code> (12.4)</td></tr>
+<tr><td>La pàgina queda buida i la consola diu «CORS policy»</td><td>S'ha obert <code>index.html</code> amb doble clic (<code>file://</code>)</td><td>Obre <code>http://localhost:3000</code>: la pàgina la serveix el mateix servidor</td></tr>
+<tr><td><code>Promise { &lt;pending&gt; }</code> o un <code>undefined</code> inesperat</td><td>Falta un <code>await</code></td><td>Posa <code>await</code> davant de cada operació del driver</td></tr>
+<tr><td>Una cerca per <code>_id</code> no troba res</td><td>S'ha cercat el text en lloc de l'<code>ObjectId</code></td><td><code>new ObjectId(text)</code> (apartat 11.7)</td></tr>
+</tbody>
+</table></div>
+
+<div class="box idea"><b>Com trobar un error</b>
+<p>Quan alguna cosa falla, mira-ho per capes, de fora cap a dins: la consola del navegador (<kbd>F12</kbd>) i la pestanya <em>Xarxa</em>, que mostra cada petició amb el codi d'estat i la resposta; després, el terminal del servidor, que escriu cada petició i els errors interns (els 500); i finalment la base de dades, amb <code>mongosh</code> o MySQL Workbench, per veure si les dades són com esperaves. Provar la mateixa petició amb <code>curl</code> ajuda a saber si el problema és a la pàgina o al servidor.</p>
+</div>
+
+<div class="test" data-k="1d">
+<p class="q">En provar la pàgina, la segona opinió de la mateixa reserva mostra «Aquesta reserva ja té una opinió». A la consola del navegador hi ha <em>Failed to load resource: the server responded with a status of 409 (Conflict)</em>. Què vol dir?</p>
+<ol class="op">
+<li>Que el servidor ha fallat i cal mirar-ne el terminal per trobar l'error intern</li>
+<li>Que tot va bé: l'índex únic ha rebutjat el duplicat i l'API ho avisa</li>
+<li>Que falta un <code>await</code> al JavaScript de la pàgina en fer el <code>fetch</code></li>
+<li>Que MySQL està aturat i no s'ha pogut comprovar la reserva del client</li>
+</ol>
+<div class="exp"><p>El navegador escriu a la consola totes les respostes amb codi d'error, però en aquest cas el 409 és precisament la resposta que hem programat: l'índex únic ha detectat el duplicat i el servidor l'ha convertit en un missatge clar. Un error intern seria un 500, i amb MySQL aturat també arribaria un 500, no un 409.</p></div>
+</div>
+
+<h2 id="s12-ex">Per ampliar la pràctica</h2>
+
+<div class="ex">
+<h4><span class="lv">Nivell 2</span>Exercici 1 · Filtrar per etiqueta</h4>
+<p>Fes que <code>GET /api/hotels/:id/opinions</code> accepti un paràmetre opcional <code>etiqueta</code> (per exemple, <code>?etiqueta=vistes</code>) que mostri només les opinions que la tenen. Si l'etiqueta no és de la llista, ha de tornar un 400.</p>
+<details class="sol"><summary>Solució</summary>
+<p>A <code>servidor.js</code>, s'importa també <code>ETIQUETES</code> de <code>validacio.js</code> i la funció rep un paràmetre més:</p>
+<pre class="js">async function llistaOpinions(idHotel, pagina, etiqueta) {
+  const filtre = { "hotel._id": idHotel };
+  if (etiqueta !== null) {
+    if (!ETIQUETES.includes(etiqueta)) throw new ErrorClient(400, "Etiqueta desconeguda");
+    filtre.etiquetes = etiqueta;
+  }
+  // … la resta, igual
+}</pre>
+<p>I a la ruta s'hi passa <code>url.searchParams.get("etiqueta")</code>, que val <code>null</code> si no hi és. El filtre <code>{ etiquetes: "vistes" }</code> troba els documents on l'array conté aquest valor (apartat 7). Comprovar-la contra la llista evita que es pugui passar qualsevol valor al filtre. Provat, <code>?etiqueta=vistes</code> torna una opinió de l'hotel 19 i <code>?etiqueta=gimnas</code>, <code>{"error":"Etiqueta desconeguda"}</code>.</p>
+</details>
+</div>
+
+<div class="ex">
+<h4><span class="lv">Nivell 3</span>Exercici 2 · Les etiquetes més repetides</h4>
+<p>Afegeix una ruta <code>GET /api/hotels/:id/etiquetes</code> que torni les tres etiquetes més repetides a les opinions de l'hotel, amb el nombre de vegades que hi surten.</p>
+<details class="sol"><summary>Solució</summary>
+<pre class="js">if (m === "GET" &amp;&amp; p.length === 4 &amp;&amp; p[1] === "hotels" &amp;&amp; p[3] === "etiquetes")
+  return envia(res, 200, await opinions.aggregate([
+    { $match: { "hotel._id": enter(p[2], "Codi d'hotel") } },
+    { $unwind: "$etiquetes" },
+    { $group: { _id: "$etiquetes", n: { $sum: 1 } } },
+    { $sort: { n: -1, _id: 1 } },
+    { $limit: 3 }
+  ]).toArray());</pre>
+<p><code>$unwind</code> crea un document per a cada etiqueta de cada opinió (les opinions sense etiquetes desapareixen), i <code>$group</code> les compta (apartat 9). Ordenar també per <code>_id</code> fa que l'empat sigui sempre en el mateix ordre. Amb l'opinió de la prova, torna <code>[{"_id":"personal","n":1},{"_id":"vistes","n":1}]</code>.</p>
+</details>
+</div>
+
+<h2 id="s12-resum">Resum de l'apartat</h2>
+
+<div class="box ok"><b>Recorda</b>
+<ul>
+<li>No cal triar una sola base de dades: cada conjunt de dades, on s'adapti millor. Entre les dues, la relació la manté l'aplicació.</li>
+<li>Dissenya a partir de les operacions: copia el que es mostra sempre, incrusta el que és petit i va junt, i no deixis créixer arrays sense límit.</li>
+<li>Un validador i els índexs adequats formen part del disseny: l'índex únic garanteix regles que el codi sol no pot garantir.</li>
+<li>Per migrar dades amb una forma nova, un programa que llegeix de l'origen, transforma i insereix; i després, comprovar els resultats amb les dues bases de dades.</li>
+<li>Les dades del navegador es validen; les de MySQL es consulten amb paràmetres; les dades privades no surten de l'API.</li>
+<li>Prova els casos incorrectes tant com els correctes, i busca els errors per capes.</li>
+</ul>
+</div>
+
+<p>L'apartat següent és un repàs de tot el tema: les equivalències entre SQL i MongoDB, una guia per decidir quin tipus de base de dades triar i exercicis per consolidar-ho.</p>
+
+<nav class="pager" id="pager" aria-label="Apartats del tema"></nav>
+</article>
+</div>
+
+<script src="../../hotel-sql/config.js"></script>
+<script>document.write('<script src="../../curs.js?v=' + Date.now() + '"><\/script>')</script>
+<script>document.write('<script src="../teoria.js?v=' + Date.now() + '"><\/script>')</script>
+</body>
+</html>
