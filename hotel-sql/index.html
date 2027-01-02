@@ -368,8 +368,11 @@ const API = String(window.HOTEL_API || '').replace(/\/+$/, '');
 const ONLINE = !!API;
 let SES = null;
 if (ONLINE) { try { SES = JSON.parse(localStorage.getItem('hotelsql.sessio') || 'null'); } catch (e) { SES = null; } }
+// en una pestanya amb la sessió del professor, mana la del professor: no es demana cap usuari i no es desa res al servidor
+let PROF = null; try { PROF = ONLINE && sessionStorage.getItem('hotelsql.prof'); } catch (e) { PROF = null; }
+if (PROF) SES = null;
 const keyFor = u => 'hotelsql.v1:' + u;
-let KEY = ONLINE ? (SES ? keyFor(SES.usuari) : 'hotelsql.sense-sessio') : 'hotelsql.v1';
+let KEY = ONLINE ? (PROF ? 'hotelsql.prof' : SES ? keyFor(SES.usuari) : 'hotelsql.sense-sessio') : 'hotelsql.v1';
 const blank = () => ({ v: 1, nom: '', creat: Date.now(), cur: EXS[0] && EXS[0].id, solved: {}, skipped: {}, drafts: {}, hist: {}, checks: {}, fails: {}, days: {}, badges: {}, temps: {} });
 let S = blank(), storageOk = true;
 try { const raw = (!ONLINE || SES) && localStorage.getItem(KEY); if (raw) S = Object.assign(blank(), JSON.parse(raw)); } catch (e) { storageOk = false; }
@@ -1032,7 +1035,11 @@ if (!EXS.length) { $('exText').textContent = 'No s\'han pogut carregar els exerc
 else {
   renderEx();
   startWorker();
-  if (ONLINE) { $('backCurs').hidden = false; if (SES) openAccount(); else showLogin(); }
+  if (ONLINE) {
+    $('backCurs').hidden = false; $('backCurs').href = '../#bd';
+    if (PROF) { $('backCurs').href = '../professor.html'; $('backCurs').textContent = '← Panell del curs'; toast('Vista del professor', 'Pots provar els exercicis; no es desa res al servidor.'); }
+    else if (SES) openAccount(); else showLogin();
+  }
   let asked = !!ONLINE;
   if (!ONLINE) { try { asked = !!localStorage.getItem('hotelsql.nom-demanat'); localStorage.setItem('hotelsql.nom-demanat', '1'); } catch (e) { /* sense emmagatzematge */ } }
   if (!S.nom && !asked) {

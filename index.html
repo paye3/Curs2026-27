@@ -152,6 +152,8 @@ const ls = { get(k) { try { return localStorage.getItem(k); } catch (e) { return
 
 let SES = null; try { SES = JSON.parse(ls.get('hotelsql.sessio') || 'null'); } catch (e) { SES = null; }
 let PROF = null; try { PROF = sessionStorage.getItem('hotelsql.prof'); } catch (e) { PROF = null; }
+// en una pestanya amb la sessió del professor, mana la del professor: es veu la vista prèvia, no el compte d'un alumne
+const SES_DESAT = SES; if (PROF) SES = null;
 let OBERT = null; try { OBERT = JSON.parse(ls.get('curs.obert') || 'null'); } catch (e) { OBERT = null; }
 
 $('loginTitle').textContent = C.titol;
@@ -178,7 +180,12 @@ function renderWho() {
     w.innerHTML = '<span>' + esc(SES.nom || SES.usuari) + '</span><button class="btn" id="pwBtn">Canvia la contrasenya</button><button class="btn" id="outBtn">Surt</button>';
     $('pwBtn').onclick = openPw; $('outBtn').onclick = logout;
   } else if (PROF) {
-    w.innerHTML = '<button class="btn" id="backBtn">Torna enrere</button>'; $('backBtn').onclick = () => history.back();
+    w.innerHTML = '<a class="btn" href="professor.html">Panell del curs</a><button class="btn" id="profOut" title="Tanca la sessió de professor en aquesta pestanya">Surt de la vista de professor</button>';
+    $('profOut').onclick = () => {
+      PROF = null; try { sessionStorage.removeItem('hotelsql.prof'); } catch (e) { /* res */ }
+      SES = SES_DESAT; $('banners').innerHTML = ''; CONFIG = null;
+      if (SES) load(); else showLogin();
+    };
   } else w.innerHTML = '';
 }
 function itemHtml(a, sub, el) {

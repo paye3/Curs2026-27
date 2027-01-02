@@ -3,6 +3,11 @@
 const D = self.ACTIVITATS, A = D.A, INS = D.INSIGNIES;
 const ARREL = D.arrel || '../../../';
 document.title = D.titol;
+{ // l'enllaç «← Curs» porta al mòdul de la sèrie
+  const M = self.CURS_MODUL && D.curs && self.CURS_MODUL(D.curs[0]);
+  const a = document.querySelector('.crumbs a');
+  if (M && a) { a.href = ARREL + '#' + M.id; a.textContent = '← ' + M.titol; }
+}
 if (document.getElementById('titol')) { document.getElementById('titol').textContent = D.nom || D.titol; document.getElementById('subtitol').textContent = D.subtitol || ''; document.getElementById('tema').textContent = D.tema || ''; }
 const API = String(self.HOTEL_API || '').replace(/\/+$/, '');
 const $ = id => document.getElementById(id);
@@ -13,6 +18,8 @@ const L = 'ABCDEF';
 let SES = null, PROF = null;
 try { SES = JSON.parse(localStorage.getItem('hotelsql.sessio') || 'null'); } catch (e) { /* res */ }
 try { PROF = sessionStorage.getItem('hotelsql.prof'); } catch (e) { /* res */ }
+// en una pestanya amb la sessió del professor, mana la del professor (encara que hi hagi un alumne desat al navegador)
+if (PROF) SES = null;
 const MODE = SES && SES.token ? 'alumne' : PROF ? 'prof' : 'cap';
 const KEY = 'act.' + D.id + ':' + (SES ? SES.usuari : 'prof');
 const blank = () => ({ v: 1, fets: {}, errors: {}, temps: {}, badges: {}, flags: {}, mod: 0 });
@@ -634,7 +641,7 @@ async function inici() {
     if (!API) banner('Mode sense servidor: el progrés no es desa.');
     else { gate('Cal entrar al curs', 'Entra al portal del curs amb el teu usuari i després obre aquestes activitats des del portal.'); return; }
   }
-  if (MODE === 'prof') banner('<b>Vista del professor.</b> Pots provar totes les activitats, però no es desa res. L\'anàlisi dels alumnes és a <a href="professor.html">professor.html</a>.');
+  if (MODE === 'prof') banner('<b>Vista del professor.</b> Pots provar totes les activitats, però no es desa res. L\'anàlisi dels alumnes és a <a href="professor.html">professor.html</a>. <a href="' + ARREL + 'professor.html">Torna al panell del curs</a>.');
   renderMapa();
   if (MODE !== 'alumne' || !API) return;
   try {
