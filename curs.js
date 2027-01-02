@@ -78,7 +78,8 @@ self.CURS = {
         { id: 'consultes', titol: '7. Consultes amb més detall', desc: 'Operadors de comparació i lògics, projecció, sort, limit, skip i countDocuments, subdocuments i arrays amb $elemMatch, camps absents, nuls i expressions regulars.', url: 'teoria/u8/7-consultes.html' },
         { id: 'disseny', titol: '8. Dissenyar una base de dades documental', desc: 'Dissenyar segons les consultes, incrustar o referenciar, relacions 1:1, 1:N i N:M, duplicació controlada, errors típics, $jsonSchema i CadenaHotelera en documents.', url: 'teoria/u8/8-disseny.html' },
         { id: 'agregacions', titol: '9. Agregacions', desc: 'La canonada d\'etapes: $match, $project, $sort, $limit, $group (GROUP BY), $unwind i $lookup (JOIN).', url: 'teoria/u8/9-agregacions.html' },
-        { id: 'rendiment', titol: '10. Rendiment i seguretat de les dades', desc: 'Índexs, explain, atomicitat d\'un document i transaccions, i còpies amb mongodump i mongorestore.', url: 'teoria/u8/10-rendiment-seguretat.html' }
+        { id: 'rendiment', titol: '10. Rendiment i seguretat de les dades', desc: 'Índexs, explain, atomicitat d\'un document i transaccions, i còpies amb mongodump i mongorestore.', url: 'teoria/u8/10-rendiment-seguretat.html' },
+        { id: 'javascript', titol: '11. MongoDB i JavaScript', desc: 'filter, map i reduce, JavaScript dins de mongosh, una pàgina amb dades exportades sense servidor i, després, un servidor amb Node.js sense frameworks, el driver oficial, fetch i contrasenyes fora del codi.', url: 'teoria/u8/11-mongodb-javascript.html' }
       ],
       activitats: []
     }

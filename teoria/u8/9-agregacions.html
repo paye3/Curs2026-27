@@ -400,7 +400,7 @@ ORDER BY reserves DESC;</pre></div>
 <p>A l'exemple anterior hem agrupat per <code>client.nom</code> per tenir un resultat llegible, però dos clients diferents poden tenir el mateix nom. El correcte seria agrupar per <code>client._id</code> i afegir el nom amb <code>{ $first: "$client.nom" }</code>. Ho tens a l'exercici 2 del final.</p>
 </div>
 
-<div class="test" data-k="y">
+<div class="test" data-k="u">
 <p class="q">Volem els hotels amb una valoració mitjana de les ressenyes inferior a 3. On ha d'anar el <code>$match</code> que comprova la mitjana?</p>
 <ol class="op">
 <li>Abans del <code>$group</code>: els filtres van primer</li>
@@ -537,7 +537,7 @@ LIMIT 5;</pre></div>
 <p>Per defecte, <code>$unwind</code> elimina els documents on l'array no existeix o és buit: no tenen cap element per generar documents. A les nostres dades, les 1.549 reserves sense serveis no arriben al <code>$group</code> de l'exemple dels serveis, i aquí és el que volem. Si les necessites (per comptar-les com a reserves «sense serveis», per exemple), fes servir <code>{ $unwind: { path: "$serveis", preserveNullAndEmptyArrays: true } }</code>, l'equivalent de passar d'un <code>JOIN</code> a un <code>LEFT JOIN</code>.</p>
 </div>
 
-<div class="test" data-k="16">
+<div class="test" data-k="q">
 <p class="q">Una col·lecció té 3 documents: un amb un array de 2 elements, un amb un array de 4 i un sense l'array. Quants documents surten d'un <code>$unwind</code> sobre aquest array?</p>
 <ol class="op">
 <li>6</li>
@@ -666,7 +666,7 @@ LIMIT 3;</pre></div>
 
 <p><code>$$NOW</code> és una variable del sistema amb el moment actual, l'equivalent de <code>NOW()</code> dins d'una agregació.</p>
 
-<div class="test" data-k="z">
+<div class="test" data-k="1b">
 <p class="q">Després d'un <code>$lookup</code> sobre <code>hotels</code> amb <code>as: "hotel"</code>, per què es posa sovint un <code>{ $unwind: "$hotel" }</code>?</p>
 <ol class="op">
 <li>Perquè sense <code>$unwind</code> el <code>$lookup</code> no busca res</li>

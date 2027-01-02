@@ -288,7 +288,7 @@ OK
 
 <p><strong>Usos típics:</strong> memòria cau (guardar uns segons el resultat d'una consulta lenta de MySQL), sessions d'usuari, carros de la compra, comptadors i rànquings en temps real, cues de tasques i límits de peticions («com a màxim 5 intents d'inici de sessió per minut»). Gairebé mai és l'única base de dades d'una aplicació: acompanya les altres.</p>
 
-<div class="test" data-k="j">
+<div class="test" data-k="13">
 <p class="q">La web de la cadena vol tancar automàticament la sessió dels usuaris que porten 30 minuts sense fer res. Quina característica de Redis ho fa senzill?</p>
 <ol class="op">
 <li>Les claus poden caducar i el servidor les esborra soles</li>
@@ -464,7 +464,7 @@ LIMIT 3;</pre>
 
 <p><strong>Usos típics:</strong> xarxes socials, sistemes de recomanació («qui ha comprat això també ha comprat…»), detecció de frau (comptes que comparteixen telèfons, adreces o targetes), rutes i mapes, i grafs de coneixement.</p>
 
-<div class="test" data-k="1m">
+<div class="test" data-k="q">
 <p class="q">Quina d'aquestes preguntes aprofita millor una base de dades de grafs?</p>
 <ol class="op">
 <li>Quina és la suma de tots els imports facturats a la cadena durant l'any 2025?</li>
@@ -501,7 +501,7 @@ LIMIT 3;</pre>
 
 <p>Ara et toca a tu. Per a cada cas, pensa quina pregunta es farà més sovint a les dades i com es llegiran: per clau, com a fitxa completa, en grans quantitats ordenades en el temps o seguint relacions. Recorda que «relacional» també és una resposta vàlida.</p>
 
-<div class="test" data-k="1a">
+<div class="test" data-k="1e">
 <p class="q"><b>Cas 1.</b> La recepció necessita saber, en tot moment i amb milers de consultes per minut, quantes habitacions lliures queden per a cada hotel i cada nit. El valor canvia cada vegada que entra o s'anul·la una reserva.</p>
 <ol class="op">
 <li>De grafs, perquè cada habitació està relacionada amb una nit</li>
@@ -512,7 +512,7 @@ LIMIT 3;</pre>
 <div class="exp"><p>Es llegeix sempre per una clau coneguda (hotel i nit) i s'ha de sumar i restar de manera atòmica i molt ràpida: és el cas típic d'un comptador a Redis, com el <code>DECR</code> de l'apartat 2.2. La reserva en si continuaria guardada a MySQL; Redis només n'accelera la consulta.</p></div>
 </div>
 
-<div class="test" data-k="1r">
+<div class="test" data-k="1z">
 <p class="q"><b>Cas 2.</b> Cada habitació té un termòmetre que envia la temperatura cada minut. Les 2.300 habitacions generen més de tres milions de lectures diàries, i la consulta habitual és «les lectures d'una habitació durant un dia».</p>
 <ol class="op">
 <li>De columnes, amb particions per habitació i dia ordenades per hora</li>
@@ -523,7 +523,7 @@ LIMIT 3;</pre>
 <div class="exp"><p>Moltes escriptures, dades ordenades en el temps i sempre la mateixa pregunta per una clau (habitació i dia): és el terreny de Cassandra. Amb la partició <code>(habitacio, dia)</code> totes les lectures d'un dia queden juntes i ordenades. Un graf amb milions de nodes de lectura no aportaria res, i una sola clau seria un valor gegant impossible de consultar.</p></div>
 </div>
 
-<div class="test" data-k="1b">
+<div class="test" data-k="1z">
 <p class="q"><b>Cas 3.</b> La cadena vol una botiga en línia de records i productes locals. Cada producte té característiques diferents: una samarreta té talles i colors; un oli, volum i origen; un llibre, autor i pàgines. La web mostra fitxes completes i permet filtrar per qualsevol característica.</p>
 <ol class="op">
 <li>Clau-valor, amb una clau per producte i les característiques com a text</li>
@@ -545,7 +545,7 @@ LIMIT 3;</pre>
 <div class="exp"><p>Diners, regles d'integritat (cap pagament sense factura), transaccions i informes que combinen dades de moltes maneres: és exactament el que fa bé el model relacional. Hi ha relacions, però no camins llargs, i la pregunta habitual és una agregació massiva, que no és el punt fort dels grafs.</p></div>
 </div>
 
-<div class="test" data-k="2i">
+<div class="test" data-k="2e">
 <p class="q"><b>Cas 5.</b> El programa de fidelitat vol suggerir a cada client hotels que han agradat a clients amb gustos semblants (que han reservat els mateixos hotels i han posat bones valoracions), i detectar grups de comptes que comparteixen targeta o telèfon.</p>
 <ol class="op">
 <li>Documental, amb les recomanacions guardades dins del client</li>

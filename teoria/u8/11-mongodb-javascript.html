@@ -1,0 +1,1496 @@
+<!DOCTYPE html>
+<html lang="ca">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>11. MongoDB i JavaScript · Tema 8 · Bases de dades</title>
+<meta name="robots" content="noindex">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<script>document.write('<link rel="stylesheet" href="../teoria.css?v=' + Date.now() + '">')</script>
+</head>
+<body data-apartat="u8" data-sub="teoria" data-element="javascript">
+<header class="top"><div class="in">
+  <div class="crumbs"><a href="../../">← Curs</a><span>Tema 8 · Bases de dades no relacionals</span><span>Part III · Apartat 11 de 13</span></div>
+  <h1>11. MongoDB i JavaScript</h1>
+  <p class="lead">Els documents de MongoDB s'assemblen tant als objectes de JavaScript que sovint es diu que MongoDB «parla JavaScript». En aquest apartat ho aprofitarem en tres passes, perquè vegis com evoluciona una aplicació: primer farem servir JavaScript <strong>dins de <code>mongosh</code></strong>; després farem una pàgina web que mostra dades de MongoDB <strong>sense cap servidor propi</strong>; i finalment construirem un <strong>servidor amb Node.js</strong>, sense cap framework, que permet consultar i escriure dades des d'una pàgina web.</p>
+</div></header>
+
+<div class="wrap">
+<nav class="toc" id="toc" aria-label="Índex de l'apartat"></nav>
+<article>
+
+<section class="obj">
+  <h2>Objectius de l'apartat</h2>
+  <ul>
+    <li>Relacionar els objectes, els arrays i el JSON de JavaScript amb els documents de MongoDB.</li>
+    <li>Comparar <code>filter</code>, <code>map</code> i <code>reduce</code> amb <code>find</code>, la projecció i <code>$group</code>, i saber quan convé cadascun.</li>
+    <li>Escriure programes de JavaScript dins de <code>mongosh</code>: variables, bucles, funcions i fitxers de script.</li>
+    <li>Entendre per què el navegador no s'ha de connectar mai directament a la base de dades.</li>
+    <li>Publicar dades exportades en una pàgina estàtica i conèixer-ne els límits.</li>
+    <li>Fer un servidor amb Node.js i el driver oficial de MongoDB que ofereixi una API, i una pàgina que la faci servir amb <code>fetch</code>.</li>
+    <li>Guardar les contrasenyes fora del codi i validar les dades que arriben al servidor.</li>
+  </ul>
+</section>
+
+<div class="box nota"><b>Els fitxers d'aquest apartat</b>
+<p>Tot el codi que veuràs està provat amb MongoDB 9.0 i Node.js. El pots baixar sencer a <a href="fitxers/mongodb-javascript.zip">mongodb-javascript.zip</a>: la carpeta <code>mongosh</code> té el script de 11.3, <code>sense-servidor</code> la pàgina de 11.5 i <code>api</code> el servidor i la pàgina de 11.6 a 11.10. Necessites la base de dades <code>cadena</code> carregada (apartat 5.5).</p>
+</div>
+
+<h2 id="s11-1">11.1 Objectes, arrays i JSON</h2>
+
+<p>A Llenguatge de marques ja has treballat amb objectes i arrays de JavaScript. Repassem-los mirant-los amb ulls de base de dades, perquè un document de MongoDB és, literalment, un objecte de JavaScript. I <code>mongosh</code> és un intèrpret de JavaScript complet: tot el que escrivim en aquest apartat i els dos següents es pot provar directament a <code>mongosh</code>.</p>
+
+<h3>Un objecte és un document</h3>
+
+<p>Un objecte és un conjunt de parelles <em>propietat: valor</em> entre claus. Els valors poden ser textos, números, booleans, dates, altres objectes (documents niuats) o arrays:</p>
+
+<pre class="js" data-run="no-out">const hotel = {
+  _id: 19,
+  nom: "Mirador Port de Sóller",
+  estrelles: 5,
+  adreca: { ciutat: "Sóller", pais: "Espanya" },
+  serveis: ["piscina", "spa", "wifi"],
+  obertura: new Date("2019-05-01")
+}</pre>
+
+<p>Per llegir una propietat fem servir el punt, o els claudàtors si el nom de la propietat està dins d'una variable o té caràcters especials. Per entrar en un objecte niuat encadenem punts, igual que a la notació de punts de MongoDB (<code>"adreca.ciutat"</code>); la diferència és que a JavaScript no van entre cometes:</p>
+
+<pre class="js" data-run>hotel.adreca.ciutat</pre>
+<pre class="out">Sóller</pre>
+
+<pre class="js" data-run>const camp = "estrelles"
+hotel[camp]</pre>
+<pre class="out">5</pre>
+
+<h3>Un array és una llista</h3>
+
+<p>Els arrays tenen una longitud (<code>length</code>), es numeren des de 0 i es poden modificar amb mètodes com <code>push</code> (afegir al final) o <code>includes</code> (comprovar si hi ha un valor). És el que a MongoDB fèiem amb <code>$push</code> i amb una consulta sobre un camp array:</p>
+
+<pre class="js" data-run>hotel.serveis.push("bar")
+hotel.serveis</pre>
+<pre class="out">4
+[ 'piscina', 'spa', 'wifi', 'bar' ]</pre>
+
+<pre class="js" data-run>hotel.serveis.includes("spa")</pre>
+<pre class="out">true</pre>
+
+<p>La sortida del primer bloc té dues línies: <code>push</code> torna la nova longitud de l'array (4), i després <code>mongosh</code> mostra l'array sencer.</p>
+
+<h3>JSON: l'objecte convertit en text</h3>
+
+<p>Un objecte viu a la memòria d'un programa. Per guardar-lo en un fitxer o enviar-lo per la xarxa s'ha de convertir en <strong>text</strong>, i el format de text més habitual és <strong>JSON</strong> (<em>JavaScript Object Notation</em>). JavaScript té dues funcions per passar d'un a l'altre:</p>
+
+<div class="tw"><table>
+<thead><tr><th>Funció</th><th>Què fa</th><th>Quan la farem servir</th></tr></thead>
+<tbody>
+<tr><td><code>JSON.stringify(objecte)</code></td><td>Objecte → text JSON</td><td>Per enviar dades des del servidor o desar-les en un fitxer</td></tr>
+<tr><td><code>JSON.parse(text)</code></td><td>Text JSON → objecte</td><td>Per llegir un fitxer o el cos d'una petició</td></tr>
+</tbody>
+</table></div>
+
+<pre class="js" data-run>const text = JSON.stringify(hotel)
+text</pre>
+<pre class="out">{"_id":19,"nom":"Mirador Port de Sóller","estrelles":5,"adreca":{"ciutat":"Sóller","pais":"Espanya"},"serveis":["piscina","spa","wifi","bar"],"obertura":"2019-05-01T00:00:00.000Z"}</pre>
+
+<pre class="js" data-run>typeof text</pre>
+<pre class="out">string</pre>
+
+<p>Fixa't que les propietats ara van entre cometes dobles (JSON ho exigeix) i que la data s'ha convertit en un <strong>text</strong> en format ISO. JSON només té sis tipus: text, número, booleà, <code>null</code>, objecte i array. No té dates, ni <code>ObjectId</code>, ni <code>Decimal128</code>. Això vol dir que en fer el camí de tornada la data <strong>no torna a ser una data</strong>:</p>
+
+<pre class="js" data-run>const copia = JSON.parse(text)
+typeof copia.obertura</pre>
+<pre class="out">string</pre>
+
+<pre class="js" data-run>new Date(copia.obertura).getFullYear()</pre>
+<pre class="out">2019</pre>
+
+<div class="box compte"><b>Les dates i el JSON</b>
+<p>Cada vegada que una data passa per JSON (un fitxer, una petició al servidor, una resposta) arriba com a text. Si en vols fer càlculs (comparar-la, treure'n l'any, formatar-la), l'has de tornar a convertir amb <code>new Date(text)</code>. És un dels errors més freqüents quan es comença a fer aplicacions web.</p>
+</div>
+
+<p>Tampoc no passen per JSON els valors <code>undefined</code> ni les funcions (desapareixen), i <code>NaN</code> es converteix en <code>null</code>:</p>
+
+<pre class="js" data-run>JSON.stringify({ a: undefined, b: null, c: () => 1, d: NaN })</pre>
+<pre class="out">{"b":null,"d":null}</pre>
+
+<h3>JSON i Extended JSON</h3>
+
+<p>Per no perdre els tipus que JSON no té, MongoDB fa servir una variant anomenada <strong>Extended JSON</strong>, que ja vas veure amb <code>mongoimport</code> i <code>mongoexport</code>. Representa cada tipus especial amb un objecte que té una propietat que comença per <code>$</code>. A <code>mongosh</code> la funció <code>EJSON.stringify</code> fa la conversió en aquest format, i el <code>JSON.stringify</code> de <code>mongosh</code> també el fa servir per als tipus de MongoDB:</p>
+
+<pre class="js" data-run>const reserva = db.reserves.findOne({ _id: "RES-2025-000084" })
+EJSON.stringify({ entrada: reserva.entrada, final: reserva.imports.final })</pre>
+<pre class="out">{"entrada":{"$date":"2025-03-06T00:00:00Z"},"final":{"$numberDecimal":"697.30"}}</pre>
+
+<p>Quan llegim un fitxer exportat amb <code>mongoexport</code> des d'un programa de JavaScript, les dates i els decimals arriben així, com a objectes amb <code>$date</code> i <code>$numberDecimal</code>, i els haurem de convertir nosaltres. Ho tornarem a trobar a 11.5.</p>
+
+<div class="test" data-k="i">
+<p class="q">Un programa fa <code>const r = JSON.parse(JSON.stringify({ arribada: new Date("2026-07-01") }))</code>. Què és <code>r.arribada</code>?</p>
+<ol class="op">
+<li>Un objecte <code>Date</code> igual que l'original</li>
+<li>Un número amb els mil·lisegons de la data</li>
+<li>Un text amb la data en format ISO</li>
+<li>El valor <code>undefined</code>, perquè es perd</li>
+</ol>
+<div class="exp"><p><code>JSON.stringify</code> converteix les dates en text ISO (<code>"2026-07-01T00:00:00.000Z"</code>), i <code>JSON.parse</code> no té manera de saber que aquell text era una data: el deixa com a text. Per recuperar la data cal fer <code>new Date(r.arribada)</code>. Les que desapareixen són les propietats amb <code>undefined</code> i les funcions.</p></div>
+</div>
+
+<h2 id="s11-2">11.2 <code>filter</code>, <code>map</code> i <code>reduce</code> davant de <code>find</code> i <code>$group</code></h2>
+
+<p>Els arrays de JavaScript tenen tres mètodes que fan, sobre una llista que ja és a la memòria, el mateix que MongoDB fa sobre una col·lecció:</p>
+
+<div class="tw"><table>
+<thead><tr><th>JavaScript (sobre un array)</th><th>MongoDB (al servidor)</th><th>SQL</th><th>Què fa</th></tr></thead>
+<tbody>
+<tr><td><code>filter(r =&gt; condició)</code></td><td>el filtre de <code>find</code>, <code>$match</code></td><td><code>WHERE</code></td><td>Es queda amb els elements que compleixen la condició</td></tr>
+<tr><td><code>map(r =&gt; nouObjecte)</code></td><td>la projecció, <code>$project</code></td><td>la llista del <code>SELECT</code></td><td>Transforma cada element en un altre</td></tr>
+<tr><td><code>reduce((acc, r) =&gt; …, inicial)</code></td><td><code>$group</code>, <code>countDocuments</code></td><td><code>GROUP BY</code>, <code>SUM</code>, <code>COUNT</code></td><td>Resumeix tota la llista en un sol valor</td></tr>
+<tr><td><code>sort((a, b) =&gt; …)</code></td><td><code>sort</code>, <code>$sort</code></td><td><code>ORDER BY</code></td><td>Ordena</td></tr>
+</tbody>
+</table></div>
+
+<p>Per comparar-los, portem a la memòria de <code>mongosh</code> totes les reserves de l'hotel 19 amb <code>toArray()</code>. A partir d'aquí, <code>reserves</code> és un array normal de JavaScript:</p>
+
+<pre class="js" data-run>const reserves = db.reserves.find({ "hotel._id": 19 }).toArray()
+reserves.length</pre>
+<pre class="out">53</pre>
+
+<h3><code>filter</code> i <code>map</code></h3>
+
+<p>Volem els codis de les reserves cancel·lades. Amb JavaScript filtrem i després transformem cada reserva en el seu codi; amb MongoDB ho demanem al servidor amb un filtre i una projecció:</p>
+
+<div class="cols">
+<div><pre class="js" data-run data-t="JavaScript">reserves
+  .filter(r =&gt; r.estat === "cancelada")
+  .map(r =&gt; r._id)</pre>
+<pre class="out">[
+  'RES-2025-001070',
+  'RES-2025-001218',
+  'RES-2026-001295',
+  'RES-2026-002729',
+  'RES-2026-002845'
+]</pre></div>
+<div><pre class="js" data-run data-t="MongoDB">db.reserves.find(
+  { "hotel._id": 19, estat: "cancelada" },
+  { _id: 1 }
+).toArray()</pre>
+<pre class="out">[
+  { _id: 'RES-2025-001070' },
+  { _id: 'RES-2025-001218' },
+  { _id: 'RES-2026-001295' },
+  { _id: 'RES-2026-002729' },
+  { _id: 'RES-2026-002845' }
+]</pre></div>
+</div>
+
+<p>El resultat és el mateix. La funció que passem a <code>filter</code> rep cada reserva (<code>r</code>) i ha de tornar <code>true</code> o <code>false</code>; la de <code>map</code> rep cada reserva i torna el que en volem guardar. Els mètodes es poden encadenar perquè cadascun torna un array nou. Amb <code>map</code> també podem construir objectes, com una projecció amb camps calculats:</p>
+
+<pre class="js" data-run>reserves
+  .filter(r =&gt; r.nits &gt;= 10)
+  .map(r =&gt; ({ codi: r._id, client: r.client.nom, nits: r.nits }))</pre>
+<pre class="out">[
+  { codi: 'RES-2025-001704', client: 'Philippe Richard', nits: 10 },
+  { codi: 'RES-2026-000453', client: 'Anders Karlsson', nits: 10 },
+  { codi: 'RES-2026-001695', client: 'Ona Travel S.A.', nits: 10 },
+  { codi: 'RES-2026-002845', client: 'Niels de Vries', nits: 10 },
+  { codi: 'RES-2026-002866', client: 'Marina Suárez Rubio', nits: 14 }
+]</pre>
+
+<div class="box nota"><b>Per què hi ha parèntesis al voltant de l'objecte?</b>
+<p>En una funció fletxa, <code>r =&gt; { … }</code> s'interpreta com el <em>cos</em> de la funció, no com un objecte. Per tornar un objecte directament cal embolicar-lo amb parèntesis: <code>r =&gt; ({ codi: r._id })</code>.</p>
+</div>
+
+<h3><code>reduce</code></h3>
+
+<p><code>reduce</code> recorre l'array portant un <strong>acumulador</strong> (<code>acc</code>) que comença amb el valor inicial i que la funció va actualitzant amb cada element. Per comptar reserves per canal, l'acumulador és un objecte on cada propietat és un canal:</p>
+
+<div class="cols">
+<div><pre class="js" data-run data-t="JavaScript">reserves.reduce((acc, r) =&gt; {
+  acc[r.canal] = (acc[r.canal] ?? 0) + 1
+  return acc
+}, {})</pre>
+<pre class="out">{
+  telefon: 12,
+  booking: 15,
+  web: 12,
+  agencia: 3,
+  email: 3,
+  directa: 5,
+  expedia: 3
+}</pre></div>
+<div><pre class="js" data-run data-t="MongoDB">db.reserves.aggregate([
+  { $match: { "hotel._id": 19 } },
+  { $group: { _id: "$canal", n: { $sum: 1 } } },
+  { $sort: { n: -1 } }
+])</pre>
+<pre class="out">[
+  { _id: 'booking', n: 15 },
+  { _id: 'telefon', n: 12 },
+  { _id: 'web', n: 12 },
+  { _id: 'directa', n: 5 },
+  { _id: 'email', n: 3 },
+  { _id: 'expedia', n: 3 },
+  { _id: 'agencia', n: 3 }
+]</pre></div>
+</div>
+
+<p>L'operador <code>??</code> torna el valor de la dreta quan el de l'esquerra és <code>undefined</code> o <code>null</code>: la primera vegada que apareix un canal, el comptador encara no existeix i comença a 0.</p>
+
+<h3>Compte amb els tipus de MongoDB</h3>
+
+<p>Ara volem sumar l'import final de les estades acabades. Amb <code>$group</code> és directe. Amb <code>reduce</code> sembla igual de fàcil, però el resultat és sorprenent:</p>
+
+<pre class="js" data-run>db.reserves.aggregate([
+  { $match: { "hotel._id": 19, estat: "check_out" } },
+  { $group: { _id: null, total: { $sum: "$imports.final" } } }
+])</pre>
+<pre class="out">[ { _id: null, total: Decimal128('93634.55') } ]</pre>
+
+<pre class="js" data-run data-cut="1">reserves
+  .filter(r =&gt; r.estat === "check_out")
+  .reduce((suma, r) =&gt; suma + r.imports.final, 0)</pre>
+<pre class="out">0697.302853.201041.922807.50434.109595.003266.722904.502066.001688.001522.051859.201015.00561.305394.50663.001804.002963.001573.901256.004912.991404.971203.901267.702062.50772.292156.00978.151922.601987.00718.30839.00672.155557.80773.25514.302308.202926.005142.221688.00995.991420.001528.053917.00</pre>
+
+<p>En lloc d'un número, surt una tira de xifres enganxades. El motiu és que <code>imports.final</code> no és un número de JavaScript, sinó un objecte <code>Decimal128</code>, i quan JavaScript suma un número i un objecte, converteix tots dos en text i els <strong>concatena</strong>. Cal convertir cada import en número abans de sumar:</p>
+
+<pre class="js" data-run>reserves
+  .filter(r =&gt; r.estat === "check_out")
+  .reduce((suma, r) =&gt; suma + Number(r.imports.final), 0)</pre>
+<pre class="out">93634.55</pre>
+
+<div class="box compte"><b>Els imports amb decimals</b>
+<p>En convertir un <code>Decimal128</code> en <code>Number</code> tornam als números de coma flotant, que poden acumular petits errors d'arrodoniment en sumes molt llargues. Per a totals de diners, el més segur és que sumi MongoDB amb <code>$sum</code>, que treballa amb decimals exactes.</p>
+</div>
+
+<h3>Qui ha de fer la feina?</h3>
+
+<p>Els dos camins donen el mateix resultat, però no són equivalents. Amb <code>filter</code>, <code>map</code> i <code>reduce</code> primer hem de portar <strong>tots</strong> els documents des del servidor fins al programa, i després descartar-ne la major part. Amb 53 reserves no es nota, però si la col·lecció té milions de documents, transferir-los tots per quedar-nos-en cinc és molt lent i gasta memòria. A més, el servidor pot fer servir índexs i el programa no.</p>
+
+<div class="box idea"><b>La regla pràctica</b>
+<p>Filtra, ordena i agrupa a MongoDB (<code>find</code>, <code>aggregate</code>) i porta al programa només el que necessites. Fes servir <code>filter</code>, <code>map</code> i <code>reduce</code> per a la feina que queda quan les dades ja són al programa: donar forma al que mostraràs en una pàgina, calcular alguna cosa sobre una llista petita o treballar amb dades que no vénen de la base de dades.</p>
+</div>
+
+<div class="test" data-k="12">
+<p class="q">Una pàgina ha de mostrar quantes reserves cancel·lades té un hotel, en una col·lecció de dos milions de reserves. Quina és la millor opció?</p>
+<ol class="op">
+<li>Portar totes les reserves amb <code>toArray()</code> i comptar-les amb <code>filter</code></li>
+<li>Portar les reserves de l'hotel i comptar-les amb <code>reduce</code> al programa</li>
+<li>Exportar la col·lecció a JSON i comptar les línies amb un editor</li>
+<li>Demanar el número al servidor amb <code>countDocuments</code> i el filtre</li>
+</ol>
+<div class="exp"><p>El servidor pot comptar sense enviar cap document (i, si hi ha un índex adequat, sense ni llegir-los tots), i només torna un número. Portar els documents al programa per comptar-los allà gasta xarxa i memòria sense cap avantatge. Exportar la col·lecció no serveix per a una pàgina que s'ha de consultar en qualsevol moment.</p></div>
+</div>
+
+<h2 id="s11-3">11.3 JavaScript dins de <code>mongosh</code></h2>
+
+<p>Com que <code>mongosh</code> és un intèrpret de JavaScript, podem fer-hi servir tot el llenguatge: variables, condicions, bucles i funcions. Això és molt útil per a tasques d'administració que serien pesades de fer a mà, com generar dades de prova, revisar o corregir molts documents o preparar informes.</p>
+
+<h3>Recórrer un cursor</h3>
+
+<p><code>find</code> no torna un array, sinó un <strong>cursor</strong>: un objecte que va portant els documents del servidor a mesura que els demanam. Un cursor es pot recórrer amb <code>forEach</code> o amb un bucle <code>for…of</code>, sense haver de carregar tots els documents a la memòria de cop. La funció <code>print</code> escriu una línia a la pantalla:</p>
+
+<pre class="js" data-run>db.hotels.find({ estrelles: 5, "adreca.ciutat": "Palma" }).forEach(h =&gt; {
+  print(h.nom, "·", h.valoracio.mitjana)
+})</pre>
+<pre class="out">Tramuntana Palma Cala Major · 4
+Tramuntana Palma Platja de Palma · 4.14</pre>
+
+<h3>Funcions pròpies</h3>
+
+<p>Podem definir funcions que facin consultes. Aquesta torna un petit resum d'un hotel combinant dues col·leccions:</p>
+
+<pre class="js" data-run="no-out">function resumHotel(id) {
+  const hotel = db.hotels.findOne({ _id: id }, { nom: 1, "adreca.ciutat": 1 })
+  if (hotel === null) return "No existeix cap hotel amb el codi " + id
+  const reserves = db.reserves.countDocuments({ "hotel._id": id })
+  const ressenyes = db.ressenyes.countDocuments({ "hotel._id": id })
+  return `${hotel.nom} (${hotel.adreca.ciutat}): ${reserves} reserves i ${ressenyes} ressenyes`
+}</pre>
+
+<pre class="js" data-run>resumHotel(19)</pre>
+<pre class="out">Mirador Port de Sóller (Sóller): 53 reserves i 23 ressenyes</pre>
+
+<pre class="js" data-run>resumHotel(500)</pre>
+<pre class="out">No existeix cap hotel amb el codi 500</pre>
+
+<p>El text entre accents greus (<code>`…`</code>) és una <strong>plantilla</strong>: el que va dins de <code>${…}</code> es calcula i s'hi insereix. Les funcions que definim només existeixen mentre dura la sessió de <code>mongosh</code>.</p>
+
+<h3>Generar dades de prova amb un bucle</h3>
+
+<p>Per provar una aplicació o un índex sovint necessitam molts documents. En lloc d'escriure'ls a mà, els podem generar amb un bucle, guardar-los en un array i inserir-los tots de cop amb <code>insertMany</code>. Fes-ho sempre en una base de dades de proves, no a la bona:</p>
+
+<pre class="js" data-run="no-out">const noms = ["Marta", "Pere", "Aina", "Joan", "Laia", "Biel", "Núria", "Toni"]
+const docs = []
+for (let i = 1; i &lt;= 500; i++) {
+  docs.push({
+    hotel: { _id: (i % 64) + 1 },
+    autor: noms[i % noms.length],
+    valoracio: (i * 7) % 5 + 1,
+    data: new Date(Date.UTC(2026, 0, 1 + (i % 365)))
+  })
+}</pre>
+
+<pre class="js" data-run>docs.length</pre>
+<pre class="out">500</pre>
+
+<pre class="js" data-run>const resultat = db.getSiblingDB("proves").opinions.insertMany(docs)
+Object.keys(resultat.insertedIds).length</pre>
+<pre class="out">500</pre>
+
+<pre class="js" data-run>db.getSiblingDB("proves").opinions.findOne({ "hotel._id": 19 }, { _id: 0 })</pre>
+<pre class="out">{
+  hotel: { _id: 19 },
+  autor: 'Aina',
+  valoracio: 2,
+  data: ISODate('2026-01-19T00:00:00.000Z')
+}</pre>
+
+<p>Algunes explicacions sobre el bucle:</p>
+<ul>
+<li><code>i % 64</code> és el residu de dividir <code>i</code> entre 64; sumant-hi 1 obtenim un codi d'hotel entre 1 i 64 que va fent voltes.</li>
+<li><code>noms[i % noms.length]</code> va agafant els noms un darrere l'altre i torna a començar quan s'acaben.</li>
+<li><code>(i * 7) % 5 + 1</code> dona valoracions entre 1 i 5 repartides. Podríem fer servir <code>Math.random()</code>, però aleshores cada execució donaria dades diferents i seria més difícil comprovar els resultats.</li>
+<li><code>insertMany</code> amb un array de 500 documents és molt més ràpid que 500 <code>insertOne</code>, perquè fa un sol viatge al servidor.</li>
+</ul>
+
+<div class="box compte"><b>Els mesos comencen per 0 i les dates tenen zona horària</b>
+<p>A JavaScript, <code>new Date(2026, 0, 2)</code> és el 2 de <strong>gener</strong> (els mesos van de 0 a 11). A més, aquesta forma interpreta la data en l'hora local de la màquina: a les Illes, a l'hivern, és la una hora menys en UTC, i MongoDB guardaria <code>2026-01-01T23:00:00Z</code>, el dia anterior. Amb <code>new Date(Date.UTC(2026, 0, 2))</code> o amb un text ISO (<code>new Date("2026-01-02")</code>) la data es guarda a les 00:00 UTC.</p>
+</div>
+
+<h3>Scripts en fitxers</h3>
+
+<p>Quan un programa té més de quatre línies, és millor escriure'l en un fitxer <code>.js</code> amb un editor i executar-lo amb <code>mongosh</code>. Aquest és el script complet per generar les opinions de prova (també és dins del zip):</p>
+
+<pre class="js" data-t="genera.js">// genera.js: crea 500 opinions de prova a la base de dades «proves»
+const noms = ["Marta", "Pere", "Aina", "Joan", "Laia", "Biel", "Núria", "Toni"];
+const textos = ["Molt bé", "Tot correcte", "Habitació petita", "Personal molt amable", "Esmorzar excel·lent"];
+
+const bd = db.getSiblingDB("proves");
+bd.opinions.drop();
+
+const docs = [];
+for (let i = 1; i &lt;= 500; i++) {
+  docs.push({
+    hotel: { _id: (i % 64) + 1 },
+    autor: noms[i % noms.length],
+    valoracio: (i * 7) % 5 + 1,
+    text: textos[i % textos.length],
+    data: new Date(Date.UTC(2026, 0, 1 + (i % 365)))
+  });
+}
+
+const resultat = bd.opinions.insertMany(docs);
+print("Opinions inserides:", Object.keys(resultat.insertedIds).length);
+print("Opinions de l'hotel 19:", bd.opinions.countDocuments({ "hotel._id": 19 }));
+printjson(bd.opinions.findOne({}, { _id: 0 }));</pre>
+
+<p>Es pot executar de dues maneres. Des del terminal, passant la base de dades i el fitxer; <code>mongosh</code> executa el script i acaba:</p>
+
+<pre class="sh" data-t="Terminal">mongosh --quiet cadena genera.js</pre>
+<pre class="out">Opinions inserides: 500
+Opinions de l'hotel 19: 8
+{
+  hotel: {
+    _id: 2
+  },
+  autor: 'Pere',
+  valoracio: 3,
+  text: 'Tot correcte',
+  data: ISODate('2026-01-02T00:00:00.000Z')
+}</pre>
+
+<p>O des d'una sessió de <code>mongosh</code> que ja tens oberta, amb <code>load</code>. El fitxer es busca a la carpeta des d'on vas obrir <code>mongosh</code>; si és en una altra, posa-hi la ruta completa. En acabar, <code>load</code> torna <code>true</code> i les variables i funcions del script queden disponibles a la sessió:</p>
+
+<pre class="js">load("genera.js")</pre>
+
+<div class="box nota"><b>En un script, res no s'escriu tot sol</b>
+<p>A la consola interactiva, <code>mongosh</code> mostra el resultat de cada ordre. En un script no: una línia com <code>db.hotels.countDocuments()</code> s'executa però no escriu res. Per veure resultats has de fer servir <code>print()</code> per a textos i números, o <code>printjson()</code> per a documents. Tampoc no funcionen les ordres pròpies de la consola com <code>use cadena</code> o <code>show collections</code>: en el seu lloc, fes servir <code>db.getSiblingDB("cadena")</code> i <code>db.getCollectionNames()</code>.</p>
+</div>
+
+<div class="test" data-k="j">
+<p class="q">Un script <code>informe.js</code> té una sola línia: <code>db.reserves.countDocuments({ estat: "pendent" })</code>. En executar <code>mongosh cadena informe.js</code>, no surt res a la pantalla. Per què?</p>
+<ol class="op">
+<li>Perquè <code>countDocuments</code> no funciona fora de la consola de <code>mongosh</code></li>
+<li>En un script els resultats no es mostren si no es fa servir <code>print</code></li>
+<li>Perquè la base de dades s'ha d'indicar amb <code>use cadena</code> dins del script</li>
+<li>Perquè els scripts només poden modificar dades, no consultar-les</li>
+</ol>
+<div class="exp"><p>La consola interactiva escriu el valor de cada ordre, però un script només escriu el que li demanes explícitament. Amb <code>print(db.reserves.countDocuments({ estat: "pendent" }))</code> sortiria el número. La base de dades ja s'indica en l'ordre (<code>cadena</code>), i <code>use</code> precisament no funciona dins d'un script.</p></div>
+</div>
+
+<h2 id="s11-4">11.4 Per què el navegador no s'ha de connectar a la base de dades</h2>
+
+<p>Fins ara hem treballat amb <code>mongosh</code>, que és un programa que s'executa a la nostra màquina i es connecta a MongoDB amb un usuari i una contrasenya. El pas natural seria fer el mateix des d'una pàgina web: que el JavaScript del navegador es connecti a MongoDB i faci les consultes. <strong>No es fa mai</strong>, per tres motius.</p>
+
+<ol class="passos">
+<li><p><strong>Les credencials quedarien a la vista de tothom.</strong> Tot el JavaScript d'una pàgina web es descarrega a l'ordinador de qui la visita. Qualsevol persona pot obrir les eines de desenvolupador (<kbd>F12</kbd>) i llegir-lo. Si el codi conté la cadena de connexió, conté l'usuari i la contrasenya de la base de dades, i qualsevol podria connectar-s'hi des de <code>mongosh</code> i fer el que volgués amb les dades.</p></li>
+<li><p><strong>No es pot limitar què fa cada usuari.</strong> Els permisos de MongoDB (apartat 5.4) són per col·leccions i operacions: «pot llegir i escriure a <code>opinions</code>». No poden expressar regles com «cada client només pot veure les seves reserves» o «una opinió ha de tenir una valoració entre 1 i 5». Aquestes regles les ha d'aplicar un programa que nosaltres controlem.</p></li>
+<li><p><strong>El navegador no parla el llenguatge de MongoDB.</strong> MongoDB es comunica amb un protocol propi sobre TCP (el port 27017). Els navegadors, per seguretat, només poden fer peticions HTTP i WebSocket. I, encara que poguessin, obrir el port de la base de dades a Internet és una de les causes més habituals de robatoris de dades.</p></li>
+</ol>
+
+<p>La solució és posar un programa entremig: un <strong>servidor</strong> (també en diem <em>backend</em>) que és l'únic que coneix la contrasenya i que es pot connectar a MongoDB. El navegador li fa peticions HTTP com «dona'm les opinions de l'hotel 19», el servidor comprova que la petició és correcta, fa la consulta i torna el resultat en JSON. El conjunt de peticions que accepta el servidor s'anomena <strong>API</strong>.</p>
+
+<figure>
+<div class="fbox">
+<svg viewBox="0 0 720 250" width="720" role="img" aria-label="El navegador fa peticions HTTP al servidor, que és l'únic que es connecta a MongoDB amb la contrasenya. La connexió directa del navegador a MongoDB està prohibida.">
+<g class="svgtxt" font-size="13">
+<rect x="10" y="60" width="150" height="90" rx="10" style="fill:var(--skybg);stroke:var(--sky)" stroke-width="2"/>
+<text x="85" y="95" text-anchor="middle" font-weight="700">Navegador</text>
+<text x="85" y="115" text-anchor="middle" font-size="12">HTML + JavaScript</text>
+<text x="85" y="132" text-anchor="middle" font-size="12">(a l'ordinador de tothom)</text>
+<path d="M160 90 H280" style="stroke:var(--ink)" stroke-width="2" marker-end="url(#fl11)"/>
+<text x="220" y="80" text-anchor="middle" font-size="11">petició HTTP</text>
+<path d="M280 125 H160" style="stroke:var(--ink)" stroke-width="2" marker-end="url(#fl11)"/>
+<text x="220" y="143" text-anchor="middle" font-size="11">resposta JSON</text>
+<rect x="285" y="50" width="170" height="110" rx="10" style="fill:var(--goldbg);stroke:var(--gold)" stroke-width="3"/>
+<text x="370" y="82" text-anchor="middle" font-weight="700">Servidor (API)</text>
+<text x="370" y="102" text-anchor="middle" font-size="12">Node.js</text>
+<text x="370" y="120" text-anchor="middle" font-size="12">valida les peticions</text>
+<text x="370" y="138" text-anchor="middle" font-size="12">guarda la contrasenya</text>
+<path d="M455 105 H560" style="stroke:var(--ink)" stroke-width="2" marker-end="url(#fl11)"/>
+<text x="508" y="95" text-anchor="middle" font-size="11">protocol</text>
+<text x="508" y="123" text-anchor="middle" font-size="11">de MongoDB</text>
+<rect x="565" y="60" width="145" height="90" rx="10" style="fill:var(--greenbg);stroke:var(--green)" stroke-width="2"/>
+<text x="637" y="100" text-anchor="middle" font-weight="700">MongoDB</text>
+<text x="637" y="120" text-anchor="middle" font-size="12">port 27017</text>
+<path d="M85 150 C85 225 637 225 637 150" style="stroke:var(--pink)" stroke-width="2" stroke-dasharray="7 5" fill="none"/>
+<text x="361" y="200" text-anchor="middle" font-size="22" style="fill:var(--pink)" font-weight="700">✕</text>
+<text x="361" y="232" text-anchor="middle" font-size="12" style="fill:var(--pink)">connexió directa: mai</text>
+</g>
+<defs><marker id="fl11" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10 z" style="fill:var(--ink)"/></marker></defs>
+</svg>
+</div>
+<figcaption>L'arquitectura de tres capes: el navegador només parla amb el servidor, i només el servidor parla amb la base de dades.</figcaption>
+</figure>
+
+<p>És la mateixa arquitectura que hi ha darrere de qualsevol web amb dades, i també la que faries servir amb MySQL. La part III té dues passes: a 11.5 veurem què es pot fer <em>sense</em> servidor (i per què no n'hi ha prou), i a partir de 11.6 en farem un amb Node.js.</p>
+
+<div class="test" data-k="1h">
+<p class="q">Un company proposa posar la cadena de connexió amb l'usuari <code>consulta</code>, que només té permís de lectura, dins del JavaScript de la pàgina. Quin és el problema principal?</p>
+<ol class="op">
+<li>Tothom podria llegir la contrasenya i consultar les dades</li>
+<li>Cap: com que l'usuari només pot llegir, no hi ha cap risc</li>
+<li>Que les consultes des del navegador són més lentes que des de <code>mongosh</code></li>
+<li>Que un usuari de només lectura no pot fer servir <code>aggregate</code></li>
+</ol>
+<div class="exp"><p>El codi de la pàgina el pot llegir tothom, i amb la contrasenya qualsevol es podria connectar i llegir <em>totes</em> les col·leccions a què tingui accés aquest usuari: dades de clients, correus, telèfons… Un permís de només lectura evita que es modifiquin, però no que se les enduguin. A més, el navegador ni tan sols pot parlar el protocol de MongoDB.</p></div>
+</div>
+
+<h2 id="s11-5">11.5 Sense servidor: una pàgina amb dades exportades</h2>
+
+<p>Hi ha un cas en què no cal cap servidor de dades: quan la informació és <strong>pública</strong> i <strong>canvia poc</strong>, com el catàleg d'hotels de la cadena. Aleshores podem exportar les dades de MongoDB a un fitxer JSON i publicar-lo al costat de la pàgina, com si fos una imatge més. La pàgina el llegeix amb <code>fetch</code> i el mostra. És la primera passa de l'evolució: ja mostram dades de MongoDB en una web, i encara no hem escrit cap servidor.</p>
+
+<figure>
+<div class="fbox">
+<svg viewBox="0 0 720 150" width="720" role="img" aria-label="mongosh exporta les dades a hotels.json; un servidor de fitxers estàtics serveix index.html, app.js i hotels.json al navegador.">
+<g class="svgtxt" font-size="13">
+<rect x="10" y="40" width="130" height="70" rx="10" style="fill:var(--greenbg);stroke:var(--green)" stroke-width="2"/>
+<text x="75" y="72" text-anchor="middle" font-weight="700">MongoDB</text><text x="75" y="92" text-anchor="middle" font-size="12">col·lecció hotels</text>
+<path d="M140 75 H215" style="stroke:var(--ink)" stroke-width="2" marker-end="url(#fl11b)"/><text x="178" y="65" text-anchor="middle" font-size="11">exportar</text>
+<rect x="220" y="40" width="130" height="70" rx="10" style="fill:var(--tint);stroke:var(--mute)" stroke-width="2"/>
+<text x="285" y="72" text-anchor="middle" font-weight="700">hotels.json</text><text x="285" y="92" text-anchor="middle" font-size="12">un fitxer</text>
+<path d="M350 75 H415" style="stroke:var(--ink)" stroke-width="2" marker-end="url(#fl11b)"/>
+<rect x="420" y="30" width="140" height="90" rx="10" style="fill:var(--goldbg);stroke:var(--gold)" stroke-width="2"/>
+<text x="490" y="62" text-anchor="middle" font-weight="700">Servidor web</text><text x="490" y="82" text-anchor="middle" font-size="12">de fitxers estàtics</text><text x="490" y="100" text-anchor="middle" font-size="12">(no toca MongoDB)</text>
+<path d="M560 75 H615" style="stroke:var(--ink)" stroke-width="2" marker-end="url(#fl11b)"/><text x="588" y="65" text-anchor="middle" font-size="11">fetch</text>
+<rect x="620" y="40" width="95" height="70" rx="10" style="fill:var(--skybg);stroke:var(--sky)" stroke-width="2"/>
+<text x="667" y="80" text-anchor="middle" font-weight="700">Navegador</text>
+</g>
+<defs><marker id="fl11b" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10 z" style="fill:var(--ink)"/></marker></defs>
+</svg>
+</div>
+<figcaption>Sense servidor de dades: la pàgina només llegeix un fitxer que hem exportat abans.</figcaption>
+</figure>
+
+<h3>1. Exportar les dades</h3>
+
+<p>Podríem fer servir <code>mongoexport --jsonArray</code>, però ja hem vist que escriu Extended JSON: els decimals i les dates surten com a objectes (<code>{"$numberDecimal": "697.30"}</code>, <code>{"$date": "…"}</code>), que després hauríem de convertir a la pàgina. Per a una pàgina és més pràctic que l'exportació ja tingui la forma que necessitam. Ho podem fer amb <code>mongosh --eval</code>, que executa una expressió i n'escriu el resultat: una consulta amb projecció, convertida en JSON. El símbol <code>&gt;</code> del terminal desa la sortida en un fitxer:</p>
+
+<pre class="sh" data-t="Terminal">mkdir sense-servidor &amp;&amp; cd sense-servidor
+mongosh --quiet cadena --eval 'JSON.stringify(db.hotels.find({}, {
+    nom: 1, estrelles: 1, tipus: 1, serveis: 1,
+    ciutat: "$adreca.ciutat", valoracio: "$valoracio.mitjana"
+  }).sort({ nom: 1 }).toArray(), null, 2)' &gt; hotels.json</pre>
+
+<p>Els dos últims paràmetres de <code>JSON.stringify</code> (<code>null, 2</code>) fan que el JSON surti indentat amb dos espais, perquè el puguem llegir. El principi del fitxer:</p>
+
+<pre class="js" data-t="hotels.json">[
+  {
+    "_id": 29,
+    "nom": "Econotel Cala Gració",
+    "estrelles": 3,
+    "tipus": "econòmic",
+    "serveis": [
+      "aparcament",
+      "bar",
+      "wifi",
+      "aire condicionat"
+    ],
+    "ciutat": "Sant Antoni de Portmany",
+    "valoracio": 2.76
+  },
+  {
+  …</pre>
+
+<p>Fixa't que la projecció ha «aplanat» els camps (<code>ciutat</code> en lloc de <code>adreca.ciutat</code>) i que només hi ha els camps que la pàgina necessita. No hi ha telèfons, correus ni dades internes: tot el que hi hagi en aquest fitxer ho podrà veure qualsevol visitant.</p>
+
+<h3>2. La pàgina</h3>
+
+<p>La pàgina té un formulari amb tres filtres i un <code>div</code> buit on el JavaScript posarà els hotels:</p>
+
+<pre class="js" data-t="index.html">&lt;!DOCTYPE html&gt;
+&lt;html lang="ca"&gt;
+&lt;head&gt;
+  &lt;meta charset="utf-8"&gt;
+  &lt;meta name="viewport" content="width=device-width, initial-scale=1"&gt;
+  &lt;title&gt;Hotels de la cadena&lt;/title&gt;
+  &lt;style&gt;
+    body { font-family: system-ui, sans-serif; max-width: 900px; margin: 2rem auto; padding: 0 1rem; }
+    form { display: flex; gap: 1rem; flex-wrap: wrap; margin-bottom: 1rem; }
+    .hotel { border: 1px solid #ccc; border-radius: 8px; padding: .6rem 1rem; margin-bottom: .6rem; }
+    .hotel h2 { font-size: 1.1rem; margin: 0 0 .3rem; }
+    .serveis { color: #555; font-size: .9rem; }
+  &lt;/style&gt;
+&lt;/head&gt;
+&lt;body&gt;
+  &lt;h1&gt;Hotels de la cadena&lt;/h1&gt;
+  &lt;form id="filtres"&gt;
+    &lt;label&gt;Ciutat &lt;select id="ciutat"&gt;&lt;option value=""&gt;Totes&lt;/option&gt;&lt;/select&gt;&lt;/label&gt;
+    &lt;label&gt;Servei &lt;select id="servei"&gt;&lt;option value=""&gt;Qualsevol&lt;/option&gt;&lt;/select&gt;&lt;/label&gt;
+    &lt;label&gt;Mínim d'estrelles &lt;input id="estrelles" type="number" min="1" max="5" value="1"&gt;&lt;/label&gt;
+  &lt;/form&gt;
+  &lt;p id="resum"&gt;&lt;/p&gt;
+  &lt;div id="llista"&gt;&lt;/div&gt;
+  &lt;script type="module" src="app.js"&gt;&lt;/script&gt;
+&lt;/body&gt;
+&lt;/html&gt;</pre>
+
+<p>El JavaScript (en un mòdul, per poder fer servir <code>await</code> directament) llegeix el JSON amb <code>fetch</code> i, a partir d'aquí, treballa amb un array normal. Aquí sí que tenen sentit <code>filter</code>, <code>map</code> i <code>reduce</code>: les dades ja són al navegador i són poques.</p>
+
+<pre class="js" data-t="app.js">// Llegeix hotels.json (exportat de MongoDB) i el mostra amb filtres, sense cap servidor de dades
+const resposta = await fetch("hotels.json");
+const hotels = await resposta.json();
+
+const selCiutat = document.querySelector("#ciutat");
+const selServei = document.querySelector("#servei");
+const inpEstrelles = document.querySelector("#estrelles");
+
+// Omple els desplegables amb els valors diferents (com distinct a MongoDB)
+const ciutats = [...new Set(hotels.map(h =&gt; h.ciutat))].sort();
+const serveis = [...new Set(hotels.flatMap(h =&gt; h.serveis))].sort();
+for (const c of ciutats) selCiutat.append(new Option(c, c));
+for (const s of serveis) selServei.append(new Option(s, s));
+
+function mostra() {
+  const ciutat = selCiutat.value;
+  const servei = selServei.value;
+  const minim = Number(inpEstrelles.value);
+
+  // filter fa de find(): cada condició és una part del filtre
+  const trobats = hotels
+    .filter(h =&gt; ciutat === "" || h.ciutat === ciutat)
+    .filter(h =&gt; servei === "" || h.serveis.includes(servei))
+    .filter(h =&gt; h.estrelles &gt;= minim)
+    .sort((a, b) =&gt; b.valoracio - a.valoracio);
+
+  // reduce fa de $group amb $avg
+  const mitjana = trobats.length === 0 ? 0 :
+    trobats.reduce((suma, h) =&gt; suma + h.valoracio, 0) / trobats.length;
+  document.querySelector("#resum").textContent =
+    `${trobats.length} hotels · valoració mitjana ${mitjana.toFixed(2)}`;
+
+  const llista = document.querySelector("#llista");
+  llista.replaceChildren();
+  for (const h of trobats) {
+    const div = document.createElement("div");
+    div.className = "hotel";
+    const titol = document.createElement("h2");
+    titol.textContent = `${h.nom} ${"★".repeat(h.estrelles)}`;
+    const info = document.createElement("p");
+    info.textContent = `${h.ciutat} · ${h.tipus} · valoració ${h.valoracio}`;
+    const s = document.createElement("p");
+    s.className = "serveis";
+    s.textContent = h.serveis.join(", ");
+    div.append(titol, info, s);
+    llista.append(div);
+  }
+}
+
+document.querySelector("#filtres").addEventListener("input", mostra);
+mostra();</pre>
+
+<p>Algunes coses a destacar:</p>
+<ul>
+<li><code>await fetch("hotels.json")</code> demana el fitxer al mateix servidor d'on ve la pàgina, i <code>resposta.json()</code> el converteix en objectes (és un <code>JSON.parse</code>).</li>
+<li><code>new Set(…)</code> elimina els repetits: és l'equivalent de <code>distinct</code>. <code>flatMap</code> és un <code>map</code> que aplana els arrays, com un <code>$unwind</code>.</li>
+<li>Els elements es creen amb <code>document.createElement</code> i el text es posa amb <code>textContent</code>. A 11.9 veurem per què és important no fer servir <code>innerHTML</code> amb dades.</li>
+<li>L'esdeveniment <code>input</code> del formulari salta cada vegada que canvia qualsevol dels camps, i tornam a pintar la llista.</li>
+</ul>
+
+<h3>3. Obrir-la amb un servidor web</h3>
+
+<p>Si obres <code>index.html</code> fent-hi doble clic, el navegador la carrega amb una adreça <code>file://</code> i la pàgina queda buida. A la consola (<kbd>F12</kbd>) hi ha aquest error:</p>
+
+<pre class="err">Access to script at 'file:///home/kali/sense-servidor/app.js' from origin 'null' has been blocked by CORS policy: Cross origin requests are only supported for protocol schemes: chrome, chrome-untrusted, data, http, https.</pre>
+
+<p>Per seguretat, els navegadors no deixen que una pàgina obtinguda de <code>file://</code> carregui mòduls ni faci <code>fetch</code> d'altres fitxers del disc. Cal servir-la per HTTP. No necessitam programar res: Kali ja porta Python, que inclou un servidor de fitxers estàtics. Des de la carpeta de la pàgina:</p>
+
+<pre class="sh" data-t="Terminal">python3 -m http.server 8080</pre>
+
+<p>I obrim <code>http://localhost:8080</code> al navegador. Amb Docker, la imatge oficial del servidor web <code>nginx</code> fa el mateix servint la carpeta actual:</p>
+
+<pre class="sh" data-t="Terminal">docker run --rm -p 8080:80 -v "$PWD":/usr/share/nginx/html:ro nginx</pre>
+
+<p>Si tries Palma i el servei <code>spa</code>, la pàgina mostra <em>1 hotels · valoració mitjana 4.00</em>; si poses un mínim de quatre estrelles amb totes les ciutats, <em>6 hotels · valoració mitjana 3.62</em>.</p>
+
+<h3>Els límits d'aquesta solució</h3>
+
+<div class="tw"><table>
+<thead><tr><th>Avantatges</th><th>Inconvenients</th></tr></thead>
+<tbody>
+<tr><td>No cal cap servidor de dades: es pot publicar en qualsevol allotjament estàtic (per exemple, GitHub Pages).</td><td>Les dades són una <strong>fotografia</strong>: si canvien a MongoDB, cal tornar a exportar i tornar a publicar.</td></tr>
+<tr><td>És molt ràpida, perquè només es descarrega un fitxer.</td><td>És de <strong>només lectura</strong>: els visitants no poden enviar res (ni una opinió, ni una reserva).</td></tr>
+<tr><td>La base de dades no queda exposada de cap manera.</td><td>Tot el fitxer és <strong>públic</strong>: no hi pot anar res privat, i el visitant descarrega totes les dades encara que en vulgui veure una.</td></tr>
+</tbody>
+</table></div>
+
+<p>Per a un catàleg de 64 hotels és una bona solució. Però si volem que els clients escriguin opinions, o que cadascú vegi només les seves reserves, necessitam un servidor que parli amb MongoDB cada vegada. És la segona passa.</p>
+
+<div class="test" data-k="1q">
+<p class="q">Obres la pàgina de 11.5 amb doble clic, la llista queda buida i a la consola hi ha un error de «CORS policy». Què cal fer?</p>
+<ol class="op">
+<li>Tornar a exportar <code>hotels.json</code>, perquè segurament està malmès</li>
+<li>Canviar <code>fetch("hotels.json")</code> per la ruta completa del fitxer al disc</li>
+<li>Servir la pàgina per HTTP, amb <code>python3 -m http.server</code></li>
+<li>Engegar <code>mongod</code>, perquè la pàgina necessita connectar-se a MongoDB</li>
+</ol>
+<div class="exp"><p>Una pàgina oberta amb <code>file://</code> no pot carregar mòduls ni fer <code>fetch</code> d'altres fitxers: el navegador ho bloqueja per seguretat. Servida per HTTP, funciona. Posar la ruta completa continuaria sent <code>file://</code>, i aquesta pàgina no es connecta a MongoDB: només llegeix un fitxer ja exportat.</p></div>
+</div>
+
+<h2 id="s11-6">11.6 Node.js: JavaScript fora del navegador</h2>
+
+<p><strong>Node.js</strong> és un programa que executa JavaScript fora del navegador, directament al sistema operatiu. El llenguatge és el mateix que ja coneixes, però l'entorn canvia: no hi ha <code>document</code> ni finestra, i en canvi es pot llegir i escriure fitxers, obrir ports de xarxa i connectar-se a bases de dades. Per això és ideal per escriure el servidor que necessitam. De fet, <code>mongosh</code> està fet amb Node.js.</p>
+
+<h3>Instal·lació</h3>
+
+<p>A Kali, Node.js i el seu gestor de paquets, <code>npm</code>, són als repositoris:</p>
+
+<pre class="sh" data-t="Terminal">sudo apt update
+sudo apt install -y nodejs npm
+node --version
+npm --version</pre>
+
+<p>Necessites Node.js 20.11 o posterior (a Kali Rolling hi ha la 24). Si prefereixes no instal·lar res, pots fer servir la imatge oficial de Docker, que executa l'ordre dins d'un contenidor amb la carpeta actual muntada a <code>/app</code>. Amb <code>--network host</code> el contenidor veu el <code>localhost</code> de la màquina, i per tant el MongoDB de Kali o el del contenidor de l'apartat 5:</p>
+
+<pre class="sh" data-t="Terminal">docker run --rm -it --network host -v "$PWD":/app -w /app node:24 node --version</pre>
+
+<h3>El primer programa</h3>
+
+<p>Un programa de Node.js és un fitxer <code>.js</code> que s'executa amb l'ordre <code>node</code>. <code>console.log</code> escriu al terminal, i <code>process</code> és un objecte de Node.js amb informació del procés:</p>
+
+<pre class="js" data-t="hola.js">// hola.js: el primer programa amb Node.js
+const nom = "Kali";
+const hotels = [{ nom: "Mirador Port de Sóller", estrelles: 5 }, { nom: "Econotel Palmanova", estrelles: 3 }];
+console.log(`Hola, ${nom}! Avui és ${new Date().toLocaleDateString("ca-ES")}.`);
+console.log(hotels.filter(h =&gt; h.estrelles &gt;= 4));
+console.log("Versió de Node:", process.version);</pre>
+
+<pre class="sh" data-t="Terminal">node hola.js</pre>
+<pre class="out">Hola, Kali! Avui és 31/12/2026.
+[ { nom: 'Mirador Port de Sóller', estrelles: 5 } ]
+Versió de Node: v22.23.5</pre>
+
+<h3>El projecte: <code>package.json</code> i <code>npm</code></h3>
+
+<p>Un projecte de Node.js és una carpeta amb un fitxer <code>package.json</code> que el descriu: nom, versió, paquets que necessita i ordres útils. El cream i hi instal·lam el <strong>driver oficial de MongoDB</strong>, que és el paquet que permet a un programa de Node.js parlar amb MongoDB:</p>
+
+<pre class="sh" data-t="Terminal">mkdir api &amp;&amp; cd api
+npm init -y
+npm pkg set type=module
+npm install mongodb</pre>
+
+<p>Després d'aquestes ordres, la carpeta conté:</p>
+
+<div class="tw"><table>
+<thead><tr><th>Fitxer o carpeta</th><th>Què és</th></tr></thead>
+<tbody>
+<tr><td><code>package.json</code></td><td>La descripció del projecte. A <code>dependencies</code> hi ha <code>mongodb</code> amb la versió instal·lada.</td></tr>
+<tr><td><code>package-lock.json</code></td><td>Les versions exactes de tots els paquets instal·lats, perquè en una altra màquina s'instal·li exactament el mateix.</td></tr>
+<tr><td><code>node_modules/</code></td><td>El codi dels paquets descarregats. Pot ocupar molt i <strong>no</strong> es copia ni es puja a Git: es recrea amb <code>npm install</code>.</td></tr>
+</tbody>
+</table></div>
+
+<p>La línia <code>"type": "module"</code> que hem afegit indica que els fitxers fan servir <strong>mòduls</strong>, com els <code>&lt;script type="module"&gt;</code> del navegador: els paquets es carreguen amb <code>import</code> i podem fer servir <code>await</code> fora de les funcions. El <code>package.json</code> del projecte de l'API queda així (l'ordre <code>start</code> l'explicarem a 11.10):</p>
+
+<pre class="js" data-t="package.json">{
+  "name": "api",
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {
+    "start": "node --env-file=.env servidor.js"
+  },
+  "dependencies": {
+    "mongodb": "^7.10.1"
+  }
+}</pre>
+
+<p>Per no pujar mai <code>node_modules</code> ni el fitxer de contrasenyes a Git, el projecte té un fitxer <code>.gitignore</code>:</p>
+
+<pre class="sh" data-t=".gitignore">node_modules/
+.env</pre>
+
+<div class="box nota"><b>Importar mòduls</b>
+<p>Amb <code>import</code> podem carregar tres tipus de mòduls: els que porta Node.js (comencen per <code>node:</code>, com <code>node:http</code> o <code>node:fs/promises</code>), els paquets instal·lats amb <code>npm</code> (pel seu nom, com <code>mongodb</code>) i els nostres fitxers (amb una ruta relativa, com <code>./validacio.js</code>). En aquest apartat no farem servir cap altre paquet que el driver de MongoDB: tot el servidor es farà amb el que porta Node.js.</p>
+</div>
+
+<div class="test" data-k="1y">
+<p class="q">Un company ha pujat el projecte a Git sense la carpeta <code>node_modules</code>. Què has de fer per poder executar-lo?</p>
+<ol class="op">
+<li>Demanar-li que pugi també <code>node_modules</code>, perquè sense no funcionarà</li>
+<li>Copiar la carpeta <code>node_modules</code> d'un altre projecte qualsevol de la màquina</li>
+<li>Tornar a crear el projecte amb <code>npm init</code> i copiar-hi els fitxers</li>
+<li>Executar <code>npm install</code>, que llegeix <code>package.json</code> i baixa els paquets</li>
+</ol>
+<div class="exp"><p><code>node_modules</code> no es puja a Git precisament perquè es pot recrear: <code>npm install</code> llegeix les dependències de <code>package.json</code> (i les versions exactes de <code>package-lock.json</code>) i les baixa. Copiar-la d'un altre projecte no garanteix que hi hagi els paquets i les versions correctes.</p></div>
+</div>
+
+<h2 id="s11-7">11.7 El driver oficial: connectar i fer consultes</h2>
+
+<h3>La primera connexió</h3>
+
+<p>El driver ens dona la classe <code>MongoClient</code>. Li passam la cadena de connexió (la mateixa de <code>mongosh</code>, apartat 5.4), ens connectam, triam la base de dades i la col·lecció, i a partir d'aquí les operacions tenen els mateixos noms que a <code>mongosh</code>:</p>
+
+<pre class="js" data-t="connecta.js">// connecta.js: la primera consulta a MongoDB des de Node.js
+import { MongoClient } from "mongodb";
+
+const client = new MongoClient("mongodb://localhost:27017");
+
+try {
+  await client.connect();
+  const db = client.db("cadena");
+  const hotels = await db.collection("hotels")
+    .find({ "adreca.ciutat": "Sóller" }, { projection: { nom: 1, estrelles: 1 } })
+    .toArray();
+  console.log(hotels);
+} catch (error) {
+  console.error("No s'ha pogut consultar MongoDB:", error.message);
+} finally {
+  await client.close();
+}</pre>
+
+<pre class="sh" data-t="Terminal">node connecta.js</pre>
+<pre class="out">[
+  { _id: 18, nom: 'Tramuntana Centre històric', estrelles: 5 },
+  { _id: 19, nom: 'Mirador Port de Sóller', estrelles: 5 }
+]</pre>
+
+<h3>Tres diferències amb <code>mongosh</code></h3>
+
+<ol class="passos">
+<li><p><strong>Tot és asíncron i cal <code>await</code>.</strong> A <code>mongosh</code> escrivim una consulta i esperam el resultat. Un servidor no pot quedar aturat esperant: mentre MongoDB respon, ha de poder atendre altres peticions. Per això les operacions del driver tornen una <strong>promesa</strong> (un resultat que arribarà més endavant), i amb <code>await</code> indicam «espera el resultat abans de continuar». Ja ho coneixes de <code>fetch</code>.</p></li>
+<li><p><strong><code>find</code> torna un cursor que s'ha de consumir.</strong> A <code>mongosh</code>, la consola mostra els documents del cursor automàticament. Al driver, cal demanar-los: <code>toArray()</code> els porta tots a un array (millor amb <code>limit</code> si n'hi pot haver molts). <code>findOne</code> torna directament un document o <code>null</code>.</p></li>
+<li><p><strong>Algunes opcions canvien de forma.</strong> La projecció va dins d'un objecte d'opcions: <code>find(filtre, { projection: {…} })</code>, en lloc de <code>find(filtre, {…})</code>. El mateix passa amb <code>sort</code>, <code>limit</code> i <code>skip</code>, que també es poden encadenar com a <code>mongosh</code>.</p></li>
+</ol>
+
+<p>El bloc <code>try</code> / <code>catch</code> / <code>finally</code> fa que, si alguna cosa falla, el programa ho expliqui en lloc d'acabar amb un error llarg i, passi el que passi, tanqui la connexió. Si canviam el port per un on no hi ha MongoDB (i reduïm a 2 segons l'espera amb l'opció <code>serverSelectionTimeoutMS</code>), el resultat és:</p>
+
+<pre class="err">No s'ha pogut consultar MongoDB: connect ECONNREFUSED 127.0.0.1:27099</pre>
+
+<p><code>ECONNREFUSED</code> (<em>connection refused</em>) vol dir que no hi ha ningú escoltant en aquell port: el servidor <code>mongod</code> està aturat, el contenidor no està engegat o el port és incorrecte.</p>
+
+<h3>CRUD des de Node.js</h3>
+
+<p>Aquest programa fa les quatre operacions sobre una col·lecció nova, <code>opinions</code>, on guardarem les opinions que els clients escriguin des de la web. La cadena de connexió i el nom de la base de dades no són al codi: els llegeix de <code>process.env</code>, les <strong>variables d'entorn</strong>. Ho explicarem a 11.10; de moment, fixa't en les operacions:</p>
+
+<pre class="js" data-t="operacions.js">// operacions.js: CRUD amb el driver oficial, sobre la col·lecció «opinions»
+import { MongoClient, ObjectId } from "mongodb";
+
+const client = new MongoClient(process.env.MONGODB_URI);
+
+try {
+  await client.connect();
+  const opinions = client.db(process.env.MONGODB_DB).collection("opinions");
+
+  // Create
+  const nova = await opinions.insertOne({
+    hotel: { _id: 19, nom: "Mirador Port de Sóller" },
+    autor: "Marta",
+    valoracio: 5,
+    text: "Vistes precioses i personal molt amable.",
+    data: new Date()
+  });
+  console.log("Inserida:", nova.insertedId);
+
+  // Read
+  const llegida = await opinions.findOne({ _id: nova.insertedId });
+  console.log("Llegida:", llegida.autor, llegida.valoracio, llegida.data.toISOString());
+
+  // Update
+  const canvi = await opinions.updateOne({ _id: nova.insertedId }, { $set: { valoracio: 4 } });
+  console.log("Modificades:", canvi.modifiedCount);
+
+  // L'_id arriba com a text des d'una URL o un formulari: cal convertir-lo
+  const text = nova.insertedId.toString();
+  console.log("Amb el text:", await opinions.countDocuments({ _id: text }));
+  console.log("Amb l'ObjectId:", await opinions.countDocuments({ _id: new ObjectId(text) }));
+
+  // Delete
+  const esborrat = await opinions.deleteOne({ _id: new ObjectId(text) });
+  console.log("Esborrades:", esborrat.deletedCount);
+} catch (error) {
+  console.error("Error:", error.message);
+} finally {
+  await client.close();
+}</pre>
+
+<pre class="sh" data-t="Terminal">node --env-file=.env operacions.js</pre>
+<pre class="out">Inserida: new ObjectId('6b362b4f16781d27be642f57')
+Llegida: Marta 5 2026-12-31T10:15:43.693Z
+Modificades: 1
+Amb el text: 0
+Amb l'ObjectId: 1
+Esborrades: 1</pre>
+
+<p>Els resultats de cada operació són objectes amb la mateixa informació que veies a <code>mongosh</code>: <code>insertedId</code>, <code>modifiedCount</code>, <code>deletedCount</code>… I la data llegida és un objecte <code>Date</code> de JavaScript (per això podem cridar <code>toISOString()</code>): el driver converteix els tipus de MongoDB en tipus de JavaScript.</p>
+
+<div class="box compte"><b>Un <code>ObjectId</code> no és un text</b>
+<p>Quan el navegador ens enviï l'identificador d'una opinió (per exemple, a l'adreça <code>/api/opinions/6b362b4f…</code>), ens arribarà com a <strong>text</strong>. Com mostren les línies «Amb el text» i «Amb l'ObjectId», cercar el text no troba res, perquè a MongoDB el valor és un <code>ObjectId</code> i els tipus no coincideixen. Cal convertir-lo amb <code>new ObjectId(text)</code>, i abans comprovar que és vàlid amb <code>ObjectId.isValid(text)</code>: si no ho és, <code>new ObjectId</code> llança un error.</p>
+</div>
+
+<h3>L'error més típic: oblidar <code>await</code></h3>
+
+<pre class="js" data-t="sense-await.js">import { MongoClient } from "mongodb";
+const client = new MongoClient("mongodb://localhost:27017");
+const hotels = client.db("cadena").collection("hotels");
+const hotel = hotels.findOne({ _id: 19 });       // falta await!
+console.log(hotel);
+console.log(hotel.nom);
+await client.close();</pre>
+
+<pre class="out">Promise { &lt;pending&gt; }
+undefined</pre>
+<pre class="err">MongoTopologyClosedError: Topology is closed</pre>
+
+<p>Sense <code>await</code>, <code>hotel</code> no és el document sinó la promesa, encara pendent, i per tant <code>hotel.nom</code> és <code>undefined</code>. A més, el programa tanca la connexió abans que la consulta acabi, i la consulta falla. Si veus <code>Promise { &lt;pending&gt; }</code> o un <code>undefined</code> inesperat, busca l'<code>await</code> que falta.</p>
+
+<div class="test" data-k="1z">
+<p class="q">En un programa amb el driver, <code>const r = db.collection("hotels").find({ estrelles: 5 }); console.log(r.length);</code> escriu <code>undefined</code>. Què falta?</p>
+<ol class="op">
+<li>Posar la projecció dins de <code>{ projection: … }</code> perquè funcioni</li>
+<li>Consumir el cursor i esperar-lo: <code>await …find(…).toArray()</code></li>
+<li>Connectar-se amb <code>mongosh</code> abans d'executar el programa</li>
+<li>Canviar <code>find</code> per <code>findOne</code>, que torna tots els documents</li>
+</ol>
+<div class="exp"><p><code>find</code> torna un cursor, no un array, i un cursor no té <code>length</code>. Cal demanar els documents amb <code>toArray()</code> i, com que és una operació asíncrona, esperar-la amb <code>await</code>. <code>findOne</code> torna un sol document, no tots.</p></div>
+</div>
+
+<h2 id="s11-8">11.8 Una API amb <code>node:http</code>, sense frameworks</h2>
+
+<p>Ja sabem consultar MongoDB des de Node.js. Ara farem que el programa sigui un <strong>servidor web</strong>: un procés que no acaba, que escolta en un port (el 3000) i que, cada vegada que li arriba una petició HTTP, fa la consulta corresponent i torna JSON. Ho farem amb el mòdul <code>node:http</code>, que porta Node.js. A segon curs veureu frameworks que fan aquesta feina més curta; fer-ho a mà primer és la millor manera d'entendre què fan.</p>
+
+<h3>Repàs d'HTTP</h3>
+
+<p>Una petició HTTP té un <strong>mètode</strong> (què volem fer), una <strong>ruta</strong> (sobre què) i, de vegades, un <strong>cos</strong> amb dades. La resposta té un <strong>codi d'estat</strong> i un cos. Una API segueix unes convencions perquè sigui previsible: cada ruta representa un recurs, i el mètode indica l'operació, com les operacions CRUD:</p>
+
+<div class="tw"><table>
+<thead><tr><th>Mètode i ruta</th><th>Què fa</th><th>Operació MongoDB</th><th>Resposta correcta</th></tr></thead>
+<tbody>
+<tr><td><code>GET /api/hotels?ciutat=Palma</code></td><td>Llista d'hotels, filtrable per ciutat</td><td><code>find</code></td><td>200 i un array</td></tr>
+<tr><td><code>GET /api/hotels/19</code></td><td>Un hotel</td><td><code>findOne</code></td><td>200 i el document, o 404</td></tr>
+<tr><td><code>GET /api/hotels/19/opinions</code></td><td>Les opinions d'un hotel</td><td><code>find</code></td><td>200 i un array</td></tr>
+<tr><td><code>POST /api/hotels/19/opinions</code></td><td>Crear una opinió (les dades al cos)</td><td><code>insertOne</code></td><td>201 i el document creat</td></tr>
+<tr><td><code>PUT /api/opinions/6b36…</code></td><td>Modificar una opinió</td><td><code>findOneAndUpdate</code></td><td>200 i el document nou, o 404</td></tr>
+<tr><td><code>DELETE /api/opinions/6b36…</code></td><td>Esborrar una opinió</td><td><code>deleteOne</code></td><td>204 sense cos, o 404</td></tr>
+</tbody>
+</table></div>
+
+<p>I els codis d'estat que farem servir:</p>
+
+<div class="tw"><table>
+<thead><tr><th>Codi</th><th>Significat</th><th>Quan</th></tr></thead>
+<tbody>
+<tr><td>200 OK</td><td>Tot bé</td><td>Consultes i modificacions</td></tr>
+<tr><td>201 Created</td><td>S'ha creat un recurs</td><td>Després d'un <code>POST</code> que insereix</td></tr>
+<tr><td>204 No Content</td><td>Tot bé, no hi ha res a tornar</td><td>Després d'esborrar</td></tr>
+<tr><td>400 Bad Request</td><td>La petició és incorrecta</td><td>JSON mal format, dades que no passen la validació</td></tr>
+<tr><td>404 Not Found</td><td>No existeix</td><td>Ruta desconeguda, hotel o opinió inexistent</td></tr>
+<tr><td>500 Internal Server Error</td><td>Error del servidor</td><td>Qualsevol error no previst (per exemple, MongoDB no respon)</td></tr>
+</tbody>
+</table></div>
+
+<h3>El servidor, per parts</h3>
+
+<p>El fitxer <code>servidor.js</code> sencer és dins del zip. El començament importa els mòduls, es connecta a MongoDB <strong>una sola vegada</strong>, en arrencar, i prepara les col·leccions. La connexió es reutilitza per a totes les peticions: connectar-se a cada petició seria molt lent.</p>
+
+<pre class="js" data-t="servidor.js (1)">// servidor.js: una API per a les opinions dels hotels, només amb Node.js i el driver de MongoDB
+import http from "node:http";
+import { readFile } from "node:fs/promises";
+import path from "node:path";
+import { MongoClient, ObjectId } from "mongodb";
+
+const PORT = process.env.PORT || 3000;
+const client = new MongoClient(process.env.MONGODB_URI);
+await client.connect();
+const db = client.db(process.env.MONGODB_DB);
+const hotels = db.collection("hotels");
+const opinions = db.collection("opinions");</pre>
+
+<p>Després vénen unes funcions auxiliars. <code>envia</code> escriu una resposta JSON amb el codi d'estat i la capçalera <code>Content-Type</code>, que diu al navegador què li arriba. <code>llegeixCos</code> llegeix el cos de la petició, que arriba a trossos (per això el <code>for await</code>), limita'n la mida perquè ningú no ens enviï un fitxer enorme, i el converteix en objecte amb <code>JSON.parse</code>. <code>ErrorClient</code> és un tipus d'error que porta el codi HTTP: el llançarem quan la culpa sigui de la petició.</p>
+
+<pre class="js" data-t="servidor.js (2)">// ---------- utilitats ----------
+// Un error causat per la petició del client (dades incorrectes, ruta inexistent...), amb el seu codi HTTP
+class ErrorClient extends Error {
+  constructor(estat, missatge) { super(missatge); this.estat = estat; }
+}
+
+function envia(res, estat, dades) {
+  res.writeHead(estat, { "Content-Type": "application/json; charset=utf-8" });
+  res.end(dades === undefined ? "" : JSON.stringify(dades));
+}
+
+async function llegeixCos(req) {
+  let text = "";
+  for await (const tros of req) {
+    text += tros;
+    if (text.length &gt; 10000) throw new ErrorClient(413, "El cos de la petició és massa gran");
+  }
+  try {
+    return JSON.parse(text);
+  } catch {
+    throw new ErrorClient(400, "El cos de la petició no és JSON vàlid");
+  }
+}</pre>
+
+<p>El cor del servidor és la funció <code>api</code>, que decideix què fer segons el mètode i la ruta. Partim la ruta per les barres (<code>/api/hotels/19/opinions</code> → <code>["api", "hotels", "19", "opinions"]</code>) i comprovam les parts. Fixa't que cada ruta fa exactament les operacions del driver que hem vist a 11.7:</p>
+
+<pre class="js" data-t="servidor.js (3)">// ---------- rutes de l'API ----------
+async function api(req, res, url) {
+  const parts = url.pathname.split("/").filter(Boolean);   // ["api", "hotels", "19", "opinions"]
+  const metode = req.method;
+
+  // GET /api/hotels?ciutat=Palma
+  if (metode === "GET" &amp;&amp; parts.length === 2 &amp;&amp; parts[1] === "hotels") {
+    const filtre = {};
+    const ciutat = url.searchParams.get("ciutat");
+    if (ciutat) filtre["adreca.ciutat"] = String(ciutat);
+    const llista = await hotels.find(filtre, {
+      projection: { nom: 1, estrelles: 1, ciutat: "$adreca.ciutat", valoracio: "$valoracio.mitjana" }
+    }).sort({ nom: 1 }).toArray();
+    return envia(res, 200, llista);
+  }
+
+  // GET /api/hotels/19
+  if (metode === "GET" &amp;&amp; parts.length === 3 &amp;&amp; parts[1] === "hotels") {
+    const hotel = await hotels.findOne({ _id: idHotel(parts[2]) });
+    return hotel ? envia(res, 200, hotel) : envia(res, 404, { error: "Aquest hotel no existeix" });
+  }
+
+  // GET /api/hotels/19/opinions
+  if (metode === "GET" &amp;&amp; parts.length === 4 &amp;&amp; parts[1] === "hotels" &amp;&amp; parts[3] === "opinions") {
+    const llista = await opinions.find({ "hotel._id": idHotel(parts[2]) })
+      .sort({ data: -1 }).limit(20).toArray();
+    return envia(res, 200, llista);
+  }
+
+  // POST /api/hotels/19/opinions
+  if (metode === "POST" &amp;&amp; parts.length === 4 &amp;&amp; parts[1] === "hotels" &amp;&amp; parts[3] === "opinions") {
+    const hotel = await hotels.findOne({ _id: idHotel(parts[2]) }, { projection: { nom: 1 } });
+    if (!hotel) return envia(res, 404, { error: "Aquest hotel no existeix" });
+    const dades = validaOpinio(await llegeixCos(req));
+    const opinio = { hotel: { _id: hotel._id, nom: hotel.nom }, ...dades, data: new Date() };
+    const r = await opinions.insertOne(opinio);
+    return envia(res, 201, { _id: r.insertedId, ...opinio });
+  }
+
+  // PUT /api/opinions/6b36…
+  if (metode === "PUT" &amp;&amp; parts.length === 3 &amp;&amp; parts[1] === "opinions") {
+    const canvis = validaOpinio(await llegeixCos(req), true);
+    const r = await opinions.findOneAndUpdate(
+      { _id: idOpinio(parts[2]) },
+      { $set: { ...canvis, modificada: new Date() } },
+      { returnDocument: "after" }
+    );
+    return r ? envia(res, 200, r) : envia(res, 404, { error: "Aquesta opinió no existeix" });
+  }
+
+  // DELETE /api/opinions/6b36…
+  if (metode === "DELETE" &amp;&amp; parts.length === 3 &amp;&amp; parts[1] === "opinions") {
+    const r = await opinions.deleteOne({ _id: idOpinio(parts[2]) });
+    return r.deletedCount === 1 ? envia(res, 204) : envia(res, 404, { error: "Aquesta opinió no existeix" });
+  }
+
+  envia(res, 404, { error: "Ruta desconeguda" });
+}</pre>
+
+<p>Alguns detalls importants:</p>
+<ul>
+<li>Els paràmetres de la ruta i de la consulta (<code>?ciutat=Palma</code>) arriben sempre com a <strong>text</strong>. <code>idHotel</code> converteix el codi en número (a la col·lecció <code>hotels</code>, l'<code>_id</code> és un número) i <code>idOpinio</code> el converteix en <code>ObjectId</code>.</li>
+<li>Abans d'inserir una opinió comprovam que l'hotel existeix i hi copiam el nom: és la <strong>referència estesa</strong> de l'apartat 8. La data la posa el servidor, no el client: no ens podem refiar de la data que enviï el navegador.</li>
+<li>Les dades del cos no s'insereixen tal com arriben: passen per <code>validaOpinio</code>, que torna un objecte net només amb els camps permesos. L'explicarem a 11.10.</li>
+<li><code>findOneAndUpdate</code> amb <code>returnDocument: "after"</code> fa la modificació i torna el document ja modificat, o <code>null</code> si no existia.</li>
+</ul>
+
+<p>Finalment, es crea el servidor. La funció que passam a <code>createServer</code> s'executa a cada petició: si la ruta comença per <code>/api/</code> la resol l'API, i si no, se serveix un fitxer de la carpeta <code>public</code> (la pàgina web de 11.9). El <code>try</code> / <code>catch</code> converteix els errors en respostes: un <code>ErrorClient</code> amb el seu codi, i qualsevol altre en un 500, amb el detall només al terminal del servidor, mai al client.</p>
+
+<pre class="js" data-t="servidor.js (4)">// ---------- el servidor ----------
+const servidor = http.createServer(async (req, res) =&gt; {
+  const url = new URL(req.url, `http://${req.headers.host}`);
+  try {
+    if (url.pathname.startsWith("/api/")) await api(req, res, url);
+    else if (req.method === "GET") await fitxer(res, url.pathname);
+    else envia(res, 405, { error: "Mètode no permès" });
+  } catch (error) {
+    if (error instanceof ErrorClient) envia(res, error.estat, { error: error.message });
+    else {
+      console.error(error);
+      envia(res, 500, { error: "Error intern del servidor" });
+    }
+  }
+  console.log(new Date().toISOString(), req.method, url.pathname, res.statusCode);
+});
+
+servidor.listen(PORT, () =&gt; console.log(`Servidor a http://localhost:${PORT}`));</pre>
+
+<p>La funció <code>fitxer</code> (també al zip) llegeix el fitxer demanat de la carpeta <code>public</code> amb <code>readFile</code> i l'envia amb el tipus adequat, i comprova que la ruta no surti d'aquesta carpeta: sense aquesta comprovació, una petició com <code>/../.env</code> podria llegir el fitxer de contrasenyes.</p>
+
+<h3>Provar l'API amb <code>curl</code></h3>
+
+<p>Engegam el servidor (que queda escoltant; s'atura amb <kbd>Ctrl</kbd>+<kbd>C</kbd>) i, des d'un altre terminal, provam l'API amb <code>curl</code>, que fa peticions HTTP des de la línia d'ordres. L'opció <code>-i</code> mostra el codi d'estat, <code>-X</code> indica el mètode i <code>-d</code> el cos:</p>
+
+<pre class="sh" data-t="Terminal 1">npm start</pre>
+<pre class="out">Servidor a http://localhost:3000</pre>
+
+<pre class="sh" data-t="Terminal 2">curl "http://localhost:3000/api/hotels?ciutat=S%C3%B3ller"</pre>
+<pre class="out">[{"_id":19,"nom":"Mirador Port de Sóller","estrelles":5,"ciutat":"Sóller","valoracio":3.7},{"_id":18,"nom":"Tramuntana Centre històric","estrelles":5,"ciutat":"Sóller","valoracio":3.55}]</pre>
+
+<p>A l'adreça, la <code>ó</code> s'escriu codificada (<code>%C3%B3</code>); el navegador i <code>fetch</code> ho fan sols. Ara cream una opinió:</p>
+
+<pre class="sh" data-t="Terminal 2">curl -i -X POST http://localhost:3000/api/hotels/19/opinions \
+  -H "Content-Type: application/json" \
+  -d '{"autor":"Marta","valoracio":5,"text":"Vistes precioses i personal molt amable."}'</pre>
+<pre class="out">HTTP/1.1 201 Created
+Content-Type: application/json; charset=utf-8
+
+{"_id":"6b362b7f95cd187bbe99d1c7","hotel":{"_id":19,"nom":"Mirador Port de Sóller"},"autor":"Marta","valoracio":5,"text":"Vistes precioses i personal molt amable.","data":"2026-12-31T10:16:31.197Z"}</pre>
+
+<p>A la resposta, l'<code>ObjectId</code> i la data s'han convertit en textos: és el que fa <code>JSON.stringify</code> (11.1). La modificam i l'esborram amb el seu identificador:</p>
+
+<pre class="sh" data-t="Terminal 2">curl -X PUT http://localhost:3000/api/opinions/6b362b7f95cd187bbe99d1c7 -d '{"valoracio":4}'</pre>
+<pre class="out">{"_id":"6b362b7f95cd187bbe99d1c7","hotel":{"_id":19,"nom":"Mirador Port de Sóller"},"autor":"Marta","valoracio":4,"text":"Vistes precioses i personal molt amable.","data":"2026-12-31T10:16:31.197Z","modificada":"2026-12-31T10:16:39.442Z"}</pre>
+
+<pre class="sh" data-t="Terminal 2">curl -i -X DELETE http://localhost:3000/api/opinions/6b362b7f95cd187bbe99d1c7</pre>
+<pre class="out">HTTP/1.1 204 No Content</pre>
+
+<p>I provam els casos incorrectes, que són tan importants com els correctes:</p>
+
+<div class="tw"><table>
+<thead><tr><th>Petició</th><th>Resposta</th></tr></thead>
+<tbody>
+<tr><td><code>DELETE</code> de la mateixa opinió una altra vegada</td><td><code>404</code> <code>{"error":"Aquesta opinió no existeix"}</code></td></tr>
+<tr><td><code>POST /api/hotels/999/opinions</code></td><td><code>404</code> <code>{"error":"Aquest hotel no existeix"}</code></td></tr>
+<tr><td><code>POST</code> amb el cos <code>{autor: Pere}</code></td><td><code>400</code> <code>{"error":"El cos de la petició no és JSON vàlid"}</code></td></tr>
+<tr><td><code>PUT /api/opinions/1234</code></td><td><code>400</code> <code>{"error":"Identificador d'opinió incorrecte"}</code></td></tr>
+<tr><td><code>GET /api/clients</code></td><td><code>404</code> <code>{"error":"Ruta desconeguda"}</code></td></tr>
+</tbody>
+</table></div>
+
+<p>Mentrestant, el servidor escriu una línia per petició al seu terminal, que és molt útil per veure què passa:</p>
+
+<pre class="out">2026-12-31T10:16:39.445Z PUT /api/opinions/6b362b7f95cd187bbe99d1c7 200
+2026-12-31T10:16:39.470Z DELETE /api/opinions/6b362b7f95cd187bbe99d1c7 204
+2026-12-31T10:16:39.478Z DELETE /api/opinions/6b362b7f95cd187bbe99d1c7 404</pre>
+
+<div class="test" data-k="29">
+<p class="q">L'API rep <code>POST /api/hotels/19/opinions</code> amb dades correctes i insereix l'opinió. Quin codi d'estat ha de tornar?</p>
+<ol class="op">
+<li>201, perquè s'ha creat un recurs nou</li>
+<li>200, perquè totes les respostes correctes tenen aquest codi</li>
+<li>204, perquè el client ja sap què ha enviat</li>
+<li>404, perquè l'opinió no existia abans de la petició</li>
+</ol>
+<div class="exp"><p>201 <em>Created</em> indica que la petició ha creat un recurs, i és habitual tornar-lo (amb el seu <code>_id</code>) perquè el client el pugui fer servir. 200 no seria incorrecte del tot, però és menys precís. 204 és per a respostes sense cos, com un esborrat, i 404 és per a recursos que no existeixen quan se'ls demana.</p></div>
+</div>
+
+<h2 id="s11-9">11.9 La pàgina web: <code>fetch</code> i el DOM</h2>
+
+<p>Ara que tenim l'API, la pàgina ja no llegeix un fitxer exportat, sinó que demana les dades al servidor cada vegada, i pot enviar-n'hi. El servidor la serveix ell mateix des de la carpeta <code>public</code>, i per tant la pàgina i l'API tenen la mateixa adreça (<code>http://localhost:3000</code>): no cal posar el domini a les peticions.</p>
+
+<pre class="js" data-t="public/index.html">&lt;!DOCTYPE html&gt;
+&lt;html lang="ca"&gt;
+&lt;head&gt;
+  &lt;meta charset="utf-8"&gt;
+  &lt;meta name="viewport" content="width=device-width, initial-scale=1"&gt;
+  &lt;title&gt;Opinions dels hotels&lt;/title&gt;
+  &lt;style&gt;
+    body { font-family: system-ui, sans-serif; max-width: 900px; margin: 2rem auto; padding: 0 1rem; }
+    .opinio { border-left: 4px solid #c90; padding: .3rem .8rem; margin: .6rem 0; background: #fafafa; }
+    .opinio small { color: #666; }
+    form { display: grid; gap: .5rem; max-width: 420px; margin-top: 1rem; }
+    #missatge { font-weight: bold; }
+    .error { color: #b00; }
+    .ok { color: #070; }
+  &lt;/style&gt;
+&lt;/head&gt;
+&lt;body&gt;
+  &lt;h1&gt;Opinions dels hotels&lt;/h1&gt;
+  &lt;label&gt;Hotel &lt;select id="hotel"&gt;&lt;/select&gt;&lt;/label&gt;
+  &lt;h2 id="titol"&gt;&lt;/h2&gt;
+  &lt;div id="opinions"&gt;&lt;/div&gt;
+
+  &lt;h2&gt;Deixa la teva opinió&lt;/h2&gt;
+  &lt;form id="formulari"&gt;
+    &lt;label&gt;Nom &lt;input name="autor" required minlength="2" maxlength="60"&gt;&lt;/label&gt;
+    &lt;label&gt;Valoració
+      &lt;select name="valoracio"&gt;
+        &lt;option value="5"&gt;5 ★★★★★&lt;/option&gt;&lt;option value="4"&gt;4 ★★★★&lt;/option&gt;
+        &lt;option value="3"&gt;3 ★★★&lt;/option&gt;&lt;option value="2"&gt;2 ★★&lt;/option&gt;&lt;option value="1"&gt;1 ★&lt;/option&gt;
+      &lt;/select&gt;
+    &lt;/label&gt;
+    &lt;label&gt;Comentari &lt;textarea name="text" rows="4" required maxlength="1000"&gt;&lt;/textarea&gt;&lt;/label&gt;
+    &lt;button&gt;Envia&lt;/button&gt;
+  &lt;/form&gt;
+  &lt;p id="missatge"&gt;&lt;/p&gt;
+  &lt;script type="module" src="app.js"&gt;&lt;/script&gt;
+&lt;/body&gt;
+&lt;/html&gt;</pre>
+
+<p>El JavaScript té una funció <code>api</code> que centralitza les peticions: fa el <code>fetch</code>, converteix la resposta en objecte i, si el codi d'estat no és correcte (<code>resposta.ok</code> és fals per als 4xx i 5xx), llança un error amb el missatge que ha enviat el servidor. La resta de funcions només han de cridar-la:</p>
+
+<pre class="js" data-t="public/app.js">// app.js: la pàgina parla amb la NOSTRA API (mai directament amb MongoDB)
+const selHotel = document.querySelector("#hotel");
+const capsa = document.querySelector("#opinions");
+const missatge = document.querySelector("#missatge");
+
+// Fa una petició a l'API i torna el JSON, o llança un error amb el missatge del servidor
+async function api(ruta, opcions = {}) {
+  const resposta = await fetch(ruta, {
+    ...opcions,
+    headers: { "Content-Type": "application/json" }
+  });
+  if (resposta.status === 204) return null;
+  const dades = await resposta.json();
+  if (!resposta.ok) throw new Error(dades.error || `Error ${resposta.status}`);
+  return dades;
+}
+
+function avisa(text, tipus) {
+  missatge.textContent = text;
+  missatge.className = tipus;
+}
+
+async function carregaHotels() {
+  const hotels = await api("/api/hotels");
+  for (const h of hotels) selHotel.append(new Option(`${h.nom} (${h.ciutat})`, h._id));
+  await carregaOpinions();
+}
+
+async function carregaOpinions() {
+  const id = selHotel.value;
+  document.querySelector("#titol").textContent = selHotel.selectedOptions[0].text;
+  const opinions = await api(`/api/hotels/${id}/opinions`);
+  capsa.replaceChildren();
+  if (opinions.length === 0) {
+    capsa.textContent = "Encara no hi ha opinions d'aquest hotel.";
+    return;
+  }
+  for (const o of opinions) {
+    const div = document.createElement("div");
+    div.className = "opinio";
+    const cap = document.createElement("strong");
+    cap.textContent = `${"★".repeat(o.valoracio)} ${o.autor}`;
+    const text = document.createElement("p");
+    text.textContent = o.text;                       // textContent: mai innerHTML amb dades d'usuaris
+    const data = document.createElement("small");
+    data.textContent = new Date(o.data).toLocaleString("ca-ES");
+    const esborra = document.createElement("button");
+    esborra.textContent = "Esborra";
+    esborra.addEventListener("click", async () =&gt; {
+      await api(`/api/opinions/${o._id}`, { method: "DELETE" });
+      await carregaOpinions();
+    });
+    div.append(cap, text, data, " ", esborra);
+    capsa.append(div);
+  }
+}
+
+document.querySelector("#formulari").addEventListener("submit", async (e) =&gt; {
+  e.preventDefault();
+  const form = e.target;
+  const dades = {
+    autor: form.autor.value,
+    valoracio: Number(form.valoracio.value),
+    text: form.text.value
+  };
+  try {
+    await api(`/api/hotels/${selHotel.value}/opinions`, { method: "POST", body: JSON.stringify(dades) });
+    form.reset();
+    avisa("Gràcies! Hem desat la teva opinió.", "ok");
+    await carregaOpinions();
+  } catch (error) {
+    avisa(error.message, "error");
+  }
+});
+
+selHotel.addEventListener("change", carregaOpinions);
+carregaHotels().catch(error =&gt; avisa("No s'han pogut carregar les dades: " + error.message, "error"));</pre>
+
+<p>Què fa cada part:</p>
+<ul>
+<li><strong>Carregar</strong>: <code>carregaHotels</code> omple el desplegable amb <code>GET /api/hotels</code>, i <code>carregaOpinions</code> demana les opinions de l'hotel triat i les pinta. Es torna a cridar cada vegada que canvia l'hotel (esdeveniment <code>change</code>).</li>
+<li><strong>Enviar</strong>: el formulari no s'envia de la manera tradicional (<code>e.preventDefault()</code> ho evita). En lloc d'això, construïm un objecte amb els camps, el convertim en JSON amb <code>JSON.stringify</code> i el posam com a cos d'un <code>fetch</code> amb el mètode <code>POST</code>. El valor del <code>select</code> arriba com a text, i el convertim en número perquè la validació del servidor espera un enter.</li>
+<li><strong>Esborrar</strong>: cada opinió té un botó que fa un <code>DELETE</code> amb l'<code>_id</code> de l'opinió i torna a carregar la llista.</li>
+<li><strong>Errors</strong>: si el servidor respon amb un 400, el missatge (<em>Dades incorrectes: text: entre 1 i 1000 caràcters</em>) es mostra en vermell sota el formulari.</li>
+</ul>
+
+<div class="box compte"><b>Per què <code>textContent</code> i no <code>innerHTML</code></b>
+<p>Les opinions les escriu qualsevol visitant. Si algú envia un text amb codi HTML, com <code>&lt;b&gt;boníssim&lt;/b&gt;</code> o, pitjor, <code>&lt;img src=x onerror="…"&gt;</code>, i la pàgina el posa amb <code>innerHTML</code>, el navegador l'interpretarà com a HTML i executarà el JavaScript que porti, a l'ordinador de <em>tots</em> els visitants que vegin l'opinió. És un atac anomenat <strong>XSS</strong> (<em>cross-site scripting</em>). Amb <code>textContent</code> el text es mostra tal com és, amb els símbols <code>&lt;</code> i <code>&gt;</code> visibles. Regla: dades que vénen d'usuaris, sempre amb <code>textContent</code>.</p>
+</div>
+
+<p>Amb el servidor engegat, obrim <code>http://localhost:3000</code>, triam el Mirador Port de Sóller i enviam una opinió amb el comentari <code>Esmorzar &lt;b&gt;boníssim&lt;/b&gt;, habitació petita.</code> La pàgina mostra <em>Gràcies! Hem desat la teva opinió.</em> i l'opinió apareix a la llista amb les etiquetes <code>&lt;b&gt;</code> visibles com a text, sense negreta. Si desactivam la validació del navegador i enviam un comentari buit, apareix el missatge d'error del servidor.</p>
+
+<div class="box idea"><b>Una validació al navegador i una altra al servidor</b>
+<p>Els atributs <code>required</code>, <code>minlength</code> i <code>maxlength</code> del formulari eviten errors habituals i donen avisos ràpids, però qualsevol els pot saltar: desactivant-los a les eines de desenvolupador o fent la petició directament amb <code>curl</code>, com hem fet a 11.8. La validació del navegador és per <em>comoditat</em>; la del servidor, per <em>seguretat</em>, i no es pot ometre mai.</p>
+</div>
+
+<div class="test" data-k="22">
+<p class="q">Un company mostra les opinions amb <code>div.innerHTML = o.text</code>. Per què és perillós?</p>
+<ol class="op">
+<li>Perquè <code>innerHTML</code> no funciona amb textos que tenen accents</li>
+<li>Perquè <code>innerHTML</code> envia el text al servidor una altra vegada</li>
+<li>Un text amb HTML i JavaScript s'executaria als visitants</li>
+<li>Perquè <code>innerHTML</code> esborra l'opinió de MongoDB en mostrar-la</li>
+</ol>
+<div class="exp"><p>Amb <code>innerHTML</code>, el navegador interpreta el text com a HTML. Si un visitant ha escrit una etiqueta amb JavaScript (per exemple, un <code>onerror</code>), s'executarà a l'ordinador de tothom qui vegi l'opinió: és un atac XSS. <code>textContent</code> mostra el text tal com és. <code>innerHTML</code> no té cap problema amb els accents ni fa cap petició.</p></div>
+</div>
+
+<h2 id="s11-10">11.10 Contrasenyes fora del codi i validació</h2>
+
+<h3>Les variables d'entorn i el fitxer <code>.env</code></h3>
+
+<p>La cadena de connexió conté, en una instal·lació real, l'usuari i la contrasenya de MongoDB (apartat 5.4). Si és escrita dins de <code>servidor.js</code>, qualsevol persona que vegi el codi (un company, un repositori de GitHub) la veurà. A més, a cada màquina és diferent: a la teva Kali és <code>localhost</code>, al servidor de producció serà una altra. Per això, la configuració es guarda fora del codi, en <strong>variables d'entorn</strong>, i el programa les llegeix de l'objecte <code>process.env</code>.</p>
+
+<p>Per no haver d'escriure-les cada vegada al terminal, es posen en un fitxer <code>.env</code> a la carpeta del projecte:</p>
+
+<pre class="sh" data-t=".env">MONGODB_URI=mongodb://localhost:27017
+MONGODB_DB=cadena
+PORT=3000</pre>
+
+<p>Amb un usuari de MongoDB, la primera línia seria, per exemple, <code>MONGODB_URI=mongodb://appcadena:contrasenya@localhost:27017/cadena</code>. Node.js llegeix aquest fitxer si l'engegam amb l'opció <code>--env-file</code>, sense necessitat de cap paquet:</p>
+
+<pre class="sh" data-t="Terminal">node --env-file=.env servidor.js</pre>
+
+<p>Per això l'ordre <code>start</code> del <code>package.json</code> és precisament aquesta, i n'hi ha prou amb <code>npm start</code>. Si una variable ja existeix a l'entorn, té prioritat sobre la del fitxer; ho aprofitarem amb Docker.</p>
+
+<div class="box compte"><b>El fitxer <code>.env</code> no es comparteix</b>
+<p>El <code>.env</code> és al <code>.gitignore</code>: no es puja mai a Git. Perquè els companys sàpiguen quines variables necessita el projecte, es publica un fitxer <code>.env.exemple</code> amb els noms i valors d'exemple, sense contrasenyes reals. Si una contrasenya s'ha pujat per error, no n'hi ha prou amb esborrar-la: queda a l'historial de Git, i s'ha de canviar.</p>
+</div>
+
+<p>Els errors de configuració es reconeixen de seguida. Sense <code>--env-file</code>, <code>process.env.MONGODB_URI</code> és <code>undefined</code> i el driver no sap on connectar-se:</p>
+
+<pre class="err">TypeError: Cannot read properties of undefined (reading 'startsWith')</pre>
+
+<p>Amb una contrasenya incorrecta a la cadena de connexió:</p>
+
+<pre class="err">MongoServerError: Authentication failed.</pre>
+
+<p>I si el servidor ja està engegat en un altre terminal (o un altre programa fa servir el port 3000):</p>
+
+<pre class="err">Error: listen EADDRINUSE: address already in use 0.0.0.0:3000</pre>
+
+<h3>Amb Docker Compose</h3>
+
+<p>Si treballes amb Docker, pots engegar MongoDB i el servidor junts amb un fitxer <code>compose.yaml</code> a la carpeta <code>api</code>. Dins de la xarxa de Compose, el servidor troba MongoDB pel nom del servei (<code>mongo</code>), i per això la variable <code>MONGODB_URI</code> de l'entorn, que té prioritat, substitueix la del fitxer <code>.env</code>:</p>
+
+<pre class="sh" data-t="compose.yaml">services:
+  mongo:
+    image: mongo:9.0
+    ports:
+      - "27017:27017"
+    volumes:
+      - mongo-dades:/data/db
+  api:
+    image: node:24
+    working_dir: /app
+    volumes:
+      - ./:/app
+    command: sh -c "npm install &amp;&amp; npm start"
+    environment:
+      MONGODB_URI: mongodb://mongo:27017
+    ports:
+      - "3000:3000"
+    depends_on:
+      - mongo
+volumes:
+  mongo-dades:</pre>
+
+<pre class="sh" data-t="Terminal">docker compose up</pre>
+
+<p>La base de dades d'aquest contenidor és nova i buida: cal carregar-hi les dades de la cadena amb <code>carrega.sh</code> (apartat 5.5), que es connecta al port 27017 publicat a la màquina.</p>
+
+<h3>Validar les dades al servidor</h3>
+
+<p>Tot el que arriba d'una petició HTTP s'ha de tractar com a <strong>sospitós</strong>: pot venir de la nostra pàgina, però també de <code>curl</code> o d'un programa escrit per algú que vol fer mal. La funció <code>validaOpinio</code> comprova cada camp (el tipus, la llargària i el rang) i construeix un objecte nou només amb els camps permesos. Si el client envia camps de més (per exemple, <code>"verificada": true</code> o una <code>data</code> falsa), s'ignoren:</p>
+
+<pre class="js" data-t="servidor.js (validació)">// Valida les dades d'una opinió. Amb parcial = true (PUT), els camps són opcionals.
+function validaOpinio(d, parcial = false) {
+  const errors = [];
+  const net = {};
+  if (typeof d !== "object" || d === null || Array.isArray(d)) throw new ErrorClient(400, "Cal un objecte JSON");
+  if (!parcial || d.autor !== undefined) {
+    if (typeof d.autor !== "string" || d.autor.trim().length &lt; 2 || d.autor.length &gt; 60) errors.push("autor: text de 2 a 60 caràcters");
+    else net.autor = d.autor.trim();
+  }
+  if (!parcial || d.valoracio !== undefined) {
+    if (!Number.isInteger(d.valoracio) || d.valoracio &lt; 1 || d.valoracio &gt; 5) errors.push("valoracio: enter de 1 a 5");
+    else net.valoracio = d.valoracio;
+  }
+  if (!parcial || d.text !== undefined) {
+    if (typeof d.text !== "string" || d.text.trim().length === 0 || d.text.length &gt; 1000) errors.push("text: entre 1 i 1000 caràcters");
+    else net.text = d.text.trim();
+  }
+  if (errors.length &gt; 0) throw new ErrorClient(400, "Dades incorrectes: " + errors.join("; "));
+  if (Object.keys(net).length === 0) throw new ErrorClient(400, "No hi ha res per modificar");
+  return net;
+}
+
+function idHotel(text) {
+  const id = Number(text);
+  if (!Number.isInteger(id)) throw new ErrorClient(400, "Codi d'hotel incorrecte");
+  return id;
+}
+
+function idOpinio(text) {
+  if (!ObjectId.isValid(text)) throw new ErrorClient(400, "Identificador d'opinió incorrecte");
+  return new ObjectId(text);
+}</pre>
+
+<pre class="sh" data-t="Terminal">curl -X POST http://localhost:3000/api/hotels/19/opinions -d '{"autor":"M","valoracio":7}'</pre>
+<pre class="out">{"error":"Dades incorrectes: autor: text de 2 a 60 caràcters; valoracio: enter de 1 a 5; text: entre 1 i 1000 caràcters"}</pre>
+
+<p>A més, la col·lecció pot tenir el seu propi validador <code>$jsonSchema</code> (apartat 8.6): és una segona línia de defensa, que protegeix les dades encara que algun programa tingui un error.</p>
+
+<h3>La injecció NoSQL</h3>
+
+<p>Per què és tan important comprovar que <code>autor</code> és un <strong>text</strong>? Perquè en JSON un valor també pot ser un objecte, i els objectes amb claus que comencen per <code>$</code> són operadors de MongoDB. Imaginem una ruta mal feta que esborra les opinions d'un autor posant al filtre, sense comprovar-lo, el valor que arriba al cos:</p>
+
+<pre class="js" data-t="injeccio.js">// El cos que envia un atacant en lloc de {"autor": "Pere"}
+const cos = JSON.parse('{"autor": {"$ne": null}}');
+const r = await col.deleteMany({ autor: cos.autor });
+console.log(r);</pre>
+<pre class="out">{ acknowledged: true, deletedCount: 3 }</pre>
+
+<p>El filtre ha quedat <code>{ autor: { $ne: null } }</code>, «autor diferent de nul», que és cert per a <strong>totes</strong> les opinions: s'han esborrat les tres de la col·lecció de proves. És una <strong>injecció NoSQL</strong>, l'equivalent de la injecció SQL que vas veure amb MySQL. La defensa és la mateixa idea: no posar mai dades del client en una consulta sense comprovar-ne el tipus. La nostra API no té aquest problema, perquè <code>validaOpinio</code> exigeix que <code>autor</code> sigui un text, <code>idHotel</code> el converteix en número i <code>idOpinio</code> en <code>ObjectId</code>. I el filtre per ciutat fa <code>String(ciutat)</code>:</p>
+
+<pre class="sh" data-t="Terminal">curl -X POST http://localhost:3000/api/hotels/19/opinions \
+  -d '{"autor":{"$ne":null},"valoracio":5,"text":"hola"}'</pre>
+<pre class="out">{"error":"Dades incorrectes: autor: text de 2 a 60 caràcters"}</pre>
+
+<div class="test" data-k="2m">
+<p class="q">Una API fa <code>usuaris.findOne({ email: cos.email, contrasenya: cos.contrasenya })</code> amb el cos tal com arriba. Un atacant envia <code>{"email": "admin@cadena.com", "contrasenya": {"$ne": ""}}</code>. Què passa?</p>
+<ol class="op">
+<li>Res, perquè MongoDB no accepta objectes dins del filtre d'un <code>findOne</code></li>
+<li>MongoDB torna un error de tipus perquè la contrasenya ha de ser un text</li>
+<li>Res, perquè els operadors amb <code>$</code> només funcionen a <code>mongosh</code></li>
+<li>Troba l'usuari sense saber la contrasenya, perquè <code>$ne</code> es compleix</li>
+</ol>
+<div class="exp"><p>El filtre queda «email igual a admin@cadena.com i contrasenya diferent de buit», que es compleix per a l'administrador sigui quina sigui la seva contrasenya. És una injecció NoSQL. Els operadors funcionen igual des del driver que des de <code>mongosh</code>, i MongoDB no sap quin tipus esperàvem: l'ha de comprovar el servidor abans de fer la consulta. (A més, les contrasenyes no s'han de guardar mai en text pla.)</p></div>
+</div>
+
+<h2 id="s11-ex">Exercicis</h2>
+
+<div class="ex">
+<h4><span class="lv">Nivell 1</span>Exercici 1 · Un informe amb <code>mongosh</code></h4>
+<p>Escriu un script <code>informe.js</code> per a <code>mongosh</code> que, per a cada hotel de cinc estrelles, escrigui una línia amb el nom i el nombre de ressenyes que té a la col·lecció <code>ressenyes</code>, ordenats per nom.</p>
+<details class="sol"><summary>Solució</summary>
+<pre class="js" data-run>db.hotels.find({ estrelles: 5 }, { nom: 1 }).sort({ nom: 1 }).forEach(h =&gt; {
+  const n = db.ressenyes.countDocuments({ "hotel._id": h._id })
+  print(`${h.nom}: ${n} ressenyes`)
+})</pre>
+<pre class="out">Mediterrània Blava Barcelona Barceloneta: 37 ressenyes
+Mirador Betren: 10 ressenyes
+Mirador Cala Santanyí: 10 ressenyes
+Mirador Cala en Bosc: 16 ressenyes
+Mirador Donostia Parte Vieja: 13 ressenyes
+Mirador Madrid Castellana: 12 ressenyes
+Mirador Madrid Retiro: 13 ressenyes
+Mirador Màlaga Centre històric: 14 ressenyes
+Mirador Port de Sóller: 23 ressenyes
+Tramuntana Canyamel: 19 ressenyes
+Tramuntana Centre històric: 55 ressenyes
+Tramuntana Maó Port de Maó: 18 ressenyes
+Tramuntana Palma Cala Major: 12 ressenyes
+Tramuntana Palma Platja de Palma: 22 ressenyes
+Urban Stay Barcelona Gràcia: 14 ressenyes</pre>
+<p>Es fa una consulta per hotel. Amb pocs hotels és acceptable; amb molts, seria millor una sola agregació amb <code>$group</code> sobre <code>ressenyes</code> i un <code>$lookup</code> als hotels (apartat 9). S'executa amb <code>mongosh --quiet cadena informe.js</code>.</p>
+</details>
+</div>
+
+<div class="ex">
+<h4><span class="lv">Nivell 2</span>Exercici 2 · Un filtre més a la pàgina estàtica</h4>
+<p>A la pàgina de 11.5, afegeix un camp de text per cercar pel nom de l'hotel: s'han de mostrar només els hotels que contenen el text escrit, sense distingir majúscules i minúscules.</p>
+<details class="sol"><summary>Solució</summary>
+<p>A l'HTML, dins del formulari:</p>
+<pre class="js">&lt;label&gt;Nom &lt;input id="cerca" type="search"&gt;&lt;/label&gt;</pre>
+<p>A <code>mostra()</code>, un filtre més a la cadena:</p>
+<pre class="js">const cerca = document.querySelector("#cerca").value.trim().toLowerCase();
+// …
+  .filter(h =&gt; h.nom.toLowerCase().includes(cerca))</pre>
+<p>Com que l'esdeveniment <code>input</code> està posat al formulari, el camp nou ja actualitza la llista sense fer res més. Un text buit és dins de qualsevol nom, i per tant amb el camp buit surten tots.</p>
+</details>
+</div>
+
+<div class="ex">
+<h4><span class="lv">Nivell 3</span>Exercici 3 · Una ruta amb una agregació</h4>
+<p>Afegeix a l'API la ruta <code>GET /api/hotels/:id/resum</code>, que torni el nombre d'opinions de l'hotel i la valoració mitjana arrodonida a dos decimals, per exemple <code>{"opinions":4,"mitjana":4.25}</code>. Si l'hotel no té opinions, ha de tornar <code>{"opinions":0,"mitjana":null}</code>. Després, mostra aquest resum a la pàgina, sobre la llista d'opinions.</p>
+<details class="sol"><summary>Solució</summary>
+<p>La ruta, a la funció <code>api</code>, abans de la ruta del <code>POST</code>:</p>
+<pre class="js">  // GET /api/hotels/19/resum
+  if (metode === "GET" &amp;&amp; parts.length === 4 &amp;&amp; parts[1] === "hotels" &amp;&amp; parts[3] === "resum") {
+    const [resum] = await opinions.aggregate([
+      { $match: { "hotel._id": idHotel(parts[2]) } },
+      { $group: { _id: null, opinions: { $sum: 1 }, mitjana: { $avg: "$valoracio" } } },
+      { $project: { _id: 0, opinions: 1, mitjana: { $round: ["$mitjana", 2] } } }
+    ]).toArray();
+    return envia(res, 200, resum ?? { opinions: 0, mitjana: null });
+  }</pre>
+<p>Una agregació sempre torna un array; amb la desestructuració <code>const [resum] = …</code> ens quedam amb el primer element, que serà <code>undefined</code> si no hi ha cap opinió (cap document passa el <code>$match</code>). Per això tornam un objecte per defecte amb <code>??</code>. Provat amb <code>curl http://localhost:3000/api/hotels/19/resum</code>, després d'inserir quatre opinions de 5, 4, 4 i 4, torna <code>{"opinions":4,"mitjana":4.25}</code>.</p>
+<p>A la pàgina, a <code>carregaOpinions</code>:</p>
+<pre class="js">const resum = await api(`/api/hotels/${id}/resum`);
+document.querySelector("#titol").textContent =
+  `${selHotel.selectedOptions[0].text} · ${resum.opinions} opinions · mitjana ${resum.mitjana ?? "-"}`;</pre>
+</details>
+</div>
+
+<h2 id="s11-resum">Resum de l'apartat</h2>
+
+<div class="tw"><table>
+<thead><tr><th>Etapa</th><th>Com funciona</th><th>Quan és adequada</th></tr></thead>
+<tbody>
+<tr><td>JavaScript a <code>mongosh</code></td><td>Variables, bucles, funcions i scripts (<code>mongosh bd fitxer.js</code>, <code>load</code>), amb <code>print</code></td><td>Administració, dades de prova, informes</td></tr>
+<tr><td>Pàgina amb dades exportades</td><td><code>mongosh --eval</code> → fitxer JSON → <code>fetch</code> des d'una pàgina estàtica</td><td>Dades públiques que canvien poc; només lectura</td></tr>
+<tr><td>Servidor amb Node.js</td><td><code>node:http</code> + driver <code>mongodb</code>; la pàgina fa <code>fetch</code> a l'API</td><td>Dades que canvien, escriptura, dades privades</td></tr>
+</tbody>
+</table></div>
+
+<div class="box ok"><b>Recorda</b>
+<ul>
+<li>Un document és un objecte de JavaScript; JSON és aquest objecte convertit en text, i no té dates ni <code>ObjectId</code> ni decimals.</li>
+<li>Filtra i agrupa a MongoDB; fes servir <code>filter</code>, <code>map</code> i <code>reduce</code> per a les dades que ja són al programa.</li>
+<li>El navegador no es connecta mai a la base de dades: ho fa un servidor, que és l'únic que coneix la contrasenya.</li>
+<li>Amb el driver, totes les operacions necessiten <code>await</code>, i <code>find</code> s'ha de consumir amb <code>toArray()</code>.</li>
+<li>Els identificadors que arriben en una petició són text: converteix-los (<code>Number</code>, <code>new ObjectId</code>) i valida tot el cos.</li>
+<li>Contrasenyes al fitxer <code>.env</code> (amb <code>node --env-file</code>), i el <code>.env</code> fora de Git.</li>
+<li>Dades d'usuaris a la pàgina, sempre amb <code>textContent</code>.</li>
+</ul>
+</div>
+
+<p>A l'apartat següent ho posarem tot junt en una pràctica completa: les opinions dels clients guardades a MongoDB i relacionades amb les reserves, que continuen a MySQL.</p>
+
+<nav class="pager" id="pager" aria-label="Apartats del tema"></nav>
+</article>
+</div>
+
+<script src="../../hotel-sql/config.js"></script>
+<script>document.write('<script src="../../curs.js?v=' + Date.now() + '"><\/script>')</script>
+<script>document.write('<script src="../teoria.js?v=' + Date.now() + '"><\/script>')</script>
+</body>
+</html>

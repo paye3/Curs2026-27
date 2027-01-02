@@ -224,7 +224,7 @@ docker compose down        # atura i esborra el contenidor (el volum es conserva
 <div class="exp"><p>Sense l'opció <code>-v</code>, les dades són dins del contenidor i desapareixen amb ell. La imatge no canvia mai quan s'executa un contenidor, i <code>/var/lib/mongodb</code> només es fa servir amb la instal·lació amb <code>apt</code>. Per això sempre s'ha de crear el contenidor amb un volum.</p></div>
 </div>
 
-<div class="test" data-k="v">
+<div class="test" data-k="j">
 <p class="q">El servei <code>mongod</code> instal·lat amb <code>apt</code> té <code>bindIp: 127.0.0.1</code> al fitxer de configuració. Què vol dir?</p>
 <ol class="op">
 <li>Que només accepta connexions que vénen de la mateixa màquina</li>
@@ -349,7 +349,7 @@ serveis</pre>
 mongosh cadena --quiet --eval "db.hotels.countDocuments()"
 docker exec -it mongo mongosh cadena                 # el mateix, dins del contenidor</pre>
 
-<div class="test" data-k="19">
+<div class="test" data-k="p">
 <p class="q">A <code>mongosh</code> escrius <code>use magatzem</code> i després <code>show dbs</code>. La base de dades <code>magatzem</code> no apareix a la llista. Per què?</p>
 <ol class="op">
 <li>Perquè <code>use</code> només funciona amb bases de dades que ja existeixen</li>
@@ -499,7 +499,7 @@ db.createUser({ user: "consulta", pwd: "Nom3s-llegir", roles: [ "read" ] })</pre
 <p>Si la contrasenya conté caràcters com <code>@</code>, <code>:</code>, <code>/</code> o <code>%</code>, s'han d'escriure codificats (<code>@</code> és <code>%40</code>), perquè si no es confonen amb les parts de la cadena. I sobretot: una cadena de connexió amb contrasenya <strong>no s'ha de posar mai dins del codi</strong> que es puja a un repositori. A l'apartat 11.10 veurem com guardar-la a part.</p>
 </div>
 
-<div class="test" data-k="y">
+<div class="test" data-k="1m">
 <p class="q">L'usuari <code>admin</code> es va crear a la base de dades <code>admin</code>. Quina cadena el connecta correctament per treballar amb la base de dades <code>cadena</code>?</p>
 <ol class="op">
 <li><code>mongodb://admin:Adm1n-2026@localhost:27017/cadena?ssl=false</code></li>
@@ -510,7 +510,7 @@ db.createUser({ user: "consulta", pwd: "Nom3s-llegir", roles: [ "read" ] })</pre
 <div class="exp"><p>Si no s'indica el port, es fa servir el 27017. Sense <code>authSource</code>, el servidor buscaria l'usuari a la base de dades de la ruta (<code>cadena</code>) i no el trobaria: «Authentication failed». L'usuari i la contrasenya van abans de l'arrova, i el nom de la base de dades, després de la barra.</p></div>
 </div>
 
-<div class="test" data-k="1a">
+<div class="test" data-k="y">
 <p class="q">Quin rol hauria de tenir l'usuari amb què es connecta una pàgina que només mostra les ressenyes dels hotels?</p>
 <ol class="op">
 <li><code>root</code>, perquè així no hi haurà mai errors de permisos</li>
@@ -664,7 +664,7 @@ docker exec mongo bash /tmp/cadena-mongodb/carrega.sh</pre></li>
 </tbody>
 </table></div>
 
-<div class="test" data-k="16">
+<div class="test" data-k="1y">
 <p class="q">Importes un CSV de clients amb <code>--headerline</code> i el camp <code>codi_postal</code> queda com a número: <code>7610</code> en lloc de <code>"07610"</code>. Com ho soluciones?</p>
 <ol class="op">
 <li>Afegint l'opció <code>--drop</code> perquè la col·lecció es torni a crear</li>

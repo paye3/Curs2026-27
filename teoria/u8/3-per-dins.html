@@ -78,7 +78,7 @@
 <p>Les bases de dades relacionals també es poden escalar en horitzontal: MySQL té replicació (un servidor principal i còpies de només lectura) i hi ha eines per fragmentar les dades. Però com que garanteixen <code>JOIN</code>, claus foranes i transaccions entre qualsevol taula, repartir-les és més difícil que repartir documents independents. Hi ha també bases de dades relacionals pensades des del principi per a clústers (s'anomenen <em>NewSQL</em> o SQL distribuït), com CockroachDB o Google Spanner.</p>
 </div>
 
-<div class="test" data-k="x">
+<div class="test" data-k="9">
 <p class="q">La base de dades de la cadena va lenta en les hores de més feina i té poques dades. Què és el més raonable provar primer?</p>
 <ol class="op">
 <li>Migrar-la a Cassandra i repartir-la entre deu servidors nous</li>
@@ -182,7 +182,7 @@
 </tbody>
 </table></div>
 
-<div class="test" data-k="11">
+<div class="test" data-k="t">
 <p class="q">La col·lecció de lectures dels termòmetres ja ocupa més del que cap al disc d'un servidor. Quina tècnica soluciona aquest problema?</p>
 <ol class="op">
 <li>La replicació, perquè cada secundari guarda una còpia completa</li>
@@ -193,7 +193,7 @@
 <div class="exp"><p>Si les dades no caben en un servidor, cal repartir-les: amb la fragmentació, cada servidor en guarda un tros. La replicació no ajuda, perquè cada rèplica ha de guardar-les totes. Més processadors no donen més disc, i un índex ocupa espai addicional.</p></div>
 </div>
 
-<div class="test" data-k="1a">
+<div class="test" data-k="m">
 <p class="q">Una col·lecció de reserves està fragmentada per <code>codi_client</code>. Quina consulta haurà de preguntar a tots els fragments?</p>
 <ol class="op">
 <li>Les reserves de l'hotel 2 per al mes de desembre</li>
@@ -256,7 +256,7 @@
 <p>Les bases de dades actuals deixen triar. A MongoDB, les escriptures en <strong>un sol document</strong> són sempre atòmiques, i des de la versió 4.0 hi ha transaccions amb diversos documents. A més, cada operació pot dir quantes rèpliques han de confirmar una escriptura (<em>write concern</em>, per exemple <code>{ w: "majority" }</code>) i si una lectura ha de tornar dades que ja té la majoria (<em>read concern</em>). Com més garanties demanes, més lenta és l'operació. Ho veurem a l'apartat 10.3.</p>
 </div>
 
-<div class="test" data-k="14">
+<div class="test" data-k="w">
 <p class="q">Quina d'aquestes situacions pot tolerar consistència eventual sense problemes?</p>
 <ol class="op">
 <li>Que dos recepcionistes puguin assignar la mateixa habitació alhora</li>
@@ -348,7 +348,7 @@
 <div class="exp"><p>Ha continuat responent a les dues bandes de la partició (disponibilitat) a costa que les dades es contradiguessin (ha perdut la consistència). Un sistema CP hauria rebutjat les reserves en una de les dues bandes. Precisament perquè continua funcionant durant la partició, és tolerant a particions.</p></div>
 </div>
 
-<div class="test" data-k="1a">
+<div class="test" data-k="1u">
 <p class="q">Per què es diu que la frase «de C, A i P només en pots tenir dues» és enganyosa?</p>
 <ol class="op">
 <li>Perquè en realitat totes les bases de dades actuals tenen C, A i P alhora en tot moment</li>
@@ -414,7 +414,7 @@
 <p>Comença pel més senzill que resolgui el problema. Una sola base de dades ben dissenyada, amb els índexs adequats, és suficient per a la immensa majoria d'aplicacions. Afegeix un altre sistema quan tinguis un problema concret que el primer no resol bé, no perquè estigui de moda.</p>
 </div>
 
-<div class="test" data-k="22">
+<div class="test" data-k="1e">
 <p class="q">La cadena guarda les reserves a MySQL i les ressenyes a MongoDB. Cada ressenya inclou el codi de la seva reserva. Quin problema nou apareix?</p>
 <ol class="op">
 <li>Ningú no garanteix que la reserva d'una ressenya existeixi</li>

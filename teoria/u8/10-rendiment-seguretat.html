@@ -102,7 +102,7 @@ ON Reserves (codi_client);</pre></div>
 <p>MongoDB té índexs per a casos especials: de <strong>text</strong>, per fer cercadors de paraules; <strong>geoespacials</strong>, per buscar «hotels a menys de 5 km»; i <strong>TTL</strong> (<em>time to live</em>), que esborren els documents quan passa un temps, com la caducitat de les claus de Redis (apartat 2.2). Per exemple, <code>db.sessions.createIndex({ creada: 1 }, { expireAfterSeconds: 1800 })</code> fa que cada sessió s'esborri sola 30 minuts després de crear-se.</p>
 </div>
 
-<div class="test" data-k="i">
+<div class="test" data-k="a">
 <p class="q">Tenim l'índex <code>{ "hotel._id": 1, entrada: 1 }</code>. Quina d'aquestes consultes <strong>no</strong> el pot aprofitar?</p>
 <ol class="op">
 <li><code>find({ "hotel._id": 2 })</code></li>
@@ -189,7 +189,7 @@ ON Reserves (codi_client);</pre></div>
 <p>A la pestanya <em>Explain Plan</em> de Compass pots escriure un filtre i veure el pla en forma de diagrama, amb el nombre de documents i claus examinats a cada etapa.</p>
 </div>
 
-<div class="test" data-k="w">
+<div class="test" data-k="k">
 <p class="q">L'<code>explain</code> d'una consulta diu <code>nReturned: 12</code> i <code>totalDocsExamined: 48 000</code>, amb una etapa <code>COLLSCAN</code>. Què és el més raonable?</p>
 <ol class="op">
 <li>No cal fer res: el servidor ja troba els 12 documents correctes</li>
@@ -313,7 +313,7 @@ db.serveis.countDocuments()</pre>
 <p>Les transaccions de MongoDB funcionen bé, però són més lentes que les operacions normals i tenen límits (per defecte, una transacció que dura més de 60 segons s'anul·la). Si et trobes que gairebé tot ha d'anar dins de transaccions, pregunta't si el disseny és l'adequat: potser aquestes dades haurien d'estar en un sol document, o potser són dades que encaixen millor en una base de dades relacional.</p>
 </div>
 
-<div class="test" data-k="16">
+<div class="test" data-k="u">
 <p class="q">Una reserva guarda les habitacions en un array dins del document. Per canviar l'estat de la reserva i afegir-hi una habitació alhora, cal una transacció?</p>
 <ol class="op">
 <li>No: una sola operació sobre un document és sempre atòmica</li>
@@ -424,7 +424,7 @@ docker cp mongo:/tmp/cadena.gz ./cadena-2026-12-31.gz</pre>
 <p>Les còpies de seguretat s'han de fer de manera automàtica i periòdica (per exemple, cada nit amb una tasca programada de <code>cron</code> a Linux), guardar-se en un altre lloc que el servidor i, sobretot, <strong>provar-se</strong>: de tant en tant, restaura-les en una base de dades de prova i comprova que les dades hi són. Moltes empreses només descobreixen que les seves còpies no servien el dia que les necessiten.</p>
 </div>
 
-<div class="test" data-k="10">
+<div class="test" data-k="1o">
 <p class="q">Vols comprovar que la còpia d'ahir es pot restaurar, sense tocar les dades de la base de dades <code>cadena</code>. Què fas?</p>
 <ol class="op">
 <li><code>mongorestore --drop</code> sobre l'arxiu, perquè substitueix les col·leccions</li>
