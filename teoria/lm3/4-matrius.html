@@ -1,0 +1,470 @@
+<!DOCTYPE html>
+<html lang="ca">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>4. Arrays bidimensionals · Tema 3 · Llenguatge de marques</title>
+<meta name="robots" content="noindex">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<script>document.write('<link rel="stylesheet" href="../teoria.css?v=' + Date.now() + '">')</script>
+</head>
+<body data-apartat="lm3" data-sub="teoria" data-element="matrius">
+<header class="top"><div class="in">
+  <div class="crumbs"><a href="../../">← Curs</a><span>Tema 3 · JavaScript</span><span>Apartat 4</span></div>
+  <h1>4. Arrays bidimensionals</h1>
+  <p class="lead">Moltes dades tenen forma de <strong>taula</strong>: les notes de cada alumne a cada examen, els seients d'una aula, les caselles d'un tres en ratlla o una taula de multiplicar. A l'apartat 2 vam veure que un element d'un array pot ser un altre array. En aquest apartat aprofundim en aquesta idea: com es creen, es llegeixen, es recorren i es modifiquen aquestes taules, com s'hi afegeixen i s'hi treuen files i columnes, i quins paranys cal evitar.</p>
+</div></header>
+
+<div class="wrap">
+<nav class="toc" id="toc" aria-label="Índex de l'apartat"></nav>
+<article>
+
+<section class="obj">
+  <h2>Objectius de l'apartat</h2>
+  <ul>
+    <li>Crear arrays bidimensionals i accedir a qualsevol element amb <code>matriu[fila][columna]</code>.</li>
+    <li>Recórrer una matriu amb dos bucles niuats per files i per columnes, i reconèixer el mètode <code>forEach</code>.</li>
+    <li>Afegir i eliminar files i columnes.</li>
+    <li>Crear matrius amb bucles i copiar-les sense compartir les files.</li>
+    <li>Escriure funcions per a les operacions habituals: sumes per files i per columnes, cerques, diagonals i transposades.</li>
+  </ul>
+</section>
+
+<h2 id="s4-1">4.1 Què és un array bidimensional</h2>
+
+<p>Un array bidimensional és un array que conté altres arrays com a elements. El podem imaginar com una <strong>taula</strong> o una <strong>matriu</strong>, amb files i columnes: cada array de dins és una fila, i la posició dins la fila és la columna.</p>
+
+<pre class="js">// Creem un array bidimensional de 3 × 3
+let matriu = [
+  [1, 2, 3],
+  [4, 5, 6],
+  [7, 8, 9]
+];</pre>
+
+<div class="tw"><table>
+<thead><tr><th></th><th>columna 0</th><th>columna 1</th><th>columna 2</th></tr></thead>
+<tbody>
+<tr><th>fila 0</th><td>1</td><td>2</td><td>3</td></tr>
+<tr><th>fila 1</th><td>4</td><td>5</td><td>6</td></tr>
+<tr><th>fila 2</th><td>7</td><td>8</td><td>9</td></tr>
+</tbody>
+</table></div>
+
+<p>Escriure cada fila en una línia, com a l'exemple, no és obligatori, però fa que el codi s'assembli a la taula que representa. Si ho mostres a la consola del navegador amb <code>console.log(matriu)</code>, surt abreujat com <samp>(3) [Array(3), Array(3), Array(3)]</samp> i s'ha de desplegar per veure'n les files. La consola del laboratori de les activitats el mostra sencer: <samp>(3) [[1, 2, 3], [4, 5, 6], [7, 8, 9]]</samp>. El navegador també té <code>console.table(matriu)</code>, que el mostra com una taula de veritat, amb els índexs de files i columnes.</p>
+
+<p>Les files no han de tenir per força la mateixa longitud. Una matriu amb files de mides diferents és vàlida, però fa els bucles més delicats. En aquest apartat treballarem gairebé sempre amb matrius <strong>rectangulars</strong>, en què totes les files tenen les mateixes columnes.</p>
+
+<h2 id="s4-2">4.2 Accedir als elements</h2>
+
+<p>Per llegir un element, primer es tria la <strong>fila</strong> i després la <strong>columna</strong>: <code>matriu[fila][columna]</code>. Com sempre, els índexs comencen per 0.</p>
+
+<pre class="js">console.log(matriu[0][0]);   // primera fila, primera columna
+console.log(matriu[2][1]);   // tercera fila, segona columna
+console.log(matriu[1]);      // tota la segona fila</pre>
+<pre class="out">1
+8
+(3) [4, 5, 6]</pre>
+
+<p>És útil llegir-ho en dos passos: <code>matriu[2]</code> és la fila <code>[7, 8, 9]</code>, i <code>[1]</code> en tria el segon element, el 8.</p>
+
+<h3>Quantes files i quantes columnes</h3>
+
+<pre class="js">console.log(matriu.length);       // nombre de files
+console.log(matriu[0].length);    // nombre de columnes (de la primera fila)
+console.log(matriu.at(-1).at(-1)); // l'últim element de l'última fila</pre>
+<pre class="out">3
+3
+9</pre>
+
+<h3>Modificar un element</h3>
+
+<pre class="js">matriu[1][1] = 99;
+console.log(matriu);</pre>
+<pre class="out">(3) [[1, 2, 3], [4, 99, 6], [7, 8, 9]]</pre>
+
+<div class="box compte"><b>Fora de la matriu</b>
+<p>Una columna que no existeix dona <code>undefined</code>, com amb qualsevol array: <code>matriu[1][7]</code>. Però una <strong>fila</strong> que no existeix provoca un error, perquè <code>matriu[5]</code> ja és <code>undefined</code> i no se li pot demanar cap posició:</p>
+<pre class="err">Uncaught TypeError: Cannot read properties of undefined (reading '0')</pre>
+<p>Quan vegis aquest missatge amb una matriu, revisa l'índex de la fila: sol ser un bucle que arriba una volta massa lluny (<code>&lt;=</code> en lloc de <code>&lt;</code>).</p>
+</div>
+
+<div class="test" data-k="fl">
+<p class="q">Amb la matriu original de l'apartat 4.1, quina expressió dona <code>6</code>?</p>
+<ol class="op">
+<li><code>matriu[2][1]</code></li>
+<li><code>matriu[1][2]</code></li>
+<li><code>matriu[1][3]</code></li>
+<li><code>matriu[2][0]</code></li>
+</ol>
+<div class="exp"><p>El 6 és a la fila 1 (la segona) i a la columna 2 (la tercera): <code>matriu[1][2]</code>. <code>matriu[2][1]</code> és el 8: primer sempre va la fila.</p></div>
+</div>
+
+<h2 id="s4-3">4.3 Recórrer una matriu</h2>
+
+<p>Per visitar tots els elements calen <strong>dos bucles niuats</strong>: el de fora recorre les files i, per a cada fila, el de dins en recorre les columnes.</p>
+
+<pre class="js">let matriu = [
+  [1, 2, 3],
+  [4, 5, 6]
+];
+
+for (let i = 0; i &lt; matriu.length; i++) {
+  for (let j = 0; j &lt; matriu[i].length; j++) {
+    console.log(`matriu[${i}][${j}] = ${matriu[i][j]}`);
+  }
+}</pre>
+<pre class="out">matriu[0][0] = 1
+matriu[0][1] = 2
+matriu[0][2] = 3
+matriu[1][0] = 4
+matriu[1][1] = 5
+matriu[1][2] = 6</pre>
+
+<p>Fixa't en l'ordre: el bucle de dins fa <strong>totes</strong> les seves voltes per cada volta del de fora. Primer es recorre tota la fila 0, després tota la fila 1… Amb 2 files i 3 columnes, el cos s'executa 2 × 3 = 6 vegades. Per convenció, s'usa <code>i</code> (o <code>f</code>) per a la fila i <code>j</code> (o <code>c</code>) per a la columna.</p>
+
+<p>La condició del bucle de dins és <code>j &lt; matriu[i].length</code>, la longitud de <strong>la fila actual</strong>. Així funciona també si les files tenen mides diferents.</p>
+
+<h3>Amb <code>for..of</code></h3>
+
+<p>Quan no cal saber les posicions, el <code>for..of</code> niuat és més curt: el de fora dona cada fila i el de dins, cada valor de la fila.</p>
+
+<pre class="js">let total = 0;
+for (let fila of matriu) {
+  for (let valor of fila) {
+    total += valor;
+  }
+}
+console.log(`Suma total: ${total}`);</pre>
+<pre class="out">Suma total: 21</pre>
+
+<h3>Mostrar-la com una taula</h3>
+
+<p>Combinant un bucle per les files amb <code>join</code>, cada fila es pot mostrar en una línia. El caràcter <code>"\t"</code> és un tabulador, que alinea les columnes:</p>
+
+<pre class="js">for (let fila of matriu) {
+  console.log(fila.join("\t"));
+}</pre>
+<pre class="out">1	2	3
+4	5	6</pre>
+
+<h3>Per files i per columnes</h3>
+
+<p>Sumar <strong>cada fila</strong> és fàcil: la variable que acumula es reinicia al començament de cada fila.</p>
+
+<pre class="js">for (let i = 0; i &lt; matriu.length; i++) {
+  let suma = 0;                           // nova suma per a cada fila
+  for (let valor of matriu[i]) {
+    suma += valor;
+  }
+  console.log(`Fila ${i}: ${suma}`);
+}</pre>
+<pre class="out">Fila 0: 6
+Fila 1: 15</pre>
+
+<p>Per sumar <strong>cada columna</strong> s'han de girar els bucles: el de fora recorre les columnes i el de dins, les files.</p>
+
+<pre class="js">for (let j = 0; j &lt; matriu[0].length; j++) {
+  let suma = 0;
+  for (let i = 0; i &lt; matriu.length; i++) {
+    suma += matriu[i][j];
+  }
+  console.log(`Columna ${j}: ${suma}`);
+}</pre>
+<pre class="out">Columna 0: 5
+Columna 1: 7
+Columna 2: 9</pre>
+
+<div class="test" data-k="jq">
+<p class="q">Quantes vegades s'executa el <code>console.log</code> de dins en recórrer amb dos <code>for</code> niuats una matriu de 4 files i 5 columnes?</p>
+<ol class="op">
+<li><code>9</code>, les files més les columnes</li>
+<li><code>5</code>, les columnes de cada fila</li>
+<li><code>4</code>, el nombre de files</li>
+<li><code>20</code>, un per cada element</li>
+</ol>
+<div class="exp"><p>El bucle de dins fa 5 voltes per cada una de les 4 voltes del de fora: 4 × 5 = 20, tantes com elements té la matriu.</p></div>
+</div>
+
+<h2 id="s4-4">4.4 Una altra opció: <code>forEach</code></h2>
+
+<p>Als exemples d'Internet trobaràs sovint els arrays recorreguts amb el mètode <code>forEach</code> en lloc d'un <code>for</code>. Fa el mateix, però amb una sintaxi que encara no hem vist i que convé saber llegir:</p>
+
+<pre class="js">matriu.forEach((fila, i) => {
+  fila.forEach((valor, j) => {
+    console.log(`matriu[${i}][${j}] = ${valor}`);
+  });
+});</pre>
+
+<p>Com es llegeix:</p>
+<ul>
+<li><code>forEach</code> és un mètode dels arrays que rep una <strong>funció</strong> i la crida una vegada per a cada element.</li>
+<li>La funció s'escriu directament dins dels parèntesis amb una <strong>funció fletxa</strong>: <code>(parametres) => { cos }</code>. És una manera curta d'escriure una funció sense nom. <code>(fila, i) => { … }</code> fa el mateix que <code>function (fila, i) { … }</code>.</li>
+<li>A cada crida, <code>forEach</code> passa a la funció l'<strong>element</strong> com a primer argument i la seva <strong>posició</strong> com a segon. Per això <code>fila</code> és cada fila i <code>i</code>, el seu índex.</li>
+</ul>
+
+<p>Si la funció només té un paràmetre i una sola sentència, es pot escriure encara més curta, sense parèntesis ni claus:</p>
+
+<pre class="js">matriu.forEach(fila => console.log(fila.join(" ")));</pre>
+
+<p>Aquest apartat no entra més en les funcions fletxa: n'hi ha prou que sàpigues llegir aquesta forma. Tot el que es fa amb <code>forEach</code> es pot fer amb els bucles <code>for</code> i <code>for..of</code> que ja coneixes, i a les activitats pots fer servir la manera que prefereixis, llevat que l'enunciat demani explícitament <code>forEach</code>.</p>
+
+<div class="box compte"><b><code>forEach</code> no s'atura</b>
+<p>Dins un <code>forEach</code> no es pot fer servir <code>return</code> per acabar el recorregut, com fèiem a <code>esPrimer</code>: el <code>return</code> només acaba la funció fletxa d'aquell element, i <code>forEach</code> continua amb el següent. Si necessites sortir abans d'hora (per exemple, quan cerques un valor), fes servir un <code>for</code>.</p>
+</div>
+
+<h2 id="s4-5">4.5 Afegir i eliminar files i columnes</h2>
+
+<h3>Files</h3>
+
+<p>Com que una fila és un element de l'array de fora, s'afegeix i s'elimina amb els mètodes de l'apartat 2:</p>
+
+<pre class="js">let matriu = [
+  [1, 2, 3],
+  [4, 5, 6]
+];
+
+matriu.push([7, 8, 9]);      // afegeix una fila al final
+matriu.unshift([0, 0, 0]);   // afegeix una fila al principi
+matriu.pop();                // elimina l'última fila
+matriu.splice(1, 1);         // elimina la fila 1
+console.log(matriu);</pre>
+<pre class="out">(2) [[0, 0, 0], [4, 5, 6]]</pre>
+
+<h3>Columnes</h3>
+
+<p>Una columna, en canvi, està repartida entre totes les files: hi ha un element a cada fila. Per afegir-ne o eliminar-ne una s'ha de <strong>recórrer</strong> la matriu i tocar cada fila:</p>
+
+<pre class="js">// Afegir una columna al final, amb el valor 0 a cada fila
+for (let fila of matriu) {
+  fila.push(0);
+}
+
+// Eliminar l'última columna
+for (let fila of matriu) {
+  fila.pop();
+}
+
+// Eliminar la primera columna
+for (let fila of matriu) {
+  fila.shift();
+}</pre>
+
+<p>El mateix amb <code>forEach</code> i funcions fletxa, com ho trobaràs escrit sovint:</p>
+
+<pre class="js">matriu.forEach(fila => fila.push(0));   // afegeix una columna
+matriu.forEach(fila => fila.pop());     // elimina l'última columna</pre>
+
+<p>Una columna amb valors calculats, per exemple el total de cada fila, es fa igual, calculant el valor dins el bucle abans del <code>push</code>.</p>
+
+<div class="box nota"><b>Valors aleatoris: <code>Math.random()</code></b>
+<p>Per omplir matrius de proves és útil <code>Math.random()</code>, que retorna un número decimal a l'atzar entre 0 (inclòs) i 1 (no inclòs), diferent a cada crida. Per exemple, <code>matriu.forEach(fila => fila.push(Math.random()));</code> afegeix una columna de números aleatoris. A les activitats no el farem servir, perquè les comprovacions necessiten resultats previsibles.</p>
+</div>
+
+<div class="test" data-k="8f">
+<p class="q">Amb una matriu de 3 files i 4 columnes, què fa <code>for (let fila of m) { fila.splice(1, 1); }</code>?</p>
+<ol class="op">
+<li>Elimina la segona fila de la matriu</li>
+<li>Elimina la segona columna de la matriu</li>
+<li>Elimina el segon element de la primera fila</li>
+<li>Elimina la primera i la segona columna</li>
+</ol>
+<div class="exp"><p>El <code>splice(1, 1)</code> s'aplica a <strong>cada fila</strong> i en treu l'element de la posició 1. Com que es fa a totes les files, desapareix tota la columna 1, la segona. Per eliminar la segona fila n'hi hauria prou amb <code>m.splice(1, 1)</code>, sense bucle.</p></div>
+</div>
+
+<h2 id="s4-6">4.6 Crear matrius amb bucles</h2>
+
+<p>Moltes vegades la matriu no s'escriu a mà, sinó que es calcula. Per exemple, la taula de multiplicar de l'1 al 5:</p>
+
+<pre class="js">let taulaMultiplicar = [];
+for (let i = 1; i &lt;= 5; i++) {
+  let fila = [];                   // una fila nova a cada volta
+  for (let j = 1; j &lt;= 5; j++) {
+    fila.push(i * j);
+  }
+  taulaMultiplicar.push(fila);
+}
+
+console.log(taulaMultiplicar[2]);       // la taula del 3
+console.log(taulaMultiplicar[4][4]);    // 5 × 5</pre>
+<pre class="out">(5) [3, 6, 9, 12, 15]
+25</pre>
+
+<p>És el patró general: el bucle de fora crea una fila buida, el de dins l'omple i, al final de cada volta de fora, la fila s'afegeix a la matriu. Posat dins una funció, es pot crear una matriu de qualsevol mida:</p>
+
+<pre class="js">function crearMatriu(files, columnes, valor) {
+  let matriu = [];
+  for (let i = 0; i &lt; files; i++) {
+    let fila = [];
+    for (let j = 0; j &lt; columnes; j++) {
+      fila.push(valor);
+    }
+    matriu.push(fila);
+  }
+  return matriu;
+}
+
+let aula = crearMatriu(2, 3, "lliure");
+console.log(aula);</pre>
+<pre class="out">(2) [['lliure', 'lliure', 'lliure'], ['lliure', 'lliure', 'lliure']]</pre>
+
+<div class="box compte"><b>El parany de la fila compartida</b>
+<p>Per què <code>let fila = []</code> va <strong>dins</strong> el bucle de fora? Perquè cada fila ha de ser un array diferent. Si es crea una sola fila i s'afegeix diverses vegades, totes les files de la matriu són <strong>el mateix array</strong> (recorda l'apartat 2.10), i canviar-ne una les canvia totes:</p>
+<pre class="js">let fila = [0, 0];
+let mal = [];
+for (let i = 0; i &lt; 3; i++) {
+  mal.push(fila);          // tres vegades la mateixa fila!
+}
+mal[0][0] = 7;
+console.log(mal);</pre>
+<pre class="out">(3) [[7, 0], [7, 0], [7, 0]]</pre>
+</div>
+
+<h2 id="s4-7">4.7 Copiar una matriu</h2>
+
+<p>El mateix problema apareix en copiar. <code>slice()</code> fa una còpia de l'array de fora, però els elements d'aquest array són referències a les files, i la còpia apunta a <strong>les mateixes files</strong>. Es diu que és una còpia <strong>superficial</strong>:</p>
+
+<pre class="js">let original = [[1, 2], [3, 4]];
+let copia = original.slice();
+copia[0][0] = 100;
+console.log(original[0][0]);</pre>
+<pre class="out">100</pre>
+
+<p>Per fer una còpia completa (<strong>profunda</strong>), s'ha de copiar cada fila:</p>
+
+<pre class="js">function copiarMatriu(matriu) {
+  let copia = [];
+  for (let fila of matriu) {
+    copia.push(fila.slice());
+  }
+  return copia;
+}
+
+let original = [[1, 2], [3, 4]];
+let copia = copiarMatriu(original);
+copia[0][0] = 100;
+console.log(original[0][0]);</pre>
+<pre class="out">1</pre>
+
+<div class="test" data-k="17u">
+<p class="q">Amb <code>let a = [[1, 2], [3, 4]]; let b = a.slice(); b.push([5, 6]); b[0][1] = 9;</code>, com queda <code>a</code>?</p>
+<ol class="op">
+<li><code>[[1, 2], [3, 4]]</code>, perquè b és una còpia</li>
+<li><code>[[1, 9], [3, 4]]</code>: comparteixen les files</li>
+<li><code>[[1, 9], [3, 4], [5, 6]]</code>, perquè és el mateix array</li>
+<li><code>[[1, 2], [3, 4], [5, 6]]</code>, amb la fila nova</li>
+</ol>
+<div class="exp"><p><code>a</code> i <code>b</code> són dos arrays de fora diferents, i per això la fila nova només va a <code>b</code>. Però les seves files són les mateixes, i canviar <code>b[0][1]</code> també canvia <code>a[0][1]</code>.</p></div>
+</div>
+
+<h2 id="s4-8">4.8 Operacions habituals com a funcions</h2>
+
+<p>Amb el que hem vist a l'apartat 3, les operacions amb matrius queden molt clares si cada una és una funció que rep la matriu i <strong>retorna</strong> el resultat.</p>
+
+<pre class="js" data-t="Sumar una fila i una columna">function sumaFila(matriu, f) {
+  let suma = 0;
+  for (let valor of matriu[f]) {
+    suma += valor;
+  }
+  return suma;
+}
+
+function sumaColumna(matriu, c) {
+  let suma = 0;
+  for (let fila of matriu) {
+    suma += fila[c];
+  }
+  return suma;
+}</pre>
+
+<pre class="js" data-t="Cercar un valor: retorna [fila, columna] o null">function cercar(matriu, valor) {
+  for (let i = 0; i &lt; matriu.length; i++) {
+    for (let j = 0; j &lt; matriu[i].length; j++) {
+      if (matriu[i][j] === valor) {
+        return [i, j];            // el return atura els dos bucles
+      }
+    }
+  }
+  return null;                    // si arribam aquí, no hi és
+}
+
+console.log(cercar([[1, 2], [3, 4]], 3));
+console.log(cercar([[1, 2], [3, 4]], 7));</pre>
+<pre class="out">(2) [1, 0]
+null</pre>
+
+<pre class="js" data-t="La diagonal principal">function diagonal(matriu) {
+  let resultat = [];
+  for (let i = 0; i &lt; matriu.length; i++) {
+    resultat.push(matriu[i][i]);  // fila i, columna i
+  }
+  return resultat;
+}
+
+console.log(diagonal([[1, 2, 3], [4, 5, 6], [7, 8, 9]]));</pre>
+<pre class="out">(3) [1, 5, 9]</pre>
+
+<pre class="js" data-t="Transposar: les files passen a ser columnes">function transposar(matriu) {
+  let resultat = [];
+  for (let j = 0; j &lt; matriu[0].length; j++) {
+    let fila = [];
+    for (let i = 0; i &lt; matriu.length; i++) {
+      fila.push(matriu[i][j]);
+    }
+    resultat.push(fila);
+  }
+  return resultat;
+}
+
+console.log(transposar([[1, 2, 3], [4, 5, 6]]));</pre>
+<pre class="out">(3) [[1, 4], [2, 5], [3, 6]]</pre>
+
+<p>Totes aquestes funcions retornen un resultat nou i no modifiquen la matriu que reben. És una bona pràctica: qui les crida no ha de patir perquè la seva matriu canviï sense voler.</p>
+
+<div class="test" data-k="pi">
+<p class="q">Què retorna <code>diagonal([[5, 1], [2, 8]])</code> amb la funció de dalt?</p>
+<ol class="op">
+<li><code>[5, 1]</code>, que és la primera fila</li>
+<li><code>[1, 2]</code>, que és l'altra diagonal</li>
+<li><code>[5, 8]</code>, la diagonal principal</li>
+<li><code>[5, 2]</code>, que és la primera columna</li>
+</ol>
+<div class="exp"><p>La diagonal principal són els elements que tenen la fila igual a la columna: <code>[0][0]</code> és 5 i <code>[1][1]</code> és 8.</p></div>
+</div>
+
+<h2 id="s4-9">4.9 Resum</h2>
+
+<div class="tw"><table>
+<thead><tr><th>Concepte</th><th>Com s'escriu</th></tr></thead>
+<tbody>
+<tr><td>Crear</td><td><code>let m = [[1, 2, 3], [4, 5, 6]];</code> (una fila per array)</td></tr>
+<tr><td>Accedir i modificar</td><td><code>m[fila][columna]</code>; primer la fila</td></tr>
+<tr><td>Mida</td><td><code>m.length</code> files i <code>m[0].length</code> columnes</td></tr>
+<tr><td>Recórrer</td><td>Dos bucles niuats (<code>for</code> o <code>for..of</code>); també <code>forEach((valor, index) => { … })</code></td></tr>
+<tr><td>Per columnes</td><td>Bucle de fora per columnes i de dins per files: <code>m[i][j]</code></td></tr>
+<tr><td>Files</td><td><code>push</code>, <code>pop</code>, <code>unshift</code>, <code>shift</code> i <code>splice</code> sobre la matriu</td></tr>
+<tr><td>Columnes</td><td>Un bucle que fa <code>push</code>, <code>pop</code>, <code>shift</code> o <code>splice</code> a cada fila</td></tr>
+<tr><td>Crear amb bucles</td><td>Una fila nova (<code>let fila = []</code>) a cada volta del bucle de fora</td></tr>
+<tr><td>Copiar</td><td><code>slice()</code> només copia el primer nivell; per a una còpia completa, <code>slice()</code> de cada fila</td></tr>
+</tbody>
+</table></div>
+
+<div class="box ok"><b>Recorda</b>
+<ul>
+<li>Primer la fila, després la columna.</li>
+<li>Al bucle de dins, la condició és <code>j &lt; m[i].length</code>.</li>
+<li>Cada fila ha de ser un array diferent: crea-la dins el bucle.</li>
+<li>Les operacions, millor com a funcions que retornen un resultat nou.</li>
+</ul>
+</div>
+
+<p>Ara practica-ho a les <strong>Activitats 4</strong> d'aquest tema.</p>
+
+<nav class="pager" id="pager" aria-label="Apartats del tema"></nav>
+</article>
+</div>
+
+<script src="../../hotel-sql/config.js"></script>
+<script>document.write('<script src="../../curs.js?v=' + Date.now() + '"><\/script>')</script>
+<script>document.write('<script src="../teoria.js?v=' + Date.now() + '"><\/script>')</script>
+</body>
+</html>

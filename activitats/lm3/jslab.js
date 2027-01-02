@@ -7,7 +7,9 @@
  * Ús: passos amb { tipus: 'custom', crea: JSLAB({ html, css, inici, solucio, proves, cal }) }
  *   proves: [[resposta1, resposta2, …], …]   (una llista de respostes als prompt per a cada prova; [] si no n'hi ha)
  *   cal:    [{ re, msg, brut, n }]           (expressions que el codi ha de complir; brut: sobre el codi amb comentaris i textos; n: mínim de vegades)
- *   no:     [{ re, msg }]                    (expressions que el codi no pot tenir) */
+ *   no:     [{ re, msg, brut }]              (expressions que el codi no pot tenir)
+ *   crides: [[nom, [arguments], veure?], …]  (crida directament les funcions de l'alumne i compara el que retornen i mostren;
+ *                                             amb veure, comprova també com queden els arguments després de la crida) */
 (function () {
   const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
@@ -41,7 +43,8 @@
 
   /* ---------- codi sense comentaris i amb els textos buidats (per a les comprovacions de cal i no) ---------- */
   function senseComentaris(code) {
-    return code.replace(/("(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*'|`(?:[^`\\]|\\.)*`)|\/\/[^\n]*|\/\*[\s\S]*?(?:\*\/|$)/g, (m, s) => s ? s[0] + s[0] : ' ');
+    return code.replace(/("(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*'|`(?:[^`\\]|\\.)*`)|\/\/[^\n]*|\/\*[\s\S]*?(?:\*\/|$)/g, (m, s) => !s ? ' ' : s[0] !== '`' ? s[0] + s[0]
+      : '`' + (s.match(/\$\{(?:[^{}]|\{[^{}]*\})*\}/g) || []).join('') + '`');   // de les plantilles es conserven les expressions ${…}
   }
 
   /* ---------- protecció contra bucles infinits a ▶ Executa (a la vista no es pot aturar un script) ---------- */
@@ -100,31 +103,47 @@
 ${fmtValor.toString()}
 const fmt = v => fmtValor(v, true);
 self.onmessage = e => {
-  const { codi, entrades } = e.data, ev = []; let k = 0;
+  const { codi, entrades, crides } = e.data, ev = []; let k = 0;
   const push = x => { if (ev.length < 300) ev.push(x); };
   const alert = (...a) => { push({ t: 'alert', v: a.length ? String(a[0]) : '' }); };
   const prompt = (m, d) => { const r = k < entrades.length ? entrades[k] : null; k++; push({ t: 'prompt', v: m === undefined ? '' : String(m), r }); return r; };
   const confirm = m => { push({ t: 'alert', v: String(m) }); return true; };
   const log = t => (...a) => push({ t: 'log', v: a.map(fmt).join(' '), n: t });
-  const console = { log: log('log'), info: log('info'), warn: log('warn'), error: log('error'), debug: log('debug') };
+  const console = { log: log('log'), info: log('info'), warn: log('warn'), error: log('error'), debug: log('debug'), table: log('table') };
+  const noms = crides ? [...new Set(crides.map(c => c[0]))] : [];
+  const sufix = noms.length ? '\\n;return {' + noms.map(n => JSON.stringify(n) + ': (typeof ' + n + ' === "function" ? ' + n + ' : undefined)').join(', ') + '};' : '';
   try {
-    const f = new Function('console', 'alert', 'prompt', 'confirm', '"use strict";\\n' + codi);
-    f(console, alert, prompt, confirm);
-    postMessage({ ev });
+    const f = new Function('console', 'alert', 'prompt', 'confirm', '"use strict";\\n' + codi + sufix);
+    const fs = f(console, alert, prompt, confirm) || {};
+    const rets = [];
+    if (crides) {
+      const n0 = ev.length;
+      for (const [nom, args, veure] of crides) {
+        const fn = fs[nom], desc = nom + '(' + args.map(a => fmtValor(a, false)).join(', ') + ')';
+        if (typeof fn !== 'function') { rets.push({ nom, desc, falta: true }); continue; }
+        const copia = structuredClone(args), ini = ev.length;
+        try {
+          const r = fn(...copia);
+          rets.push({ nom, desc, v: fmtValor(r, false), sortida: ev.slice(ini).filter(x => x.t === 'alert' || x.t === 'log').map(x => (x.t === 'alert' ? 'alert → ' : 'console.log → ') + x.v), desp: veure ? copia.map(a => fmtValor(a, false)).join(', ') : null });
+        } catch (err) { rets.push({ nom, desc, err: (err && err.name || 'Error') + ': ' + (err && err.message || err) }); }
+      }
+      ev.length = n0;
+    }
+    postMessage({ ev, rets });
   } catch (err) {
     const m = String(err && err.stack || '').match(/<anonymous>:(\\d+):(\\d+)/);
     postMessage({ ev, err: { nom: err && err.name || 'Error', msg: err && err.message || String(err), linia: m ? +m[1] - 3 : null } });
   }
 };`;
   let URL_W = null;
-  function executa(codi, entrades) {
+  function executa(codi, entrades, crides) {
     return new Promise(res => {
       if (!URL_W) URL_W = URL.createObjectURL(new Blob([WORKER], { type: 'text/javascript' }));
       const w = new Worker(URL_W);
       const t = setTimeout(() => { w.terminate(); res({ ev: [], temps: true }); }, 2000);
       w.onmessage = e => { clearTimeout(t); w.terminate(); res(e.data); };
       w.onerror = e => { clearTimeout(t); w.terminate(); e.preventDefault(); res({ ev: [], err: { nom: 'Error', msg: e.message || 'Error', linia: null } }); };
-      w.postMessage({ codi, entrades });
+      w.postMessage({ codi, entrades, crides: crides || null });
     });
   }
   self.JSLAB_EXECUTA = executa;
@@ -212,7 +231,7 @@ self.onmessage = e => {
       function prelude(id) {
         return '<script>(function(){var P=function(o){o.jl=' + JSON.stringify(id) + ';try{parent.postMessage(o,"*")}catch(e){}};' +
           fmtValor.toString().replace(/\n\s*/g, ' ').replace(/<\/script/gi, '<\\/script') + ';var F=function(v){return fmtValor(v,true)};' +
-          '["log","info","warn","error","debug"].forEach(function(n){var o=console[n];console[n]=function(){var a=[].slice.call(arguments);P({t:"log",n:n,v:a.map(F).join(" ")});try{o.apply(console,a)}catch(e){}}});' +
+          '["log","info","warn","error","debug","table"].forEach(function(n){var o=console[n];console[n]=function(){var a=[].slice.call(arguments);P({t:"log",n:n,v:a.map(F).join(" ")});try{o.apply(console,a)}catch(e){}}});' +
           'var A=window.alert,Q=window.prompt;window.alert=function(m){P({t:"alert",v:arguments.length?String(m):""});return A.call(window,m)};' +
           'window.prompt=function(m,d){var r=d===undefined?Q.call(window,m):Q.call(window,m,d);P({t:"prompt",v:m===undefined?"":String(m),r:r});return r};' +
           'window.onerror=function(msg,src,l){P({t:"err",msg:String(msg).replace(/^Uncaught /,""),linia:l-window.__jlOff});return false};' +
@@ -247,9 +266,28 @@ self.onmessage = e => {
         const code = ta.value, net = senseComentaris(code);
         if (code.trim() === o.inici.trim() && senseComentaris(o.inici).trim()) return { buit: true, msg: 'Encara no has modificat el codi inicial. Fes-hi els canvis que demana l\'enunciat i prova\'l amb ▶ Executa.' };
         if (!net.trim() || code.trim() === o.inici.trim()) return { buit: true, msg: 'Escriu el teu codi a js/script.js i, abans de comprovar-lo, prova\'l amb ▶ Executa.' };
-        for (const c of o.no || []) if (c.re.test(net)) return { ok: false, msg: c.msg };
+        for (const c of o.no || []) if (c.re.test(c.brut ? code : net)) return { ok: false, msg: c.msg };
         if (/\bvar\s+[A-Za-z_$]/.test(net)) return { ok: false, msg: 'No facis servir var: declara les variables amb let i les constants amb const.' };
         if (/\b(document|window)\s*\./.test(net)) return { ok: false, msg: 'En aquestes activitats només fem servir console.log, alert i prompt: no cal tocar document ni window.' };
+        // primer es proven les funcions (missatges més precisos) i després el programa sencer
+        if (o.crides && o.crides.length) {
+          if (!cache.crides) cache.crides = executa(o.solucio, [], o.crides);
+          const [bo, r] = await Promise.all([cache.crides, executa(code, [], o.crides)]);
+          if (r.temps) return { ok: false, msg: 'En provar les funcions, el codi no acaba mai: s\'ha aturat després de 2 segons.' };
+          if (r.err) return { ok: false, msg: 'En provar les funcions, el codi s\'atura amb un error: ' + r.err.nom + ': ' + r.err.msg + '.' };
+          for (let k = 0; k < bo.rets.length; k++) {
+            const x = bo.rets[k], y = r.rets[k];
+            if (y.falta) return { ok: false, msg: 'No trobo la funció ' + x.nom + '. Comprova que l\'has declarada amb aquest nom exacte (majúscules incloses) i fora de qualsevol bloc.' };
+            if (y.err && !x.err) return { ok: false, msg: 'En cridar ' + x.desc + ', la funció s\'atura amb un error: ' + y.err + '.' };
+            const sx = (x.sortida || []).join('\n'), sy = (y.sortida || []).join('\n');
+            if (x.v !== y.v) return { ok: false, msg: x.desc + ' hauria de retornar ' + x.v + ' i retorna ' + y.v + '.' + (y.v === 'undefined' ? ((y.sortida || []).length && !(x.sortida || []).length ? ' La funció mostra el resultat en lloc de retornar-lo: fes servir return.' : ' Potser hi falta el return.') : '') };
+            if (sx !== sy) {
+              const html = '<p>' + esc('En cridar ' + x.desc + ', la funció no mostra el que s\'esperava.') + '</p><div class="jl-cmp"><div><b>S\'esperava</b><pre>' + (esc(sx) || '(res)') + '</pre></div><div><b>La teva funció mostra</b><pre>' + (esc(sy) || '(res)') + '</pre></div></div>';
+              return { ok: false, msg: 'En cridar ' + x.desc + ', la funció no mostra el que s\'esperava.', html };
+            }
+            if (x.desp !== null && x.desp !== y.desp) return { ok: false, msg: 'Després de cridar ' + x.desc + ', l\'argument hauria de quedar ' + x.desp + ' i queda ' + y.desp + '. La funció no ha de modificar l\'array que rep.' };
+          }
+        }
         const proves = o.proves && o.proves.length ? o.proves : [[]];
         for (const entr of proves) {
           const [bo, r] = await Promise.all([esperat(entr), executa(code, entr)]);

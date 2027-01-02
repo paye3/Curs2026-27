@@ -40,11 +40,11 @@
     [26000, 'Llegenda del front-end'], [29000, 'Arquitecte/a de la web'], [32000, 'Icona del web'], [35000, 'Mite del web'],
     [38000, 'Pioner/a del web'], [41000, 'Immortal del web']
   ];
-  const NOMS = { 'hotel-sql': 'Hotel SQL', 'u6-normalitzar': 'Tema 6 · Activitats 1', 'u6-dependencies': 'Tema 6 · Activitats 2', 'u6-formes-normals': 'Tema 6 · Activitats 3', 'u6-pas-a-pas': 'Tema 6 · Activitats 4', 'u6-exportacio': 'Tema 6 · Activitats 5', 'u6-importacio': 'Tema 6 · Activitats 6', 'u7-vistes': 'Tema 7 · Activitats 1', 'u7-triggers': 'Tema 7 · Activitats 2', 'u7-procediments': 'Tema 7 · Activitats 3', 'u7-funcions': 'Tema 7 · Activitats 4', 'u7-ampliacio': 'Tema 7 · Activitats 5', 'u8-per-que': 'Tema 8 · Activitats 1', 'u8-tipus': 'Tema 8 · Activitats 2', 'u8-per-dins': 'Tema 8 · Activitats 3', 'lm3-introduccio': 'JavaScript · Activitats 1', 'lm3-arrays': 'JavaScript · Activitats 2', modul: 'Insígnies del mòdul', 'modul-lm': 'Insígnies del mòdul' };
+  const NOMS = { 'hotel-sql': 'Hotel SQL', 'u6-normalitzar': 'Tema 6 · Activitats 1', 'u6-dependencies': 'Tema 6 · Activitats 2', 'u6-formes-normals': 'Tema 6 · Activitats 3', 'u6-pas-a-pas': 'Tema 6 · Activitats 4', 'u6-exportacio': 'Tema 6 · Activitats 5', 'u6-importacio': 'Tema 6 · Activitats 6', 'u7-vistes': 'Tema 7 · Activitats 1', 'u7-triggers': 'Tema 7 · Activitats 2', 'u7-procediments': 'Tema 7 · Activitats 3', 'u7-funcions': 'Tema 7 · Activitats 4', 'u7-ampliacio': 'Tema 7 · Activitats 5', 'u8-per-que': 'Tema 8 · Activitats 1', 'u8-tipus': 'Tema 8 · Activitats 2', 'u8-per-dins': 'Tema 8 · Activitats 3', 'lm3-introduccio': 'JavaScript · Activitats 1', 'lm3-arrays': 'JavaScript · Activitats 2', 'lm3-funcions': 'JavaScript · Activitats 3', 'lm3-matrius': 'JavaScript · Activitats 4', modul: 'Insígnies del mòdul', 'modul-lm': 'Insígnies del mòdul' };
   // a quin mòdul pertany cada clau de l'XP
   const MODUL = k => k === 'modul-lm' || /^lm/.test(k) ? 'lm' : 'bd';
   // nombre d'exercicis o activitats de cada sèrie (per saber si està completa)
-  const SERIES = { 'hotel-sql': 349, 'u6-normalitzar': 10, 'u6-dependencies': 13, 'u6-formes-normals': 20, 'u6-pas-a-pas': 20, 'u6-exportacio': 15, 'u6-importacio': 20, 'u7-vistes': 10, 'u7-triggers': 50, 'u7-procediments': 50, 'u7-funcions': 50, 'u7-ampliacio': 35, 'u8-per-que': 10, 'u8-tipus': 15, 'u8-per-dins': 20, 'lm3-introduccio': 10, 'lm3-arrays': 13 };
+  const SERIES = { 'hotel-sql': 349, 'u6-normalitzar': 10, 'u6-dependencies': 13, 'u6-formes-normals': 20, 'u6-pas-a-pas': 20, 'u6-exportacio': 15, 'u6-importacio': 20, 'u7-vistes': 10, 'u7-triggers': 50, 'u7-procediments': 50, 'u7-funcions': 50, 'u7-ampliacio': 35, 'u8-per-que': 10, 'u8-tipus': 15, 'u8-per-dins': 20, 'lm3-introduccio': 10, 'lm3-arrays': 13, 'lm3-funcions': 15, 'lm3-matrius': 15 };
   const U6 = ['u6-normalitzar', 'u6-dependencies', 'u6-formes-normals', 'u6-pas-a-pas', 'u6-exportacio', 'u6-importacio'];
   const U7 = ['u7-vistes', 'u7-triggers', 'u7-procediments', 'u7-funcions', 'u7-ampliacio'];
   const U8 = ['u8-per-que', 'u8-tipus', 'u8-per-dins'];
@@ -85,7 +85,11 @@
     { id: 'js-intro', ab: '🟨', nom: 'Hola, JavaScript', desc: 'Completa les Activitats 1 de JavaScript (introducció)', xp: 250, p: d => [Math.min(fets(d, 'lm3-introduccio'), 10), 10] },
     { id: 'js-net', ab: '🧼', nom: 'Consola neta', desc: '8 activitats de JavaScript sense cap errada', xp: 200, p: d => [Math.min(+(d && d['lm3-introduccio'] && d['lm3-introduccio'].perfectes) || 0, 8), 8] },
     { id: 'js-arrays', ab: '📚', nom: 'Llistes a punt', desc: 'Completa les Activitats 2 de JavaScript (arrays)', xp: 300, p: d => [Math.min(fets(d, 'lm3-arrays'), 13), 13] },
-    { id: 'js-bucles', ab: '🔁', nom: 'Bucles sense forats', desc: '10 activitats d\'arrays sense cap errada', xp: 250, p: d => [Math.min(+(d && d['lm3-arrays'] && d['lm3-arrays'].perfectes) || 0, 10), 10] }
+    { id: 'js-bucles', ab: '🔁', nom: 'Bucles sense forats', desc: '10 activitats d\'arrays sense cap errada', xp: 250, p: d => [Math.min(+(d && d['lm3-arrays'] && d['lm3-arrays'].perfectes) || 0, 10), 10] },
+    { id: 'js-funcions', ab: '🧩', nom: 'Peça a peça', desc: 'Completa les Activitats 3 de JavaScript (funcions)', xp: 300, p: d => [Math.min(fets(d, 'lm3-funcions'), 15), 15] },
+    { id: 'js-return', ab: '🔙', nom: 'Sempre retorna', desc: '12 activitats de funcions sense cap errada', xp: 250, p: d => [Math.min(+(d && d['lm3-funcions'] && d['lm3-funcions'].perfectes) || 0, 12), 12] },
+    { id: 'js-matrius', ab: '🔲', nom: 'Files i columnes', desc: 'Completa les Activitats 4 de JavaScript (arrays bidimensionals)', xp: 300, p: d => [Math.min(fets(d, 'lm3-matrius'), 15), 15] },
+    { id: 'js-taulers', ab: '♟️', nom: 'Mestre/a dels taulers', desc: '12 activitats d\'arrays bidimensionals sense cap errada', xp: 250, p: d => [Math.min(+(d && d['lm3-matrius'] && d['lm3-matrius'].perfectes) || 0, 12), 12] }
   ];
   const RANKS_DE = m => m === 'lm' ? RANKS_LM : RANKS;
   function rankOf(xp, m) { const R = RANKS_DE(m); let i = 0; R.forEach((r, k) => { if (xp >= r[0]) i = k; }); return i; }

@@ -1,0 +1,450 @@
+<!DOCTYPE html>
+<html lang="ca">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>3. Funcions · Tema 3 · Llenguatge de marques</title>
+<meta name="robots" content="noindex">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<script>document.write('<link rel="stylesheet" href="../teoria.css?v=' + Date.now() + '">')</script>
+</head>
+<body data-apartat="lm3" data-sub="teoria" data-element="funcions">
+<header class="top"><div class="in">
+  <div class="crumbs"><a href="../../">← Curs</a><span>Tema 3 · JavaScript</span><span>Apartat 3</span></div>
+  <h1>3. Funcions</h1>
+  <p class="lead">A mesura que els programes creixen, hi ha trossos de codi que es repeteixen: calcular una mitjana, saludar l'usuari, comprovar si una nota és vàlida. Copiar i enganxar aquest codi a cada lloc és mala idea: si algun dia s'ha de canviar, s'ha de canviar a tot arreu. Les <strong>funcions</strong> permeten escriure un tros de codi <strong>una vegada</strong>, posar-li un nom i fer-lo servir tantes vegades com calgui. Són el bloc bàsic de construcció de qualsevol programa. Ja n'hem fet servir moltes, com <code>alert</code>, <code>prompt</code> o <code>Number</code>; ara aprendrem a crear-ne de pròpies.</p>
+</div></header>
+
+<div class="wrap">
+<nav class="toc" id="toc" aria-label="Índex de l'apartat"></nav>
+<article>
+
+<section class="obj">
+  <h2>Objectius de l'apartat</h2>
+  <ul>
+    <li>Declarar funcions i cridar-les, amb paràmetres i valors per defecte.</li>
+    <li>Distingir les variables locals de les externes, i saber quan una funció pot canviar una variable de fora.</li>
+    <li>Retornar resultats amb <code>return</code> i distingir «retornar» de «mostrar».</li>
+    <li>Triar bons noms i dividir un problema en funcions petites que fan una sola cosa.</li>
+    <li>Construir textos amb les plantilles de text (<code>`…${…}…`</code>).</li>
+  </ul>
+</section>
+
+<h2 id="s3-1">3.1 Declarar i cridar una funció</h2>
+
+<p>Una funció es <strong>declara</strong> amb la paraula <code>function</code>, el nom, la llista de paràmetres entre parèntesis (que pot estar buida) i el cos entre claus:</p>
+
+<pre class="js">function mostrarMissatge() {
+  alert("Benvinguts a DAW!");
+}</pre>
+
+<p>Declarar-la no l'executa: només la prepara. Perquè s'executi, s'ha de <strong>cridar</strong> escrivint-ne el nom seguit de parèntesis. Cada crida executa el cos de la funció una vegada:</p>
+
+<pre class="js">mostrarMissatge();
+mostrarMissatge();    // surt el mateix avís una altra vegada</pre>
+
+<p>Aquest és el gran avantatge de les funcions: si demà el missatge ha de canviar, només s'ha de canviar en un lloc, dins la funció, i totes les crides en mostraran la versió nova.</p>
+
+<div class="box compte"><b>Sense parèntesis no es crida</b>
+<p><code>mostrarMissatge;</code> no fa res, i <code>console.log(mostrarMissatge)</code> no executa la funció: mostra el seu codi. Els parèntesis són els que diuen «executa-la ara».</p>
+</div>
+
+<div class="box nota"><b>Es poden cridar abans de declarar-les</b>
+<p>Les funcions declarades amb <code>function</code> estan disponibles a tot l'script, encara que la declaració estigui més avall. Per això és habitual posar el programa principal a dalt i les funcions a baix, o a l'inrevés: les dues maneres funcionen. El que sí que cal és que el nom estigui ben escrit, amb les mateixes majúscules.</p>
+</div>
+
+<h2 id="s3-2">3.2 Variables locals</h2>
+
+<p>Una variable declarada <strong>dins</strong> d'una funció només existeix dins d'aquella funció. Es diu que és <strong>local</strong>: es crea cada vegada que es crida la funció i desapareix quan acaba.</p>
+
+<pre class="js">function mostrarMissatge() {
+  let missatge = "Hola, soc una variable local";
+  alert(missatge);
+}
+
+mostrarMissatge();
+console.log(missatge);</pre>
+<pre class="err">Uncaught ReferenceError: missatge is not defined</pre>
+
+<p>Això és bo: cada funció té les seves variables i no trepitja les de la resta del programa. Dues funcions diferents poden tenir una variable <code>suma</code> cadascuna sense que es molestin.</p>
+
+<h2 id="s3-3">3.3 Variables externes</h2>
+
+<p>Una funció també pot fer servir les variables declarades <strong>fora</strong> d'ella (externes), i fins i tot modificar-les:</p>
+
+<pre class="js">let usuari = "Aina";
+
+function mostrarMissatge() {
+  usuari = "Biel";              // canvia la variable externa
+  alert("Hola, " + usuari);
+}
+
+alert(usuari);      // Aina
+mostrarMissatge();  // Hola, Biel
+alert(usuari);      // Biel: la funció l'ha canviada</pre>
+
+<p>Però si dins la funció es declara (amb <code>let</code> o <code>const</code>) una variable amb el mateix nom, la local <strong>tapa</strong> l'externa, i la funció ja no pot veure ni tocar la de fora:</p>
+
+<pre class="js">let usuari = "Aina";
+
+function mostrarMissatge() {
+  let usuari = "Biel";          // una variable local nova, amb el mateix nom
+  alert("Hola, " + usuari);     // Hola, Biel
+}
+
+mostrarMissatge();
+alert(usuari);                  // Aina: la de fora no ha canviat</pre>
+
+<p>Les variables declarades fora de qualsevol funció es diuen <strong>globals</strong>: les pot veure tot el programa. Convé fer-ne servir <strong>poques</strong>. Si una funció necessita un valor, és millor passar-l'hi com a paràmetre (apartat següent) que no pas fer-la dependre d'una variable global que qualsevol altra part del codi podria canviar.</p>
+
+<div class="test" data-k="fq">
+<p class="q">Què mostra aquest codi? <code>let comptador = 0; function comptar() { let comptador = 0; comptador++; } comptar(); comptar(); console.log(comptador);</code></p>
+<ol class="op">
+<li><code>2</code></li>
+<li><code>1</code></li>
+<li><code>0</code></li>
+<li>Un error</li>
+</ol>
+<div class="exp"><p>Dins la funció es declara un <code>comptador</code> local que tapa l'extern: el <code>++</code> s'aplica a la variable local, que desapareix quan acaba la funció. El <code>comptador</code> de fora continua valent 0. Per comptar de veritat, la funció no hauria de declarar-lo amb <code>let</code>.</p></div>
+</div>
+
+<h2 id="s3-4">3.4 Paràmetres</h2>
+
+<p>Els <strong>paràmetres</strong> permeten passar dades a la funció perquè faci la feina amb valors diferents cada vegada. S'escriuen entre els parèntesis de la declaració, separats per comes, i dins la funció es fan servir com variables locals:</p>
+
+<pre class="js">function mostrarNota(nom, nota) {
+  console.log(nom + " ha tret un " + nota);
+}
+
+mostrarNota("Aina", 7);
+mostrarNota("Biel", 4.5);</pre>
+<pre class="out">Aina ha tret un 7
+Biel ha tret un 4.5</pre>
+
+<p>Dues paraules que convé distingir:</p>
+<ul>
+<li>Un <strong>paràmetre</strong> és la variable que apareix a la declaració: <code>nom</code> i <code>nota</code>.</li>
+<li>Un <strong>argument</strong> és el valor que es passa en cridar-la: <code>"Aina"</code> i <code>7</code>.</li>
+</ul>
+<p>En cada crida, els arguments es copien als paràmetres <strong>en ordre</strong>: el primer argument va al primer paràmetre, el segon al segon… L'ordre importa: <code>mostrarNota(7, "Aina")</code> mostraria <samp>7 ha tret un Aina</samp>.</p>
+
+<h3>Més o menys arguments</h3>
+
+<p>JavaScript no comprova que el nombre d'arguments coincideixi amb el de paràmetres. Si en falten, els paràmetres que queden sense valor són <code>undefined</code>; si en sobren, s'ignoren.</p>
+
+<pre class="js">mostrarNota("Carla");           // Carla ha tret un undefined
+mostrarNota("Dani", 8, "extra"); // Dani ha tret un 8</pre>
+
+<h3>Els paràmetres són còpies… dels valors</h3>
+
+<p>Si una funció canvia un paràmetre que conté un número o un text, només canvia la seva còpia: la variable de fora no es veu afectada.</p>
+
+<pre class="js">function posarUnDeu(nota) {
+  nota = 10;
+}
+let laMevaNota = 5;
+posarUnDeu(laMevaNota);
+console.log(laMevaNota);</pre>
+<pre class="out">5</pre>
+
+<p>Amb els <strong>arrays</strong> és diferent. Recorda l'apartat 2.10: una variable no guarda l'array, sinó una referència. El que es copia al paràmetre és la referència, i per tant la funció treballa amb el <strong>mateix</strong> array que hi ha fora:</p>
+
+<pre class="js">function afegirAlumne(llista, nom) {
+  llista.push(nom);
+}
+let classe = ["Aina"];
+afegirAlumne(classe, "Biel");
+console.log(classe);</pre>
+<pre class="out">(2) ['Aina', 'Biel']</pre>
+
+<p>A vegades és just el que volem. Si no, la funció ha de treballar amb una còpia (<code>llista.slice()</code>) i retornar-la.</p>
+
+<h2 id="s3-5">3.5 Valors per defecte</h2>
+
+<p>Es pot donar un valor <strong>per defecte</strong> a un paràmetre escrivint <code>= valor</code> a la declaració. S'utilitza quan l'argument no es passa (o quan val <code>undefined</code>):</p>
+
+<pre class="js">function crearEtiqueta(nom, curs = "1r DAW") {
+  return nom + " (" + curs + ")";
+}
+
+console.log(crearEtiqueta("Aina"));
+console.log(crearEtiqueta("Biel", "2n DAW"));
+console.log(crearEtiqueta("Carla", undefined));
+console.log(crearEtiqueta("Dani", null));</pre>
+<pre class="out">Aina (1r DAW)
+Biel (2n DAW)
+Carla (1r DAW)
+Dani (null)</pre>
+
+<p>Fixa't en l'últim cas: <code>null</code> és un valor que s'ha passat a propòsit, i per tant no s'aplica el valor per defecte.</p>
+
+<h3>Altres maneres que trobaràs</h3>
+
+<p>Els valors per defecte a la declaració existeixen des del 2015. En codi més antic es feia dins la funció, i encara ho veuràs sovint:</p>
+
+<pre class="js">function crearEtiqueta(nom, curs) {
+  if (curs === undefined) {
+    curs = "1r DAW";
+  }
+  // o bé, més curt:
+  // curs = curs || "1r DAW";
+  // curs = curs ?? "1r DAW";
+  return nom + " (" + curs + ")";
+}</pre>
+
+<p>Les dues versions curtes no són iguals. <code>||</code> posa el valor per defecte quan el paràmetre és qualsevol valor fals (<code>undefined</code>, <code>null</code>, <code>""</code>, <code>0</code>…), i <code>??</code> (l'operador <em>nullish</em>) només quan és <code>undefined</code> o <code>null</code>. La diferència es nota amb el 0: si una nota pot ser 0, <code>nota || 5</code> la canviaria per 5, i <code>nota ?? 5</code> la deixaria a 0.</p>
+
+<pre class="js">console.log(0 || 5);
+console.log(0 ?? 5);</pre>
+<pre class="out">5
+0</pre>
+
+<div class="test" data-k="105">
+<p class="q">Amb <code>function saludar(nom = "alumne") { return "Hola, " + nom; }</code>, quina crida retorna <code>"Hola, alumne"</code>?</p>
+<ol class="op">
+<li><code>saludar(null)</code></li>
+<li><code>saludar("")</code></li>
+<li><code>saludar(undefined)</code></li>
+<li><code>saludar("undefined")</code></li>
+</ol>
+<div class="exp"><p>El valor per defecte només s'aplica quan l'argument no hi és o val <code>undefined</code>. <code>null</code> i el text buit són valors passats a propòsit: retornen <samp>Hola, null</samp> i <samp>Hola, </samp>.</p></div>
+</div>
+
+<h2 id="s3-6">3.6 Retornar un valor</h2>
+
+<p>Moltes funcions no han de <em>mostrar</em> res, sinó <strong>calcular</strong> un resultat i donar-lo a qui les ha cridades. Això es fa amb <code>return</code>:</p>
+
+<pre class="js">function calcularMitjana(a, b) {
+  return (a + b) / 2;
+}
+
+let mitjana = calcularMitjana(6, 9);
+console.log(mitjana);
+console.log(calcularMitjana(4, 5) >= 5 ? "aprovat" : "suspès");</pre>
+<pre class="out">7.5
+suspès</pre>
+
+<p>La crida <code>calcularMitjana(6, 9)</code> es converteix en el valor retornat, 7.5, i es pot guardar en una variable, mostrar o fer servir dins una altra expressió.</p>
+
+<h3>Retornar no és mostrar</h3>
+
+<p>És la diferència més important d'aquest apartat. Compara aquestes dues funcions:</p>
+
+<div class="cols">
+<pre class="js" data-t="Mostra">function mitjanaA(a, b) {
+  console.log((a + b) / 2);
+}
+let x = mitjanaA(6, 9);  // mostra 7.5
+console.log(x);          // undefined</pre>
+<pre class="js" data-t="Retorna">function mitjanaB(a, b) {
+  return (a + b) / 2;
+}
+let y = mitjanaB(6, 9);  // no mostra res
+console.log(y);          // 7.5</pre>
+</div>
+
+<p><code>mitjanaA</code> escriu el resultat a la consola, però no el dona a ningú: <code>x</code> queda <code>undefined</code> i no el podem fer servir per a res més. <code>mitjanaB</code> el retorna i qui la crida decideix què en fa: mostrar-lo, comparar-lo, guardar-lo en un array… Per això, com a norma, <strong>les funcions que calculen retornen, i qui les crida mostra</strong>.</p>
+
+<h3><code>return</code> acaba la funció</h3>
+
+<p>Quan s'executa un <code>return</code>, la funció s'acaba immediatament, encara que hi hagi més codi a sota. Això permet tenir diversos <code>return</code>, un per a cada cas:</p>
+
+<pre class="js">function qualificacio(nota) {
+  if (nota &lt; 0 || nota > 10) {
+    return "NO VÀLIDA";
+  }
+  if (nota &lt; 5) {
+    return "INSUFICIENT";
+  }
+  if (nota &lt; 7) {
+    return "SUFICIENT O BÉ";
+  }
+  return "NOTABLE O EXCEL·LENT";
+}</pre>
+
+<p>Fixa't que no calen els <code>else</code>: si la primera condició es compleix, la funció ja ha acabat i les altres no es miren.</p>
+
+<h3>Funcions que no retornen res</h3>
+
+<p>Una funció sense <code>return</code>, o amb un <code>return;</code> buit, retorna <code>undefined</code>. El <code>return;</code> buit serveix per sortir abans d'hora:</p>
+
+<pre class="js">function mostrarFitxa(nom) {
+  if (nom === "") {
+    return;            // sense nom, no fem res
+  }
+  alert("Fitxa de " + nom);
+}</pre>
+
+<div class="box compte"><b>No deixis el valor a la línia següent</b>
+<p>Si escrius <code>return</code> i el valor a la línia de sota, JavaScript hi posa un punt i coma automàtic darrere el <code>return</code> i la funció retorna <code>undefined</code>:</p>
+<pre class="js">function calcular() {
+  return
+    (6 + 9) / 2;     // no s'arriba a executar mai
+}</pre>
+<p>El valor ha de començar a la mateixa línia que el <code>return</code>.</p>
+</div>
+
+<div class="test" data-k="xj">
+<p class="q">Què mostra aquest codi? <code>function doble(n) { console.log(n * 2); } let r = doble(4); console.log(r);</code></p>
+<ol class="op">
+<li><code>8</code> i després <code>8</code></li>
+<li><code>8</code> i després <code>undefined</code></li>
+<li>Només el <code>8</code>, una sola vegada</li>
+<li><code>undefined</code> i després <code>8</code></li>
+</ol>
+<div class="exp"><p>La crida <code>doble(4)</code> mostra 8 per la consola, però com que la funció no té <code>return</code>, retorna <code>undefined</code>, que és el que es guarda a <code>r</code> i es mostra després.</p></div>
+</div>
+
+<h2 id="s3-7">3.7 Posar nom a les funcions</h2>
+
+<p>Una funció fa una <strong>acció</strong>, i per això el seu nom sol començar amb un <strong>verb</strong>. El nom ha de dir, de la manera més clara i curta possible, què fa la funció: qui llegeix el codi ha d'entendre-ho sense mirar-ne l'interior. Hi ha uns prefixos habituals, i convé que tot l'equip els faci servir amb el mateix sentit:</p>
+
+<div class="tw"><table>
+<thead><tr><th>Prefix</th><th>Què fa la funció</th><th>Exemples</th></tr></thead>
+<tbody>
+<tr><td><code>mostrar…</code></td><td>Mostra alguna cosa (i normalment no retorna res)</td><td><code>mostrarMissatge</code>, <code>mostrarLlista</code></td></tr>
+<tr><td><code>obtenir…</code></td><td>Retorna un valor</td><td><code>obtenirNom</code>, <code>obtenirUltim</code></td></tr>
+<tr><td><code>calcular…</code></td><td>Calcula i retorna un resultat</td><td><code>calcularMitjana</code>, <code>calcularPreu</code></td></tr>
+<tr><td><code>crear…</code></td><td>Crea i retorna alguna cosa nova</td><td><code>crearUsuari</code>, <code>crearTaula</code></td></tr>
+<tr><td><code>es…</code>, <code>te…</code></td><td>Comprova i retorna <code>true</code> o <code>false</code></td><td><code>esNotaValida</code>, <code>esPrimer</code>, <code>teAccents</code></td></tr>
+</tbody>
+</table></div>
+
+<p>I una regla d'or: <strong>una funció, una acció</strong>. Una funció ha de fer exactament el que diu el nom, i res més. <code>calcularMitjana</code> no hauria de mostrar un <code>alert</code>, i <code>esNotaValida</code> no hauria de demanar la nota amb <code>prompt</code>. Si una funció fa dues coses, normalment és millor partir-la en dues.</p>
+
+<h2 id="s3-8">3.8 Funcions que expliquen el codi</h2>
+
+<p>Les funcions han de ser <strong>curtes</strong>. Quan una funció es fa llarga, sol ser un senyal que s'hauria de dividir en funcions més petites. Fixa't en aquest programa, que mostra els nombres primers fins a <code>n</code> (un nombre primer només es pot dividir per 1 i per ell mateix):</p>
+
+<pre class="js" data-t="Tot junt">function mostrarPrimers(n) {
+  let primers = [];
+  for (let i = 2; i &lt;= n; i++) {
+    let primer = true;
+    for (let d = 2; d &lt; i; d++) {
+      if (i % d === 0) {
+        primer = false;
+      }
+    }
+    if (primer) {
+      primers.push(i);
+    }
+  }
+  console.log(primers.join(", "));
+}</pre>
+
+<p>Funciona, però cal llegir-lo amb atenció per entendre què fa el bucle de dins. Si en traiem una funció amb un bon nom, el codi s'explica sol:</p>
+
+<pre class="js" data-t="Dividit en dues funcions">function esPrimer(n) {
+  if (n &lt; 2) {
+    return false;
+  }
+  for (let d = 2; d &lt; n; d++) {
+    if (n % d === 0) {
+      return false;      // ja sabem que no ho és: no cal continuar
+    }
+  }
+  return true;
+}
+
+function mostrarPrimers(n) {
+  let primers = [];
+  for (let i = 2; i &lt;= n; i++) {
+    if (esPrimer(i)) {
+      primers.push(i);
+    }
+  }
+  console.log(primers.join(", "));
+}
+
+mostrarPrimers(20);</pre>
+<pre class="out">2, 3, 5, 7, 11, 13, 17, 19</pre>
+
+<p>Ara <code>mostrarPrimers</code> es llegeix gairebé com una frase, i <code>esPrimer</code> es pot provar i reutilitzar per separat. A més, el <code>return false</code> dins el bucle acaba la feina en el moment que troba un divisor. Per això es diu que un bon nom de funció val més que un comentari.</p>
+
+<div class="test" data-k="a8">
+<p class="q">Quin d'aquests és el millor nom per a una funció que rep una nota i retorna <code>true</code> si està entre 0 i 10?</p>
+<ol class="op">
+<li><code>nota</code></li>
+<li><code>mostrarNotaValida</code></li>
+<li><code>comprovarIMostrar</code></li>
+<li><code>esNotaValida</code></li>
+</ol>
+<div class="exp"><p>El prefix <code>es…</code> indica que la funció comprova una cosa i retorna un booleà. <code>nota</code> no és un verb i sembla una variable, <code>mostrar…</code> faria pensar que mostra alguna cosa, i <code>comprovarIMostrar</code> anuncia que fa dues coses.</p></div>
+</div>
+
+<h2 id="s3-9">3.9 Plantilles de text</h2>
+
+<p>Fins ara hem construït els textos concatenant amb <code>+</code>. Quan hi ha moltes variables, es fa llarg i és fàcil oblidar un espai. Les <strong>plantilles de text</strong> (<em>template literals</em>) són una manera més còmoda d'escriure'ls: el text va entre <strong>accents greus</strong> (<code>`</code>, la tecla que hi ha a la dreta de la <kbd>P</kbd> en el teclat espanyol i català) i, dins, qualsevol expressió entre <code>${</code> i <code>}</code> es calcula i s'hi insereix.</p>
+
+<div class="cols">
+<pre class="js" data-t="Amb +">let missatge = "Hola, " + nom + "! Tens un " + nota + ".";</pre>
+<pre class="js" data-t="Amb una plantilla">let missatge = `Hola, ${nom}! Tens un ${nota}.`;</pre>
+</div>
+
+<p>Dins de <code>${…}</code> hi pot anar qualsevol expressió: una operació, una crida a una funció o un ternari.</p>
+
+<pre class="js">let nom = "Aina";
+let nota = 7.5;
+console.log(`${nom}: ${nota} (${nota >= 5 ? "aprovat" : "suspès"})`);
+console.log(`2 + 3 = ${2 + 3}`);
+console.log(`La mitjana és ${calcularMitjana(6, 9)}`);</pre>
+<pre class="out">Aina: 7.5 (aprovat)
+2 + 3 = 5
+La mitjana és 7.5</pre>
+
+<p>A més, a diferència de les cometes normals, una plantilla pot ocupar <strong>diverses línies</strong>:</p>
+
+<pre class="js">alert(`Butlletí de notes
+Alumna: ${nom}
+Nota: ${nota}`);</pre>
+
+<p>Les cometes dobles i simples es poden escriure dins una plantilla sense problemes (<code>`L'Aina diu "hola"`</code>). A partir d'ara, fes servir la manera que et sigui més clara; amb moltes variables, la plantilla sol guanyar.</p>
+
+<div class="test" data-k="o1">
+<p class="q">Amb <code>let a = 3;</code>, què mostra <code>console.log(`a + 1 = ${a + 1}`);</code>?</p>
+<ol class="op">
+<li><code>a + 1 = a + 1</code></li>
+<li><code>a + 1 = 4</code></li>
+<li><code>3 + 1 = 4</code></li>
+<li><code>a + 1 = 31</code></li>
+</ol>
+<div class="exp"><p>Només es calcula el que hi ha dins de <code>${…}</code>: <code>a + 1</code> és 4. La resta del text, fins i tot el <code>a + 1</code> de fora, es copia tal qual.</p></div>
+</div>
+
+<h2 id="s3-10">3.10 Resum</h2>
+
+<div class="tw"><table>
+<thead><tr><th>Concepte</th><th>Com s'escriu</th></tr></thead>
+<tbody>
+<tr><td>Declarar</td><td><code>function nom(param1, param2 = valorPerDefecte) { … }</code></td></tr>
+<tr><td>Cridar</td><td><code>nom(argument1, argument2)</code>: sense parèntesis no s'executa</td></tr>
+<tr><td>Variables locals</td><td>Declarades dins la funció: només existeixen dins i tapen les externes amb el mateix nom</td></tr>
+<tr><td>Variables externes</td><td>La funció les pot llegir i modificar; convé fer servir poques globals</td></tr>
+<tr><td>Paràmetres</td><td>Reben una còpia del valor; amb arrays, una còpia de la referència (el mateix array)</td></tr>
+<tr><td>Valors per defecte</td><td>S'apliquen si l'argument falta o és <code>undefined</code>; <code>||</code> i <code>??</code> en codi antic</td></tr>
+<tr><td>Retornar</td><td><code>return valor;</code> acaba la funció; sense <code>return</code>, retorna <code>undefined</code></td></tr>
+<tr><td>Noms</td><td>Verbs: <code>mostrar…</code>, <code>obtenir…</code>, <code>calcular…</code>, <code>crear…</code>, <code>es…</code>. Una funció, una acció</td></tr>
+<tr><td>Plantilles de text</td><td><code>`Text ${expressio} més text`</code>, també en diverses línies</td></tr>
+</tbody>
+</table></div>
+
+<div class="box ok"><b>Recorda</b>
+<ul>
+<li>Declarar una funció no l'executa: l'has de cridar, amb parèntesis.</li>
+<li>Les funcions que calculen <strong>retornen</strong>; qui les crida decideix si ho mostra.</li>
+<li>El valor d'un <code>return</code> ha de començar a la mateixa línia.</li>
+<li>Si una funció es fa llarga o fa dues coses, divideix-la.</li>
+</ul>
+</div>
+
+<p>Ara practica-ho a les <strong>Activitats 3</strong> d'aquest tema.</p>
+
+<nav class="pager" id="pager" aria-label="Apartats del tema"></nav>
+</article>
+</div>
+
+<script src="../../hotel-sql/config.js"></script>
+<script>document.write('<script src="../../curs.js?v=' + Date.now() + '"><\/script>')</script>
+<script>document.write('<script src="../teoria.js?v=' + Date.now() + '"><\/script>')</script>
+</body>
+</html>

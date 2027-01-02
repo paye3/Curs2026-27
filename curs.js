@@ -108,11 +108,15 @@ self.CURS = {
         { id: 'lm3', titol: 'JavaScript',
           teoria: [
             { id: 'introduccio', titol: '1. Introducció a JavaScript', desc: 'On s\'escriu el codi, console.log, alert i prompt, variables i constants, tipus de dades, operacions, textos i conversions, comparacions, if, else if, operadors lògics, el ternari i switch.', url: 'teoria/lm3/1-introduccio.html' },
-            { id: 'arrays', titol: '2. Arrays', desc: 'Crear arrays, índexs, length i at(); push, pop, shift i unshift; recórrer-los amb for i for..of; join, indexOf, includes, slice, splice, concat, flat; arrays d\'arrays, còpies per referència i const.', url: 'teoria/lm3/2-arrays.html' }
+            { id: 'arrays', titol: '2. Arrays', desc: 'Crear arrays, índexs, length i at(); push, pop, shift i unshift; recórrer-los amb for i for..of; join, indexOf, includes, slice, splice, concat, flat; arrays d\'arrays, còpies per referència i const.', url: 'teoria/lm3/2-arrays.html' },
+            { id: 'funcions', titol: '3. Funcions', desc: 'Declarar i cridar funcions, variables locals i externes, paràmetres i arguments, valors per defecte, return, noms de funcions, dividir un problema en funcions i plantilles de text.', url: 'teoria/lm3/3-funcions.html' },
+            { id: 'matrius', titol: '4. Arrays bidimensionals', desc: 'Matrius: accedir i modificar, recórrer per files i per columnes, forEach, afegir i eliminar files i columnes, crear-les amb bucles, còpies i operacions com a funcions.', url: 'teoria/lm3/4-matrius.html' }
           ],
           activitats: [
             { id: 'introduccio', titol: 'Activitats 1 · Introducció', desc: '10 activitats sobre l\'apartat 1: l\'HTML i el CSS de cada pàgina ja estan fets i l\'alumne escriu el JavaScript, amb comprovació automàtica, pistes, experiència i insígnies.', url: 'activitats/lm3/introduccio/', analisi: 'activitats/lm3/introduccio/professor.html' },
-            { id: 'arrays', titol: 'Activitats 2 · Arrays', desc: '13 activitats sobre l\'apartat 2: llistes, cues i piles, bucles, cerques, slice, splice i concat, còpies i arrays d\'arrays, amb el laboratori de JavaScript, experiència i insígnies.', url: 'activitats/lm3/arrays/', analisi: 'activitats/lm3/arrays/professor.html' }
+            { id: 'arrays', titol: 'Activitats 2 · Arrays', desc: '13 activitats sobre l\'apartat 2: llistes, cues i piles, bucles, cerques, slice, splice i concat, còpies i arrays d\'arrays, amb el laboratori de JavaScript, experiència i insígnies.', url: 'activitats/lm3/arrays/', analisi: 'activitats/lm3/arrays/professor.html' },
+            { id: 'funcions', titol: 'Activitats 3 · Funcions', desc: '15 activitats sobre l\'apartat 3: paràmetres, return, àmbits, valors per defecte, funcions amb arrays, plantilles de text i un butlletí final; el laboratori crida les funcions amb molts valors.', url: 'activitats/lm3/funcions/', analisi: 'activitats/lm3/funcions/professor.html' },
+            { id: 'matrius', titol: 'Activitats 4 · Arrays bidimensionals', desc: '15 activitats sobre l\'apartat 4: taules de notes, recorreguts per files i columnes, forEach, files i columnes noves, còpies, cerques, el pla de l\'aula i el tres en ratlla.', url: 'activitats/lm3/matrius/', analisi: 'activitats/lm3/matrius/professor.html' }
           ] }
       ]
     }
